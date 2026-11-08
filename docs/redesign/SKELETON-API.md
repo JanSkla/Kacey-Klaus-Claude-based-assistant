@@ -1,0 +1,423 @@
+# Kacey 2 — Skeleton API v2.0 (the plugin contract)
+
+This is the contract every plugin, every porting agent and the self-build agent
+works against. Decisions behind it: [DECISIONS.md](DECISIONS.md). If code and this
+file disagree, fix one of them in the same change.
+
+Skeleton API version: **2.0.0** (`engines.kacey` in manifests is checked against it
+with a caret range). The global app version (`package.json`, "KC x.y.z") covers the
+skeleton only; every plugin carries its own semver.
+
+## 0. Ground rules
+
+- Node ≥ 20, ESM, **no new npm dependencies** (express, ws, zod and the Agent SDK
+  are what exists). Frontend: vanilla JS, native ES modules, **no build step**.
+- Single tenant: one owner per install. "Other players" exchange `.kpz` packages.
+- The skeleton process is **not restarted** to install, enable, disable, upgrade
+  or accept a plugin. Plugins hot-load. Anything that genuinely needs a restart
+  calls `ctx.restartRequired(reason)`; the app shows an alert with a
+  **Restart Kacey** button (`POST /api/system/restart`).
+- A plugin never touches another plugin's tables, files, DOM or modules. It
+  talks to other plugins only through **services** and **events** brokered by the
+  skeleton (§4.6, §4.7).
+- UI strings stay Czech (Kacey speaks Czech, feminine). Use DESIGN.md tokens and
+  existing component classes; no hardcoded colours/sizes.
+- External contracts are frozen and must keep working: `/api/voice`,
+  `/api/voice/events`, `/api/wake`, `/api/voice/stop`, `/api/voice/volume`,
+  `/api/next`, `/api/presence`, `/api/screen/keep`, `/api/screen/lock`,
+  `/api/notify`, `/share-target`, `/?kiosk=1`, `/?embed=1`, `#main`, the Android
+  `KaceyNative` bridge, `/lights/` proxy, and every `/api/...` route the current
+  frontend or the Android app calls. Plugins keep legacy paths by declaring them
+  in `manifest.routes` (§4.9).
+
+## 1. Directory layout
+
+```
+server.js                 boot: config, core services, plugin host, http/ws
+core/                     the server skeleton (NEW)
+  config.js               (moved from ./config.js; ./config.js re-exports it during the port)
+  db.js                   kacey.db: open, core tables, plugin namespaces, migrations
+  bus.js                  server event bus
+  services.js             service registry (provides / requires / enhances)
+  scheduler.js            the 30 s tick, every(), daily()
+  clock.js                logical day (04:00), 'clock.day' event
+  llm.js                  headless LLM runner (from dream.js makeSdkRunner)
+  session.js              KaceySession: chat turn engine over the Agent SDK
+  persona.js              persona composer (core persona + plugin fragments)
+  tts.js / stt.js         audio service adapters (XTTS :8790, STT sidecar)
+  screen.js presence.js   device services (moved from ./screen.js etc.)
+  frameproxy.js           generic frame proxy
+  kpz.js                  .kpz zip read/write (node:zlib, no deps)
+  plugins/manifest.js     manifest schema (zod) + validation + semver check
+  plugins/host.js         PluginHost: discover, load, enable, disable, reload, candidates
+  plugins/ctx.js          per-plugin server ctx factory
+  plugins/inspect.js      interfaces + data structure report for the Inspect page
+  routes/*.js             core HTTP routes (/api/plugins, /api/layouts, /api/system, /api/app compat)
+  test/*.mjs              skeleton tests
+plugins/<id>/             one folder per plugin (first-party ones are in git)
+  manifest.json
+  server/index.js         export async function start(ctx) {...}; export async function stop(ctx) {...} (optional)
+  client/index.js         export default function register(k) {...}
+  client/*.html *.css *.js
+  shared/*.js             isomorphic pure modules imported by this plugin's server AND client
+  migrations/NNN_name.sql | NNN_name.js
+  persona.md              the plugin's persona fragment (optional)
+  test/*.mjs              plain node tests (node:assert), run by `npm test`
+  README.md CHANGELOG.md
+plugins/.candidates/<id>/ self-build candidates (same shape), loaded as `<id>@candidate`
+data/plugins/<id>/        ctx.files root (configurable: KACEY_DATA_DIR, default next to kacey.db)
+public/                   the client shell
+  index.html              shell only: header, nav, views host, chat, overlay + takeover layers
+  js/sdk/kit.js           THE ONLY skeleton module plugin clients import (re-exports, §5.2)
+  js/core/plugins.js      client plugin registry + loader
+  js/core/layout.js       layout mesh host
+  js/views/plugins.js     the Plugins page (on/off, inspect, import/export, restart)
+```
+
+Served statically: `/plugins/<id>/client/*` and `/plugins/<id>/shared/*` (and the
+same under `/plugins/<id>@candidate/...` for candidates). Server code, tests and
+migrations are never served.
+
+## 2. Manifest (`plugins/<id>/manifest.json`)
+
+```jsonc
+{
+  "id": "tasks",                       // /^[a-z][a-z0-9-]{1,30}$/
+  "name": "Úkoly",
+  "version": "1.0.0",
+  "description": "Úkoly, štítky, termíny, seznam u úkolu.",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",                    // "Kacey" = first-party
+  "icon": "check",                      // DESIGN.md icon name
+  "enabledByDefault": true,
+  "core": false,                        // true = cannot be disabled (none today)
+
+  "capabilities": ["db", "kv", "files", "llm", "memory.read", "memory.write",
+                   "calendar.write", "notifications.read", "secrets", "audio.speak",
+                   "audio.mic", "device.screen", "schedule", "net", "host:lightsd",
+                   "host:nowplayingd", "host:python", "process.spawn"],
+
+  "provides":  ["tasks.v1"],            // services this plugin publishes
+  "requires":  [],                      // hard: cannot enable without them
+  "enhances":  ["calendar.v1"],         // soft: used when present
+
+  "tools":     ["app_task_add", "app_task_update", "app_task_list", "app_task_tags"],
+  "builtinTools": [],                   // e.g. ["WebSearch", "WebFetch"]
+  "frames":    ["tasks.changed"],       // WS frame types it sends (server → client)
+  "clientFrames": [],                   // WS frame types it accepts (client → server)
+  "events":    { "emits": ["tasks.changed"], "subscribes": ["clock.day"] },
+  "jobs":      [],                      // scheduled job names
+  "routes":    ["/api/tasks"],          // legacy ROOT path prefixes it serves (else only /p/<id>/...)
+  "appSections": ["tasks", "checklists"],  // legacy /api/app sections it owns (§4.10)
+  "settings": {
+    "showDone": { "type": "boolean", "default": false, "label": "Ukazovat hotové", "scope": "synced" }
+  },
+  "surfaces": {
+    "views":       [{ "id": "tasks", "title": "Úkoly", "label": "úkoly", "nav": { "order": 20, "icon": "check" } }],
+    "blocks":      [{ "id": "today", "title": "Dnešní úkoly", "minSpan": 3, "prefSpan": 4, "rows": 3 }],
+    "headerChips": [],
+    "chatCards":   [],                  // frame types it renders in the chat log
+    "overlays":    [],
+    "takeovers":   [],
+    "settingsGroups": [{ "id": "tasks", "title": "Úkoly" }]
+  },
+  "persona": "persona.md",
+  "hostServices": [],                   // external daemons it talks to (lightsd, nowplayingd, xtts, stt)
+  "sideEffects": [],                    // "lights" | "speak" | "calendar.write" | "notify" | "screen" | "llm" | "external"
+  "devices": ["phone", "desktop", "kiosk", "bubble"],
+  "design": "pending"                   // "pending" | "synced" — Claude Design status of its UI
+}
+```
+
+Everything a plugin registers in code must be declared here; the host rejects an
+undeclared tool, route prefix, frame, event emit, service or surface (it logs and
+skips the registration). The Inspect page shows the manifest declarations next to
+the live registrations.
+
+## 3. Lifecycle
+
+`installed` → (`enable`) → migrate → `start(ctx)` → **running** → (`disable`) →
+`stop(ctx)` + automatic disposal → `installed` → (`uninstall`) → removed (data kept
+unless "delete data" is ticked).
+
+- **Load**: `import(fileUrl + '?v=' + contentHash)` so a changed plugin re-imports.
+- **Disposal**: everything registered through ctx (routes, tools, timers, event
+  subscriptions, services, frames handlers, turn hooks, persona fragments,
+  watchers) is released by the host after `stop()`; plugins do not need to undo
+  registrations themselves. `ctx.onStop(fn)` for own resources (sockets, child
+  processes).
+- **Errors**: an exception in `start()` marks the plugin `failed` (shown on the
+  Plugins page with the message); route/tool/handler exceptions are caught per
+  call and logged with the plugin id; 3 consecutive start failures auto-disable.
+- **Dependencies**: enabling requires every `requires` service to be provided by
+  an enabled plugin. Disabling a provider with enabled hard dependents is refused
+  unless `cascade: true` (the page offers "vypnout i závislé").
+- **Order**: start in topological order of `requires`; stop in reverse.
+- **Chat sessions**: when the set of enabled plugins (and so tools/persona)
+  changes, every open chat session is **recycled at the next turn boundary**
+  (`resume: sessionId`), so the change applies without a restart.
+- **State**: `core_plugin` table: id, enabled, version, status, error, installed_at,
+  source ('bundled' | 'imported' | 'built'), candidate_of.
+
+## 4. Server ctx (`start(ctx)`)
+
+```js
+ctx.id, ctx.version, ctx.manifest, ctx.dir        // plugin folder (absolute)
+ctx.candidate                                     // true for <id>@candidate
+ctx.log(...a)                                     // prefixed [<id>]
+ctx.config                                        // read-only: { LOGICAL_DAY_START_HOUR, PREVIEW, MODEL, EFFORT, PORT, HOST, KLAUS_DB, ... }
+ctx.env(name)                                     // process.env access; capability "secrets"
+ctx.onStop(fn)
+ctx.restartRequired(reason)                       // raises the "applies after restart" banner
+ctx.health(fn)                                    // fn() -> { ok, detail } for Inspect / debug
+ctx.dryRun(sideEffect) -> boolean                 // true when this effect must be simulated (candidates, preview)
+```
+
+### 4.1 Data: `ctx.db` (capability `db`)
+kacey.db (env `KACEY_DB`, default `<dir of KLAUS_DB>/kacey.db`), node:sqlite,
+WAL, busy_timeout 5000.
+
+```js
+ctx.db.t('task')            // -> 'p_tasks_task'  (always build table names with t())
+ctx.db.exec(sql)            // multi-statement
+ctx.db.prepare(sql)         // node:sqlite StatementSync
+ctx.db.get(sql, ...p) / ctx.db.all(sql, ...p) / ctx.db.run(sql, ...p)
+ctx.db.transaction(fn)      // BEGIN IMMEDIATE … COMMIT/ROLLBACK; nests via SAVEPOINT
+```
+Guard: any SQL naming a table that matches `/\b(kacey_\w+|core_\w+|p_(?!<id>_)\w+)/`
+throws. Tables are `p_<id>_<name>`; index names `p_<id>_...` too.
+
+**Migrations**: `migrations/NNN_name.sql` (run with `{{t:name}}` → `p_<id>_name`
+substitution) or `NNN_name.js` exporting `async function up(ctx, { legacy })`.
+Forward-only, ordered by NNN, each in a transaction, recorded in `core_migration`
+(plugin, name, applied_at). A snapshot (`VACUUM INTO data/backups/kacey-<ts>.db`)
+is taken before the first pending migration of a boot/enable.
+
+**Legacy import** (Kacey 1 data): `legacy` is a read-only `DatabaseSync` on
+klaus.db (or null). A port's first `.js` migration copies rows from its old
+`kacey_*` tables (if they exist) into its new `p_<id>_*` tables. klaus.db is never
+written by the skeleton or plugins (klaus_memory owns it).
+
+### 4.2 `ctx.kv` (capability `kv`)
+`get(key, fallback)`, `set(key, value)` (JSON), `delete(key)`, `keys(prefix?)` —
+stored in `core_kv` under `<id>:<key>`.
+
+### 4.3 `ctx.settings`
+`get(key)`, `all()`, `set(key, value)` (validated against the manifest schema),
+`onChange(fn)`. Stored in `core_kv` `settings:<id>`. Settings with
+`"scope": "device"` are NOT stored server side: the client keeps them in
+localStorage `kacey.p.<id>.<key>` (k.settings, §5).
+
+### 4.4 `ctx.files` (capability `files`)
+`ctx.files.dir` = `data/plugins/<id>/` (created on demand), `ctx.files.path(...rel)`
+(throws on escaping the dir). Plugins may keep their existing absolute data dirs
+via config/env during the port, but must report them in `health()`.
+
+### 4.5 `ctx.secrets`
+`get(name)` from `core_secret` (set on the plugin's settings group), falling back to
+`process.env[name]` for first-party plugins. Capability `secrets`.
+
+### 4.6 Events: `ctx.events`
+`emit(name, payload)` — name must start with `<id>.` and be declared in
+`events.emits`. `on(name, fn)` — any name. Core events:
+`clock.tick` (every 30 s, `{ now }`), `clock.day` (logical day rolled, `{ day }`),
+`presence.changed`, `plugin.enabled` / `plugin.disabled` (`{ id }`),
+`session.turnStart` / `session.turnEnd` (`{ sessionId }`),
+`app.changed` (`{ section, origin }`, legacy sections). Every `emit` is also
+forwarded to browsers as WS frame `{ type: 'event', name, payload }` unless
+`{ local: true }` is passed.
+
+### 4.7 Services — the inner communication interface: `ctx.services`
+```js
+ctx.services.provide('tasks.v1', { list, add, update, ... })   // must be in manifest.provides
+const tasks = ctx.services.use('tasks.v1')                    // proxy; throws ServiceUnavailable if provider disabled
+ctx.services.has('calendar.v1')                               // for "enhances"
+```
+Service methods are plain (sync or async) functions. Services are how calendar
+reads tasks, how the night run writes tasks/proposals, how rules read routine.
+Clients reach services only through the provider's own routes/actions.
+Defined services (v1): `tasks.v1`, `calendar.v1`, `routine.v1`, `weather.v1`,
+`gallery.v1` (photo lookup for whiteboard images), `notes.v1` (journal, for
+describe), `lights.v1` (sunrise/state, wraps lightsd), `music.v1` (nowplayingd
+duck/now playing). A provider documents its service methods in its README.
+
+### 4.8 LLM side: `ctx.tools`, `ctx.persona`, `ctx.turn`
+```js
+ctx.tools.define({ name, description, schema /* zod raw shape */, handler: async (args, turn) => result })
+//   result: string | { content: [...] } (MCP CallToolResult); turn = { sessionId, images, uiContext, send(frame) }
+ctx.tools.instructions(text)            // MCP server "instructions" for this plugin's tools
+ctx.persona.fragment(text | () => text) // added to the system prompt (persona.md is auto-loaded)
+ctx.turn.context((turn) => string)      // one line appended to the per-turn system note
+ctx.turn.onToolResult(({ name, input, result, isError, send }) => {})  // observe any tool (e.g. WebSearch)
+```
+Each enabled plugin with tools becomes its own in-process MCP server
+(`createSdkMcpServer`) named `<id>`: tools are `mcp__<id>__<name>`. A per-tool
+allow switch lives on the plugin's Inspect panel (`core_kv tools.denied`).
+History replay maps legacy `mcp__kacey-app__X` names through an alias table.
+Client turn context: the browser sends `user_message.context = { <id>: data }`
+collected from `k.turnContext()` providers; it reaches `turn.uiContext[<id>]`.
+
+### 4.9 HTTP and WS: `ctx.routes`, `ctx.frames`, `ctx.ws`
+- `ctx.routes` is an `express.Router` mounted at `/p/<id>/` and, for each prefix in
+  `manifest.routes`, at that root prefix (legacy compatibility). A gate returns 404
+  when the plugin is disabled. Body parsers are per-route (the plugin adds
+  `express.json({limit})` itself); raw streams are allowed.
+- `ctx.frames.broadcast(frame)`, `ctx.frames.send(sessionId, frame)` — `frame.type`
+  must be declared in `manifest.frames` (core frame types are always allowed:
+  `toast`, `event`, `app_changed`).
+- `ctx.ws.on(type, (frame, conn) => {})` — client → server frames declared in
+  `clientFrames`.
+
+### 4.10 Legacy app sections (compat adapter)
+Kacey 1's client store loads `GET /api/app` and writes `PUT /api/app/:section`
+(with `rev`, 409 conflict, `origin` echo-skip, `app_changed` broadcast). The
+skeleton keeps that endpoint as an aggregator:
+```js
+ctx.appSection('tasks', { read: () => value, write: (value, { origin, rev }) => result })
+```
+`GET /api/app` merges `read()` of every enabled owner; `PUT` dispatches to the
+owner and broadcasts `app_changed { section, origin }`. This lets ported views keep
+`store.js` while ownership moves into plugins. New plugins should prefer their own
+routes + events.
+
+### 4.11 Platform services
+```js
+ctx.schedule.every(ms, fn, name) / ctx.schedule.daily('HH:MM', fn, name) / ctx.schedule.onTick(fn)
+ctx.clock.now() / ctx.clock.logicalDay(date?) / ctx.clock.on('day', fn)
+ctx.llm.run({ prompt, system?, tools?: [names], mcp?: 'memory'|'none', model?, effort?, timeoutMs? }) -> { text, ... }
+ctx.tts.synthesize(text, voice?) -> Buffer|null   ctx.tts.voices()      // capability audio.speak
+ctx.stt.transcribe(buffer, { lang }) -> text      ctx.stt.health()       // capability audio.mic
+ctx.screen.hold(reason, ms) / release(reason) / isLocked()               // capability device.screen
+ctx.presence.get() / ctx.presence.on(fn)
+ctx.memoryDb                                     // read-only handle on klaus.db (capability memory.read)
+ctx.voice                                        // voice bridge (status/speak events) — core
+ctx.hostServices.url('lightsd')                  // configured URLs of declared host services
+ctx.describe(() => ({ title, text }))            // contributes to the core app_read aggregator
+ctx.previewSeed(async () => {})                  // seeds sample data for candidates / previews
+ctx.ui.toast(text, { sessionId? })               // toast frame to browsers
+```
+
+## 5. Client
+
+### 5.1 Plugin client entry
+`plugins/<id>/client/index.js`:
+```js
+import { kit } from '/js/sdk/kit.js';
+export default function register(k) {
+  k.view({ id: 'tasks', template: './view.html', css: './view.css', mount(el) {...}, enter(params) {...}, leave() {...} });
+  k.block({ id: 'today', mount(el, { size }) {...}, unmount() {...} });
+}
+```
+The loader fetches `/api/plugins/client` (enabled plugins + manifests), imports each
+`client/index.js`, calls `register(k)` in dependency order, then starts the router.
+`template`/`css` are resolved relative to the plugin's client folder; css is
+injected as `<link data-plugin="<id>">`, template HTML is inserted into the view's
+`<section class="view" data-view="<id>">` (classes from `className`) **before**
+`mount` runs, so ported code can keep its element ids (ids must stay unique; new
+ids should be prefixed `<id>-`).
+
+### 5.2 `k` (client ctx) and `/js/sdk/kit.js`
+```js
+k.id, k.manifest, k.base                        // '/plugins/<id>/client/'
+k.view(def)  k.block(def)  k.headerChip({ id, order, mount(el) })
+k.chatCard(frameType, (frame) => Element|null)  // rendered into the chat log
+k.overlay({ id, mount(layerEl) })               // the floating layer (stickies, runwins)
+k.takeover({ id, priority, roles, mount(el), enter?, leave? }); k.takeovers.show(id) / hide(id)
+k.settingsGroup({ id, mount(el) })              // rendered on the plugin's settings / Plugins page
+k.on(frameType, fn)  k.send(frame)              // WS frames (declared types)
+k.events.on(name, fn)  k.events.emit(name, p)   // client bus incl. server events
+k.api(path, init)                               // fetch: 'x' -> /p/<id>/x ; '/api/..' absolute
+k.turnContext(() => data)                       // sent with each user message under context[<id>]
+k.provide(name, api)  k.use(name)               // client-side services between plugin UIs
+k.settings.get/set(key)                         // device-scoped settings (localStorage)
+k.nav.go(viewId, params)  k.nav.current()  k.nav.onEnter(view, fn)  k.nav.onLeave(view, fn)
+k.ui.toast(text, opts)  k.ui.psheet  k.ui.sheet  k.ui.confirm(text)
+k.voice.speak(text)  k.voice.lease(priority) ... (re-exports of the core voice services)
+```
+`/js/sdk/kit.js` re-exports the core client modules a plugin may use: `el`, `$`,
+`$$`, `t`, `state`, `store` (legacy sections), `bus`, `toast`, `psheet`, `router`
+helpers, `due`, `tasktags`, `checklist`, `routine-day`, `routine-cats`, `board`,
+`filekind`, `clock`, voice helpers, `protocol.askAside`. Plugin clients import
+**only** from `/js/sdk/kit.js`, their own `client/` and `shared/` folders.
+Pure helpers used by ≥ 2 plugins stay in `public/js/core/` and are re-exported by
+the kit.
+
+### 5.3 Surfaces
+| Surface | Where | Notes |
+|---|---|---|
+| view | routed full screen `#<viewId>` | nav entry generated from `surfaces.views[].nav` |
+| block | a cell in a layout page | `minSpan`, `prefSpan` (of 12), `rows` (1 row = 96 px, `"fill"` = stretch) |
+| headerChip | right side of the top bar | ordered by `order` |
+| chatCard | chat log, keyed by frame type | also used when replaying history |
+| overlay | `#overlayLayer` (z 25) | stickies, checklist runwins; skeleton owns drag/positions |
+| takeover | `#takeoverLayer` (above everything) | morning, night view, vinyl, proposals; `priority`, `roles` |
+| settingsGroup | plugin's panel on the Plugins page / Controller | |
+
+### 5.4 Layout mesh
+- Stored server side in `core_layout` per **device role**: `phone` (≤ 760 px),
+  `desktop`, `kiosk` (`?kiosk=1`), `bubble` (Android bubble / `?bubble=1`);
+  override with `?role=`.
+- A layout = ordered list of **pages**: `{ id, title, icon, nav: true, blocks: [{ block: '<plugin>.<blockId>', span, rows }] }`.
+  Pages appear in the nav next to plugin views; route `#page/<id>`. `home` is the
+  default page (the chat is the core block `core.chat`).
+- Mesh: CSS grid, 12 columns desktop/kiosk, 8 tablet, 4 phone; `grid-auto-flow:
+  row dense`; spans clamp to the column count; phone without its own layout uses
+  the desktop order as one column.
+- A view can be placed as a block (`<plugin>.view:<viewId>`, maximised).
+- Placing ≠ enabling: an enabled plugin's tools, jobs, chat cards and takeovers run
+  even when none of its blocks are placed. A disabled plugin's placed block shows
+  a muted "Plugin je vypnutý" placeholder.
+- Editing: "Upravit rozložení" mode (add block, move ←/→, span −/+, rows −/+,
+  remove, add/rename/remove page, reset to default) and the core agent tool
+  `layout_edit` (same operations, undoable).
+- API: `GET /api/layouts/:role`, `PUT /api/layouts/:role`, `POST /api/layouts/:role/reset`.
+
+## 6. Core HTTP API (new)
+```
+GET  /api/plugins                         list: manifest summary + enabled/status/error/source/candidate
+GET  /api/plugins/client                  enabled plugins for the browser loader (incl. candidates in compare mode)
+POST /api/plugins/:id/enable              { cascade? }
+POST /api/plugins/:id/disable             { cascade? }
+GET  /api/plugins/:id/inspect             interfaces (declared + live) + data structure (tables, columns, row counts, kv keys, settings, files)
+GET  /api/plugins/:id/settings  PUT ...   server-scoped settings
+POST /api/plugins/:id/tools               { denied: [...] }
+GET  /api/plugins/:id/export              .kpz download
+POST /api/plugins/import                  body = .kpz bytes (application/zip) -> installs DISABLED, returns review report
+DELETE /api/plugins/:id                   { deleteData? } uninstall (not for bundled)
+GET  /api/system                          { version, api, restartRequired: [{plugin, reason}] }
+POST /api/system/restart                  graceful shutdown then exit(1) (systemd Restart=on-failure) or KACEY_RESTART_CMD
+GET/PUT /api/layouts/:role, POST /api/layouts/:role/reset
+GET  /api/app, PUT /api/app/:section      legacy aggregator (§4.10)
+```
+
+## 7. `.kpz` package
+A zip (store or deflate) of the plugin folder: `manifest.json` at the root,
+`server/ client/ shared/ migrations/ test/ persona.md README.md CHANGELOG.md`.
+No `node_modules`, no symlinks, no absolute paths, no `..`. Max 20 MB.
+Import: validate manifest + engines, refuse an id that exists unless it is an
+upgrade from the same author (then keep the old version for rollback), unpack to
+`plugins/<id>/`, install **disabled**, return a review report: capabilities,
+side effects, tools, routes, file list with sizes. Enabling an imported plugin
+requires the owner to tick its capabilities on the Plugins page.
+
+## 8. Self-build (plugin lane)
+See DECISIONS D9/D13. The strict plugin coding agent may only write under
+`plugins/.candidates/<id>/` (new or a copy of the live plugin), may only use the
+skeleton API, runs tests in a spawned node with a scrubbed env and a temp DB.
+The candidate is loaded as `<id>@candidate` in the live process: own data
+namespace `p_<id>__cand_*` seeded from the live plugin's tables, every declared
+side effect dry-run, scheduled jobs off unless "spustit teď". The owner compares
+old and candidate side by side (layout shows both blocks; views get an A/B
+toggle), gives feedback in the chat (a build-context chip) or on the build card,
+and accepts with an explicit button/phrase. Accept = tests pass → snapshot →
+copy candidate over the live plugin → migrate → hot swap → recycle chat sessions →
+`git add plugins/<id> && git commit`. Reject deletes the candidate folder and its
+namespace. The whole-app flow from Kacey 1 (selfupdate.js) remains as the **core
+lane** for skeleton changes and ends with the Restart button.
+
+## 9. Tests
+- `core/test/*.mjs` — skeleton tests; `plugins/*/test/*.mjs` — plugin tests.
+- `npm test` runs `node core/test/run-all.mjs`, which runs every core and plugin
+  test file (each in its own node process, env scrubbed, temp `KACEY_DB`).
+- Every plugin port moves its Kacey 1 tests into its own `test/` and keeps them
+  passing.
