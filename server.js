@@ -51,6 +51,7 @@ import { webTracker, webOfTranscript, isTurnStart } from './web.js';
 import { addDays, turnClock } from './public/js/core/due.js';
 import { setDescribeSource } from './app-tools.js';
 import { createSkeleton } from './core/skeleton.js';
+import { bindWeatherService } from './weather.js';   // SHIM until night-and-morning cutover
 import { KaceySession, explainError, NUDGE_START } from './core/session.js';
 import { loadCorePersona, makePersonaComposer, composePersona } from './core/persona.js';
 import { createLlmService } from './core/llm.js';
@@ -115,6 +116,8 @@ const skeleton = await createSkeleton({
 });
 // app_read "all" also lists what the plugins describe (ctx.describe).
 setDescribeSource(() => skeleton.describe());
+// SHIM until night-and-morning cutover: dream.js/morning.js reach weather.v1 through ./weather.js.
+bindWeatherService(() => (skeleton.services.has('weather.v1') ? skeleton.services.use('weather.v1') : null));
 
 /* ---------------------------------------------------------------------------
  * The conversation history (the chat's "Historie konverzací").
