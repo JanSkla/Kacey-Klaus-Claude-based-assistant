@@ -1,40 +1,20 @@
-// Task tags — public/js/core/tasktags.js (the guess, the owner's list), the
-// tag column and its migration (db.js), settings.taskTags (appstate.js), and
-// Kacey's app_task_add / app_task_update / app_task_tags. Throwaway database.
-// Run: node test/tasktags.mjs
+// Task tags — public/js/core/tasktags.js (core, shared: the guess, the
+// names, the ids), the owner's list (the plugin's section taskTags, Kacey 1's
+// settings.taskTags), and Kacey's tools. Moved from Kacey 1
+// test/tasktags.mjs; an in-memory store (test/_rig.mjs). The legacy column
+// migration (tags guessed for old rows) is tested by plugin.mjs's import.
+// Run: node plugins/tasks/test/tasktags.mjs
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { rig, repoUrl } from './_rig.mjs';
 
-const dir = mkdtempSync(path.join(os.tmpdir(), 'kacey-tags-'));
-process.env.KLAUS_DB = path.join(dir, 'test.db');
-// Never let the one-time JSON import find (and rename!) a real app-state.json.
-process.env.KACEY_STATE_PATH = path.join(dir, 'no-such-file.json');
-
-/* A task table from before the tags, so opening the database has to add the
-   column and tag what is already there. */
-{
-  const old = new DatabaseSync(process.env.KLAUS_DB);
-  old.exec(`CREATE TABLE kacey_task (
-    task_id TEXT PRIMARY KEY, label TEXT NOT NULL, meta TEXT NOT NULL DEFAULT '',
-    done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0,1)), due_at TEXT,
-    duration_min INTEGER CHECK (duration_min IS NULL OR duration_min BETWEEN 5 AND 1440),
-    sensitivity TEXT NOT NULL DEFAULT 'cloud_safe' CHECK (sensitivity IN ('cloud_safe','local_only')),
-    sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
-  const ins = old.prepare(`INSERT INTO kacey_task (task_id, label, created_at, updated_at) VALUES (?, ?, 'x', 'x')`);
-  ins.run('t_flat', 'Uklidit koupelnu');
-  ins.run('t_mum', 'Zavolat mámě');
-  ins.run('t_what', 'Něco neurčitého');
-  old.close();
-}
-
-const tt = await import('../public/js/core/tasktags.js');
-const db = await import('../db.js');
-const appstate = await import('../appstate.js');
-const { APP_TOOLS } = await import('../app-tools.js');
+const tt = await import(repoUrl('public', 'js', 'core', 'tasktags.js'));
+const r = rig();
+const { appstate, APP_TOOLS } = r;
+/* Three tasks from before the tags (Kacey 1 tagged them by their text when
+   the column came; the plugin's import does the same) — here added the way
+   a typed task is: tag guessed from the words. */
+for (const [id, label] of [['t_flat', 'Uklidit koupelnu'], ['t_mum', 'Zavolat mámě'], ['t_what', 'Něco neurčitého']]) r.store.add({ id, label });
 
 let passed = 0;
 async function test(name, fn) {
@@ -130,11 +110,7 @@ await test('a new id is the name without diacritics, unique', () => {
 
 /* ---- the column ----------------------------------------------------------- */
 
-const h = db.open();
-
-await test('opening an old database adds the column and tags what is there by its text', () => {
-  const cols = h.prepare('PRAGMA table_info(kacey_task)').all().map((c) => c.name);
-  assert.ok(cols.includes('tag'));
+await test('tasks from before the tags are tagged by their text', () => {
   const t = byId();
   assert.equal(t.t_flat.tag, 'byt');
   assert.equal(t.t_mum.tag, 'rodina');
@@ -206,9 +182,7 @@ await test('app_task_tags adds, renames, reorders and deletes; tasks keep their 
 });
 
 await test("the night run's task is tagged by its text, against the owner's list", async () => {
-  const nightstore = await import('../nightstore.js');
-  nightstore.insertGeneratedTask(h, { task_id: 'tr_gift', label: 'Koupit dárek mámě', origin: 'rule', reason: 'Narozeniny' });
-  appstate.bumpTasksRev();
+  r.store.generator.insert({ task_id: 'tr_gift', label: 'Koupit dárek mámě', origin: 'rule', reason: 'Narozeniny' });
   assert.equal(byId().tr_gift.tag, 'rodina');
 });
 
@@ -246,6 +220,5 @@ await test('with every tag deleted, a new task goes without one', async () => {
   assert.match(text(read), /ŠTÍTKY: \(žádné/);
 });
 
-db.close();
-rmSync(dir, { recursive: true, force: true });
+r.close();
 console.log(`tasktags: ${passed} passed${process.exitCode ? ', SOME FAILED' : ''}`);

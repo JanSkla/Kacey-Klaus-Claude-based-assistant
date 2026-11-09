@@ -23,13 +23,20 @@ import * as store from '../core/store.js';
 import { askAside } from '../net/protocol.js';
 import { onEnter, currentView, go } from '../ui/router.js';
 import { say } from '../ui/toast.js';
-import { taskSummary } from './tasks.js';
+import { useService } from '../core/plugins.js';
 import { todaySummary } from '../ui/calendar.js';
 import { makeLinePlayer, clockText } from './lineplayer.js';
 import { dayWords, logicalToday, vTime } from '../core/due.js';
 import {
+
   night, onNight, loadCycle, loadMorning, runNightNow, startMorningNow, shiftSunrise
 } from '../net/nightapi.js';
+
+/* SHIM until night-and-morning cutover: the tasks plugin's client service tasks.v1. */
+function taskSummary() {
+  var s = useService('tasks.v1');
+  return s ? s.taskSummary() : { due: 0, overdue: 0, open: 0 };
+}
 
 var player = makeLinePlayer(function () { render(); });
 var generating = false;

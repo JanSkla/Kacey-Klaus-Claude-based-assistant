@@ -24,57 +24,19 @@
 
 import { DatabaseSync } from 'node:sqlite';
 
-import { KLAUS_DB, LOGICAL_DAY_START_HOUR } from './config.js';
-import { dueFromGroup, normalizeDue } from './public/js/core/due.js';
-import { DEFAULT_TAGS, guessTag } from './public/js/core/tasktags.js';
+import { KLAUS_DB } from './config.js';
 
 let db = null;
 
-/* Who made a task, and why (docs/DREAM.md §9). Written only by the night
-   routine's generator; appstate.writeTasks() carries them over by task_id and
-   ignores whatever a client sends for them. Listed once, because the table
-   definition and the migration that adds them to an older table must agree. */
-const TASK_GEN_COLUMNS = [
-  "origin       TEXT NOT NULL DEFAULT 'user' CHECK (origin IN ('user','rule','dream'))",
-  'rule_id      TEXT',
-  // The occurrence this task is for; at most one task per key (index below).
-  'source_key   TEXT',
-  'reason       TEXT',
-  'note         TEXT',
-];
-
-/* The task table, by name, so the migration below can build its replacement
-   from the same definition the schema uses. */
-const taskTable = (name) => `
-CREATE TABLE IF NOT EXISTS ${name} (
-  task_id      TEXT PRIMARY KEY,
-  label        TEXT NOT NULL,
-  meta         TEXT NOT NULL DEFAULT '',
-  done         INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0,1)),
-  -- When it is due, local time: 'YYYY-MM-DD' (some time that day) or
-  -- 'YYYY-MM-DDTHH:MM' (at that time, and shown in the calendar). NULL is
-  -- "whenever". Overdue / today / this week are worked out from this when the
-  -- list is shown (public/js/core/due.js), never stored.
-  due_at       TEXT,
-  -- Only for a timed task: how long it takes, so the calendar can draw it.
-  duration_min INTEGER CHECK (duration_min IS NULL OR duration_min BETWEEN 5 AND 1440),
-  sensitivity  TEXT NOT NULL DEFAULT 'cloud_safe'
-               CHECK (sensitivity IN ('cloud_safe','local_only')),
-  sort_order   INTEGER NOT NULL DEFAULT 0,
-  -- What it belongs to: the id of one of the owner's tags (settings.taskTags,
-  -- public/js/core/tasktags.js). NULL, or a deleted tag's id, is "Bez štítku".
-  tag          TEXT,
-  created_at   TEXT NOT NULL,
-  updated_at   TEXT NOT NULL,
-${TASK_GEN_COLUMNS.map((c) => '  ' + c).join(',\n')}
-);`;
 
 /* Kacey's tables. `IF NOT EXISTS` throughout: this runs on every boot and must
    be a no-op once the tables are there. Anything that ever needs to CHANGE a
    table goes in migrate() below. */
+/* The tasks (kacey_task, kacey_dream_suppress) are the tasks plugin's now
+   (plugins/tasks, kacey.db p_tasks_*): its migration copied them out of this
+   file, read-only. Existing rows stay here untouched; nothing creates or
+   writes those tables any more. */
 const SCHEMA = `
-${taskTable('kacey_task')}
-CREATE INDEX IF NOT EXISTS kacey_task_due_idx ON kacey_task (due_at);
 
 CREATE TABLE IF NOT EXISTS kacey_journal_entry (
   entry_id     TEXT PRIMARY KEY,
@@ -184,15 +146,6 @@ CREATE TABLE IF NOT EXISTS kacey_rule (
   updated_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS kacey_rule_set_idx ON kacey_rule (ruleset_id, sort_order);
-
-/* A generated task the owner deleted stays deleted: its occurrence key lands
-   here and the generator never makes it again. 'merged' is the routine half
-   of a calendar x routine pair folded into one task. */
-CREATE TABLE IF NOT EXISTS kacey_dream_suppress (
-  source_key TEXT PRIMARY KEY,
-  reason     TEXT NOT NULL CHECK (reason IN ('deleted','merged')),
-  created_at TEXT NOT NULL
-);
 
 /* One night run per TARGET date (docs/DREAM.md §4, §10). The primary key is
    the idempotence: a second run for the same day is a no-op, and a retry
@@ -393,17 +346,6 @@ export function open() {
    the file is klaus_memory's. */
 
 function migrate(h) {
-  let taskCols = h.prepare('PRAGMA table_info(kacey_task)').all().map((c) => c.name);
-  if (taskCols.includes('task_group')) {
-    dropTaskGroups(h);
-    taskCols = h.prepare('PRAGMA table_info(kacey_task)').all().map((c) => c.name);
-  }
-  if (!taskCols.includes('origin')) addTaskGenColumns(h);
-  if (!taskCols.includes('tag')) addTaskTags(h);
-  /* After the columns exist — on an older table the CREATE in SCHEMA runs
-     before this, when there is no source_key yet to index. */
-  h.exec(`CREATE UNIQUE INDEX IF NOT EXISTS kacey_task_source_idx
-            ON kacey_task (source_key) WHERE source_key IS NOT NULL`);
 
   /* A routine block's room and teacher (a timetable imported from the
      school's system). Nullable, so existing blocks simply have neither. */
@@ -419,77 +361,6 @@ function migrate(h) {
   if (propCols.length && !propCols.includes('about_start')) h.exec('ALTER TABLE kacey_proposal ADD COLUMN about_start TEXT');
 }
 
-/* The tag column on an existing task table, and a first tag for the tasks
-   already there — guessed from their text against the starting tags, the same
-   guess a new task gets. What nothing fits stays NULL ("Bez štítku"). */
-function addTaskTags(h) {
-  h.exec('BEGIN IMMEDIATE');
-  try {
-    h.exec('ALTER TABLE kacey_task ADD COLUMN tag TEXT');
-    const set = h.prepare('UPDATE kacey_task SET tag = ? WHERE task_id = ?');
-    let n = 0;
-    for (const r of h.prepare('SELECT task_id, label FROM kacey_task').all()) {
-      const tag = guessTag(r.label, DEFAULT_TAGS);
-      if (tag) { set.run(tag, r.task_id); n++; }
-    }
-    h.exec('COMMIT');
-    console.log(`[db] tasks: added tag (${n} tasks tagged by their text)`);
-  } catch (err) {
-    try { h.exec('ROLLBACK'); } catch { /* the BEGIN never took */ }
-    throw err;
-  }
-}
-
-/* The night routine's columns on an existing task table. ADD COLUMN, not a
-   rebuild: every one of them has a default or allows NULL, so existing rows
-   simply become 'user' tasks with no source. */
-function addTaskGenColumns(h) {
-  h.exec('BEGIN IMMEDIATE');
-  try {
-    for (const col of TASK_GEN_COLUMNS) h.exec(`ALTER TABLE kacey_task ADD COLUMN ${col}`);
-    h.exec('COMMIT');
-    console.log('[db] tasks: added origin, rule_id, source_key, reason, note');
-  } catch (err) {
-    try { h.exec('ROLLBACK'); } catch { /* the BEGIN never took */ }
-    throw err;
-  }
-}
-
-/* Tasks used to sit in a fixed group — overdue, today, this week — written
-   when the task was made and never moved again, so a "today" task was still
-   "today" a week later. The group becomes the date it meant on the day this
-   runs (today; yesterday for overdue; Sunday for this week), and the column
-   goes. SQLite cannot drop a column with a CHECK on it, so the table is
-   rebuilt: new table, copy, swap — inside one transaction. */
-function dropTaskGroups(h) {
-  h.exec('BEGIN IMMEDIATE');
-  try {
-    const rows = h.prepare('SELECT * FROM kacey_task').all();
-    h.exec(taskTable('kacey_task_next'));
-    const insert = h.prepare(
-      `INSERT INTO kacey_task_next
-         (task_id, label, meta, done, due_at, duration_min, sensitivity, sort_order, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
-    );
-    for (const r of rows) {
-      let due = null;
-      try { due = normalizeDue(r.due_at); } catch { /* unreadable: fall back to the group */ }
-      insert.run(
-        r.task_id, r.label, r.meta, r.done,
-        due || dueFromGroup(r.task_group, new Date(), LOGICAL_DAY_START_HOUR),
-        r.sensitivity, r.sort_order, r.created_at, r.updated_at,
-      );
-    }
-    h.exec('DROP TABLE kacey_task');
-    h.exec('ALTER TABLE kacey_task_next RENAME TO kacey_task');
-    h.exec('CREATE INDEX IF NOT EXISTS kacey_task_due_idx ON kacey_task (due_at)');
-    h.exec('COMMIT');
-    console.log(`[db] tasks: fixed groups became due dates (${rows.length} rows)`);
-  } catch (err) {
-    try { h.exec('ROLLBACK'); } catch { /* the BEGIN never took */ }
-    throw err;
-  }
-}
 
 export function close() {
   if (!db) return;

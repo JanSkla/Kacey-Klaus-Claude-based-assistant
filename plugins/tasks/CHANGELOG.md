@@ -1,0 +1,13 @@
+# tasks — changelog
+
+## 1.0.0 — 2026-11-09
+
+Ported from Kacey 1 (KC 1.0.23): the tasks list (by when / by tag, due editor,
+tag editing and drag), the phone dock and Termín sheet, the checklist runner
+and the desktop runwins, focus mode, the today panel, Kacey's
+`app_task_add` / `app_task_update` / `app_task_list` / `app_task_tags`, the
+tasks revision with the 409 contract, the night routine's generated tasks and
+the suppress list. New: service `tasks.v1` (with `generator`), event
+`tasks.changed`, block **Dnešní úkoly** (`tasks.today`), the accepted
+proposal's details kept on the task (`proposal`) instead of a read-time join.
+Data imported from klaus.db by `migrations/002_legacy.js`.

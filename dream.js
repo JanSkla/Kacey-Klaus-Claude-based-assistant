@@ -28,6 +28,7 @@ import {
 } from './config.js';
 import * as appstate from './appstate.js';
 import * as nightstore from './nightstore.js';
+import { bumpTasksRev } from './tasks-shim.js';   // SHIM until night-and-morning cutover
 import { transact, kvGet } from './db.js';
 import { addDays } from './public/js/core/due.js';
 import { previewRules, logicalStart, hhmmOf } from './rules.js';
@@ -165,7 +166,8 @@ function rulesPass(ctx, date, now, report) {
     }
 
     // Calendar × routine on the same day at different times: a question for the model.
-    const present = (k) => !!h.prepare('SELECT 1 FROM kacey_task WHERE source_key = ? AND note IS NOT NULL').get(k);
+    // SHIM until night-and-morning cutover: the tasks live in the tasks plugin (tasks.v1 generator).
+    const present = (k) => !!nightstore.taskBySourceKey(k)?.note;
     for (const it of items) {
       if (it.source !== 'calendar' || !it.overlap || it.overlap.exact) continue;
       const other = items.find((x) => x.source_key === it.overlap.with);
@@ -193,7 +195,7 @@ function rulesPass(ctx, date, now, report) {
       }
     }
 
-    if (out.created.length || out.moved.length || out.withdrawn.length) appstate.bumpTasksRev();
+    if (out.created.length || out.moved.length || out.withdrawn.length) bumpTasksRev();
   });
 
   report.rules = out;
@@ -265,7 +267,7 @@ async function reasoningPass(ctx, date, now, rulesOut, report, runner, { decisio
         }
         changed = true;
       }
-      if (changed) appstate.bumpTasksRev();
+      if (changed) bumpTasksRev();
     });
   }
   const ids = nightstore.insertProposals(date, res.proposals);

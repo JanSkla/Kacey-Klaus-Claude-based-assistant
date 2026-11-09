@@ -1,0 +1,51 @@
+{
+  "id": "tasks",
+  "name": "Úkoly",
+  "version": "1.0.0",
+  "description": "Úkoly s termínem a štítkem, seznam u úkolu (běžec na telefonu, plovoucí okna na počítači), focus, dnešní úkoly. Poskytuje tasks.v1 (revize + 409, generované úkoly noci).",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "check",
+  "enabledByDefault": true,
+  "core": false,
+
+  "capabilities": ["db", "kv"],
+  "provides": ["tasks.v1"],
+  "requires": [],
+  "enhances": [],
+
+  "tools": ["app_task_add", "app_task_update", "app_task_list", "app_task_tags"],
+  "builtinTools": [],
+  "frames": [],
+  "clientFrames": [],
+  "events": { "emits": ["tasks.changed"], "subscribes": [] },
+  "jobs": [],
+  "routes": [],
+  "appSections": ["tasks", "tasksRev", "checklists", "taskTags"],
+  "settings": {
+    "view": {
+      "type": "enum", "options": ["time", "tag"], "default": "time", "scope": "device",
+      "label": "Úkoly zobrazovat", "description": "Podle termínu, nebo podle štítků (volba tohoto zařízení)."
+    }
+  },
+  "surfaces": {
+    "views": [
+      { "id": "tasks", "title": "Úkoly", "label": "úkoly", "className": "view--wide", "nav": { "order": 20, "icon": "check", "primary": true, "badge": true } },
+      { "id": "task", "title": "Úkol", "label": "úkol probíhá", "className": "view--full" },
+      { "id": "focus", "title": "Focus", "label": "focus", "className": "view--full" }
+    ],
+    "blocks": [
+      { "id": "today", "title": "Dnešní úkoly", "minSpan": 3, "prefSpan": 4, "rows": 4 }
+    ],
+    "headerChips": [],
+    "chatCards": [],
+    "overlays": [{ "id": "runwins", "title": "Seznamy u úkolů" }],
+    "takeovers": [],
+    "settingsGroups": []
+  },
+  "persona": "persona.md",
+  "hostServices": [],
+  "sideEffects": [],
+  "devices": ["phone", "desktop", "kiosk", "bubble"],
+  "design": "pending"
+}

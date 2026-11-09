@@ -45,9 +45,16 @@ import { CATS } from '../views/routine.js';
 import { CATEGORY_KEYS, KINDS } from '../core/routine-cats.js';
 import { effectiveDay, isActive, activeBlocks } from '../core/routine-day.js';
 import { openSheet, closeSheet, sheetOpen, isPhone } from './psheet.js';
-import { tasks, toggleTask, whenText } from '../views/tasks.js';
+import { useService } from '../core/plugins.js';
 import { bucketOf, parseDue } from '../core/due.js';
 import * as bus from '../core/bus.js';
+
+/* SHIM until calendar cutover: tasks are the tasks plugin's (client service
+   tasks.v1); without it, the store's copy, read-only. */
+function tasksSvc() { return useService('tasks.v1'); }
+function tasks() { var s = tasksSvc(); return s ? s.tasks() : (store.data.tasks || []); }
+function toggleTask(id) { var s = tasksSvc(); if (s) s.toggleTask(id); }
+function whenText(t) { var s = tasksSvc(); return s ? s.whenText(t) : ''; }
 
 var DOW_SHORT = ['po', 'út', 'st', 'čt', 'pá', 'so', 'ne'];
 var DOW_LONG = ['pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota', 'neděle'];

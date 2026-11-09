@@ -23,11 +23,9 @@ import { z } from 'zod';
 
 import * as appstate from './appstate.js';
 import { LOGICAL_DAY_START_HOUR } from './config.js';
-import { bucketOf, dueLabel, normalizeDue, parseDue, DAY_START_HOUR } from './public/js/core/due.js';
+import { DAY_START_HOUR } from './public/js/core/due.js';
 import { CATEGORY_KEYS, KINDS } from './public/js/core/routine-cats.js';
 import { MAX_ITEMS, newKey } from './public/js/core/checklist.js';
-import { MAX_ITEMS as LIST_MAX, applyListOp, progressText } from './public/js/core/tasklist.js';
-import { TAG_HINT_MAX, guessTag, newTagId, tagById, tagByName, tagNameProblem, tagsFrom } from './public/js/core/tasktags.js';
 import { VOICE_STEP, clampVolume, stepVolume } from './public/js/core/voicevolume.js';
 import { logicalDateOf } from './rules.js';
 import * as nightstore from './nightstore.js';
@@ -48,33 +46,6 @@ if (DAY_START_HOUR !== LOGICAL_DAY_START_HOUR) {
   console.warn('[app-tools] public/js/core/due.js DAY_START_HOUR differs from config LOGICAL_DAY_START_HOUR');
 }
 
-const BUCKET_WORDS = {
-  overdue: 'PO TERMÍNU', past: 'hotovo dřív', today: 'dnes', week: 'tento týden', later: 'později', none: 'bez termínu',
-};
-
-/** One line of the task list as Kacey reads it. */
-function describeTask(t, tags = tagsFrom(appstate.get().settings)) {
-  const when = t.due_at
-    ? `${t.due_at} (${dueLabel(t.due_at)}${t.duration ? `, ${t.duration} min` : ''}) — ${BUCKET_WORDS[bucketOf(t)]}`
-    : BUCKET_WORDS.none;
-  const tag = tagById(tags, t.tag);
-  return `- [${t.done ? 'x' : ' '}] (${t.id}) [${tag ? tag.name : 'bez štítku'}] ${t.label} — ${when}${t.meta ? ` · ${t.meta}` : ''}`;
-}
-
-/** A task's own list (Seznam / Spustit), as Kacey reads it: "seznam 1 z 2 hotovo: [x] (c1) Boty · [ ] (c2) Ručník". */
-function describeList(items) {
-  const list = items || [];
-  return `seznam ${progressText(list)}` +
-    (list.length ? ': ' + list.map((i) => `[${i.done ? 'x' : ' '}] (${i.id}) ${i.label}`).join(' · ') : '');
-}
-
-const TAG_HELP =
-  'Štítek = k čemu úkol patří: jméno jednoho z vlastníkových štítků (vypíše je app_read, řádek ŠTÍTKY). ' +
-  'Vyber ho sama podle obsahu úkolu; má-li štítek pánův popisek, řiď se jím. Nový štítek zakládej jen, když o něj pán řekne (app_task_tags).';
-
-const DUE_HELP =
-  'Termín, místní čas: "YYYY-MM-DD" = někdy ten den, "YYYY-MM-DDTHH:MM" = v ten čas ' +
-  '(takový úkol se ukáže i v kalendáři). Dnešní datum máš v kontextu; den končí ve 4:00.';
 
 export const APP_SERVER_NAME = 'kacey-app';
 
@@ -174,18 +145,17 @@ const appRead = tool(
       try { days = routineDays.describeDays(); } catch (err) { days = `(nejde spočítat: ${err.message})`; }
       parts.push('ROUTINE DAYS (konkrétní dny; posledních 7 jen upravené, dalších 14 všechny):\n' + days);
     }
+    /* Kacey 2: the plugins' describe() (skeleton.describe()). ŠTÍTKY + TASKS
+       are the tasks plugin's, in the place they always had; a `raw` text
+       carries its own heads. */
+    let extra = [];
     if (section === 'all' || section === 'tasks') {
-      const tags = tagsFrom(doc.settings);
-      /* With the owner's descriptions, one per line: the rule she sorts by. */
-      parts.push(tags.some((g) => g.hint)
-        ? 'ŠTÍTKY (za pomlčkou pánův popisek, co pod štítek patří — drž se ho):\n' +
-          tags.map((g) => `- ${g.name}${g.hint ? ` — ${g.hint}` : ''}`).join('\n')
-        : 'ŠTÍTKY: ' + (tags.map((g) => g.name).join(' · ') || '(žádné — úkoly budou bez štítku)'));
-      const lists = doc.checklists || {};
-      parts.push('TASKS:\n' + (doc.tasks.length
-        ? doc.tasks.map((t) => describeTask(t, tags) +
-            (lists[t.id] && lists[t.id].length ? '\n    ' + describeList(lists[t.id]) : '')).join('\n')
-        : '(žádné)'));
+      try { extra = describeExtra() || []; } catch (err) { extra = [{ title: 'Pluginy', text: `(nejde načíst: ${err.message})` }]; }
+    }
+    const describeOne = (d) => (d.raw ? d.text || '(nic)' : `${String(d.title || d.plugin).toUpperCase()}:\n${d.text || '(nic)'}`);
+    if (section === 'all' || section === 'tasks') {
+      const own = extra.filter((d) => d && d.plugin === 'tasks');
+      parts.push(own.length ? own.map(describeOne).join('\n\n') : 'ÚKOLY: (plugin Úkoly je vypnutý)');
     }
     if (section === 'all' || section === 'journal') {
       parts.push('JOURNAL:\n' + (doc.journal.entries.length
@@ -198,10 +168,8 @@ const appRead = tool(
       parts.push('LÍSTEČKY (na ploše počítače, přes všechny stránky):\n' + notes);
     }
     if (section === 'all') {
-      let extra = [];
-      try { extra = describeExtra() || []; } catch (err) { extra = [{ title: 'Pluginy', text: `(nejde načíst: ${err.message})` }]; }
       for (const d of extra) {
-        if (d && (d.title || d.text)) parts.push(`${String(d.title || d.plugin).toUpperCase()}:\n${d.text || '(nic)'}`);
+        if (d && d.plugin !== 'tasks' && (d.title || d.text)) parts.push(describeOne(d));
       }
     }
     return ok(parts.join('\n\n'));
@@ -425,215 +393,6 @@ const routineAlter = tool(
   },
 );
 
-const taskAdd = tool(
-  'app_task_add',
-  'Přidej úkol do seznamu v aplikaci. Skupiny (po termínu, dnes, tento týden) ' +
-    'se počítají z termínu samy — nastav termín, ne skupinu.',
-  {
-    label: z.string().describe('Co je potřeba udělat.'),
-    due: z.string().optional().describe(DUE_HELP + ' Vynech = bez termínu.'),
-    duration: z.number().int().min(5).max(1440).optional()
-      .describe('Jen pro úkol s časem: kolik minut zabere (výchozí 30). Tak dlouhý blok bude v kalendáři.'),
-    tag: z.string().describe(TAG_HELP),
-    meta: z.string().optional().describe('Doplněk: kontext. Termín ani štítek sem nepiš.'),
-  },
-  async ({ label, due, duration, tag, meta }) => {
-    const text = String(label || '').trim();
-    if (!text) return fail('Prázdný úkol.');
-
-    let dueAt;
-    try { dueAt = normalizeDue(due); } catch (err) { return fail(err.message + ' Nic se nepřidalo.'); }
-
-    const doc = appstate.get();
-    const tags = tagsFrom(doc.settings);
-    // A tag that is not one of the owner's: the text decides, as for a typed task.
-    const picked = (tag && tagByName(tags, tag)) || tagById(tags, guessTag(text, tags));
-    const before = doc.tasks.slice();
-    const task = {
-      id: 't' + Date.now(),
-      label: text,
-      meta: meta || 'přidala Kacey',
-      done: false,
-      due_at: dueAt,
-      tag: picked ? picked.id : null,
-      ...(duration && parseDue(dueAt)?.time ? { duration } : {}),
-    };
-    appstate.setSection('tasks', doc.tasks.concat([task]));
-    onWrite('tasks', before);
-    return ok(`Přidáno: ${describeTask(task).slice(2)}`);
-  },
-);
-
-const taskUpdate = tool(
-  'app_task_update',
-  'Změň úkol — odškrtni ho, přejmenuj, změň nebo zruš termín, přesuň pod jiný štítek, nebo smaž. ' +
-    'Id zjistíš z app_read.',
-  {
-    id: z.string().describe('Id úkolu z app_read.'),
-    done: z.boolean().optional().describe('true = hotovo, false = zpět na nehotovo.'),
-    label: z.string().optional().describe('Nový text úkolu.'),
-    due: z.string().nullable().optional().describe(DUE_HELP + ' null = termín zrušit.'),
-    duration: z.number().int().min(5).max(1440).optional().describe('Nová délka v minutách (jen úkol s časem).'),
-    tag: z.string().optional().describe('Přesuň úkol pod jiný štítek. ' + TAG_HELP + ' "bez štítku" = štítek zrušit.'),
-    remove: z.boolean().optional().describe('true = úkol smaž.'),
-  },
-  async ({ id, done, label, due, duration, tag, remove }) => {
-    const doc = appstate.get();
-    const task = doc.tasks.find((t) => t.id === id);
-    if (!task) return fail(`Úkol "${id}" neexistuje. Vypiš si je přes app_read.`);
-
-    const tags = tagsFrom(doc.settings);
-    const untag = tag !== undefined && tagByName([{ id: '', name: 'bez štítku' }], tag) !== null;
-    const moved = tag === undefined || untag ? null : tagByName(tags, tag);
-    if (tag !== undefined && !untag && !moved) {
-      return fail(`Štítek "${tag}" neexistuje. Štítky: ${tags.map((g) => g.name).join(', ') || '(žádné)'}. Nic se nezměnilo.`);
-    }
-
-    const before = doc.tasks.slice();
-
-    if (remove) {
-      appstate.setSection('tasks', doc.tasks.filter((t) => t.id !== id));
-      onWrite('tasks', before);
-      return ok(`Smazáno: "${task.label}".`);
-    }
-
-    let dueAt = task.due_at;
-    if (due !== undefined) {
-      try { dueAt = normalizeDue(due); } catch (err) { return fail(err.message + ' Nic se nezměnilo.'); }
-    }
-
-    const next = doc.tasks.map((t) => (t.id === id ? {
-      ...t,
-      ...(done === undefined ? {} : { done }),
-      ...(label ? { label } : {}),
-      due_at: dueAt,
-      ...(duration ? { duration } : {}),
-      ...(moved ? { tag: moved.id } : untag ? { tag: null } : {}),
-    } : t));
-    appstate.setSection('tasks', next);
-    onWrite('tasks', before);
-
-    return ok(`Upraveno: ${describeTask(appstate.get().tasks.find((t) => t.id === id)).slice(2)}`);
-  },
-);
-
-/* A task's own list — what the Seznam / Spustit button opens (a window on a
-   desktop, the full-screen runner on a phone). Kept in kv `checklists`
-   (public/js/core/tasklist.js); an open one redraws on the app_changed frame. */
-const LIST_DONE = {
-  add: 'Přidáno do seznamu', check: 'Odškrtnuto', uncheck: 'Zase neodškrtnuté', remove: 'Smazáno ze seznamu',
-  reset: 'Odškrtnuto zpátky', clear: 'Seznam smazán',
-};
-const taskList = tool(
-  'app_task_list',
-  'Seznam u úkolu (tlačítko Seznam / Spustit u úkolu): věci, které k úkolu patří — co sbalit, co koupit, kroky. ' +
-    'Přidej položky (add), odškrtni (check), vrať odškrtnutí (uncheck), smaž položku (remove), ' +
-    'odškrtej všechno zpátky (reset) nebo smaž celý seznam (clear — jen na výslovné přání). ' +
-    'Id úkolu i položek vypíše app_read (TASKS, řádek „seznam“ pod úkolem). Otevřený seznam se pánovi překreslí sám.',
-  {
-    task: z.string().describe('Id úkolu z app_read.'),
-    action: z.enum(['add', 'check', 'uncheck', 'remove', 'reset', 'clear']),
-    items: z.array(z.string()).optional().describe(
-      'add: nové položky, každá zvlášť a krátce („boty“, „ručník“). ' +
-      'check / uncheck / remove: id položek (c…) z app_read, nebo jejich slova.'),
-  },
-  async ({ task, action, items }) => {
-    const doc = appstate.get();
-    const t = doc.tasks.find((x) => x.id === task);
-    if (!t) return fail(`Úkol "${task}" neexistuje. Vypiš si je přes app_read.`);
-    const names = (items || []).map((s) => String(s).trim()).filter(Boolean);
-    if (action !== 'reset' && action !== 'clear' && !names.length) return fail('Které položky? Nic se nezměnilo.');
-
-    const before = doc.checklists || {};
-    const out = applyListOp(before[t.id], action, names);
-    if (!out.changed.length) {
-      if (out.full.length) return fail(`Seznam u „${t.label}“ má už ${LIST_MAX} položek. Nic se nepřidalo.`);
-      if (out.missing.length) {
-        return fail(`V seznamu u „${t.label}“ není: ${out.missing.join(', ')}. Nic se nezměnilo.\n${describeList(before[t.id])}`);
-      }
-      return ok(action === 'clear' ? `Seznam u „${t.label}“ je prázdný — není co mazat.` : `V seznamu u „${t.label}“ nic odškrtnuté není.`);
-    }
-
-    const next = { ...before };
-    if (out.items.length) next[t.id] = out.items; else delete next[t.id];
-    appstate.setSection('checklists', next);
-    onWrite('checklists', before);
-
-    const now = appstate.get().checklists[t.id] || [];
-    return ok(`${LIST_DONE[action]} u „${t.label}“: ${out.changed.join(', ')}.` +
-      (out.missing.length ? ` Nenašla jsem: ${out.missing.join(', ')}.` : '') +
-      (out.full.length ? ` Nevešlo se (max ${LIST_MAX}): ${out.full.join(', ')}.` : '') +
-      `\nTeď: ${describeList(now)}`);
-  },
-);
-
-/* The owner's tags themselves (settings.taskTags). A task holds a tag's id,
-   so a rename moves nothing; a deleted tag's tasks stay, "bez štítku". */
-const taskTags = tool(
-  'app_task_tags',
-  'Uprav vlastníkovy štítky úkolů — přidej nový, přejmenuj, smaž, změň pořadí, nebo napiš popisek ' +
-    '(co pod štítek patří, pánovými slovy). Jen když o to pán řekne. Úkoly smazaného štítku zůstanou, ' +
-    'bez štítku; přesun úkolu je app_task_update.',
-  {
-    action: z.enum(['add', 'rename', 'remove', 'move', 'describe']).describe('add = nový, rename = přejmenovat, remove = smazat, move = posunout v pořadí, describe = popisek.'),
-    name: z.string().describe('add: název nového štítku. Jinak: který štítek (jak ho vypíše app_read).'),
-    new_name: z.string().optional().describe('rename: nový název.'),
-    position: z.number().int().min(1).optional().describe('move: na kolikáté místo (1 = první).'),
-    hint: z.string().max(TAG_HINT_MAX).optional().describe('add / describe: co pod štítek patří, jak to řekl pán. Prázdný = popisek smazat.'),
-  },
-  async ({ action, name, new_name, position, hint }) => {
-    const doc = appstate.get();
-    const tags = tagsFrom(doc.settings);
-    const listed = () => tags.map((g) => g.name).join(', ') || '(žádné)';
-    let next;
-
-    if (action === 'add') {
-      const clean = String(name || '').trim();
-      const problem = tagNameProblem(clean, tags);
-      if (problem) return fail(problem + ' Štítky: ' + listed() + '.');
-      const about = String(hint || '').trim();
-      next = tags.concat([{ id: newTagId(clean, tags), name: clean, ...(about ? { hint: about } : {}) }]);
-    } else {
-      const tag = tagByName(tags, name);
-      if (!tag) return fail(`Štítek "${name}" neexistuje. Štítky: ${listed()}.`);
-      if (action === 'rename') {
-        const clean = String(new_name || '').trim();
-        const problem = tagNameProblem(clean, tags, tag.id);
-        if (problem) return fail(problem + ' Nic se nezměnilo.');
-        next = tags.map((g) => (g.id === tag.id ? { ...g, name: clean } : g));
-      } else if (action === 'describe') {
-        const about = String(hint || '').trim();
-        next = tags.map((g) => {
-          if (g.id !== tag.id) return g;
-          const { hint: _old, ...rest } = g;
-          return about ? { ...rest, hint: about } : rest;
-        });
-        appstate.setSection('settings', { ...doc.settings, taskTags: next });
-        onWrite('settings', doc.settings);
-        return ok(about ? `Popisek štítku ${tag.name}: ${about}` : `Popisek štítku ${tag.name} smazán.`);
-      } else if (action === 'remove') {
-        const before = doc.tasks.slice();
-        const n = doc.tasks.filter((t) => t.tag === tag.id).length;
-        appstate.setSection('settings', { ...doc.settings, taskTags: tags.filter((g) => g.id !== tag.id) });
-        if (n) {
-          appstate.setSection('tasks', doc.tasks.map((t) => (t.tag === tag.id ? { ...t, tag: null } : t)));
-          onWrite('tasks', before);
-        } else onWrite('settings', doc.settings);
-        const left = tagsFrom(appstate.get().settings).map((g) => g.name).join(' · ') || '(žádné)';
-        return ok(`Štítek ${tag.name} smazán${n ? ` — úkolů teď bez štítku: ${n}` : ''}. Štítky: ${left}.`);
-      } else {
-        if (!position) return fail('Řekni, na kolikáté místo (position).');
-        const rest = tags.filter((g) => g.id !== tag.id);
-        const at = Math.min(position, tags.length) - 1;
-        next = rest.slice(0, at).concat([tag], rest.slice(at));
-      }
-    }
-
-    appstate.setSection('settings', { ...doc.settings, taskTags: next });
-    onWrite('settings', doc.settings);
-    return ok('Štítky: ' + tagsFrom(appstate.get().settings).map((g) => g.name).join(' · ') + '.');
-  },
-);
 
 const journalAdd = tool(
   'app_journal_add',
@@ -1458,7 +1217,7 @@ function matchesWords(fileName, words) {
 /* ---- the server --------------------------------------------------------- */
 
 export const APP_TOOLS = [
-  appRead, routinePaint, routineErase, routineHours, routineAlter, taskAdd, taskUpdate, taskList, taskTags, journalAdd, sticky,
+  appRead, routinePaint, routineErase, routineHours, routineAlter, journalAdd, sticky,
   rulesList, rulesetUpsert, ruleUpsert, ruleDelete, rulePreview, calendarTentative, calendarSync,
   notificationsRead, morningAdd, speechToText, voiceVolume,
 ];
@@ -1466,7 +1225,7 @@ export const APP_TOOLS = [
 /** Fully-qualified names, for the allow-list in server.js. */
 export const APP_TOOL_NAMES = [
   'app_read', 'app_routine_paint', 'app_routine_erase', 'app_routine_hours', 'app_routine_alter',
-  'app_task_add', 'app_task_update', 'app_task_list', 'app_task_tags', 'app_journal_add', 'app_sticky',
+  'app_journal_add', 'app_sticky',
   'rules_list', 'ruleset_upsert', 'rule_upsert', 'rule_delete', 'rule_preview',
   'app_calendar_tentative', 'app_calendar_sync', 'app_notifications', 'app_morning_add', 'app_upgrade_request',
   'app_gallery_save', 'app_gallery_search',
@@ -1480,9 +1239,8 @@ export function makeAppServer(ctx = {}) {
     name: APP_SERVER_NAME,
     version: '1.0.0',
     instructions:
-      'Nástroje pro úpravu Kaceyiny vlastní aplikace: týdenní rutina, úkoly (každý se štítkem, ' +
-      'štítky samotné upravuje app_task_tags, i s pánovým popiskem, co pod štítek patří; ' +
-      'seznam věcí u úkolu — co sbalit, co koupit — app_task_list), deník, ' +
+      'Nástroje pro úpravu Kaceyiny vlastní aplikace: týdenní rutina, deník ' +
+      '(úkoly mají svůj server „tasks“: app_task_add, app_task_update, app_task_list, app_task_tags), ' +
       'lístečky na ploše počítače (app_sticky), ' +
       'a pravidla nočního plánování (rules_*, rule_*), podle kterých se v noci samy zakládají úkoly. ' +
       'Nejisté události kalendáře označuje app_calendar_tentative. ' +

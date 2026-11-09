@@ -1,24 +1,17 @@
-// Seznam u úkolu — public/js/core/tasklist.js (what a stored list may hold,
-// its progress, the changes Kacey makes), the `checklists` section cleaned on
-// every write (appstate.js), and Kacey's app_task_list / app_read. The
-// floating windows (ui/runwins.js) and the phone's runner both write through
-// the same section. Throwaway database.
-// Run: node test/tasklist.mjs
+// Seznam u úkolu — shared/tasklist.js (what a stored list may hold, its
+// progress, the changes Kacey makes), the `checklists` section cleaned on
+// every write (server/store.js), and Kacey's app_task_list / app_read. The
+// floating windows (client/runwins.js) and the phone's runner both write
+// through the same section. Moved from Kacey 1 test/tasklist.mjs; an
+// in-memory store (test/_rig.mjs).
+// Run: node plugins/tasks/test/tasklist.mjs
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import { rig } from './_rig.mjs';
 
-const dir = mkdtempSync(path.join(os.tmpdir(), 'kacey-tasklist-'));
-process.env.KLAUS_DB = path.join(dir, 'test.db');
-// Never let the one-time JSON import find (and rename!) a real app-state.json.
-process.env.KACEY_STATE_PATH = path.join(dir, 'no-such-file.json');
-
-const tl = await import('../public/js/core/tasklist.js');
-const db = await import('../db.js');
-const appstate = await import('../appstate.js');
-const { APP_TOOLS, APP_TOOL_NAMES, setWriteListener } = await import('../app-tools.js');
+const tl = await import('../shared/tasklist.js');
+const r = rig();
+const { appstate, APP_TOOLS, APP_TOOL_NAMES, setWriteListener } = r;
 
 let passed = 0;
 async function test(name, fn) {
@@ -130,7 +123,7 @@ appstate.setSection('tasks', [
 ]);
 
 await test('app_task_list is one of Kacey\'s tools', () => {
-  assert.ok(APP_TOOL_NAMES.includes('mcp__kacey-app__app_task_list'));
+  assert.ok(APP_TOOL_NAMES.includes('mcp__tasks__app_task_list'));
   assert.ok(APP_TOOLS.some((t) => t.name === 'app_task_list'));
 });
 
@@ -195,6 +188,5 @@ await test('a full list says so', async () => {
   assert.match(text(out), new RegExp(`má už ${tl.MAX_ITEMS} položek`));
 });
 
-db.close();
-rmSync(dir, { recursive: true, force: true });
+r.close();
 console.log(`tasklist: ${passed} passed${process.exitCode ? ', SOME FAILED' : ''}`);

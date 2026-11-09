@@ -1,60 +1,33 @@
-// Writing the task list with generated tasks in it — appstate.writeTasks().
-// docs/DREAM.md §9: generation columns are carried over, a deleted generated
-// task is suppressed, and a stale list is refused. Runs against a throwaway
-// database in the OS temp directory; never the real one.
-// Run: node test/tasks-write.mjs
+// Writing the task list with generated tasks in it — server/store.js write()
+// (Kacey 1 appstate.writeTasks()). docs/DREAM.md §9: generation columns are
+// carried over, a deleted generated task is suppressed, and a stale list is
+// refused. Moved from Kacey 1 test/tasks-write.mjs; an in-memory store
+// (test/_rig.mjs). The old-table migration is plugin.mjs's legacy import.
+// Run: node plugins/tasks/test/tasks-write.mjs
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 
-const dir = mkdtempSync(path.join(os.tmpdir(), 'kacey-tasks-'));
-process.env.KLAUS_DB = path.join(dir, 'test.db');
-// Never let the one-time JSON import find (and rename!) a real app-state.json.
-process.env.KACEY_STATE_PATH = path.join(dir, 'no-such-file.json');
+import { rig } from './_rig.mjs';
 
-/* An old-style task table, from before the night routine, so opening the
-   database has to migrate it. */
-{
-  const old = new DatabaseSync(process.env.KLAUS_DB);
-  old.exec(`CREATE TABLE kacey_task (
-    task_id TEXT PRIMARY KEY, label TEXT NOT NULL, meta TEXT NOT NULL DEFAULT '',
-    done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0,1)), due_at TEXT,
-    duration_min INTEGER CHECK (duration_min IS NULL OR duration_min BETWEEN 5 AND 1440),
-    sensitivity TEXT NOT NULL DEFAULT 'cloud_safe' CHECK (sensitivity IN ('cloud_safe','local_only')),
-    sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
-  old.prepare(`INSERT INTO kacey_task (task_id, label, created_at, updated_at) VALUES ('t_old', 'Starý úkol', 'x', 'x')`).run();
-  old.close();
-}
-
-const db = await import('../db.js');
-const appstate = await import('../appstate.js');
+const r = rig();
+const { appstate } = r;
 
 let passed = 0;
 function test(name, fn) {
   try { fn(); passed++; } catch (err) { console.error(`FAIL ${name}\n  ${err.stack}`); process.exitCode = 1; }
 }
 
-const h = db.open();
+const h = r.raw;
 const byId = () => Object.fromEntries(appstate.get().tasks.map((t) => [t.id, t]));
-const suppressed = () => h.prepare('SELECT source_key, reason FROM kacey_dream_suppress ORDER BY source_key').all()
+const suppressed = () => h.prepare('SELECT source_key, reason FROM p_tasks_suppress ORDER BY source_key').all()
   .map((r) => `${r.source_key}:${r.reason}`);
 
-/** A generated task, written the way the night run will: straight into the table. */
+/** A generated task, written straight into the table (the generator's own path is tested in generator.mjs). */
 function generate(id, key) {
-  h.prepare(`INSERT INTO kacey_task (task_id, label, due_at, created_at, updated_at, origin, rule_id, source_key, reason, note)
+  h.prepare(`INSERT INTO p_tasks_task (task_id, label, due_at, created_at, updated_at, origin, rule_id, source_key, reason, note)
              VALUES (?, 'Sbalit tašku', '2026-09-30T20:00', 'x', 'x', 'rule', 'rl_gym', ?, 'Posilovna čt 7:00', 'pozn')`).run(id, key);
   appstate.bumpTasksRev();
 }
-
-test('opening an old database adds the columns and keeps the rows', () => {
-  const cols = h.prepare('PRAGMA table_info(kacey_task)').all().map((c) => c.name);
-  for (const c of ['origin', 'rule_id', 'source_key', 'reason', 'note']) assert.ok(cols.includes(c), c);
-  assert.equal(byId().t_old.origin, 'user');
-  assert.ok(h.prepare("SELECT 1 FROM sqlite_master WHERE name = 'kacey_task_source_idx'").get());
-});
 
 test('the partial unique index allows many user tasks but one task per key', () => {
   generate('tr_a', 'r:rl_gym|cal:ev_1');
@@ -115,6 +88,5 @@ test('a duplicated id in the incoming list does not abort the write', () => {
   assert.equal(appstate.get().tasks.length, doc.tasks.length);
 });
 
-db.close();
-rmSync(dir, { recursive: true, force: true });
+r.close();
 console.log(`tasks-write: ${passed} passed${process.exitCode ? ', SOME FAILED' : ''}`);

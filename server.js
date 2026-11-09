@@ -52,6 +52,7 @@ import { addDays, turnClock } from './public/js/core/due.js';
 import { setDescribeSource } from './app-tools.js';
 import { createSkeleton } from './core/skeleton.js';
 import { bindWeatherService } from './weather.js';   // SHIM until night-and-morning cutover
+import { bindTasksService } from './tasks-shim.js';  // SHIM until night-and-morning cutover
 import { KaceySession, explainError, NUDGE_START } from './core/session.js';
 import { loadCorePersona, makePersonaComposer, composePersona } from './core/persona.js';
 import { createLlmService } from './core/llm.js';
@@ -118,6 +119,8 @@ const skeleton = await createSkeleton({
 setDescribeSource(() => skeleton.describe());
 // SHIM until night-and-morning cutover: dream.js/morning.js reach weather.v1 through ./weather.js.
 bindWeatherService(() => (skeleton.services.has('weather.v1') ? skeleton.services.use('weather.v1') : null));
+// SHIM until night-and-morning cutover: appstate.get().tasks, nightstore's generated tasks, /api/next reach tasks.v1 (plugins/tasks).
+bindTasksService(() => (skeleton.services.has('tasks.v1') ? skeleton.services.use('tasks.v1') : null));
 
 /* ---------------------------------------------------------------------------
  * The conversation history (the chat's "Historie konverzací").
@@ -354,15 +357,12 @@ app.put('/api/app/:section', express.json({ limit: '1mb' }), async (req, res) =>
     : req.body;
   if (value === undefined) return res.status(400).json({ error: 'nothing to store' });
 
-  /* The task list is saved whole from the browser's copy, so it carries the
-     revision that copy came from; a stale one is refused rather than allowed
-     to delete what the night run added since (appstate.writeTasks). */
-  const baseRev = name === 'tasks' && Number.isInteger(req.body?.base_rev) ? req.body.base_rev : undefined;
+  /* tasks / checklists / taskTags (with the base_rev → 409 contract) are the
+     tasks plugin's sections, dispatched above. */
   try {
-    const stored = appstate.setSection(name, value, { baseRev });
-    res.json({ ok: true, section: name, value: stored, ...(name === 'tasks' ? { tasksRev: appstate.tasksRev() } : {}) });
+    const stored = appstate.setSection(name, value);
+    res.json({ ok: true, section: name, value: stored });
   } catch (err) {
-    if (err.code === 'CONFLICT') return res.status(409).json({ error: err.message, tasksRev: err.rev });
     res.status(400).json({ error: err.message });
   }
 });

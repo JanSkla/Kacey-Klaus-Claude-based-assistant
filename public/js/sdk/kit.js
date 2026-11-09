@@ -30,7 +30,8 @@ import * as board from '../core/board.js';
 import * as filekind from '../core/filekind.js';
 import * as clock from '../core/clock.js';
 import * as voicevolume from '../core/voicevolume.js';
-import { askAside, isOnline, serverHas } from '../net/protocol.js';
+import { askAside, isOnline, serverHas, submit } from '../net/protocol.js';
+import { orbState } from '../ui/orb.js';
 import { voice, openModal, confirmSheet, collectTurnContext } from '../core/plugins.js';
 
 /** querySelectorAll as an array. `$` is by id (core/dom.js), as everywhere in Kacey. */
@@ -56,6 +57,7 @@ export {
   go, onEnter, onLeave, onRoute, currentView,
   due, tasktags, checklist, routineDay, routineCats, board, filekind, clock, voicevolume,
   askAside, isOnline, serverHas,
+  submit, orbState,
   voice, openModal, confirmSheet as confirm, collectTurnContext
 };
 
@@ -69,7 +71,9 @@ export var kit = {
   due: due, tasktags: tasktags, checklist: checklist, routineDay: routineDay, routineCats: routineCats,
   board: board, filekind: filekind, clock: clock, voicevolume: voicevolume,
   voice: voice,
-  askAside: askAside, isOnline: isOnline, serverHas: serverHas
+  askAside: askAside, isOnline: isOnline, serverHas: serverHas,
+  /* v2.0 additions: send a chat turn as the owner (the tasks dock), and the orb's state ('idle', 'thinking', …). */
+  submit: submit, orbState: orbState
 };
 
 export default kit;

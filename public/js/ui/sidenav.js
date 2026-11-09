@@ -16,14 +16,18 @@
    pages (core/layout.js; `#page/<id>`), and Pluginy. They are generated into
    the sidebar's DALŠÍ group and the phone's Víc sheet, after the static
    items, and regenerated whenever the plugins or the pages change.
+   A view whose nav entry says `primary: true` (v2.0 addition) is a big item
+   instead: in the sidebar's top group and on the phone's tab bar, placed by
+   `order` among the static ones (their data-nav-order), with its `icon` and
+   a badge the plugin sets with k.nav.badge(viewId, text) (Úkoly: the open
+   tasks for today, plugins/tasks).
    ========================================================================= */
 
 import { $ } from '../core/dom.js';
 import * as store from '../core/store.js';
-import { bucketOf } from '../core/due.js';
 import { onEnter, repaintNav } from './router.js';
 import { el } from '../core/el.js';
-import { registry } from '../core/plugins.js';
+import { registry, navBadges } from '../core/plugins.js';
 import * as bus from '../core/bus.js';
 import { today } from '../core/clock.js';
 
@@ -32,12 +36,38 @@ var LIGHTS_POLL_MS = 30000;
 function paintBadges() {
   var cal = $('navBadgeCal');
   if (cal) cal.textContent = String(Number(today().slice(8)));   // the logical day, like the calendar
-  var open = (store.data.tasks || []).filter(function (t) {
-    var b = bucketOf(t);
-    return !t.done && (b === 'today' || b === 'overdue');
-  }).length;
-  var badge = $('navBadgeTasks');
-  if (badge) badge.textContent = open ? String(open) : '';
+}
+
+/* Plugin badges (k.nav.badge): every generated item of that view. */
+function paintPluginBadges() {
+  var nodes = document.querySelectorAll('[data-nav-badge]');
+  for (var i = 0; i < nodes.length; i++) nodes[i].textContent = navBadges.get(nodes[i].getAttribute('data-nav-badge')) || '';
+}
+
+/* Icons for primary nav items, by the manifest's icon name (DESIGN.md: 20/22px, stroke 1.6). */
+var ICONS = {
+  check: 'M4 7h4v4H4zM4 14h4v4H4zM11 9h9M11 16h9'
+};
+function navIcon(name, size) {
+  var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  if (size) { svg.setAttribute('width', size); svg.setAttribute('height', size); }
+  svg.setAttribute('aria-hidden', 'true');
+  var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', ICONS[name] || 'M5 5h14v14H5z');
+  svg.appendChild(path);
+  return svg;
+}
+
+/* Insert `node` among the children of `host` that carry data-nav-order, by order. */
+function placeByOrder(host, node, order, fallbackBefore) {
+  var kids = host.querySelectorAll(':scope > [data-nav-order]');
+  for (var i = 0; i < kids.length; i++) {
+    if (kids[i] === node) continue;
+    if (Number(kids[i].getAttribute('data-nav-order')) > order) { host.insertBefore(node, kids[i]); return; }
+  }
+  if (fallbackBefore && fallbackBefore.parentNode === host) host.insertBefore(node, fallbackBefore);
+  else host.appendChild(node);
 }
 
 function lightsEnabled() {
@@ -88,7 +118,7 @@ function generated() {
     var nav = v.meta && v.meta.nav;
     if (!nav) return;                                     // views without a nav entry stay off the nav
     if (v.id.indexOf('@candidate') !== -1) return;        // candidates are reached from Pluginy
-    out.push({ go: v.id, label: v.title || v.id, order: Number(nav.order) || 0, kind: 'view' });
+    out.push({ go: v.id, label: v.title || v.id, order: Number(nav.order) || 0, kind: 'view', primary: !!nav.primary, icon: nav.icon || null });
   });
   out.sort(function (a, b) { return a.order - b.order; });
   return out;
@@ -110,6 +140,33 @@ function ensurePluginsEntry(host, make) {
 
 export function renderNav() {
   var items = generated();
+
+  var primary = items.filter(function (it) { return it.primary; });
+  items = items.filter(function (it) { return !it.primary; });
+
+  var top = document.querySelector('.sidenav .sidenav__group:not(.sidenav__group--more)');
+  if (top) {
+    clearGenerated(top);
+    primary.forEach(function (it) {
+      var node = el('button.sidenav__item.sidenav__item--big', { type: 'button', 'data-go': it.go, 'data-nav-gen': 'view', 'data-nav-order': String(it.order) }, [
+        el('span.sidenav__label', it.label),
+        el('span.sidenav__badge', { 'data-nav-badge': it.go })
+      ]);
+      node.insertBefore(navIcon(it.icon, 20), node.firstChild);
+      placeByOrder(top, node, it.order);
+    });
+  }
+  var tabbar = document.querySelector('.tabbar');
+  if (tabbar) {
+    clearGenerated(tabbar);
+    primary.forEach(function (it) {
+      var tab = el('button.tab', { type: 'button', 'data-go': it.go, 'data-tab': it.go, 'data-nav-gen': 'view', 'data-nav-order': String(it.order) }, [
+        el('span', it.label)
+      ]);
+      tab.insertBefore(navIcon(it.icon), tab.firstChild);
+      placeByOrder(tabbar, tab, it.order, $('tabMore'));
+    });
+  }
 
   var side = document.querySelector('.sidenav .sidenav__group--more');
   if (side) {
@@ -133,6 +190,7 @@ export function renderNav() {
     });
   }
 
+  paintPluginBadges();
   repaintNav();
 }
 
@@ -155,13 +213,14 @@ function loadPages() {
 export function initSidenav() {
   renderNav();
   bus.on('plugins:changed', renderNav);
+  bus.on('nav:badge', paintPluginBadges);
   bus.on('layout:pages', setNavPages);
   // core/layout.js announces its pages as a DOM event (and onPagesChange).
   window.addEventListener('kacey:layout-pages', function (ev) { setNavPages(ev.detail); });
   loadPages();
 
   paintBadges();
-  // A task ticked off changes the count; the lights source switched off hides the chip.
+  // The lights source switched off hides the chip.
   store.onChange(function () { paintBadges(); if (!lightsEnabled()) paintLights(null); });
   setInterval(paintBadges, 60000);
   bus.on('clock', paintBadges);      // back from the background: the timer above slept

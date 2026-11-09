@@ -15,25 +15,38 @@
    one group per tag, where a task moves to another tag by dragging its ⋮⋮
    (or a tap on it, which opens the tag chips). The tags themselves are
    renamed, added and deleted right there, in the group heads.
+
+   Kacey 2 (plugin tasks): moved from public/js/views/tasks.js (KC 1.0.23).
+   Imports only the kit, its own client files and shared/. What belongs to
+   features not ported yet comes through client services (k.use): the rules
+   editor and night state ('night.v1': editRule, night, ruleOrigin) and the
+   calendar ('calendar.v1': openDay) — both provided by the shell until
+   their plugins exist. The today panel is the block tasks.today (any number
+   of hosts), not #todayTasks.
    ========================================================================= */
 
-import { $ } from '../core/dom.js';
-import { el, fill } from '../core/el.js';
-import * as store from '../core/store.js';
-import { bucketOf, dueLabel, logicalToday, parseDue, vTime } from '../core/due.js';
-import { guessTag, newTagId, tagById, tagNameProblem, tagsFrom, TAG_NAME_MAX, TAG_HINT_MAX } from '../core/tasktags.js';
-import { go, onEnter } from '../ui/router.js';
-import { say } from '../ui/toast.js';
-import { editRule } from './rules.js';
-import { night } from '../net/nightapi.js';
-import { ruleOrigin } from '../core/rulewords.js';
-import { openDay } from '../ui/calendar.js';
-import { isPhone, openSheet, closeSheet } from '../ui/psheet.js';
-import { submit, isOnline } from '../net/protocol.js';
-import * as bus from '../core/bus.js';
-import { orbState } from '../ui/orb.js';
-import { initRunWins, openRunWin, isRunWinOpen, refreshRunWins } from '../ui/runwins.js';
-import { MAX_ITEMS as MAX_LIST_ITEMS, newItemId } from '../core/tasklist.js';
+import { $, el, fill, store, due, tasktags, go, onEnter, say, isPhone, openSheet, isOnline, submit, orbState, bus } from '/js/sdk/kit.js';
+import { initRunWins, openRunWin, isRunWinOpen, refreshRunWins } from './runwins.js';
+import { MAX_ITEMS as MAX_LIST_ITEMS, newItemId } from '../shared/tasklist.js';
+
+var bucketOf = due.bucketOf, dueLabel = due.dueLabel, logicalToday = due.logicalToday, parseDue = due.parseDue, vTime = due.vTime;
+var guessTag = tasktags.guessTag, newTagId = tasktags.newTagId, tagById = tasktags.tagById, tagNameProblem = tasktags.tagNameProblem,
+  tagsFrom = tasktags.tagsFrom, TAG_NAME_MAX = tasktags.TAG_NAME_MAX, TAG_HINT_MAX = tasktags.TAG_HINT_MAX;
+
+var K = null;              // the plugin's k (index.js), for its client services
+var alive = true;          // false once the plugin is disabled on this page (store/bus listeners cannot be removed)
+
+/** The plugin went away: listeners that cannot be unsubscribed go quiet, clocks stop. */
+export function disposeTasks() {
+  alive = false;
+  stopFocusClock();
+  todayHosts.clear();
+}
+function svc(name) { return K && K.use ? K.use(name) : null; }
+function nightState() { var s = svc('night.v1'); return (s && s.night) || {}; }
+function editRule(id) { var s = svc('night.v1'); if (s && s.editRule) s.editRule(id); else go('rules'); }
+function ruleOrigin(rule, setName) { var s = svc('night.v1'); return s && s.ruleOrigin ? s.ruleOrigin(rule, setName) : 'Pravidlo ' + ((rule && rule.name) || ''); }
+function openDay(day, eventId) { var s = svc('calendar.v1'); if (s && s.openDay) s.openDay(day, eventId); else go('calendar'); }
 
 /* `optional` groups only appear when something is in them. */
 var GROUPS = [
@@ -59,9 +72,16 @@ var focusId = null, focusSecs = 0, focusTimer = 0;
 var runId = null;
 var whyOpen = {};          // task id -> the "?" under it is open
 
-/* By when ('time') or by tag ('tag'). This device's choice, like the hue. */
+/* By when ('time') or by tag ('tag'). This device's choice, like the hue:
+   the plugin's device setting 'view' (localStorage kacey.p.tasks.view; the
+   Kacey 1 key kacey.tasks.view is read once). */
 var VIEW_KEY = 'kacey.tasks.view';
-var viewMode = (function () { try { return localStorage.getItem(VIEW_KEY) === 'tag' ? 'tag' : 'time'; } catch (e) { return 'time'; } })();
+var viewMode = 'time';
+function loadViewMode() {
+  var v = K ? K.settings.get('view', null) : null;
+  if (v !== 'tag' && v !== 'time') { try { v = localStorage.getItem(VIEW_KEY); } catch (e) { v = null; } }
+  viewMode = v === 'tag' ? 'tag' : 'time';
+}
 var tagPickId = null;      // the task whose tag chips are open
 var editingTag = null;     // the tag whose name is being edited
 var addingTag = false;     // the "+ Nový štítek" field is open
@@ -71,8 +91,8 @@ var dropping = false;      // a drag ended a moment ago: swallow the click it ma
 
 export function tasks() { return store.data.tasks || []; }
 
-/** The owner's tags (settings.taskTags), the starting five until they change them. */
-export function tagList() { return tagsFrom(store.data.settings); }
+/** The owner's tags (the app section taskTags), the starting five until they change them. */
+export function tagList() { return tagsFrom(store.data); }
 
 /** A task's tag, or null for "Bez štítku" (none, or one since deleted). */
 function tagOf(t) { return tagById(tagList(), t.tag); }
@@ -354,7 +374,7 @@ function longPress(node, fn) {
 
 /** The rule and its set, from what the night state knows: { rule, set }. */
 function ruleOf(id) {
-  var sets = night.rulesets || [];
+  var sets = nightState().rulesets || [];
   for (var i = 0; i < sets.length; i++) {
     var r = sets[i].rules.filter(function (x) { return x.id === id; })[0];
     if (r) return { rule: r, set: sets[i] };
@@ -472,12 +492,50 @@ function isToday(t) {
   return b === 'today' || b === 'overdue';
 }
 
-export function renderToday() {
-  var host = $('todayTasks');
-  if (!host) return;
+/* The block tasks.today: every host it is mounted in (the home rail's slot,
+   layout cells). Each holds { list } — its .tasks-today__list. */
+var todayHosts = new Set();
+
+/** The today panel's card into `card`: head, list, the add form (adds for today). */
+export function mountToday(card) {
+  var input = el('input.input.tasks-today__input', { type: 'text', placeholder: 'Přidat úkol…', autocomplete: 'off', 'aria-label': 'Přidat úkol na dnešek' });
+  var list = el('div.card__body.card__body--scroll.tasks-today__list');
+  var form = el('form.card__foot.row.tasks-today__form', {
+    onsubmit: function (ev) {
+      ev.preventDefault();
+      // The today panel adds to today.
+      if (addTask(input.value, { due_at: logicalToday() })) input.value = '';
+    }
+  }, [input, el('button.btn', { type: 'submit' }, 'Přidat')]);
+  fill(card, [
+    el('div.card__head', [
+      el('h2.card__title', 'Dnešní úkoly'),
+      el('button.link.push', { type: 'button', 'data-go': 'tasks' }, 'Všechny úkoly')
+    ]),
+    list,
+    form
+  ]);
+  var entry = { card: card, list: list };
+  card.__tasksToday = entry;
+  todayHosts.add(entry);
+  paintToday(entry);
+}
+
+export function unmountToday(card) {
+  if (card && card.__tasksToday) { todayHosts.delete(card.__tasksToday); card.__tasksToday = null; }
+}
+
+function paintToday(entry) {
   var list = tasks().filter(function (t) { return isToday(t) && (showDone || !t.done); }).sort(byDue);
-  fill(host, list.length ? list.map(function (t) { return taskRow(t, false); })
-                         : el('p.empty', 'Na dnešek nic. Přidej úkol níž, nebo řekni „KC, přidej …“.'));
+  fill(entry.list, list.length ? list.map(function (t) { return taskRow(t, false); })
+                               : el('p.empty', 'Na dnešek nic. Přidej úkol níž, nebo řekni „KC, přidej …“.'));
+}
+
+export function renderToday() {
+  todayHosts.forEach(function (entry) {
+    if (!entry.card.isConnected) return;
+    paintToday(entry);
+  });
 }
 
 /* ---- the full view ------------------------------------------------------ */
@@ -729,7 +787,7 @@ function newTagForm() {
 
 function setView(mode) {
   viewMode = mode === 'tag' ? 'tag' : 'time';
-  try { localStorage.setItem(VIEW_KEY, viewMode); } catch (e) { /* private mode: this load only */ }
+  if (K) K.settings.set('view', viewMode);
   tagPickId = null; editingTag = null; armedTag = null;
   renderTasks();
 }
@@ -794,6 +852,7 @@ function focusTask() {
 }
 
 function paintFocus() {
+  if (!$('focusTitle')) return;
   var t = focusTask();
   $('focusTitle').textContent = t ? t.label : '—';
   // "dnes 17:45 · seznam 7 položek": when it is due, then the rest.
@@ -902,7 +961,8 @@ function initDock() {
     $('taskReplyText').textContent = 'Rozumím, přidávám…';
     $('taskReply').hidden = false;
   });
-  $('taskMic').addEventListener('click', function () { $('mic').click(); });
+  // The shell's push-to-talk button (the chat's mic); none on this page, nothing to do.
+  $('taskMic').addEventListener('click', function () { var mic = $('mic'); if (mic) mic.click(); });
   bus.on('orb', function () {
     if (!awaitingReply || orbState() !== 'idle') return;
     awaitingReply = false;
@@ -911,7 +971,10 @@ function initDock() {
   });
 }
 
-export function initTasks() {
+/** Called once from client/index.js after the views' templates are in place. */
+export function initTasks(k) {
+  K = k;
+  loadViewMode();
   store.setTaskOpener(openWhen);
   initDock();
   $('taskForm').addEventListener('submit', function (ev) {
@@ -939,11 +1002,6 @@ export function initTasks() {
     if (f) { f.scrollIntoView({ block: 'nearest' }); f.focus(); }
   });
 
-  $('todayTaskForm').addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    // The today panel adds to today.
-    if (addTask($('todayTaskInput').value, { due_at: logicalToday() })) $('todayTaskInput').value = '';
-  });
 
   function toggleDone() {
     showDone = !showDone;
@@ -995,6 +1053,7 @@ export function initTasks() {
   });
 
   store.onChange(function () {
+    if (!alive) return;
     refreshRunWins();
     renderToday();
     renderTasks();
@@ -1008,6 +1067,7 @@ export function initTasks() {
      back from the background checks at once (core/clock.js): its timers
      were asleep. */
   function regroup() {
+    if (!alive) return;
     var now = tasks().map(function (t) { return bucketOf(t) + dueLabel(t.due_at); }).join('|');
     if (now === lastBuckets) return;
     lastBuckets = now;

@@ -91,9 +91,68 @@ function keyOf(info) {
 }
 
 function changed() {
+  syncBlockSlots();
   try { bus.emit('plugins:changed', registry); } catch (e) { console.error('[kacey] plugins:changed listener failed', e); }
   // The same news as a DOM event, for modules that do not import the bus (core/layout.js).
   try { window.dispatchEvent(new CustomEvent('kacey:plugins-changed', { detail: registry })); } catch (e) { /* old browser */ }
+}
+
+/* ---- block slots (v2.0 addition) --------------------------------------
+   Static shell markup can hold a place for a plugin block:
+   `<section class="card" data-block-slot="tasks.today" hidden></section>`.
+   When that block is registered it is mounted INTO the slot element (which
+   is unhidden); when it goes away (plugin disabled) it is unmounted, emptied
+   and hidden again. Lets the Kacey 1 home rail keep a ported panel in its
+   place before the owner has a layout of their own. */
+
+export function syncBlockSlots(root) {
+  if (typeof document === 'undefined') return;
+  var slots = (root || document).querySelectorAll('[data-block-slot]');
+  for (var i = 0; i < slots.length; i++) {
+    var slot = slots[i];
+    var key = slot.getAttribute('data-block-slot');
+    var want = registry.blocks.get(key) || null;
+    var have = slot.__slotBlock || null;
+    if (have === want) continue;
+    if (have) {
+      try { have.unmount(slot); } catch (e) { console.error('[kacey] block slot ' + key + ' unmount failed', e); }
+      slot.__slotBlock = null;
+      while (slot.firstChild) slot.removeChild(slot.firstChild);
+      slot.hidden = true;
+    }
+    if (want) {
+      slot.__slotBlock = want;
+      slot.hidden = false;
+      try { want.mount(slot, { size: 'slot' }); } catch (e) { console.error('[kacey] block slot ' + key + ' mount failed', e); }
+    }
+  }
+}
+
+/* ---- client services the shell itself provides or uses (v2.0 addition) --
+   Kacey 1 views that are not plugins yet reach a plugin's client service
+   with useService(name); features not ported yet hand a plugin what it needs
+   with provideService(name, api) (marked "SHIM until <plugin> cutover"). */
+
+export function useService(name) {
+  var s = services.get(name);
+  return s ? s.api : null;
+}
+
+export function provideService(name, api) {
+  var prev = services.get(name);
+  if (prev && prev.plugin !== 'shell') return false;      // a plugin's own service wins
+  services.set(name, { plugin: 'shell', api: api });
+  return true;
+}
+
+/* ---- nav badges (v2.0 addition): k.nav.badge(viewId, text) ------------ */
+
+export var navBadges = new Map();     // viewId -> text
+function setNavBadge(viewId, text) {
+  var t = text == null ? '' : String(text);
+  if (navBadges.get(viewId) === t) return;
+  if (t) navBadges.set(viewId, t); else navBadges.delete(viewId);
+  try { bus.emit('nav:badge', { view: viewId, text: t }); } catch (e) { console.error('[kacey] nav:badge listener failed', e); }
 }
 
 /* ---- device role (core/layout.js decides; this is the fallback) ------- */
@@ -761,8 +820,23 @@ export function makeK(pluginInfo) {
       confirm: confirmSheet
     },
 
-    voice: voice
+    voice: voice,
+
+    /* v2.0 additions */
+    alive: live,                       // false once the plugin is disposed on this page
+    onDispose: function (fn) { if (typeof fn === 'function') own(fn); }
   };
+  /* k.nav.badge(viewId, text): the small number beside a view's nav entry ('' clears). */
+  k.nav.badge = function (viewId, text) {
+    var vid = viewIdOf(viewId);
+    setNavBadge(vid, live() ? text : '');
+  };
+  own(function () {
+    navBadges.forEach(function (_t, vid) {
+      var v = registry.views.get(vid);
+      if (!v || v.plugin === pid) setNavBadge(vid, '');
+    });
+  });
 
   function apiUrl(path) {
     var p = String(path || '');

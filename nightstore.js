@@ -17,7 +17,10 @@ import { KLAUS_DB } from './config.js';
 import { open, transact, kvGet, kvSet, now } from './db.js';
 import * as appstate from './appstate.js';
 import { RuleSchema, explainIssues, previewRules, normalizeText } from './rules.js';
-import { guessTag, tagsFrom } from './public/js/core/tasktags.js';
+/* SHIM until night-and-morning cutover: the generated tasks are written
+   through the tasks plugin's tasks.v1 generator (plugins/tasks). The `h`
+   (klaus.db transaction handle) the callers still pass is ignored for them. */
+import { generator, tasksService } from './tasks-shim.js';
 
 const newId = (prefix) => prefix + randomBytes(6).toString('hex');
 
@@ -202,11 +205,11 @@ export function seedStarterRules() {
 /* ---- tasks the rules have made ---------------------------------------------- */
 
 export function suppressedKeys() {
-  return new Set(open().prepare('SELECT source_key FROM kacey_dream_suppress').all().map((r) => r.source_key));
+  return new Set(generator()?.suppressedKeys() ?? []);
 }
 
 export function existingKeys() {
-  return new Set(open().prepare('SELECT source_key FROM kacey_task WHERE source_key IS NOT NULL').all().map((r) => r.source_key));
+  return new Set(generator()?.existingKeys() ?? []);
 }
 
 /* ---- the calendar, read-only ----------------------------------------------- */
@@ -339,61 +342,32 @@ export function resetStuckRuns(hours, at = new Date()) {
 }
 
 /* ---- generated tasks -----------------------------------------------------------
-   The generator is the only writer of the generation columns. Every change
-   bumps the tasks revision (appstate.bumpTasksRev), so a page holding an
-   older list is refused rather than allowed to delete these (§9). */
+   The generator (tasks.v1, plugins/tasks) is the only writer of the
+   generation columns. Every change bumps the tasks revision, so a page
+   holding an older list is refused rather than allowed to delete these (§9).
+   The first argument (`h`, Kacey 1's transaction handle) is kept for the
+   callers and ignored. */
 
-function nextSortOrder(h) {
-  return h.prepare('SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM kacey_task').get().n;
-}
-
-/** Insert one generated task and its checklist. Inside the caller's transaction. */
-export function insertGeneratedTask(h, t) {
-  const stamp = now();
-  h.prepare(`INSERT INTO kacey_task
-      (task_id, label, meta, done, due_at, duration_min, sensitivity, sort_order, created_at, updated_at,
-       origin, rule_id, source_key, reason, note, tag)
-     VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-    t.task_id, t.label, t.meta || '', t.due_at || null,
-    t.due_at && t.due_at.length > 10 && t.duration_min ? t.duration_min : null,
-    t.sensitivity === 'local_only' ? 'local_only' : 'cloud_safe', nextSortOrder(h), stamp, stamp,
-    t.origin, t.rule_id || null, t.source_key || null, t.reason || null, t.note || null,
-    // A generated task is tagged like any other: by its text.
-    guessTag(t.label + ' ' + (t.reason || ''), tagsFrom(kvGet('settings', {}))),
-  );
-  if (t.checklist && t.checklist.length) {
-    const all = kvGet('checklists', {}) || {};
-    all[t.task_id] = t.checklist.map((label, i) => ({ id: `c${Date.now()}${i}`, label, note: '', done: false }));
-    kvSet('checklists', all);
-  }
+/** Insert one generated task and its checklist. */
+export function insertGeneratedTask(_h, t) {
+  generator()?.insert(t);
 }
 
 export function generatedTasks({ origin = 'rule', undoneOnly = true } = {}) {
-  return open().prepare(`SELECT * FROM kacey_task WHERE origin = ? ${undoneOnly ? 'AND done = 0' : ''}`).all(origin);
+  return generator()?.list({ origin, undoneOnly }) ?? [];
 }
 
 /** Withdraw a generated task (its source is gone). No suppress entry: if the source comes back, so may the task. */
-export function withdrawTask(h, taskId) {
-  h.prepare('DELETE FROM kacey_task WHERE task_id = ?').run(taskId);
-  const all = kvGet('checklists', {}) || {};
-  if (all[taskId]) { delete all[taskId]; kvSet('checklists', all); }
-}
+export function withdrawTask(_h, taskId) { generator()?.withdraw(taskId); }
 
-export function moveTask(h, taskId, dueAt) {
-  h.prepare('UPDATE kacey_task SET due_at = ?, updated_at = ? WHERE task_id = ?').run(dueAt, now(), taskId);
-}
+export function moveTask(_h, taskId, dueAt) { generator()?.move(taskId, dueAt); }
 
-export function setTaskNote(h, sourceKey, note) {
-  h.prepare('UPDATE kacey_task SET note = ?, updated_at = ? WHERE source_key = ?').run(note || null, now(), sourceKey);
-}
+export function setTaskNote(_h, sourceKey, note) { generator()?.setNote(sourceKey, note); }
 
-export function suppress(h, sourceKey, reason) {
-  h.prepare('INSERT OR IGNORE INTO kacey_dream_suppress (source_key, reason, created_at) VALUES (?, ?, ?)')
-    .run(sourceKey, reason, now());
-}
+export function suppress(_h, sourceKey, reason) { generator()?.suppress(sourceKey, reason); }
 
 export function taskBySourceKey(sourceKey) {
-  return open().prepare('SELECT * FROM kacey_task WHERE source_key = ?').get(sourceKey) || null;
+  return generator()?.bySourceKey(sourceKey) ?? null;
 }
 
 /* ---- proposals (kacey_proposal) ------------------------------------------------ */
@@ -474,15 +448,19 @@ export function decideProposal(id, { action, label, due_at } = {}) {
   }
   const taskId = 'tp_' + p.proposal_id.slice(3);
   transact((h) => {
+    h.prepare('UPDATE kacey_proposal SET status = ?, decided_at = ?, final_task_id = ?, label = ?, due_at = ? WHERE proposal_id = ?')
+      .run(action === 'edit' ? 'edited' : 'accepted', stamp, taskId, finalLabel, finalDue, p.proposal_id);
+    /* The task carries what Kacey 1 joined from the proposal at read time
+       (Claude Design 5a: "Návrh přijatý ráno 07:12"). Inserted last: a
+       failure throws and rolls the proposal back to pending. */
+    if (!generator()) throw new Error('úkoly jsou vypnuté (plugin tasks) — návrh nejde přijmout');
     insertGeneratedTask(h, {
       task_id: taskId, label: finalLabel, meta: 'návrh od Kacey', due_at: finalDue,
       origin: 'dream', source_key: 'p:' + p.proposal_id, reason: p.reason,
+      proposal: { decided_at: stamp, about_start: p.about_start || null, about_event: p.about_event || null },
     });
-    h.prepare('UPDATE kacey_proposal SET status = ?, decided_at = ?, final_task_id = ?, label = ?, due_at = ? WHERE proposal_id = ?')
-      .run(action === 'edit' ? 'edited' : 'accepted', stamp, taskId, finalLabel, finalDue, p.proposal_id);
-    appstate.bumpTasksRev();
   });
-  return { proposal: getProposal(p.proposal_id), task: appstate.get().tasks.find((t) => t.id === taskId) || null };
+  return { proposal: getProposal(p.proposal_id), task: tasksService()?.get(taskId) || null };
 }
 
 /* ---- the brief draft --------------------------------------------------------- */

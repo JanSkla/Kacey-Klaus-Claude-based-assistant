@@ -195,6 +195,7 @@ export async function createSkeleton({ app = null, broadcast = () => {}, sendTo 
       return key;
     },
 
+    /** [{ plugin, title, text, raw? }] — raw (v2.0 addition): the text carries its own heads (app_read prints it as is). */
     describe() {
       const out = [];
       for (const rec of host.running()) {
@@ -203,7 +204,7 @@ export async function createSkeleton({ app = null, broadcast = () => {}, sendTo 
           const d = rec.reg.describe();
           if (d && typeof d.then === 'function') { log(`[${rec.key}] describe() vrátil Promise — ignoruji`); continue; }
           const list = Array.isArray(d) ? d : d ? [d] : [];
-          for (const item of list) if (item && (item.title || item.text)) out.push({ plugin: rec.key, title: String(item.title || rec.manifest.name), text: String(item.text || '') });
+          for (const item of list) if (item && (item.title || item.text)) out.push({ plugin: rec.key, title: String(item.title || rec.manifest.name), text: String(item.text || ''), ...(item.raw ? { raw: true } : {}) });
         } catch (e) { log(`[${rec.key}] describe():`, e.message); }
       }
       return out;

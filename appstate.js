@@ -1,8 +1,11 @@
 /**
  * Kacey — the application document.
  *
- * Everything the interface owns but klaus_memory does not: tasks, journal
+ * Everything the interface owns but klaus_memory does not: journal
  * entries, the weekly routine, timer presets, and the controller's switches.
+ * Tasks, their checklists and tags are the tasks plugin's (plugins/tasks);
+ * get() still lists them, through tasks-shim.js, for the Kacey 1 code that
+ * reads the document (SHIM until night-and-morning cutover).
  * The calendar is NOT here — that is klaus_memory's, read through /api/calendar.
  *
  * Stored in SQLite, in klaus_memory's database file, in tables prefixed
@@ -25,20 +28,19 @@ import path from 'node:path';
 
 import { HERE, LOGICAL_DAY_START_HOUR, MORNING_ITEMS } from './config.js';
 import { normalizeChecklist } from './public/js/core/checklist.js';
-import { normalizeTaskLists } from './public/js/core/tasklist.js';
 import { open, transact, kvGet, kvSet, now, close } from './db.js';
-import { addDays, dueFromGroup, logicalToday, normalizeDue, parseDue } from './public/js/core/due.js';
+import { addDays, logicalToday } from './public/js/core/due.js';
 import { KIND_KEYS } from './public/js/core/routine-cats.js';
-import { DEFAULT_TAGS, normalizeTags } from './public/js/core/tasktags.js';
 import { DEFAULT_VOLUME, clampVolume, validVolume } from './public/js/core/voicevolume.js';
 import { importFromSettings as importStickies } from './stickies.js';
+import { tasksService } from './tasks-shim.js';   // SHIM until night-and-morning cutover
 
 /** The JSON document this replaced. Imported once, then renamed aside. */
 export const LEGACY_STATE_PATH =
   process.env.KACEY_STATE_PATH || path.join(HERE, 'data', 'app-state.json');
 
 /** Sections a client may replace. Anything else is refused. */
-export const SECTIONS = ['tasks', 'journal', 'routine', 'timers', 'checklists', 'settings', 'morning'];
+export const SECTIONS = ['journal', 'routine', 'timers', 'settings', 'morning'];
 
 const DEFAULT_SETTINGS = {
   hue: 193,
@@ -51,21 +53,14 @@ const DEFAULT_SETTINGS = {
   tools: {},
   // How loud Kacey's own voice is, 0–100 (Controller → Hlas; app_voice_volume).
   ttsVolume: DEFAULT_VOLUME,
-  // The owner's task tags, theirs to rename, add and delete (public/js/core/tasktags.js).
-  taskTags: DEFAULT_TAGS,
 };
 
-/* Settings as stored. The tag list is cleaned (tasktags.js normalizeTags); a
-   settings save without one — a page from before the tags — keeps the stored
-   list rather than putting the starting five back. */
+/* Settings as stored. The task tags are the tasks plugin's (section taskTags):
+   a Kacey 1 copy in here (settings.taskTags) was imported by its migration and
+   is dropped from the stored settings at the next save. */
 function normalizeSettings(value) {
   const next = { ...(value && typeof value === 'object' && !Array.isArray(value) ? value : {}) };
-  if (Array.isArray(next.taskTags)) next.taskTags = normalizeTags(next.taskTags);
-  else {
-    delete next.taskTags;
-    const stored = kvGet('settings', {});
-    if (stored && Array.isArray(stored.taskTags)) next.taskTags = stored.taskTags;
-  }
+  delete next.taskTags;
   /* The sticky notes have their own table (stickies.js). Notes the draft kept
      here move across first; a page still holding settings.stickies must not
      write them back. */
@@ -117,59 +112,6 @@ const DEFAULT_PRESETS = [
 
 /* ---- reading ------------------------------------------------------------- */
 
-function readTasks() {
-  return open().prepare(
-    /* An accepted proposal's task also says when it was accepted and what
-       event it is about (Claude Design 5a: "Návrh přijatý ráno 07:12"). */
-    `SELECT t.*, p.decided_at AS p_decided_at, p.about_start AS p_about_start, p.about_event AS p_about_event
-       FROM kacey_task t LEFT JOIN kacey_proposal p ON p.final_task_id = t.task_id
-      ORDER BY t.sort_order, t.created_at`,
-  ).all().map((r) => ({
-    id: r.task_id,
-    label: r.label,
-    meta: r.meta,
-    done: !!r.done,
-    /* Which group it shows in (overdue, today, …) is not here: the browser
-       works it out from due_at and the clock (public/js/core/due.js). */
-    due_at: r.due_at || null,
-    ...(r.duration_min ? { duration: r.duration_min } : {}),
-    tag: r.tag || null,
-    sensitivity: r.sensitivity,
-    created: r.created_at,
-    /* Read-only: who made it and why (docs/DREAM.md §9). A client may send
-       these back; writeTasks() ignores them and keeps the stored ones. */
-    origin: r.origin || 'user',
-    ...(r.rule_id ? { rule_id: r.rule_id } : {}),
-    ...(r.source_key ? { source_key: r.source_key } : {}),
-    ...(r.reason ? { reason: r.reason } : {}),
-    ...(r.note ? { note: r.note } : {}),
-    ...(r.p_decided_at ? { proposal: { decided_at: r.p_decided_at, about_start: r.p_about_start || null, about_event: r.p_about_event || null } } : {}),
-  }));
-}
-
-/* ---- the tasks revision ---------------------------------------------------
-   The browser saves the whole task list from its own copy. A page loaded
-   before the night run would, on its first tick, save a list without the
-   tasks the run made — deleting them, and (below) suppressing them for good.
-   So every tasks write bumps a revision; the browser sends the revision its
-   copy came from, and a stale one is refused (409) instead of written. */
-
-export class ConflictError extends Error {
-  constructor(rev) {
-    super('Úkoly se mezitím změnily.');
-    this.code = 'CONFLICT';
-    this.rev = rev;
-  }
-}
-
-export function tasksRev() { return Number(kvGet('tasks.rev', 0)) || 0; }
-
-/** Bump the revision. Callers that write kacey_task directly (the night run) call this too. */
-export function bumpTasksRev() {
-  const next = tasksRev() + 1;
-  kvSet('tasks.rev', next);
-  return next;
-}
 
 function readJournal() {
   const entries = open().prepare(
@@ -223,90 +165,6 @@ export function readOverrides(since, until) {
 
 /* ---- writing ------------------------------------------------------------- */
 
-/* A task's due date as stored. A task from before due dates (an old JSON
-   import, a page loaded before the upgrade) has only a `group`; it gets the
-   date that group meant today. Anything unreadable is "whenever" rather than
-   an error that would lose the rest of the list. */
-function taskDue(t) {
-  if (!('due_at' in t) && t.group) return dueFromGroup(t.group, new Date(), LOGICAL_DAY_START_HOUR);
-  try { return normalizeDue(t.due_at); } catch { return null; }
-}
-
-/**
- * Replace the task list.
- *
- * The generation columns (origin, rule_id, source_key, reason, note) are the
- * night routine's, not the client's: they are carried over from the stored
- * row with the same id, and a new row from a client is always a 'user' task.
- * Without that, every browser save would wipe them.
- *
- * A generated task missing from the new list was deleted by the owner, so its
- * occurrence key is suppressed and the generator never makes it again. This
- * is the one place every kind of delete passes through (the ✕, "Smazat
- * hotové", Kacey's app_task_update).
- *
- * `baseRev` is the revision the caller's list came from; a stale one throws
- * ConflictError and writes nothing. Server-side callers, which hold the
- * current document, pass nothing.
- */
-function writeTasks(list, { baseRev } = {}) {
-  const stamp = now();
-  transact((h) => {
-    const rev = tasksRev();
-    if (baseRev !== undefined && baseRev !== null && Number(baseRev) !== rev) throw new ConflictError(rev);
-
-    const before = new Map(
-      h.prepare('SELECT task_id, origin, rule_id, source_key, reason, note FROM kacey_task').all()
-        .map((r) => [r.task_id, r]),
-    );
-    const incoming = Array.isArray(list) ? list : [];
-
-    h.prepare('DELETE FROM kacey_task').run();
-    const insert = h.prepare(
-      `INSERT INTO kacey_task
-         (task_id, label, meta, done, due_at, duration_min, sensitivity, sort_order, created_at, updated_at,
-          origin, rule_id, source_key, reason, note, tag)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    );
-    const kept = new Set();
-    incoming.forEach((t, i) => {
-      const id = String(t.id || ('t' + Date.now() + i));
-      if (kept.has(id)) return;              // a duplicated id would abort the whole write
-      kept.add(id);
-      const due = taskDue(t);
-      const timed = !!(parseDue(due) || {}).time;
-      const minutes = Math.round(Number(t.duration));
-      const gen = before.get(id) || {};
-      insert.run(
-        id,
-        String(t.label || ''),
-        String(t.meta || ''),
-        t.done ? 1 : 0,
-        due,
-        timed && minutes >= 5 ? Math.min(minutes, 1440) : null,
-        t.sensitivity === 'local_only' ? 'local_only' : 'cloud_safe',
-        i,
-        String(t.created || stamp),
-        stamp,
-        gen.origin || 'user',
-        gen.rule_id || null,
-        gen.source_key || null,
-        gen.reason || null,
-        gen.note || null,
-        // Unlike the generation columns, the tag is the owner's to change.
-        t.tag ? String(t.tag) : null,
-      );
-    });
-
-    const suppress = h.prepare(
-      `INSERT OR IGNORE INTO kacey_dream_suppress (source_key, reason, created_at) VALUES (?, 'deleted', ?)`,
-    );
-    for (const [id, row] of before) {
-      if (row.source_key && !kept.has(id)) suppress.run(row.source_key, stamp);
-    }
-    kvSet('tasks.rev', rev + 1);
-  });
-}
 
 function writeJournal(value) {
   const stamp = now();
@@ -374,31 +232,30 @@ export function morningChecklist() {
 
 export function get() {
   importLegacyOnce();
+  const { taskTags: _tags, ...settings } = { ...DEFAULT_SETTINGS, ...kvGet('settings', {}) };
+  const tasks = tasksService();   // SHIM until night-and-morning cutover
   return {
     version: 2,
-    tasks: readTasks(),
-    // Not a section: the revision the task list above is at (see writeTasks).
-    tasksRev: tasksRev(),
+    // Read-only copies for Kacey 1 readers (dream.js, app_read, /api/next);
+    // GET /api/app takes the live ones from the plugin's app sections.
+    tasks: tasks ? tasks.list() : [],
+    checklists: tasks ? tasks.checklists() : {},
     journal: readJournal(),
     routine: readRoutine(),
     timers: { presets: kvGet('timers.presets', DEFAULT_PRESETS) },
-    checklists: kvGet('checklists', {}),
-    settings: { ...DEFAULT_SETTINGS, ...kvGet('settings', {}) },
+    settings,
     morning: morningChecklist(),
   };
 }
 
-export function setSection(name, value, opts = {}) {
+export function setSection(name, value) {
   if (!SECTIONS.includes(name)) throw new Error(`unknown section "${name}"`);
   importLegacyOnce();
 
   switch (name) {
-    case 'tasks': writeTasks(value, { baseRev: opts.baseRev }); break;
     case 'journal': writeJournal(value); break;
     case 'routine': writeRoutine(value); break;
     case 'timers': kvSet('timers.presets', (value && value.presets) || []); break;
-    // The tasks' own lists (public/js/core/tasklist.js), cleaned whoever sends them.
-    case 'checklists': kvSet('checklists', normalizeTaskLists(value)); break;
     case 'settings': kvSet('settings', normalizeSettings(value)); break;
     case 'morning': kvSet('morning.checklist', normalizeChecklist(value, morningChecklist())); break;
     default: break;
@@ -436,11 +293,12 @@ function importLegacyOnce() {
   }
 
   try {
-    if (Array.isArray(doc.tasks)) writeTasks(doc.tasks);
+    // SHIM until night-and-morning cutover: tasks (and their lists) go to the tasks plugin.
+    if (Array.isArray(doc.tasks)) tasksService()?.replace(doc.tasks);
+    if (doc.checklists) tasksService()?.setChecklists(doc.checklists);
     if (doc.journal) writeJournal(doc.journal);
     if (doc.routine) writeRoutine(doc.routine);
     if (doc.timers && Array.isArray(doc.timers.presets)) kvSet('timers.presets', doc.timers.presets);
-    if (doc.checklists) kvSet('checklists', doc.checklists);
     if (doc.settings) kvSet('settings', doc.settings);
     kvSet('migrated.from_json', true);
 

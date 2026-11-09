@@ -1,0 +1,23 @@
+<!-- tasks plugin — the checklist runner (phone), moved from public/index.html. -->
+  <div class="runner">
+    <div class="runner__head">
+      <h2 class="card__title card__title--lg is-acc">Úkol probíhá</h2>
+      <span class="muted" id="runCount">—</span>
+      <button type="button" class="btn push" data-go="tasks">Pauza</button>
+    </div>
+    <div class="runner__titlerow">
+      <h1 class="runner__title" id="runTitle">—</h1>
+      <span class="runner__meta" id="runMeta">—</span>
+    </div>
+    <p class="runner__lede">Jen to nutné. Klepni na položku nebo ji řekni nahlas — „boty hotovo“.</p>
+    <div class="runner__list" id="runList"></div>
+    <form class="runner__add row" id="runAddForm">
+      <input class="input" id="runAddInput" type="text" placeholder="Přidat položku — „boty“, „ručník“…" autocomplete="off" />
+      <button type="submit" class="btn">Přidat<span class="desk-only"> položku</span></button>
+    </form>
+    <div class="runner__foot">
+      <span class="bar bar--grow"><span class="bar__fill" id="runBar"></span></span>
+      <button type="button" class="btn" id="runReset">Reset</button>
+      <button type="button" class="btn btn--accent" id="runFinish">Hotovo, zavřít</button>
+    </div>
+  </div>

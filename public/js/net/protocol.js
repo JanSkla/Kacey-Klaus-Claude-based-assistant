@@ -29,7 +29,7 @@ import {
 import { pauseReply, stopAndEnd, endListening } from '../voice/commands.js';
 import { refreshCalendar } from '../ui/calendar.js';
 import { attachments, hasAttachments, clearAttachments } from '../ui/attachments.js';
-import { applyRemoteChange, noteVoiceVolume } from '../core/store.js';
+import { applyRemoteChange, noteVoiceVolume, reloadIfIdle, ORIGIN } from '../core/store.js';
 import { receiveNightState, receiveMorning, refresh as refreshNight } from './nightapi.js';
 import { makeSocketTransport } from './transport-socket.js';
 import { makeMockTransport } from './transport-mock.js';
@@ -269,6 +269,11 @@ export function onServer(msg) {
       break;
 
     case 'app_changed':
+      /* Kacey 2: a section written through PUT /api/app/:section comes back
+         with the writer's origin (store.ORIGIN). This page's own save: skip
+         the echo. Another page's save: reload quietly (unless this page has edits on their way out), no "changed by Kacey". */
+      if (msg.origin && msg.origin === ORIGIN) break;
+      if (msg.origin) { reloadIfIdle(); break; }
       /* Kacey edited the app through her own tools. Reload the section she
          touched and offer to put it back — a routine imported from a
          screenshot is the case this exists for, and a wrong one is expensive

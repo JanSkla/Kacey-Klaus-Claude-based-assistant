@@ -27,6 +27,7 @@ const inDays = (d, h, m = 0) => { const x = new Date(); x.setDate(x.getDate() + 
 }
 
 const nightstore = await import('../nightstore.js');
+const tasksShim = await import('../tasks-shim.js');
 const appstate = await import('../appstate.js');
 const db = await import('../db.js');
 
@@ -99,7 +100,8 @@ test('the preview marks existing and suppressed keys', () => {
   const from = new Date();
   const to = new Date(from.getTime() + 7 * 86400000);
   const [it] = nightstore.previewWindow({ from, to, now: from });
-  db.open().prepare(`INSERT INTO kacey_dream_suppress VALUES (?, 'deleted', 'x')`).run(it.source_key);
+  // The suppress list is the tasks plugin's (tasks.v1 generator; unbound here: tasks-shim's own store).
+  tasksShim.generator().suppress(it.source_key, 'deleted');
   assert.equal(nightstore.previewWindow({ from, to, now: from })[0].status, 'suppressed');
 });
 

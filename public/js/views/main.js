@@ -16,11 +16,18 @@ import * as bus from '../core/bus.js';
 import { nextUp } from '../ui/calendar.js';
 import { submit } from '../net/protocol.js';
 import { go } from '../ui/router.js';
-import { taskSummary } from './tasks.js';
+import { useService } from '../core/plugins.js';
 import * as store from '../core/store.js';
 import { today } from '../core/clock.js';
 import { dayWords } from '../core/due.js';
 import { say } from '../ui/toast.js';
+
+/* SHIM until home cutover: the tasks plugin's client service tasks.v1. */
+function taskSummary() {
+  var s = useService('tasks.v1');
+  return s ? s.taskSummary() : { due: 0, overdue: 0, open: 0 };
+}
+
 
 /* Which day the page believes it is, said out loud on the Dnes card
    ("Dnes · čt 15. října") and, on a phone, over "next up" — so a stale day

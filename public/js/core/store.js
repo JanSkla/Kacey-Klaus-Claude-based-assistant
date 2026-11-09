@@ -24,6 +24,11 @@ var unsaved = {};          // section -> its last save failed for want of a conn
 var ready = false;
 var loaded = false;        // the server has answered at least once
 
+/* This page, as the author of its own saves: sent with every PUT, and the
+   server's app_changed for it carries it back, so the page that wrote a
+   section does not reload it (protocol.js). Kacey 2 (SKELETON-API §4.10). */
+export var ORIGIN = 'p' + Math.random().toString(36).slice(2, 10);
+
 /* The same shape the server defaults to, so a view rendered before the fetch
    lands (or with the server down) has something coherent to draw. */
 export var data = {
@@ -43,6 +48,9 @@ export var data = {
      every tasks save, so a copy that went stale (the night run added tasks
      since) is refused instead of deleting them. */
   tasksRev: 0,
+  /* The owner's task tags (plugins/tasks, section taskTags); null until the
+     server answers = the starting five (core/tasktags.js tagsFrom). */
+  taskTags: null,
   settings: {
     hue: 193, wakeMin: 405, briefPrompt: '', ttsVolume: 100,
     injected: {}, sources: {}, memory: {}, calOn: {}, tools: {}
@@ -73,7 +81,7 @@ function save(section) {
 
 function send(section, attempt) {
   var sent = (ops[section] || []).splice(0);
-  var body = { value: data[section] };
+  var body = { value: data[section], origin: ORIGIN };
   if (section === 'tasks') body.base_rev = data.tasksRev;
   fetch('/api/app/' + section, {
     method: 'PUT',
@@ -256,7 +264,7 @@ export async function applyRemoteChange(section, undo, quiet) {
 
   var names = {
     routine: 'Rutina', routine_days: 'Rutina dne', tasks: 'Úkoly', journal: 'Deník',
-    settings: 'Nastavení', timers: 'Časovače', checklists: 'Seznamy', rules: 'Pravidla'
+    settings: 'Nastavení', timers: 'Časovače', checklists: 'Seznamy', rules: 'Pravidla', taskTags: 'Štítky'
   };
   var label = names[section] || 'Aplikace';
 
@@ -275,7 +283,7 @@ export async function applyRemoteChange(section, undo, quiet) {
     var added = (data.tasks || []).filter(function (t) { return before.indexOf(t.id) === -1; });
     if (added.length === 1) {
       var t = added[0];
-      var tag = tagById(tagsFrom(data.settings), t.tag);
+      var tag = tagById(tagsFrom(data), t.tag);
       say('Úkol přidán · ' + t.label + ' · ' + (tag ? tag.name : 'bez štítku'), act, taskOpener ? function () { taskOpener(t.id); } : null);
       return;
     }

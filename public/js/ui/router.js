@@ -6,7 +6,7 @@
    log, the composer and the microphone have to survive a trip to the calendar
    and back.
 
-   Kacey 2 (docs/redesign/SKELETON-API.md §5): the 19 views of Kacey 1 are
+   Kacey 2 (docs/redesign/SKELETON-API.md §5): the Kacey 1 views not ported yet are
    still listed here, and plugins add theirs with registerView() (the client
    registry in core/plugins.js does it for every `k.view`). Layout pages are
    routed as `#page/<id>`: the router hands those to the page handler that
@@ -22,24 +22,25 @@ import { $ } from '../core/dom.js';
 import { clear as clearToast } from './toast.js';
 import { closeSheet } from './psheet.js';
 
-var VIEWS = ['main', 'tasks', 'journal', 'library', 'gallery', 'boards', 'board', 'storage', 'calendar', 'brief', 'timer', 'lights', 'controller', 'task', 'focus',
+/* tasks, task and focus are the tasks plugin's (plugins/tasks), registered at load. */
+var VIEWS = ['main', 'journal', 'library', 'gallery', 'boards', 'board', 'storage', 'calendar', 'brief', 'timer', 'lights', 'controller',
   'morning', 'proposals', 'rules', 'upgrade'];
 
 var LABELS = {
-  main: 'main', tasks: 'úkoly', journal: 'deník', library: 'knihovna deníku', gallery: 'galerie',
+  main: 'main', journal: 'deník', library: 'knihovna deníku', gallery: 'galerie',
   boards: 'whiteboardy', board: 'whiteboard', storage: 'úložiště',
   calendar: 'kalendář', brief: 'ranní brief', timer: 'časovače', lights: 'světla',
-  controller: 'controller', task: 'úkol probíhá', focus: 'focus',
+  controller: 'controller',
   morning: 'ráno', proposals: 'návrhy', rules: 'pravidla', upgrade: 'porovnání verzí'
 };
 
 /* What the phone header says. The desktop header keeps the small label on the
    right; a phone has room for one word, so it is the view's name. */
 var TITLES = {
-  main: 'Kacey', tasks: 'Úkoly', journal: 'Deník', library: 'Knihovna deníku', gallery: 'Galerie',
+  main: 'Kacey', journal: 'Deník', library: 'Knihovna deníku', gallery: 'Galerie',
   boards: 'Whiteboardy', board: 'Whiteboard', storage: 'Úložiště',
   calendar: 'Kalendář', brief: 'Ranní brief', timer: 'Časovače', lights: 'Světla',
-  controller: 'Controller', task: 'Úkol', focus: 'Focus',
+  controller: 'Controller',
   morning: 'Ráno', proposals: 'Návrhy', rules: 'Pravidla', upgrade: 'Porovnání'
 };
 

@@ -33,7 +33,7 @@
 
      views/  one module per screen, all of them reading the same store
        main.js        the rail beside the chat
-       tasks.js       the list, focus mode and the checklist runner
+       (tasks: the list, focus mode and the runner are plugins/tasks)
        journal.js     dictation, autosave, the side chat
        library.js     every entry, filtered and searchable
        gallery.js     photos on kaceybody, described by Kacey, searched by meaning
@@ -102,7 +102,6 @@ import { initSheets } from './js/ui/psheet.js';
 import { initAttachments } from './js/ui/attachments.js';
 import { initShare } from './js/ui/share.js';
 import { initMain } from './js/views/main.js';
-import { initTasks } from './js/views/tasks.js';
 import { initJournal } from './js/views/journal.js';
 import { initLibrary } from './js/views/library.js';
 import { initGallery } from './js/views/gallery.js';
@@ -129,7 +128,11 @@ import { initUpgrade } from './js/views/upgrade.js';
 import { initHistory } from './js/ui/history.js';
 import { initClock } from './js/core/clock.js';
 import { initPluginsPage } from './js/views/plugins.js';
-import { loadPlugins } from './js/core/plugins.js';
+import { loadPlugins, provideService } from './js/core/plugins.js';
+import { editRule } from './js/views/rules.js';
+import { night } from './js/net/nightapi.js';
+import { ruleOrigin } from './js/core/rulewords.js';
+import { openDay } from './js/ui/calendar.js';
 import { initLayout, registerCoreBlock } from './js/core/layout.js';
 import { onRoute } from './js/ui/router.js';
 
@@ -191,7 +194,10 @@ initRoutine();
 /* The calendar asks Kacey about a routine overlap through the conversation;
    handed in, so calendar.js and protocol.js do not import each other. */
 initCalendar({ ask: submit });
-initTasks();
+/* SHIM until night-and-morning / calendar cutover: what the tasks plugin's
+   "why" panel needs from features that are not plugins yet. */
+provideService('night.v1', { get night() { return night; }, editRule: editRule, ruleOrigin: ruleOrigin });
+provideService('calendar.v1', { openDay: openDay });
 initJournal(askAside);
 initLibrary();
 initGallery();

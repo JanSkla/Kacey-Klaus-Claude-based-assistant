@@ -21,7 +21,7 @@ import { say } from '../ui/toast.js';
 import { sendFrame } from '../net/protocol.js';
 import { night, onNight, loadMorning, tickMorning, morningIdle, loadProposals, loadRules, editMorningToday } from '../net/nightapi.js';
 import { makeLinePlayer, clockText } from './lineplayer.js';
-import { tasks } from './tasks.js';
+import { useService } from '../core/plugins.js';
 import { parseDue, vTime } from '../core/due.js';
 import { renderDayTimeline, todayEvents } from '../ui/calendar.js';
 import { isPhone } from '../ui/psheet.js';
@@ -29,6 +29,10 @@ import { renderRows, addRow } from '../ui/checkedit.js';
 import { newKey, MAX_ITEMS } from '../core/checklist.js';
 import { feedTTS, flushTTS, primeTTS } from '../voice/tts.js';
 import * as bus from '../core/bus.js';
+
+/* SHIM until night-and-morning cutover: the tasks plugin's client service tasks.v1. */
+function tasks() { var s = useService('tasks.v1'); return s ? s.tasks() : (store.data.tasks || []); }
+
 
 var player = makeLinePlayer(function (what) {
   render();

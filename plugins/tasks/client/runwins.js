@@ -25,11 +25,14 @@
    room for a window, and no lístečky either.
    ========================================================================= */
 
-import { el, fill } from '../core/el.js';
-import * as bus from '../core/bus.js';
-import { MAX_ITEMS, MAX_LABEL, newItemId, progressText } from '../core/tasklist.js';
-import { say } from './toast.js';
-import { isPhone } from './psheet.js';
+import { el, fill, bus, say, isPhone } from '/js/sdk/kit.js';
+import { MAX_ITEMS, MAX_LABEL, newItemId, progressText } from '../shared/tasklist.js';
+
+/* Kacey 2 (plugin tasks): moved from public/js/ui/runwins.js (KC 1.0.23).
+   The windows live in the plugin's overlay (k.overlay 'runwins', the
+   skeleton's #overlayLayer) — see host(). */
+var overlayNode = null;      // set by client/index.js (k.overlay mount)
+export function setOverlayHost(node) { overlayNode = node; }
 
 var KEY = 'kacey.tasks.runwins';
 var MAX = 6;
@@ -60,10 +63,13 @@ function saved() {
 }
 
 /* The lístečky's layer when it is there (ui/stickies.js), so the two stack
-   together; a layer of our own otherwise. */
+   together — SHIM until stickies cutover: then both are overlays in the
+   skeleton's layer; the plugin's own overlay node (styled as a .stickies
+   layer) otherwise. */
 function host() {
   if (layer && layer.isConnected) return layer;
-  layer = document.querySelector('.stickies');
+  layer = document.querySelector('.stickies:not([data-overlay])');
+  if (!layer && overlayNode) { overlayNode.classList.add('stickies'); overlayNode.setAttribute('aria-label', 'Seznamy'); layer = overlayNode; }
   if (!layer) { layer = el('div.stickies', { 'aria-label': 'Seznamy' }); document.body.appendChild(layer); }
   return layer;
 }

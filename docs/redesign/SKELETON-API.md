@@ -280,6 +280,15 @@ owner and broadcasts `app_changed { section, origin }`. This lets ported views k
 `store.js` while ownership moves into plugins. New plugins should prefer their own
 routes + events.
 
+**v2.0 addition (plugin tasks):** `write()` may return `{ value, ...extra }`; the
+HTTP answer is `{ ok, section, value, ...extra }` (tasks: `tasksRev`). A throw with
+`code: 'CONFLICT'` and `rev` answers 409 `{ error, tasksRev: rev, rev }`. A section
+without `write` is read-only (400). The browser store sends `origin` (its
+`store.ORIGIN`) with every PUT; on the `app_changed` frame the writing page skips
+its own echo and other pages reload quietly when idle (`net/protocol.js`).
+Kacey's tools announce their writes with `ctx.frames.broadcast({ type: 'app_changed', section, undo })`
+(no origin: the page offers Vrátit zpět).
+
 ### 4.11 Platform services
 ```js
 ctx.schedule.every(ms, fn, name) / ctx.schedule.daily('HH:MM', fn, name) / ctx.schedule.onTick(fn)
@@ -292,7 +301,7 @@ ctx.presence.get() / ctx.presence.on(fn)
 ctx.memoryDb                                     // read-only handle on klaus.db (capability memory.read)
 ctx.voice                                        // voice bridge (status/speak events) — core
 ctx.hostServices.url('lightsd')                  // configured URLs of declared host services
-ctx.describe(() => ({ title, text }))            // contributes to the core app_read aggregator
+ctx.describe(() => ({ title, text, raw? }))      // contributes to the core app_read aggregator; raw: true (v2.0 addition) = text carries its own heads
 ctx.previewSeed(async () => {})                  // seeds sample data for candidates / previews
 ctx.ui.toast(text, { sessionId? })               // toast frame to browsers
 ```
@@ -334,6 +343,21 @@ k.nav.go(viewId, params)  k.nav.current()  k.nav.onEnter(view, fn)  k.nav.onLeav
 k.ui.toast(text, opts)  k.ui.psheet  k.ui.sheet  k.ui.confirm(text)
 k.voice.speak(text)  k.voice.lease(priority) ... (re-exports of the core voice services)
 ```
+**v2.0 additions (plugin tasks):**
+- `k.alive()` — false once the plugin is disposed on this page (for listeners on
+  the store/bus that cannot be unsubscribed); `k.onDispose(fn)`.
+- `k.nav.badge(viewId, text)` — the small text beside the view's nav entry ('' clears).
+- `surfaces.views[].nav` may say `primary: true` (+ `icon`, `order`): a big item in
+  the sidebar's top group and on the phone's tab bar, placed by `order` among the
+  static ones (Chat 0, Kalendář 10, Deník 30 — `data-nav-order`).
+- Block slots: shell markup `<section class="card" data-block-slot="<plugin>.<block>" hidden>`
+  gets that block mounted into it while it is registered (the host element is the
+  slot itself, `opts.size = 'slot'`), and is emptied and hidden when it goes
+  (`core/plugins.js syncBlockSlots`). The home rail keeps "Dnešní úkoly" this way.
+- Shell ↔ plugin client services: `useService(name)` / `provideService(name, api)`
+  exported by `core/plugins.js` for Kacey 1 shell code (a plugin's own
+  `k.provide` wins). Used as "SHIM until <plugin> cutover".
+- kit re-exports `submit(text)` (send a chat turn as the owner) and `orbState()`.
 `/js/sdk/kit.js` re-exports the core client modules a plugin may use: `el`, `$`,
 `$$`, `t`, `state`, `store` (legacy sections), `bus`, `toast`, `psheet`, `router`
 helpers, `due`, `tasktags`, `checklist`, `routine-day`, `routine-cats`, `board`,

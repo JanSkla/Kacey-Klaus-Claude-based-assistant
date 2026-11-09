@@ -1,0 +1,264 @@
+/* =========================================================================
+   tasks plugin — styles moved from public/styles.css (KC 1.0.23): the task
+   rows, tags, due editor, the tasks view (desktop + phone), the phone dock
+   and Termín sheet, the checklist runner, focus mode and the runwins.
+   Injected for the views and the tasks.today block (DESIGN.md tokens only).
+   The runwins reuse the lístečky classes (.stickies/.sticky__*) that stay in
+   public/styles.css until the stickies plugin is ported.
+   ========================================================================= */
+
+.task { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #2e2e2e; }
+.groups .task { padding: 12px 0; }
+.task--overdue .check { border-color: var(--err); }
+.task__text { flex: 1; min-width: 0; }
+.task__label { display: block; min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+.task.is-done .task__label { color: var(--ink3); text-decoration: line-through; }
+.task__meta { display: block; font-size: 13px; color: var(--ink2); }
+.task--overdue:not(.is-done) .task__meta { color: var(--err); }
+/* The due date: plain words in the today panel, a button in the full view. */
+.task__due { font: inherit; color: inherit; }
+button.task__due { background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted var(--line2); text-underline-offset: 3px; }
+button.task__due:hover, button.task__due[aria-expanded="true"] { color: var(--acc); }
+button.task__due.is-empty { color: var(--ink3); }
+.task { flex-wrap: wrap; }
+.taskwhen { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0 2px 32px; }
+.taskwhen__acts { display: flex; gap: 8px; }
+.taskwhen__note { flex: 1 0 100%; margin: 0; }
+.task__grip {
+  flex: 0 0 24px; width: 24px; align-self: stretch; padding: 0; font: inherit; font-size: 16px;
+  color: var(--ink3); background: none; border: 0; cursor: grab; touch-action: none; user-select: none;
+}
+.task__grip:hover, .task__grip[aria-expanded="true"] { color: var(--acc); }
+.task.is-dragging { position: relative; z-index: 5; background: var(--l2); box-shadow: 0 2px 6px rgb(0 0 0 / .5); }
+body.is-tagdrag, body.is-tagdrag * { cursor: grabbing !important; user-select: none; }
+.groups > .is-droptarget { background: var(--acc-dim); box-shadow: 0 0 0 6px var(--acc-dim); outline: 1px solid var(--acc); outline-offset: 6px; }
+.tasks__hint { margin: 2px 0 4px; font-size: 12px; }
+.groups > .tasks__none { grid-column: 1 / -1; margin: 0; }
+.tasks__drop { margin: 6px 0 0; padding: 14px; text-align: center; color: var(--ink3); border: 1px dashed var(--line); }
+/* A task's tag chips, under its row: from the tag in its second line or its grip. */
+.tasktag { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0 2px 32px; }
+.groups--tags .tasktag { padding-left: 68px; }
+.tasktag__cap { margin-right: 4px; font-size: 11px; letter-spacing: .08em; color: var(--ink3); }
+.tasktag .chip--filter { padding: 4px 10px; font-size: 13px; }
+/* A tag being renamed, in its group's head; and the cell that adds one. */
+.tagedit { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 6px; padding-bottom: 8px; border-bottom: 1px solid var(--acc); }
+.tagedit .input { flex: 1 1 160px; font-weight: 600; }
+.tagedit__acts { display: flex; gap: 8px; }
+.tagedit__cap { flex: 1 0 100%; font-size: 12px; letter-spacing: .08em; color: var(--ink3); }
+.tagedit__count, .tagedit__note { flex: 1 0 100%; font-size: 12px; }
+.tagedit__note.is-err { color: var(--err); }
+.tagedit--new { align-self: start; padding: 12px; border: 1px dashed var(--line2); }
+.tagedit > .input:not(.tagedit__hint) { flex-basis: 100%; }
+.tagedit .tagedit__hint { flex: 1 0 100%; min-height: 66px; resize: vertical; font-weight: 400; font-size: 14px; line-height: 1.5; }
+/* A tag's description, folded behind "Popisek ▾" in its head: what Kacey sorts by. Tap to edit it. */
+.taghint {
+  display: flex; gap: 8px; align-items: baseline; width: 100%; margin: 0 0 6px; padding: 6px 10px; cursor: pointer; text-align: left;
+  font: inherit; font-size: 12px; line-height: 1.5; color: var(--ink2); background: var(--l2); border: 0; border-left: 3px solid var(--line2);
+}
+.taghint:hover { background: var(--l3); border-left-color: var(--acc); }
+.taghint__cap { flex: none; font-size: 11px; letter-spacing: .08em; color: var(--ink3); }
+.taghint__text { min-width: 0; overflow-wrap: anywhere; }
+.taghint__toggle { white-space: nowrap; }
+.taghint__toggle[aria-expanded="true"] { color: var(--ink2); }
+/* Runner and focus take the whole window (Claude Design): no header, no sidebar, the page's own ground. */
+body[data-view="task"] .top, body[data-view="task"] .sidenav,
+body[data-view="focus"] .top, body[data-view="focus"] .sidenav { display: none; }
+.runner, .focus { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg); border: 0; padding: 16px 24px 20px; }
+.runner__titlerow { display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap; padding: 20px 0 6px; }
+.runner__meta { font-size: 16px; color: var(--ink2); }
+.runner__lede { margin: 0 0 20px; max-width: 70ch; font-size: 16px; color: var(--ink2); }
+.runner__add .input { background: var(--l1); font-size: 15px; padding: 12px; }
+.runner__add .btn { padding: 0 18px; font-size: 14px; }
+.runner__foot #runReset { padding: 14px 20px; font-size: 14px; }
+.runner__foot #runFinish { padding: 14px 26px; font-size: 15px; }
+#runCount { font-size: 14px; color: var(--ink2); }
+.focus__label { margin: 0 0 28px; font-size: 13px; letter-spacing: .08em; color: var(--ink3); }
+.focus__meta { margin: 14px 0 0; font-size: 16px; color: var(--ink2); text-align: center; }
+.focus__hint { margin: 12px 0 0; max-width: 44ch; font-size: 14px; line-height: 1.6; color: var(--ink3); text-align: center; }
+.focus .row .btn { padding: 14px 26px; font-size: 15px; }
+.focus .row .focus__leave { padding: 14px 22px; color: var(--ink2); }
+.focus .row .focus__leave:hover { color: var(--ink); }
+.runner__head { display: flex; align-items: center; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.runner__title { margin: 0; font-size: 40px; font-weight: 600; letter-spacing: .01em; }
+.runner__list { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; align-content: start; padding: 16px 0; }
+.runner__add { padding-bottom: 12px; }
+.runner__foot { display: flex; align-items: center; gap: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.runitem {
+  display: flex; align-items: center; gap: 20px; width: 100%; min-height: 74px;
+  padding: 0 20px; text-align: left; cursor: pointer; font: inherit; color: var(--ink);
+  background: var(--l2); border: 1px solid var(--line2);
+}
+.runitem.is-done { background: #1d2a20; border-color: var(--ok); }
+.runitem__box { width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center; font-size: 18px; font-weight: 600; border: 1px solid var(--line2); background: var(--l1); color: transparent; }
+.runitem.is-done .runitem__box { background: var(--ok); border-color: var(--ok); color: #0b2a14; }
+.runitem__label { font-size: 20px; }
+.runitem.is-done .runitem__label { color: var(--ink3); text-decoration: line-through; }
+.runitem__note { font-size: 14px; color: var(--ink2); margin-left: auto; }
+.focus { align-items: center; justify-content: center; gap: 0; padding: 40px 32px; }
+.focus__title { margin: 0; font-size: 44px; font-weight: 600; text-align: center; max-width: 24ch; text-wrap: pretty; }
+.focus__clock { margin: 40px 0 0; font-size: 64px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--acc); }
+.focus .row { margin-top: 40px; }
+.task__warn { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 14px; color: var(--warn); }
+.task__warn::before { content: ""; width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--warn); }
+/* ---- small things: task origin, controller ---- */
+.task__origin { flex: none; display: flex; align-items: center; gap: 6px; align-self: flex-start; }
+.origin--kacey { border-color: var(--acc); color: var(--acc); }
+.origin__why {
+  flex: 0 0 32px; width: 32px; height: 32px; padding: 0; font: inherit; font-size: 14px; cursor: pointer;
+  background: none; border: 1px solid transparent; color: var(--ink3);
+}
+.origin__why[aria-expanded="true"] { background: var(--l2); border-color: var(--line2); color: var(--ink); }
+.task__why { flex: 1 0 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0 14px 10px 44px; padding: 8px 10px; background: var(--l2); border: 1px solid var(--line); font-size: 13px; line-height: 1.5; color: var(--ink2); }
+.view[data-view="tasks"] .big { font-size: 24px; }
+@media (max-width: 760px) {
+/* The tasks' Akce card is what the summary card's buttons replace. */
+  .view[data-view="tasks"] .col--rail > .card:last-child { display: none; }
+  body[data-view="task"] .tabbar, body[data-view="focus"] .tabbar { display: none; }
+/* =====================================================================
+     TASKS — the summary card carries the controls; groups are cards; the
+     add field docks above the tab bar
+     ===================================================================== */
+  .view[data-view="tasks"] { padding-bottom: 0; }
+  .view[data-view="tasks"] > .col--rail { order: 0; }
+  .view[data-view="tasks"] > .card:not(.psheet) { order: 1; flex: 1 0 auto; background: none; border: 0; }
+  .view[data-view="tasks"] > .card > .card__head { display: none; }
+  .view[data-view="tasks"] .card--pad { display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding: 14px; }
+  .view[data-view="tasks"] .card--pad .card__title { font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--ink3); }
+  .view[data-view="tasks"] .card--pad .big { font-size: 24px; font-variant-numeric: tabular-nums; }
+  .view[data-view="tasks"] .card--pad > .bar, .view[data-view="tasks"] .card--pad > .muted,
+  .view[data-view="tasks"] .card--pad > .pairrow { grid-column: 1 / -1; }
+  .view[data-view="tasks"] .card--pad > .bar { margin-top: 10px; }
+  .view[data-view="tasks"] .card--pad > .muted { margin: 10px 0 0; }
+  .groups .task { min-height: 60px; padding: 8px 14px; border-bottom: 0; border-top: 1px solid #2e2e2e; }
+  .groups .task { flex-wrap: wrap; row-gap: 8px; }
+  .groups .task__text { flex: 1 1 calc(100% - 56px); min-width: calc(100% - 56px); }
+  .groups .task .btn { flex: 1 1 40%; min-height: 40px; }
+  .task__label { font-size: 16px; }
+/* By tag: the switch under the summary; the grip is a 36px-wide strip the
+     row's height; heads that edit and the new-tag cell sit inside the cards. */
+  .view[data-view="tasks"] .card--pad > .taskview { grid-column: 1 / -1; margin-top: 12px; }
+  .groups--tags .task { gap: 10px; padding-left: 4px; }
+  .groups--tags .task__text { flex-basis: calc(100% - 90px); min-width: calc(100% - 90px); }
+  .task__grip { flex-basis: 36px; width: 36px; min-height: 44px; font-size: 18px; }
+  .groups > .is-droptarget { box-shadow: none; outline-offset: -1px; }
+  .groups .tasks__hint { margin: 0; padding: 0 14px 10px; }
+  .groups > div > .tasks__drop { margin: 0 14px 14px; padding: 16px; border: 1px dashed var(--line); text-align: center; }
+  .tasktag { padding: 2px 0 6px 34px; }
+  .groups--tags .tasktag { padding-left: 78px; }
+  .tasktag .chip--filter { min-height: 40px; padding: 0 12px; font-size: 14px; }
+  .groups .tagedit { margin: 0; padding: 12px 14px; }
+  .groups .tagedit .input { min-height: 44px; font-size: 16px; }
+  .groups .tagedit .btn { min-height: 44px; }
+  .groups > .tagedit--new { background: none; border: 1px dashed var(--line2); }
+  .groups .taghint { width: calc(100% - 28px); margin: 0 14px 10px; padding: 10px 12px; font-size: 13px; }
+  .taskwhen { padding-left: 0; }
+  .taskwhen .input--when { flex: 1 1 40%; }
+  .taskwhen__acts { flex: 1 0 100%; }
+  .groups .taskwhen__acts .btn { flex: 1 1 0; min-height: 44px; }
+  .view--full > .runner, .view--full > .focus { flex: 1 1 auto; min-height: 0; }
+  .runner { padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); border: 0; background: var(--bg); }
+  .runner__head { flex-wrap: wrap; gap: 4px 10px; padding-bottom: 10px; }
+  .runner__title { margin-top: 14px; font-size: 28px; line-height: 1.2; }
+  .runner__list { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; }
+  .runitem { min-height: 60px; padding: 0 14px; gap: 14px; }
+  .runitem__label { font-size: 17px; }
+  .runner__add { flex-wrap: nowrap; }
+  .runner__foot { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; }
+  .runner__foot .bar { grid-column: 1 / -1; }
+  .runner__foot .btn { min-height: 52px; }
+  .focus { padding: 24px 24px calc(40px + env(safe-area-inset-bottom)); border: 0; background: var(--bg); }
+  .focus__title { font-size: 30px; line-height: 1.25; }
+  .focus__clock { margin-top: 36px; font-size: 64px; }
+  .focus .row { flex-direction: column; align-items: stretch; width: 100%; gap: 8px; margin-top: 36px; }
+  .focus .btn--lg { min-height: 56px; }
+}
+.runner__head .btn { padding: 11px 20px; font-size: 14px; }
+.focus__title { letter-spacing: .01em; }
+.focus .row { gap: 10px; }
+@media (max-width: 760px) {
+  body[data-view="tasks"] .toast { bottom: calc(244px + env(safe-area-inset-bottom)); }
+  .task__label { font-size: 15px; }
+  .task__meta { font-size: 12px; }
+  button.task__due { color: var(--ink); text-decoration: none; border-bottom: 1px dotted currentColor; }
+  button.task__due.is-empty { color: var(--ink3); }
+  .task--overdue:not(.is-done) button.task__due { color: var(--err); }
+/* runner */
+  .runner__foot { grid-template-columns: 1fr 2fr; gap: 12px 8px; padding-top: 0; border-top: 0; margin-top: 12px; }
+  .runner__foot #runFinish { font-size: 15px; }
+  .runner__head { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: center; }
+  .runner__head .card__title--lg { font-size: 13px; }
+  .runner__head #runCount { grid-column: 1; margin: 0; }
+  .runner__head .btn { grid-column: 2; grid-row: 1 / 3; min-height: 44px; padding: 0 16px; font-size: 14px; }
+  .runner__meta, #runMeta { font-size: 14px; }
+  .runner__lede { display: none; }
+  .runitem__box { width: 28px; height: 28px; flex-basis: 28px; font-size: 16px; }
+  .runitem__note { font-size: 13px; color: var(--ink3); }
+  .runner__add .input { font-size: 16px; }
+/* focus */
+  .focus__label { margin: 0 0 20px; }
+  .focus__meta { font-size: 14px; margin-top: 10px; }
+  .focus__hint { margin-top: 8px; }
+  .focus .row #focusDone { font-size: 16px; }
+  .focus .row #focusLeave { min-height: 52px; }
+}
+@media (max-width: 760px) {
+  .tasks-today__list .task { min-height: 48px; padding: 6px 14px; gap: 12px; border-bottom: 0; border-top: 1px solid #2e2e2e; }
+/* 3c: the task dock */
+  .view[data-view="tasks"] .taskdock {
+    position: sticky; bottom: 0; z-index: 5; margin: 12px -12px 0;
+    display: flex; flex-direction: column; gap: 6px; padding: 8px 12px;
+    background: var(--bg); border-top: 1px solid var(--line);
+  }
+  .taskdock__reply {
+    display: flex; align-items: baseline; gap: 8px; min-height: 44px; padding: 6px 10px;
+    text-align: left; font: inherit; font-size: 13px; line-height: 1.4;
+    background: var(--l1); border: 1px solid var(--line); color: var(--ink2); cursor: pointer;
+  }
+  .taskdock__reply[hidden] { display: none; }
+  .taskdock__reply b { flex: none; font-weight: 600; color: var(--acc); }
+  .taskdock__chat { flex: none; color: var(--acc); }
+  .taskdock .composer { padding-left: 10px; }
+  .taskdock .composer .btn { min-height: 44px; padding: 0 14px; font-size: 14px; font-weight: 600; }
+/* 3e: the Termín sheet */
+  .whensheet { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 40px; }
+  .whensheet__now, .whensheet__note { margin: 0; }
+  .whensheet__now { font-size: 13px; }
+  .whensheet__note { font-size: 12px; }
+  .whensheet__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .whensheet .field { gap: 4px; }
+  .whensheet .field > span { font-size: 12px; letter-spacing: .08em; color: var(--ink3); }
+  .whensheet .input, .whensheet .select {
+    min-height: 48px; font-size: 16px; padding: 0 10px; width: 100%;
+    background: var(--bg); border: 1px solid var(--line2); color-scheme: dark;
+  }
+  .whensheet .btn { min-height: 48px; font-size: 14px; justify-content: center; }
+  .whensheet .btn--accent { font-weight: 600; }
+  .whensheet .btn:not(.btn--accent) { background: var(--l2); border: 1px solid var(--line2); }
+}
+/* ==== Seznam u úkolu jako plovoucí okno (ui/runwins.js, 2026-10-28) =====================
+   A lísteček that holds a task's checklist: the same card, bar, × and corner, in the
+   lístečky's layer; its top edge and kicker take --acc (a list in progress, the runner's
+   "Úkol probíhá"), not the note's žlutá. The runner's .runitem, smaller. Desktop only:
+   the phone keeps the full-screen runner. */
+.runwin { --c: var(--acc); min-width: 280px; min-height: 240px; }
+.runwin.is-complete { --c: var(--ok); }
+.runwin.is-flash { animation: runwinFlash 600ms cubic-bezier(.2, 0, .38, .9); }
+@keyframes runwinFlash { 0%, 40% { outline: 2px solid var(--acc); outline-offset: 2px; } 100% { outline: 2px solid transparent; outline-offset: 2px; } }
+.runwin__count { font-size: 12px; color: var(--ink3); white-space: nowrap; }
+.runwin.is-complete .runwin__count { color: var(--ok); }
+.runwin__body { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 12px 10px; }
+.runwin__title { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.runwin__meta { margin: 2px 0 0; font-size: 13px; color: var(--ink2); }
+.runwin__off { margin: 8px 0 0; padding-left: 8px; border-left: 2px solid var(--warn); font-size: 12px; line-height: 1.5; color: var(--ink2); }
+.runwin__list { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; }
+.runwin__empty { margin: 0; font-size: 13px; line-height: 1.6; }
+.runitem--win { min-height: 44px; gap: 12px; padding: 8px 12px; }
+.runitem--win .runitem__box { width: 22px; height: 22px; flex-basis: 22px; font-size: 14px; }
+.runitem--win .runitem__label { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.runitem--win .runitem__note { font-size: 12px; color: var(--ink3); }
+.runitem--win:hover:not(.is-done) { background: var(--l3); }
+.runwin__add { flex: none; display: flex; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.runwin__add .input { flex: 1; min-width: 0; padding: 6px 10px; font-size: 14px; }
+.runwin__foot { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px 12px; }
+.runwin__foot .bar { height: 4px; }
+.runwin .runwin__x { margin-left: 2px; }

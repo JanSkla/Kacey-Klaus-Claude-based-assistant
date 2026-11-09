@@ -1,3 +1,6 @@
+/* tasks plugin — moved from public/js/core/tasklist.js (Kacey 1, KC 1.0.23) unchanged
+   apart from this note. Imported by the plugin's server (store, app_task_list)
+   and client (runner, runwins) as ../shared/tasklist.js. */
 /* =========================================================================
    A task's checklist (Seznam / Spustit on a task) — shared by the browser and
    the server.

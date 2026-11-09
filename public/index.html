@@ -180,19 +180,16 @@
      current item; ui/sidenav.js keeps the badges. -->
 <nav class="sidenav" aria-label="Hlavní navigace">
   <div class="sidenav__group">
-    <button type="button" class="sidenav__item sidenav__item--big" data-go="main">
+    <button type="button" class="sidenav__item sidenav__item--big" data-go="main" data-nav-order="0">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>
       <span class="sidenav__label">Chat</span><span class="sidenav__badge" id="navBadgeMain"></span>
     </button>
-    <button type="button" class="sidenav__item sidenav__item--big" data-go="calendar">
+    <button type="button" class="sidenav__item sidenav__item--big" data-go="calendar" data-nav-order="10">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3.5 5h17v15h-17zM3.5 10h17M8 3.5v3M16 3.5v3"/></svg>
       <span class="sidenav__label">Kalendář</span><span class="sidenav__badge" id="navBadgeCal"></span>
     </button>
-    <button type="button" class="sidenav__item sidenav__item--big" data-go="tasks">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h4v4H4zM4 14h4v4H4zM11 9h9M11 16h9"/></svg>
-      <span class="sidenav__label">Úkoly</span><span class="sidenav__badge" id="navBadgeTasks"></span>
-    </button>
-    <button type="button" class="sidenav__item sidenav__item--big" data-go="journal">
+    <!-- Úkoly (order 20) is the tasks plugin's view: generated here by ui/sidenav.js (nav.primary). -->
+    <button type="button" class="sidenav__item sidenav__item--big" data-go="journal" data-nav-order="30">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 4h11a1 1 0 0 1 1 1v15H6zM6 4a2 2 0 0 0-2 2v14h2"/></svg>
       <span class="sidenav__label">Deník</span>
     </button>
@@ -225,17 +222,8 @@
       <div class="daytl desk-only" id="todayTimeline"></div>
     </section>
 
-    <section class="card">
-      <div class="card__head">
-        <h2 class="card__title">Dnešní úkoly</h2>
-        <button type="button" class="link push" data-go="tasks">Všechny úkoly</button>
-      </div>
-      <div class="card__body card__body--scroll" id="todayTasks"></div>
-      <form class="card__foot row" id="todayTaskForm">
-        <input class="input" id="todayTaskInput" type="text" placeholder="Přidat úkol…" autocomplete="off" />
-        <button type="submit" class="btn">Přidat</button>
-      </form>
-    </section>
+    <!-- Dnešní úkoly: the tasks plugin's block tasks.today, mounted here by the shell (core/plugins.js block slots). -->
+    <section class="card" data-block-slot="tasks.today" hidden></section>
     <!-- Phone: the panel's own foot, under "next up" (Kacey Phone 2a). -->
     <div class="todayfoot phone-only">
       <button type="button" class="btn" id="askNextM">Zeptat se na to</button>
@@ -377,68 +365,6 @@
     <button type="button" class="btn" id="upDiscardM">Zamítnout</button>
     <button type="button" class="btn" id="upRefineM">Upravit</button>
     <button type="button" class="btn btn--accent" id="upApproveM">Schválit</button>
-  </div>
-</section>
-
-<!-- ================= TASKS ================= -->
-<section class="view view--wide" data-view="tasks" hidden>
-  <section class="card">
-    <div class="card__head">
-      <h2 class="card__title card__title--lg">Úkoly</h2>
-      <span class="muted" id="taskCounts">—</span>
-      <!-- By when or by tag (tasks.js setView); the phone's copy is in the summary card. -->
-      <span class="seg push" role="group" aria-label="Zobrazit úkoly">
-        <button type="button" class="seg__opt" data-task-view="time" aria-pressed="true">Podle termínu</button>
-        <button type="button" class="seg__opt" data-task-view="tag" aria-pressed="false">Podle štítků</button>
-      </span>
-      <button type="button" class="btn btn--sm" id="toggleDone">Skrýt hotové</button>
-    </div>
-    <div class="card__body card__body--scroll groups" id="taskGroups"></div>
-    <form class="card__foot row desk-only" id="taskForm">
-      <input class="input" id="taskInput" type="text" placeholder="Přidat úkol — nebo řekni „KC, přidej …“" autocomplete="off" />
-      <select class="select input--when" id="taskTag" aria-label="Štítek — prázdný odhadne Kacey podle textu"></select>
-      <input class="input input--when" id="taskDate" type="date" aria-label="Termín — datum (prázdné = bez termínu)" title="Termín (prázdné = bez termínu)" />
-      <input class="input input--when" id="taskTime" type="time" step="300" aria-label="Termín — čas (s časem se úkol ukáže v kalendáři)" title="Čas (s časem se úkol ukáže v kalendáři)" />
-      <button type="submit" class="btn btn--accent">Přidat</button>
-    </form>
-    <!-- Phone: a task goes to Kacey as a chat turn; she parses the date (Kacey Phone 3c). -->
-    <div class="taskdock phone-only">
-      <button type="button" class="taskdock__reply" id="taskReply" data-go="main" hidden><b>Kacey</b><span id="taskReplyText"></span><span class="taskdock__chat">Chat →</span></button>
-      <form class="composer" id="taskAsk" autocomplete="off">
-        <input class="composer__input" id="taskAskInput" type="text" placeholder="Napiš Kacey… „zítra v 9 zavolat do banky“" enterkeyhint="send" aria-label="Úkol pro Kacey" />
-        <button type="submit" class="btn btn--accent">Odeslat</button>
-      </form>
-      <button type="button" class="btn btn--talk" id="taskMic" aria-pressed="false"><span class="dot" aria-hidden="true"></span><span id="taskMicLabel">Mluvit</span></button>
-    </div>
-  </section>
-  <!-- Phone: a task's date and time as a bottom sheet (Kacey Phone 3e). tasks.js openWhen() -->
-  <section class="card psheet phone-only" id="whenSheet" aria-label="Termín">
-    <div class="psheet__head"><h2 class="card__title card__title--bar" id="whenTitle">Termín</h2><button type="button" class="sheet__close push" data-psheet-close aria-label="Zavřít">×</button></div>
-    <div id="whenBody"></div>
-  </section>
-
-  <div class="col col--rail">
-    <section class="card card--pad">
-      <h2 class="card__title">Hotovo dnes</h2>
-      <p class="big" id="doneRatio">0 / 0</p>
-      <span class="bar"><span class="bar__fill" id="taskBar"></span></span>
-      <p class="muted phone-only" id="taskCountsM">—</p>
-      <span class="seg seg--fill phone-only taskview" role="group" aria-label="Zobrazit úkoly">
-        <button type="button" class="seg__opt" data-task-view="time" aria-pressed="true">Podle termínu</button>
-        <button type="button" class="seg__opt" data-task-view="tag" aria-pressed="false">Podle štítků</button>
-      </span>
-      <div class="pairrow phone-only">
-        <button type="button" class="btn" data-task-act="toggleDone">Skrýt hotové</button>
-        <button type="button" class="btn" data-task-act="clearDone">Smazat hotové</button>
-      </div>
-    </section>
-    <section class="card">
-      <h2 class="card__title card__title--bar">Akce</h2>
-      <div class="fnlist">
-        <button type="button" class="btn btn--fn" id="newTag">Nový štítek</button>
-        <button type="button" class="btn btn--fn" id="clearDone">Smazat hotové</button>
-      </div>
-    </section>
   </div>
 </section>
 
@@ -1412,47 +1338,6 @@
   </div>
 </section>
 
-<!-- ================= TASK RUN (checklist) ================= -->
-<section class="view view--full" data-view="task" hidden>
-  <div class="runner">
-    <div class="runner__head">
-      <h2 class="card__title card__title--lg is-acc">Úkol probíhá</h2>
-      <span class="muted" id="runCount">—</span>
-      <button type="button" class="btn push" data-go="tasks">Pauza</button>
-    </div>
-    <div class="runner__titlerow">
-      <h1 class="runner__title" id="runTitle">—</h1>
-      <span class="runner__meta" id="runMeta">—</span>
-    </div>
-    <p class="runner__lede">Jen to nutné. Klepni na položku nebo ji řekni nahlas — „boty hotovo“.</p>
-    <div class="runner__list" id="runList"></div>
-    <form class="runner__add row" id="runAddForm">
-      <input class="input" id="runAddInput" type="text" placeholder="Přidat položku — „boty“, „ručník“…" autocomplete="off" />
-      <button type="submit" class="btn">Přidat<span class="desk-only"> položku</span></button>
-    </form>
-    <div class="runner__foot">
-      <span class="bar bar--grow"><span class="bar__fill" id="runBar"></span></span>
-      <button type="button" class="btn" id="runReset">Reset</button>
-      <button type="button" class="btn btn--accent" id="runFinish">Hotovo, zavřít</button>
-    </div>
-  </div>
-</section>
-
-<!-- ================= FOCUS ================= -->
-<section class="view view--full" data-view="focus" hidden>
-  <div class="focus">
-    <p class="focus__label">Jen jedna věc</p>
-    <h1 class="focus__title" id="focusTitle">—</h1>
-    <p class="focus__meta" id="focusMeta">—</p>
-    <p class="focus__clock" id="focusClock">00:00</p>
-    <p class="focus__hint">Zavolej „KC“, když se ztratíš.</p>
-    <div class="row center">
-      <button type="button" class="btn btn--accent btn--lg" id="focusDone">Hotovo</button>
-      <button type="button" class="btn btn--lg focus__leave" id="focusLeave">Opustit focus</button>
-    </div>
-  </div>
-</section>
-
 <!-- ================= KACEY 2 =================
      Pluginy: on/off, inspect, import/export, restart (views/plugins.js).
      Layout pages (#page/<id>): the mesh host (core/layout.js); the chat and
@@ -1475,19 +1360,16 @@
      the rail does this job better.
      ============================================================ -->
 <nav class="tabbar" id="tabbar" aria-label="Hlavní navigace">
-  <button type="button" class="tab" data-go="main" data-tab="main">
+  <button type="button" class="tab" data-go="main" data-tab="main" data-nav-order="0">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>
     <span>Chat</span>
   </button>
-  <button type="button" class="tab" data-go="calendar" data-tab="calendar">
+  <button type="button" class="tab" data-go="calendar" data-tab="calendar" data-nav-order="10">
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15"/><path d="M3.5 10h17M8 3.5v3M16 3.5v3"/></svg>
     <span>Kalendář</span>
   </button>
-  <button type="button" class="tab" data-go="tasks" data-tab="tasks">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4v4H4zM4 14h4v4H4zM11 9h9M11 16h9"/></svg>
-    <span>Úkoly</span>
-  </button>
-  <button type="button" class="tab" data-go="journal" data-tab="journal">
+  <!-- Úkoly (order 20): generated by ui/sidenav.js from the tasks plugin's view. -->
+  <button type="button" class="tab" data-go="journal" data-tab="journal" data-nav-order="30">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h11a1 1 0 0 1 1 1v15H6z"/><path d="M6 4a2 2 0 0 0-2 2v14h2"/></svg>
     <span>Deník</span>
   </button>

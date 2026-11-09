@@ -33,6 +33,7 @@ addEvent.run('ev_sgym', 'Gym tajně', at(11, 12), at(11, 13), 'local_only', 'oso
 const db = await import('../db.js');
 const appstate = await import('../appstate.js');
 const nightstore = await import('../nightstore.js');
+const tasksShim = await import('../tasks-shim.js');
 const { runNight } = await import('../dream.js');
 
 let passed = 0;
@@ -183,7 +184,8 @@ await test('a forced manual re-run creates no duplicates and repeats no proposal
 
 await test('a deleted generated task stays deleted', async () => {
   const gym = tasksNow().find((t) => t.source_key && t.source_key.endsWith('|cal:ev_gym'));
-  appstate.setSection('tasks', tasksNow().filter((t) => t.id !== gym.id));
+  // The tasks are the tasks plugin's (tasks.v1; unbound here: tasks-shim's own store) — the page's save.
+  tasksShim.tasksService().replace(tasksNow().filter((t) => t.id !== gym.id));
   const run = await runNight({ date: D, trigger: 'manual', now: NOW, force: true }, deps);
   assert.equal(run.report.rules.suppressed_skipped >= 1, true);
   assert.equal(tasksNow().some((t) => t.id === gym.id), false);
