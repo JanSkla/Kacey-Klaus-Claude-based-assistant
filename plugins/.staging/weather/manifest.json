@@ -1,0 +1,44 @@
+{
+  "id": "weather",
+  "name": "Počasí",
+  "version": "1.0.0",
+  "description": "Předpověď na logický den z Open-Meteo (bez klíče), česky v pár slovech: pro ranní obrazovku, brief a blok Počasí.",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "sun",
+  "enabledByDefault": true,
+  "core": false,
+
+  "capabilities": ["db", "kv", "net", "secrets"],
+  "provides": ["weather.v1"],
+  "requires": [],
+  "enhances": [],
+
+  "tools": [],
+  "builtinTools": [],
+  "frames": [],
+  "clientFrames": [],
+  "events": { "emits": ["weather.changed"], "subscribes": [] },
+  "jobs": [],
+  "routes": [],
+  "appSections": [],
+  "settings": {
+    "enabled": { "type": "boolean", "default": true, "label": "Stahovat předpověď", "description": "Vypnuto: jen už uložené předpovědi, žádná síť.", "scope": "synced" },
+    "place": { "type": "string", "default": "Praha", "label": "Místo (název)", "description": "Jak se místo jmenuje v Briefu a v bloku Počasí.", "scope": "synced" },
+    "lat": { "type": "number", "default": 50.08, "min": -90, "max": 90, "label": "Zeměpisná šířka", "scope": "synced" },
+    "lon": { "type": "number", "default": 14.42, "min": -180, "max": 180, "label": "Zeměpisná délka", "scope": "synced" }
+  },
+  "surfaces": {
+    "views": [],
+    "blocks": [{ "id": "now", "title": "Počasí", "minSpan": 2, "prefSpan": 3, "rows": 2 }],
+    "headerChips": [],
+    "chatCards": [],
+    "overlays": [],
+    "takeovers": [],
+    "settingsGroups": []
+  },
+  "hostServices": [],
+  "sideEffects": ["external"],
+  "devices": ["phone", "desktop", "kiosk", "bubble"],
+  "design": "pending"
+}

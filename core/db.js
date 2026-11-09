@@ -192,7 +192,12 @@ const GUARD_RE = /\b(kacey_\w+|core_\w+|p_\w+)/gi;
  */
 export function makeGuard(prefix, forbidden = () => [], who = prefix) {
   return (sql) => {
-    for (const m of String(sql).matchAll(GUARD_RE)) {
+    /* Comments are not SQL: a migration saying where its data came from in
+       Kacey 1 ("-- was kacey_kv") must not trip the guard. String literals are
+       kept, so a quoted table name is still caught. The SQLite authorizer
+       (withPluginAuthorizer) remains the real enforcement. */
+    const code = String(sql).replace(/'(?:[^']|'')*'|--[^\n]*|\/\*[\s\S]*?\*\//g, (s) => (s[0] === "'" ? s : ' '));
+    for (const m of code.matchAll(GUARD_RE)) {
       const n = m[1].toLowerCase();
       if (n.startsWith(prefix) && !forbidden().some((f) => n.startsWith(f))) continue;
       const err = new Error(`[${who}] SQL sahá mimo jmenný prostor pluginu: ${m[1]}`);
