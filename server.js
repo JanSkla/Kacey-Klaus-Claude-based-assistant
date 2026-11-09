@@ -16,11 +16,9 @@ import { WebSocketServer } from 'ws';
 import { getSessionMessages } from '@anthropic-ai/claude-agent-sdk';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { spawn } from 'node:child_process';
 import path from 'node:path';
 
 import * as appstate from './appstate.js';
-import { logicalDayOf, dayRangeOf, dayIndex } from './calendar-days.js';
 import * as nightstore from './nightstore.js';
 import { nextItem, createVoiceBridge, createDucker } from './voicebridge.js';
 import { RuleSchema, explainIssues } from './rules.js';
@@ -34,8 +32,6 @@ import * as morning from './morning.js';
 import * as screen from './screen.js';
 import { targetDate } from './sleep.js';
 import { kvGet, kvSet } from './db.js';
-import { tentativeMap, setTentative, dropFlag } from './eventflags.js';
-import * as calsync from './calsync.js';
 import { ruleOffers, draftRuleFromExamples } from './nightplan.js';
 import { BRIEF_AUDIO_DIR, makeSdkRunner } from './dream.js';
 import * as notifications from './notifications.js';
@@ -52,7 +48,7 @@ import { setDescribeSource } from './app-tools.js';
 import { createSkeleton } from './core/skeleton.js';
 import { bindWeatherService } from './weather.js';   // SHIM until night-and-morning cutover
 import { bindTasksService } from './tasks-shim.js';  // SHIM until night-and-morning cutover
-import { bindRoutineService, routineHistory } from './routine-shim.js';  // SHIM until night-and-morning / calendar cutover
+import { bindRoutineService } from './routine-shim.js';  // SHIM until night-and-morning cutover
 import { KaceySession, explainError, NUDGE_START } from './core/session.js';
 import { loadCorePersona, makePersonaComposer, composePersona } from './core/persona.js';
 import { createLlmService } from './core/llm.js';
@@ -108,6 +104,8 @@ const skeleton = await createSkeleton({
   },
   config: {
     VERSION, PORT, HOST, MODEL, EFFORT, PREVIEW, KLAUS_DB, LOGICAL_DAY_START_HOUR,
+    // The calendar plugin runs klaus_memory's Python for writes and the sync.
+    PYTHON_BIN, KLAUS_MEMORY_PYTHONPATH, KLAUS_CALENDARS, KLAUS_ENV_FILE,
     LIGHTSD_URL, NOWPLAYING_URL, XTTS_URL, STT_URL,
     ...(process.env.KACEY_DB ? { KACEY_DB: process.env.KACEY_DB } : {}),
     shutdown: () => shutdown(1),
@@ -121,7 +119,7 @@ setDescribeSource(() => skeleton.describe());
 bindWeatherService(() => (skeleton.services.has('weather.v1') ? skeleton.services.use('weather.v1') : null));
 // SHIM until night-and-morning cutover: appstate.get().tasks, nightstore's generated tasks, /api/next reach tasks.v1 (plugins/tasks).
 bindTasksService(() => (skeleton.services.has('tasks.v1') ? skeleton.services.use('tasks.v1') : null));
-// SHIM until night-and-morning / calendar cutover: appstate.get().routine, dream.js, /api/calendar reach routine.v1 (plugins/routine).
+// SHIM until night-and-morning cutover: appstate.get().routine, dream.js reach routine.v1 (plugins/routine).
 bindRoutineService(() => (skeleton.services.has('routine.v1') ? skeleton.services.use('routine.v1') : null));
 
 /* ---------------------------------------------------------------------------
@@ -516,22 +514,6 @@ app.post('/api/night/sunrise', express.json({ limit: '1kb' }), async (req, res) 
   }
 });
 
-/* How many events each calendar source holds, all time — the Controller's
-   "čte se z klaus_memory · 41 událostí". Read only, like /api/calendar. */
-app.get('/api/calendar/sources', async (_req, res) => {
-  let db;
-  try {
-    const { DatabaseSync } = await import('node:sqlite');
-    db = new DatabaseSync(KLAUS_DB, { readOnly: true });
-    const rows = db.prepare('SELECT source, COUNT(*) AS n FROM calendar_event GROUP BY source').all();
-    res.json({ sources: rows.map((r) => ({ source: r.source, count: Number(r.n) || 0 })) });
-  } catch (err) {
-    res.status(503).json({ error: `Kalendář nelze otevřít: ${err.message}` });
-  } finally {
-    try { db && db.close(); } catch { /* already closed */ }
-  }
-});
-
 /* The header's lights chip: what the room light shows right now, read from
    lightsd's status. Read only — the chip opens the Lights view to change it. */
 app.get('/api/lights/state', async (_req, res) => {
@@ -550,278 +532,9 @@ app.get('/api/lights/state', async (_req, res) => {
   }
 });
 
-/* ---------------------------------------------------------------------------
- * Internal calendar — READ ONLY.
- *
- * The calendar is klaus_memory's own: table `calendar_event`, written by Kacey
- * through the calendar_create MCP tool. Editing stays in the conversation for
- * now, so this endpoint only reads.
- *
- * Read straight from SQLite with node:sqlite rather than standing up
- * klaus_memory's HTTP API on 8010: one less process to keep alive, and the MCP
- * server already owns the write path. Opened read-only, per request, so we never
- * hold a lock and always see Kacey's latest writes.
- *
- * Day boundaries follow klaus_memory's logical day, which ends at 04:00 — an
- * event at 01:30 belongs to the previous date, same rule the persona uses.
- * ------------------------------------------------------------------------- */
-
-/** Every 'YYYY-MM' from a to b inclusive. Capped: a corrupt far-future row must
-    not turn into an unbounded loop. */
-function monthsBetween(a, b) {
-  const out = [];
-  let [y, m] = a.split('-').map(Number);
-  const [ey, em] = b.split('-').map(Number);
-  while ((y < ey || (y === ey && m <= em)) && out.length < 240) {
-    out.push(`${y}-${String(m).padStart(2, '0')}`);
-    if (++m > 12) { m = 1; y++; }
-  }
-  return out;
-}
-
-/* source_meta is free-form JSON written by whatever produced the event, so it is
-   parsed defensively and only sent when it actually holds something. */
-function parseSourceMeta(raw) {
-  if (!raw) return null;
-  let value;
-  try { value = JSON.parse(raw); } catch { return null; }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  return Object.keys(value).length ? value : null;
-}
-
-app.get('/api/calendar', async (req, res) => {
-  // month=YYYY-MM shows one calendar month; omitted means the current one.
-  const wantMonth = /^\d{4}-\d{2}$/.test(String(req.query.month || ''))
-    ? String(req.query.month)
-    : null;
-
-  let db;
-  try {
-    // Dynamic import (this file is ESM, so there is no bare `require`), and lazy
-    // so a Node build without node:sqlite still runs the rest of Kacey.
-    const { DatabaseSync } = await import('node:sqlite');
-    db = new DatabaseSync(KLAUS_DB, { readOnly: true });
-  } catch (err) {
-    return res.status(503).json({ error: `Kalendář nelze otevřít: ${err.message}` });
-  }
-
-  try {
-    const rows = db
-      .prepare(
-        `SELECT event_id, title, starts_at, ends_at, origin, sync_state,
-                sensitivity, sync_error, source, source_meta, updated_at
-           FROM calendar_event
-          ORDER BY starts_at`,
-      )
-      .all();
-
-    const today = logicalDayOf(new Date().toISOString());
-    const month = wantMonth || today.slice(0, 7);
-    // A preview shows sample invitations (calsync.js); the real app never has these.
-    if (PREVIEW) {
-      rows.push(...calsync.sampleRows(month));
-      rows.sort((a, b) => (a.starts_at < b.starts_at ? -1 : 1));
-    }
-
-    // Unsure events are Kacey's own flag (eventflags.js); klaus_memory has no column for it.
-    let unsure = new Map();
-    try { unsure = tentativeMap(); } catch (err) { log(`calendar: unsure flags unreadable (${err.message})`); }
-    // The owner's answer to an invitation, from the last sync (calsync.js).
-    let answers = new Map();
-    try { answers = calsync.responseMap(); } catch (err) { log(`calendar: invitation answers unreadable (${err.message})`); }
-
-    /* Resolve each event once to the range of days it covers. Ranges rather
-       than a single bucket: an event that runs from July to August belongs on
-       every day in between, and used to appear only on the day it started —
-       which made a two-week holiday invisible in the month it mostly covers. */
-    const spans = [];
-    const byMonth = new Map();
-    for (const r of rows) {
-      const range = dayRangeOf(r);
-      if (!range) continue;
-      spans.push({ row: r, ...range });
-      // A spanning event counts once in every month it touches.
-      for (const m of monthsBetween(range.first.slice(0, 7), range.last.slice(0, 7))) {
-        byMonth.set(m, (byMonth.get(m) || 0) + 1);
-      }
-    }
-
-    // Every day of the requested month, so the view reads as a month even where
-    // nothing is booked.
-    const [y, mo] = month.split('-').map(Number);
-    const dayCount = new Date(y, mo, 0).getDate();
-    const days = [];
-    for (let d = 1; d <= dayCount; d++) {
-      const date = `${month}-${String(d).padStart(2, '0')}`;
-      const events = [];
-      for (const s of spans) {
-        // 'YYYY-MM-DD' compares lexicographically the same as chronologically.
-        if (date < s.first || date > s.last) continue;
-        const count = dayIndex(s.last) - dayIndex(s.first) + 1;
-        const index = dayIndex(date) - dayIndex(s.first) + 1;
-        const meta = parseSourceMeta(s.row.source_meta);
-        events.push({
-          ...s.row,
-          source_meta: meta,
-          all_day: s.allDay,
-          // needsAction · tentative · accepted · declined, or null: not an invitation.
-          response: s.row.response || calsync.responseOf(s.row.event_id, meta, answers),
-          tentative: unsure.has(s.row.event_id),
-          tentative_note: unsure.get(s.row.event_id) || '',
-          // Which slice of the event this day is, so the row can say so rather
-          // than repeating the full time range on every day it covers.
-          span: { index, count, first: index === 1, last: index === count },
-        });
-      }
-      days.push({ date, events });
-    }
-
-    // Which months hold anything — so the UI can jump straight to a populated
-    // month instead of the user clicking through empty ones.
-    const monthsWithEvents = [...byMonth.entries()]
-      .map(([m, count]) => ({ month: m, count }))
-      .sort((a, b) => (a.month < b.month ? -1 : 1));
-
-    /* The month's cemented routine days (the routine plugin, routine.v1 —
-       SHIM until calendar cutover). The lane draws a finished day from its
-       frozen copy; live days it resolves itself from the app document's
-       default week and overrides. */
-    let routine = { since: null, days: {} };
-    try {
-      routine = routineHistory(`${month}-01`, `${month}-31`);
-    } catch (err) { log(`calendar: routine history unreadable (${err.message})`); }
-
-    res.json({
-      today,
-      month,
-      monthEvents: byMonth.get(month) || 0,
-      total: rows.length,
-      monthsWithEvents,
-      days,
-      routine,
-      sync: (() => { try { return calsync.syncState(); } catch { return null; } })(),
-    });
-  } catch (err) {
-    log(`calendar read failed: ${err.message}`);
-    res.status(500).json({ error: err.message });
-  } finally {
-    try { db.close(); } catch { /* already closed */ }
-  }
-});
-
-/* ---------------------------------------------------------------------------
- * Calendar writes.
- *
- * Reads go straight to SQLite (above); writes must NOT, because klaus_memory
- * owns real logic here — it recomputes conflicts, stamps updated_at, and pushes
- * through to the external calendar backend. So each write runs
- * tools/calendar_write.py, which drives MemoryService properly.
- *
- * A short-lived process per write rather than another daemon: writes are
- * user-initiated and rare, and a dead daemon fails silently (which this project
- * has already been bitten by).
- * ------------------------------------------------------------------------- */
-
-const EVENT_ID_RE = /^ev_[A-Za-z0-9_-]{4,64}$/;
-
-function calendarWrite(payload) {
-  return new Promise((resolve) => {
-    const child = spawn(
-      PYTHON_BIN,
-      // Same two flags as the MCP server: without them a write to an external
-      // event fails with "neznámý kalendářní zdroj 'osobní'".
-      [
-        path.join(HERE, 'tools', 'calendar_write.py'), '--db', KLAUS_DB,
-        ...(existsSync(KLAUS_CALENDARS) ? ['--calendars', KLAUS_CALENDARS] : []),
-        ...(existsSync(KLAUS_ENV_FILE) ? ['--env', KLAUS_ENV_FILE] : []),
-      ],
-      {
-        env: { ...process.env, PYTHONPATH: KLAUS_MEMORY_PYTHONPATH, PYTHONIOENCODING: 'utf-8' },
-      },
-    );
-
-    let out = '', err = '';
-    const timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } }, 30000);
-
-    child.stdout.on('data', (d) => { out += d; });
-    child.stderr.on('data', (d) => { err += d; });
-    child.on('error', (e) => {
-      clearTimeout(timer);
-      resolve({ ok: false, error: `nelze spustit python: ${e.message}` });
-    });
-    child.on('close', () => {
-      clearTimeout(timer);
-      try {
-        resolve(JSON.parse(out.trim()));
-      } catch {
-        resolve({ ok: false, error: (err || out || 'zápis selhal').trim().slice(0, 300) });
-      }
-    });
-
-    child.stdin.end(JSON.stringify(payload), 'utf8');
-  });
-}
-
-app.post('/api/calendar/:id/update', express.json({ limit: '32kb' }), async (req, res) => {
-  const id = String(req.params.id || '');
-  if (!EVENT_ID_RE.test(id)) return res.status(400).json({ error: 'neplatné event_id' });
-
-  const body = req.body || {};
-  const payload = { action: 'update', event_id: id };
-  for (const key of ['title', 'starts_at', 'sensitivity']) {
-    if (typeof body[key] === 'string' && body[key].trim()) payload[key] = body[key].trim();
-  }
-  // ends_at is tri-state: absent = keep, null = clear the end time.
-  if ('ends_at' in body) payload.ends_at = body.ends_at === null ? null : String(body.ends_at);
-  if (Object.keys(payload).length <= 2) {
-    return res.status(400).json({ error: 'nic ke změně' });
-  }
-
-  const r = await calendarWrite(payload);
-  log(`calendar update ${id}: ${r.ok ? 'ok' : 'FAILED ' + r.error}`);
-  res.status(r.ok ? 200 : 400).json(r);
-});
-
-app.post('/api/calendar/:id/delete', express.json({ limit: '4kb' }), async (req, res) => {
-  const id = String(req.params.id || '');
-  if (!EVENT_ID_RE.test(id)) return res.status(400).json({ error: 'neplatné event_id' });
-
-  const r = await calendarWrite({ action: 'delete', event_id: id });
-  log(`calendar delete ${id}: ${r.ok ? 'ok' : 'FAILED ' + r.error}`);
-  if (r.ok) { dropFlag(id); calsync.dropResponse(id); }
-  res.status(r.ok ? 200 : 400).json(r);
-});
-
-/* Sync every calendar now — the calendar page's Synchronizovat (calsync.js).
-   The night run does the same at its start. Answers when the sync is over;
-   the `calendar_sync` frame tells every other open page. */
-app.get('/api/calendar/sync', (_req, res) => {
-  try { res.json(calsync.syncState()); } catch (err) { res.status(500).json({ error: err.message }); }
-});
-
-app.post('/api/calendar/sync', async (_req, res) => {
-  try {
-    const last = await calsync.runSync('user');
-    res.status(last.ok ? 200 : 502).json({ ok: last.ok, last });
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
-  }
-});
-
-/* Unsure or settled. Kacey's own flag, so no klaus_memory process: the event
-   in Google and TimeTree does not change. */
-app.post('/api/calendar/:id/tentative', express.json({ limit: '4kb' }), (req, res) => {
-  const id = String(req.params.id || '');
-  if (!EVENT_ID_RE.test(id)) return res.status(400).json({ error: 'neplatné event_id' });
-  try {
-    const on = req.body?.tentative !== false;
-    setTentative(id, on, typeof req.body?.note === 'string' ? req.body.note : '');
-    log(`calendar ${id}: ${on ? 'unsure' : 'settled'}`);
-    res.json({ ok: true, tentative: on });
-  } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
-  }
-});
+/* The calendar (GET /api/calendar, /api/calendar/sources, the event writes,
+   the sync, unsure events) is the calendar plugin's: plugins/calendar,
+   served under the same paths (manifest routes). */
 
 /* ---------------------------------------------------------------------------
  * The phone's notifications (notifications.js).
@@ -1232,16 +945,21 @@ const voice = createVoiceBridge({ send: (session, frame) => session.send(frame) 
 const ducker = createDucker({ url: NOWPLAYING_URL, level: DUCK_PERCENT, log });
 voice.subscribe((s) => ducker.update({ listening: s.listening }));
 
-/** The next timed event or task, for the widget's "DALŠÍ" row. */
+/** The next timed event or task, for the widget's "DALŠÍ" row (/api/next,
+    frozen): the calendar plugin's calendar.v1 and the tasks plugin's tasks.v1;
+    either one off simply contributes nothing. */
 function nextUp() {
   const now = new Date();
   let events = [];
   try {
-    events = nightstore.readCalendar(new Date(now.getTime() - 86400000), new Date(now.getTime() + 3 * 86400000));
+    if (skeleton.services.has('calendar.v1')) {
+      events = skeleton.services.use('calendar.v1').range(new Date(now.getTime() - 86400000), new Date(now.getTime() + 3 * 86400000));
+    }
   } catch (err) {
     log(`next: calendar unavailable (${err.message})`);
   }
-  const tasks = appstate.get().tasks || [];
+  let tasks = [];
+  try { if (skeleton.services.has('tasks.v1')) tasks = skeleton.services.use('tasks.v1').list() || []; } catch (err) { log(`next: tasks unavailable (${err.message})`); }
   return nextItem({ events, tasks, now });
 }
 
@@ -1794,27 +1512,16 @@ server.listen(PORT, HOST, () => {
     log(`WARNING: ${KLAUS_DB} does not exist — an empty one will be created ` +
         'and Kacey will have no memory and no calendar. Set KLAUS_DB.');
   }
-  /* Say plainly whether the external calendars are wired up. Silence here is
-     what made this hard to find: reads come from the mirror in SQLite and look
-     perfectly healthy, and only a write says "neznámý kalendářní zdroj". */
-  if (existsSync(KLAUS_CALENDARS)) {
-    log(`calendars=${KLAUS_CALENDARS}` +
-        (existsSync(KLAUS_ENV_FILE) ? ` env=${KLAUS_ENV_FILE}` : ' (no .env — Google not authorised)'));
-  } else {
-    log(`WARNING: ${KLAUS_CALENDARS} not found — the calendar runs in memory. ` +
-        'Reads still work (they come from the mirror), but deleting or editing ' +
-        'an event from Google or TimeTree will fail. Set KLAUS_CALENDARS.');
-  }
+  // Whether the external calendars are wired up: the calendar plugin says so at its start.
   log(`allowed tools (${ALLOWED_TOOLS.length}): ${[...MEMORY_TOOLS, ...WEB_TOOLS].join(', ')}`);
   /* Photos the last run was still describing when it stopped. */
   try {
     const n = gallery.resumeInterrupted();
     if (n) log(`gallery: describing ${n} photo(s) again after the restart`);
   } catch (err) { log(`gallery resume failed: ${err.message}`); }
-  calsync.setBroadcast(broadcast);
   if (PREVIEW) {
     log('PREVIEW of a kaceyFeature branch — no night routine, no screen, no music');
-    calsync.seedPreview();
+    // The calendar's preview sync and sample invitations: the calendar plugin (config.PREVIEW).
     // An empty gallery shows nothing to compare: paint a few sample photos.
     import('./gallery-samples.js')
       .then((m) => m.seedSamples())
@@ -1856,8 +1563,12 @@ server.listen(PORT, HOST, () => {
     broadcast,
     persona: briefPersona,
     onWrite: (section) => broadcast({ type: 'app_changed', section }),
-    // Every calendar synced first, so the night plans on fresh data (calsync.js).
-    syncCalendar: (by) => calsync.runSync(by),
+    // Every calendar synced first, so the night plans on fresh data.
+    // SHIM until night-and-morning cutover: the calendar plugin's calendar.v1.
+    syncCalendar: async (by) => {
+      if (!skeleton.services.has('calendar.v1')) throw new Error('plugin Kalendář je vypnutý');
+      return skeleton.services.use('calendar.v1').sync(by);
+    },
   });
 });
 

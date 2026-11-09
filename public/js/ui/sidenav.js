@@ -34,8 +34,7 @@ import { today } from '../core/clock.js';
 var LIGHTS_POLL_MS = 30000;
 
 function paintBadges() {
-  var cal = $('navBadgeCal');
-  if (cal) cal.textContent = String(Number(today().slice(8)));   // the logical day, like the calendar
+  /* The calendar's day-of-month badge is the calendar plugin's (k.nav.badge). */
 }
 
 /* Plugin badges (k.nav.badge): every generated item of that view. */

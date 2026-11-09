@@ -1,0 +1,48 @@
+{
+  "id": "calendar",
+  "name": "Kalendář",
+  "version": "1.0.0",
+  "description": "Kalendář z klaus_memory (Google osobní/práce, TimeTree rodina): měsíc, denní pás s rutinou a úkoly, úprava a mazání událostí, nejisté události, synchronizace a pozvánky bez odpovědi. Poskytuje calendar.v1.",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "calendar",
+  "enabledByDefault": true,
+  "core": false,
+
+  "capabilities": ["db", "kv", "memory.read", "calendar.write", "process.spawn"],
+  "provides": ["calendar.v1"],
+  "requires": [],
+  "enhances": ["tasks.v1", "routine.v1"],
+
+  "tools": ["app_calendar_tentative", "app_calendar_sync"],
+  "builtinTools": [],
+  "frames": ["calendar_sync"],
+  "clientFrames": [],
+  "events": {
+    "emits": ["calendar.changed", "calendar.synced"],
+    "subscribes": []
+  },
+  "jobs": [],
+  "routes": ["/api/calendar"],
+  "appSections": ["calOn"],
+  "settings": {},
+  "surfaces": {
+    "views": [
+      { "id": "calendar", "title": "Kalendář", "label": "kalendář", "className": "view--cal", "nav": { "order": 10, "icon": "calendar", "primary": true, "badge": true } }
+    ],
+    "blocks": [
+      { "id": "today", "title": "Dnes", "minSpan": 3, "prefSpan": 4, "rows": 4 },
+      { "id": "next", "title": "Další v kalendáři", "minSpan": 2, "prefSpan": 3, "rows": 1 }
+    ],
+    "headerChips": [],
+    "chatCards": [],
+    "overlays": [],
+    "takeovers": [],
+    "settingsGroups": []
+  },
+  "persona": "persona.md",
+  "hostServices": [],
+  "sideEffects": ["calendar.write", "external"],
+  "devices": ["phone", "desktop", "kiosk", "bubble"],
+  "design": "pending"
+}

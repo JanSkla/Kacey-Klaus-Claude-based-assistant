@@ -24,7 +24,12 @@ import { askAside } from '../net/protocol.js';
 import { onEnter, currentView, go } from '../ui/router.js';
 import { say } from '../ui/toast.js';
 import { useService } from '../core/plugins.js';
-import { todaySummary } from '../ui/calendar.js';
+
+/* SHIM until night-and-morning cutover: the calendar plugin's client service calendar.v1. */
+function todaySummary() {
+  var s = useService('calendar.v1');
+  return s && s.todaySummary ? s.todaySummary() : { count: 0, first: null };
+}
 import { makeLinePlayer, clockText } from './lineplayer.js';
 import { dayWords, logicalToday, vTime } from '../core/due.js';
 import {
@@ -176,7 +181,7 @@ export function cycleModel(c, now) {
       steps.push({ time: '—', title: 'Noční běh', meta: 'nespuštěn — čekal na spánek', st: 'pend' });
     }
     /* The run's first step, before its own: every calendar synced, so the plan
-       saw today's changes (calsync.js). */
+       saw today's changes (the calendar plugin's sync). */
     var cs = run && run.calendar_sync;
     if (cs) {
       steps.push(cs.status === 'done'

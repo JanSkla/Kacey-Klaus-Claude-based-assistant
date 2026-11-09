@@ -5,7 +5,7 @@ the external calendars wholesale, then reports the owner's answer to every
 invitation it saw (Google's attendees[self].responseStatus), so Kacey can draw
 an unanswered one with a "?".
 
-    python tools/calendar_sync.py --db <path> --calendars <path> --env <path>
+    python plugins/calendar/server/py/calendar_sync.py --db <path> --calendars <path> --env <path>
 
 Prints one JSON object on stdout:
     {"ok": true, "events": 214, "responses": {"ev_…": "needsAction", …}}

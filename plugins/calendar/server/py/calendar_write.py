@@ -9,7 +9,7 @@ Invoked per write as a short-lived process — writes are user-initiated and rar
 so a ~1-2s start beats keeping a third daemon alive.
 
     echo '{"action":"update","event_id":"ev_…","title":"…"}' \
-      | python tools/calendar_write.py --db <path> --calendars <path> --env <path>
+      | python plugins/calendar/server/py/calendar_write.py --db <path> --calendars <path> --env <path>
 
 Reads one JSON object on stdin, prints one JSON object on stdout:
     {"ok": true,  "result": {...}}

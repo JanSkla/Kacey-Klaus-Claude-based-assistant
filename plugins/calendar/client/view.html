@@ -1,0 +1,77 @@
+<!-- The calendar view (plugins/calendar; Kacey 1: public/index.html data-view="calendar").
+     Inserted into <section class="view view--cal" data-view="calendar"> by the shell. -->
+  <section class="card">
+    <div class="card__head">
+      <button type="button" class="cal__monthbtn" id="calMonthToggle" aria-expanded="false">
+        <span class="card__title card__title--lg" id="calMonth">—</span><span class="cal__caret" id="calCaret" aria-hidden="true">▾</span>
+      </button>
+      <span class="row push phone-only">
+        <button type="button" class="btn btn--step" id="calStepPrev" aria-label="Předchozí">‹</button>
+        <button type="button" class="btn btn--sm btn--ghostaccent" id="calTodayM">dnes</button>
+        <button type="button" class="btn btn--step" id="calStepNext" aria-label="Další">›</button>
+      </span>
+      <span class="row push desk-only">
+        <button type="button" class="btn btn--sm" id="calPrev" aria-label="Předchozí měsíc">‹</button>
+        <button type="button" class="btn btn--sm btn--ghostaccent" id="calToday">dnes</button>
+        <button type="button" class="btn btn--sm" id="calNext" aria-label="Další měsíc">›</button>
+        <button type="button" class="btn btn--sm" id="calReload" aria-label="Obnovit">↻</button>
+      </span>
+    </div>
+    <div class="monthgrid" id="calBody"></div>
+    <div class="weekstrip" id="calWeek"></div>
+    <p class="cal__meta muted" id="calMeta">—</p>
+    <p class="cal__hint">Táhni přes dny a porovnáš až 7 vedle sebe.</p>
+    <!-- The last sync with Google and TimeTree, and a button to run one now (calsync.js). -->
+    <div class="calsync" id="calSync">
+      <span class="calsync__text" role="status" aria-live="polite"><span class="calsync__state" id="calSyncState">—</span><span class="calsync__meta" id="calSyncMeta"></span></span>
+      <button type="button" class="iconbtn calsync__btn" id="calSyncBtn" aria-label="Synchronizovat kalendáře" title="Synchronizovat s Googlem a TimeTree">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 4v5h-5M4 20v-5h5M5.1 9a7.5 7.5 0 0 1 13.3-1.8L20 9M4 15l1.6 1.8A7.5 7.5 0 0 0 18.9 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="card__foot card__foot--block cal__foot psheet" id="calSourcesSheet" aria-label="Zdroje kalendáře">
+      <div class="psheet__head phone-only">
+        <h2 class="sheet__title">Zdroje kalendáře</h2>
+        <button type="button" class="sheet__close push" data-psheet-close aria-label="Zavřít">×</button>
+      </div>
+      <p class="muted-3 desk-only">Zdroje</p>
+      <div class="fnlist fnlist--tight" id="calSources"></div>
+      <div id="calJumpWrap" hidden>
+        <p class="muted-3">Měsíce s událostmi</p>
+        <div class="cal__jump" id="calJump"></div>
+      </div>
+      <button type="button" class="btn btn--block phone-only" id="calReloadM">↻ Načíst znovu</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head">
+      <span class="row">
+        <button type="button" class="btn btn--sm" id="rangePrev" aria-label="Předchozí">‹</button>
+        <button type="button" class="btn btn--sm" id="rangeNext" aria-label="Další">›</button>
+      </span>
+      <h2 class="card__title card__title--lg" id="dayLabel">—</h2>
+      <span class="muted" id="dayMeta">—</span>
+      <span class="seg" role="group" aria-label="Rozsah" id="calSpans">
+        <button type="button" class="seg__opt" data-span="1" aria-pressed="true">Den</button>
+        <button type="button" class="seg__opt" data-span="3" aria-pressed="false">3 dny</button>
+        <button type="button" class="seg__opt desk-only" data-span="5" aria-pressed="false">Po–Pá</button>
+        <button type="button" class="seg__opt" data-span="7" aria-pressed="false">Týden</button>
+      </span>
+      <button type="button" class="btn btn--sm push phone-only" id="calSourcesOpen">Zdroje</button>
+      <button type="button" class="btn btn--sm push" id="openRoutine">Upravit rutinu</button>
+    </div>
+    <div class="legend" id="routineLegend"></div>
+    <!-- This date's routine: changed only for this day, cemented, or the default. -->
+    <div class="routinebar" id="routineBar">
+      <span class="routinebar__lead"><span class="routinebar__dot" id="routineDot" aria-hidden="true"></span><span class="routinebar__state" id="routineState"></span></span>
+      <button type="button" class="btn btn--sm" id="routineAdd">+ Blok</button>
+      <button type="button" class="btn btn--sm" id="routineSick">Nemoc / volno…</button>
+      <button type="button" class="btn btn--sm" id="routineReset" hidden>Obnovit výchozí</button>
+    </div>
+    <div class="card__body card__body--scroll lanewrap" id="laneWrap">
+      <div class="colheads" id="dayCols" hidden></div>
+      <div class="alldaystrip" id="dayAllDay"></div>
+      <div class="lane" id="dayLane"></div>
+      <p class="muted-3" id="routineHours"></p>
+    </div>
+  </section>

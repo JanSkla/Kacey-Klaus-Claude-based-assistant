@@ -27,7 +27,6 @@ import {
   recognitionAvailable, stopRecognition, maybeResumeVoiceLoop, clearBaseText
 } from '../voice/recognition.js';
 import { pauseReply, stopAndEnd, endListening } from '../voice/commands.js';
-import { refreshCalendar } from '../ui/calendar.js';
 import { attachments, hasAttachments, clearAttachments } from '../ui/attachments.js';
 import { applyRemoteChange, noteVoiceVolume, reloadIfIdle, ORIGIN } from '../core/store.js';
 import { receiveNightState, receiveMorning, refresh as refreshNight } from './nightapi.js';
@@ -42,6 +41,10 @@ import { noteWeb, flushWeb, dropWeb } from '../ui/websources.js';
 import { dispatchFrame, collectTurnContext, setSender } from '../core/plugins.js';
 import { applyLayoutOps, deviceRole } from '../core/layout.js';
 import { say } from '../ui/toast.js';
+
+/* The calendar is a plugin (plugins/calendar): it reloads on this bus event —
+   one of Kacey's calendar tools finished, or a cemented routine day changed. */
+function refreshCalendar() { bus.emit('calendar:refresh'); }
 
 var transport = null;
 var toolDepth = 0;
@@ -260,12 +263,6 @@ export function onServer(msg) {
       /* The screen lock was pressed on another page (POST /api/screen/lock):
          every header shows the same state — ui/screenlock.js. */
       bus.emit('screen_lock', msg);
-      break;
-
-    case 'calendar_sync':
-      /* A calendar sync started or ended — the night's, or Synchronizovat on
-         any open page (calsync.js on the server, ui/calendar.js here). */
-      bus.emit('calendar_sync', msg);
       break;
 
     case 'app_changed':

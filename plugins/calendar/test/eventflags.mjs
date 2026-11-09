@@ -1,30 +1,19 @@
-// Unsure calendar events over a real (throwaway) database: eventflags.js.
-// Marking, the note, confirming, an unknown id, and a flag outliving its event.
-// Run: node test/eventflags.mjs
+// Unsure calendar events (Kacey 1: test/eventflags.mjs, eventflags.js), now
+// the calendar plugin's store: the flags in p_calendar_event_flag, the events
+// in a throwaway klaus.db (calendar_event). Marking, the note, confirming, an
+// unknown id, and a flag outliving its event.
+// Run: node plugins/calendar/test/eventflags.mjs
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 
-const dir = mkdtempSync(path.join(os.tmpdir(), 'kacey-flags-'));
-process.env.KLAUS_DB = path.join(dir, 'test.db');
-process.env.KACEY_STATE_PATH = path.join(dir, 'no-such-file.json');
+import { rig } from './_rig.mjs';
 
 /* klaus_memory's calendar, as much of it as the flags read. */
-{
-  const k = new DatabaseSync(process.env.KLAUS_DB);
-  k.exec('CREATE TABLE calendar_event (event_id TEXT PRIMARY KEY, title TEXT, starts_at TEXT, ends_at TEXT, source TEXT)');
-  const add = k.prepare('INSERT INTO calendar_event VALUES (?, ?, ?, ?, ?)');
-  add.run('ev_poster', 'Koncert v Lucerně', '2026-10-10T19:00:00', '2026-10-10T22:00:00', 'osobní');
-  add.run('ev_later', 'Výstava', '2026-10-20T10:00:00', null, 'osobní');
-  add.run('ev_gone', 'Smazaná', '2026-10-05T10:00:00', null, 'osobní');
-  k.close();
-}
-
-const flags = await import('../eventflags.js');
-const db = await import('../db.js');
+const r = rig();
+r.mem.add('ev_poster', 'Koncert v Lucerně', '2026-10-10T19:00:00', '2026-10-10T22:00:00');
+r.mem.add('ev_later', 'Výstava', '2026-10-20T10:00:00', null);
+r.mem.add('ev_gone', 'Smazaná', '2026-10-05T10:00:00', null);
+const flags = r.store;
 
 let passed = 0;
 function test(name, fn) {
@@ -63,12 +52,11 @@ test('an unknown or malformed id is refused', () => {
 
 test('a flag whose event is gone is not listed, and dropFlag clears it', () => {
   flags.setTentative('ev_gone', true);
-  db.open().prepare("DELETE FROM calendar_event WHERE event_id = 'ev_gone'").run();
+  r.mem.db.prepare("DELETE FROM calendar_event WHERE event_id = 'ev_gone'").run();
   assert.ok(!flags.listTentative().some((e) => e.event_id === 'ev_gone'));
   flags.dropFlag('ev_gone');
   assert.equal(flags.tentativeMap().has('ev_gone'), false);
 });
 
-db.close();
-rmSync(dir, { recursive: true, force: true });
+r.close();
 console.log(`eventflags: ${passed} passed`);

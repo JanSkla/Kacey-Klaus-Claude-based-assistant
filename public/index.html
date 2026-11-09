@@ -184,10 +184,7 @@
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>
       <span class="sidenav__label">Chat</span><span class="sidenav__badge" id="navBadgeMain"></span>
     </button>
-    <button type="button" class="sidenav__item sidenav__item--big" data-go="calendar" data-nav-order="10">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3.5 5h17v15h-17zM3.5 10h17M8 3.5v3M16 3.5v3"/></svg>
-      <span class="sidenav__label">Kalendář</span><span class="sidenav__badge" id="navBadgeCal"></span>
-    </button>
+    <!-- Kalendář (order 10) is the calendar plugin's view: generated here by ui/sidenav.js (nav.primary). -->
     <!-- Úkoly (order 20) is the tasks plugin's view: generated here by ui/sidenav.js (nav.primary). -->
     <button type="button" class="sidenav__item sidenav__item--big" data-go="journal" data-nav-order="30">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 4h11a1 1 0 0 1 1 1v15H6zM6 4a2 2 0 0 0-2 2v14h2"/></svg>
@@ -212,15 +209,8 @@
 <section class="view view--home" data-view="main">
 
   <div class="col col--stack">
-    <section class="card">
-      <div class="card__head">
-        <h2 class="card__title card__title--meta">Dnes<span id="todayDate"></span> <span class="card__meta desk-only" id="todayMeta"></span></h2>
-        <button type="button" class="link" data-go="calendar">Kalendář</button>
-      </div>
-      <div class="card__body card__body--scroll phone-only" id="todayAgenda"></div>
-      <!-- The day as a lane: routine, events, timed tasks, the now line (calendar.js). -->
-      <div class="daytl desk-only" id="todayTimeline"></div>
-    </section>
+    <!-- Dnes: the calendar plugin's block calendar.today, mounted here by the shell (core/plugins.js block slots). -->
+    <section class="card" data-block-slot="calendar.today" hidden></section>
 
     <!-- Dnešní úkoly: the tasks plugin's block tasks.today, mounted here by the shell (core/plugins.js block slots). -->
     <section class="card" data-block-slot="tasks.today" hidden></section>
@@ -709,85 +699,7 @@
   <input type="file" id="wbDocFile" multiple hidden />
 </section>
 
-<!-- ================= CALENDAR ================= -->
-<section class="view view--cal" data-view="calendar" hidden>
-  <section class="card">
-    <div class="card__head">
-      <button type="button" class="cal__monthbtn" id="calMonthToggle" aria-expanded="false">
-        <span class="card__title card__title--lg" id="calMonth">—</span><span class="cal__caret" id="calCaret" aria-hidden="true">▾</span>
-      </button>
-      <span class="row push phone-only">
-        <button type="button" class="btn btn--step" id="calStepPrev" aria-label="Předchozí">‹</button>
-        <button type="button" class="btn btn--sm btn--ghostaccent" id="calTodayM">dnes</button>
-        <button type="button" class="btn btn--step" id="calStepNext" aria-label="Další">›</button>
-      </span>
-      <span class="row push desk-only">
-        <button type="button" class="btn btn--sm" id="calPrev" aria-label="Předchozí měsíc">‹</button>
-        <button type="button" class="btn btn--sm btn--ghostaccent" id="calToday">dnes</button>
-        <button type="button" class="btn btn--sm" id="calNext" aria-label="Další měsíc">›</button>
-        <button type="button" class="btn btn--sm" id="calReload" aria-label="Obnovit">↻</button>
-      </span>
-    </div>
-    <div class="monthgrid" id="calBody"></div>
-    <div class="weekstrip" id="calWeek"></div>
-    <p class="cal__meta muted" id="calMeta">—</p>
-    <p class="cal__hint">Táhni přes dny a porovnáš až 7 vedle sebe.</p>
-    <!-- The last sync with Google and TimeTree, and a button to run one now (calsync.js). -->
-    <div class="calsync" id="calSync">
-      <span class="calsync__text" role="status" aria-live="polite"><span class="calsync__state" id="calSyncState">—</span><span class="calsync__meta" id="calSyncMeta"></span></span>
-      <button type="button" class="iconbtn calsync__btn" id="calSyncBtn" aria-label="Synchronizovat kalendáře" title="Synchronizovat s Googlem a TimeTree">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 4v5h-5M4 20v-5h5M5.1 9a7.5 7.5 0 0 1 13.3-1.8L20 9M4 15l1.6 1.8A7.5 7.5 0 0 0 18.9 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-    </div>
-    <div class="card__foot card__foot--block cal__foot psheet" id="calSourcesSheet" aria-label="Zdroje kalendáře">
-      <div class="psheet__head phone-only">
-        <h2 class="sheet__title">Zdroje kalendáře</h2>
-        <button type="button" class="sheet__close push" data-psheet-close aria-label="Zavřít">×</button>
-      </div>
-      <p class="muted-3 desk-only">Zdroje</p>
-      <div class="fnlist fnlist--tight" id="calSources"></div>
-      <div id="calJumpWrap" hidden>
-        <p class="muted-3">Měsíce s událostmi</p>
-        <div class="cal__jump" id="calJump"></div>
-      </div>
-      <button type="button" class="btn btn--block phone-only" id="calReloadM">↻ Načíst znovu</button>
-    </div>
-  </section>
-
-  <section class="card">
-    <div class="card__head">
-      <span class="row">
-        <button type="button" class="btn btn--sm" id="rangePrev" aria-label="Předchozí">‹</button>
-        <button type="button" class="btn btn--sm" id="rangeNext" aria-label="Další">›</button>
-      </span>
-      <h2 class="card__title card__title--lg" id="dayLabel">—</h2>
-      <span class="muted" id="dayMeta">—</span>
-      <span class="seg" role="group" aria-label="Rozsah" id="calSpans">
-        <button type="button" class="seg__opt" data-span="1" aria-pressed="true">Den</button>
-        <button type="button" class="seg__opt" data-span="3" aria-pressed="false">3 dny</button>
-        <button type="button" class="seg__opt desk-only" data-span="5" aria-pressed="false">Po–Pá</button>
-        <button type="button" class="seg__opt" data-span="7" aria-pressed="false">Týden</button>
-      </span>
-      <button type="button" class="btn btn--sm push phone-only" id="calSourcesOpen">Zdroje</button>
-      <button type="button" class="btn btn--sm push" id="openRoutine">Upravit rutinu</button>
-    </div>
-    <div class="legend" id="routineLegend"></div>
-    <!-- This date's routine: changed only for this day, cemented, or the default. -->
-    <div class="routinebar" id="routineBar">
-      <span class="routinebar__lead"><span class="routinebar__dot" id="routineDot" aria-hidden="true"></span><span class="routinebar__state" id="routineState"></span></span>
-      <button type="button" class="btn btn--sm" id="routineAdd">+ Blok</button>
-      <button type="button" class="btn btn--sm" id="routineSick">Nemoc / volno…</button>
-      <button type="button" class="btn btn--sm" id="routineReset" hidden>Obnovit výchozí</button>
-    </div>
-    <div class="card__body card__body--scroll lanewrap" id="laneWrap">
-      <div class="colheads" id="dayCols" hidden></div>
-      <div class="alldaystrip" id="dayAllDay"></div>
-      <div class="lane" id="dayLane"></div>
-      <p class="muted-3" id="routineHours"></p>
-    </div>
-  </section>
-
-</section>
+<!-- The calendar view (data-view="calendar") is the calendar plugin's: plugins/calendar/client/view.html. -->
 
 <!-- ================= DAILY BRIEF ================= -->
 <section class="view view--triple" data-view="brief" hidden>
@@ -1364,10 +1276,7 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>
     <span>Chat</span>
   </button>
-  <button type="button" class="tab" data-go="calendar" data-tab="calendar" data-nav-order="10">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15"/><path d="M3.5 10h17M8 3.5v3M16 3.5v3"/></svg>
-    <span>Kalendář</span>
-  </button>
+  <!-- Kalendář (order 10): generated by ui/sidenav.js from the calendar plugin's view. -->
   <!-- Úkoly (order 20): generated by ui/sidenav.js from the tasks plugin's view. -->
   <button type="button" class="tab" data-go="journal" data-tab="journal" data-nav-order="30">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h11a1 1 0 0 1 1 1v15H6z"/><path d="M6 4a2 2 0 0 0-2 2v14h2"/></svg>
@@ -1490,33 +1399,7 @@
      SICK DAYS — the routine cancelled over a range of dates.
      The default week stays; each day gets a whole-day cancel.
      ============================================================ -->
-<div class="sheet" id="sickPanel" hidden>
-  <div class="sheet__box sheet__box--narrow" role="dialog" aria-modal="true" aria-labelledby="sickTitle">
-    <div class="sheet__head">
-      <h2 class="sheet__title" id="sickTitle">Nemoc / volno</h2>
-      <span class="muted">rutina jen v těchto dnech</span>
-      <button type="button" class="sheet__close push" id="sickClose" aria-label="Zavřít">×</button>
-    </div>
-    <div class="sheet__body sickform">
-      <div class="sickform__dates">
-        <label class="field field--tight"><span class="field__cap">OD</span><input class="input" type="date" id="sickFrom"></label>
-        <label class="field field--tight"><span class="field__cap">DO (VČETNĚ)</span><input class="input" type="date" id="sickTo"></label>
-      </div>
-      <div class="field">
-        <span class="field__cap">CO ZRUŠIT · NIC VYBRÁNO = VŠECHNO</span>
-        <div class="catpick catpick--chips" id="sickCats" role="group" aria-label="Kategorie"></div>
-      </div>
-      <label class="field field--tight"><span class="field__cap">PROČ</span>
-        <input class="input" type="text" id="sickReason" maxlength="120" value="nemoc">
-      </label>
-      <p class="sickform__preview" id="sickPreview"></p>
-    </div>
-    <div class="sheet__foot">
-      <button type="button" class="btn" id="sickCancel">Nechat být</button>
-      <button type="button" class="btn btn--accent push" id="sickApply">Zrušit rutinu v těchto dnech</button>
-    </div>
-  </div>
-</div>
+<!-- The sick-days sheet (#sickPanel) is the calendar plugin's: plugins/calendar/client/sick.html. -->
 
 <!-- ============================================================
      VOICEPRINT — the wake word matched against the owner's own

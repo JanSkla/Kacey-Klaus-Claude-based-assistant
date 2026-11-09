@@ -13,7 +13,6 @@ import { $ } from '../core/dom.js';
 import { state } from '../core/state.js';
 import { orbState } from '../ui/orb.js';
 import * as bus from '../core/bus.js';
-import { nextUp } from '../ui/calendar.js';
 import { submit } from '../net/protocol.js';
 import { go } from '../ui/router.js';
 import { useService } from '../core/plugins.js';
@@ -28,12 +27,16 @@ function taskSummary() {
   return s ? s.taskSummary() : { due: 0, overdue: 0, open: 0 };
 }
 
+/* SHIM until home cutover: the calendar plugin's client service calendar.v1. */
+function nextUp() {
+  var s = useService('calendar.v1');
+  return s && s.nextUp ? s.nextUp() : null;
+}
 
 /* Which day the page believes it is, said out loud on the Dnes card
-   ("Dnes · čt 15. října") and, on a phone, over "next up" — so a stale day
+   (the calendar plugin's block says "Dnes · čt 15. října" itself) on a phone, over "next up" — so a stale day
    shows as one, instead of as an oddly empty agenda. */
 function paintDate() {
-  $('todayDate').textContent = ' · ' + dayWords(today(), 'medium');
   if ($('nextDate')) $('nextDate').textContent = ' · ' + dayWords(today(), 'short');
 }
 
@@ -136,6 +139,7 @@ export function initMain() {
   /* The rail follows the orb, exactly like the telemetry rails did: one
      subscription, and it cannot drift from the state everything else reads. */
   bus.on('orb', paintRail);
+  bus.on('calendar:painted', paintRail);   // the calendar plugin drew fresh data: "next up" may differ
   store.onChange(paintRail);         // the task count under "next up"
   paintRail();
   paintDate();

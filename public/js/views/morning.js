@@ -23,7 +23,6 @@ import { night, onNight, loadMorning, tickMorning, morningIdle, loadProposals, l
 import { makeLinePlayer, clockText } from './lineplayer.js';
 import { useService } from '../core/plugins.js';
 import { parseDue, vTime } from '../core/due.js';
-import { renderDayTimeline, todayEvents } from '../ui/calendar.js';
 import { isPhone } from '../ui/psheet.js';
 import { renderRows, addRow } from '../ui/checkedit.js';
 import { newKey, MAX_ITEMS } from '../core/checklist.js';
@@ -31,6 +30,17 @@ import { feedTTS, flushTTS, primeTTS } from '../voice/tts.js';
 import * as bus from '../core/bus.js';
 
 /* SHIM until night-and-morning cutover: the tasks plugin's client service tasks.v1. */
+/* SHIM until night-and-morning cutover: the calendar plugin's client service calendar.v1
+   (the day lane and today's timed events; without the plugin, an empty lane). */
+function renderDayTimeline(host, o) {
+  var s = useService('calendar.v1');
+  if (s && s.renderDayTimeline) s.renderDayTimeline(host, o);
+  else if (host) host.textContent = '';
+}
+function todayEvents() {
+  var s = useService('calendar.v1');
+  return s && s.todayEvents ? s.todayEvents() : [];
+}
 function tasks() { var s = useService('tasks.v1'); return s ? s.tasks() : (store.data.tasks || []); }
 
 

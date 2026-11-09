@@ -95,7 +95,6 @@ import { initSttPicker } from './js/ui/stt-picker.js';
 import {
   submit, interrupt, startTransport, stopTransport, resumeTransport, askAside
 } from './js/net/protocol.js';
-import { initCalendar } from './js/ui/calendar.js';
 import { initRouter } from './js/ui/router.js';
 import { initSheets } from './js/ui/psheet.js';
 import { initAttachments } from './js/ui/attachments.js';
@@ -130,7 +129,6 @@ import { loadPlugins, provideService } from './js/core/plugins.js';
 import { editRule } from './js/views/rules.js';
 import { night } from './js/net/nightapi.js';
 import { ruleOrigin } from './js/core/rulewords.js';
-import { openDay } from './js/ui/calendar.js';
 import { initLayout, registerCoreBlock } from './js/core/layout.js';
 import { onRoute } from './js/ui/router.js';
 
@@ -188,13 +186,9 @@ initTheme();           // restores the hue, wires the presets, paints once
    Everything below draws from js/core/store.js, which is still empty at this
    point — store.load() lands later and re-renders through its subscribers, so
    nothing here has to wait for the network. */
-/* The calendar asks Kacey about a routine overlap through the conversation;
-   handed in, so calendar.js and protocol.js do not import each other. */
-initCalendar({ ask: submit });
-/* SHIM until night-and-morning / calendar cutover: what the tasks plugin's
+/* SHIM until night-and-morning cutover: what the tasks plugin's
    "why" panel needs from features that are not plugins yet. */
 provideService('night.v1', { get night() { return night; }, editRule: editRule, ruleOrigin: ruleOrigin });
-provideService('calendar.v1', { openDay: openDay });
 initJournal(askAside);
 initLibrary();
 initGallery();

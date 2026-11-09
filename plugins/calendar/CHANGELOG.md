@@ -1,0 +1,15 @@
+# calendar — changelog
+
+## 1.0.0 — 2026-11-09
+
+Ported from Kacey 1 (KC 1.0.23): the calendar view (month grid, week strip,
+1–7 day lane with the routine on concrete dates, timed tasks and the now
+line, the event editor with edit / delete through klaus_memory, Zdroje, months
+with events), unsure events, the sync with Google / TimeTree and the open
+invitations, the sick-days sheet, the home rail's "Dnes" card, the frozen
+routes under `/api/calendar`, Kacey's `app_calendar_tentative` /
+`app_calendar_sync`, the preview's sample invitations and seeded sync.
+New: service `calendar.v1` (server and client), events `calendar.changed` /
+`calendar.synced`, blocks **Dnes** (`calendar.today`) and **Další v
+kalendáři** (`calendar.next`). Data imported from klaus.db by
+`migrations/002_legacy.js`.

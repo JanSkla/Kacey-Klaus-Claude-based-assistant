@@ -1,48 +1,40 @@
-// Calendar sync and invitation answers over a real (throwaway) database:
-// calsync.js and Kacey's app_calendar_sync. The Python process is stood in
-// for (runSync's `tool`); what it reports, what is kept, what a failure
-// leaves, the frames, and one sync at a time.
-// Run: node test/calsync.mjs
+// Calendar sync and invitation answers (Kacey 1: test/calsync.mjs, calsync.js
+// and app_calendar_sync), now the calendar plugin's store and tool. The
+// Python process is stood in for (runSync's `tool`); what it reports, what is
+// kept, what a failure leaves, the calendar_sync frames, one sync at a time.
+// Run: node plugins/calendar/test/calsync.mjs
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 
-const dir = mkdtempSync(path.join(os.tmpdir(), 'kacey-calsync-'));
-process.env.KLAUS_DB = path.join(dir, 'test.db');
-process.env.KACEY_STATE_PATH = path.join(dir, 'no-such-file.json');
+import { rig } from './_rig.mjs';
+import { responseOf } from '../server/month.js';
+import { humanError } from '../server/store.js';
+import { defineTools } from '../server/tools.js';
 
 const inHours = (h) => new Date(Date.now() + h * 3600000).toISOString();
+
+const frames = [];
+const r = rig({ store: { onSync: (state) => frames.push({ type: 'calendar_sync', ...state }) } });
 
 /* klaus_memory's calendar: the morning PU4 Testing (unanswered), the UiTesting
    sync (accepted), a Retro answered Možná, one invitation already over, and
    an own event that is no invitation at all. */
-{
-  const k = new DatabaseSync(process.env.KLAUS_DB);
-  k.exec('CREATE TABLE calendar_event (event_id TEXT PRIMARY KEY, title TEXT, starts_at TEXT, ends_at TEXT, source TEXT)');
-  const add = k.prepare('INSERT INTO calendar_event VALUES (?, ?, ?, ?, ?)');
-  add.run('ev_pu4test', 'PU4 Testing', inHours(20), inHours(20.5), 'práce');
-  add.run('ev_uisync', 'PU4 - UiTesting sync', inHours(22), inHours(22.5), 'práce');
-  add.run('ev_retro', 'Retro Q4', inHours(30), inHours(31), 'práce');
-  add.run('ev_oldinv', 'Včerejší porada', inHours(-26), inHours(-25), 'práce');
-  add.run('ev_own', 'Zubař', inHours(48), inHours(49), 'osobní');
-  k.close();
-}
+r.mem.add('ev_pu4test', 'PU4 Testing', inHours(20), inHours(20.5), 'práce');
+r.mem.add('ev_uisync', 'PU4 - UiTesting sync', inHours(22), inHours(22.5), 'práce');
+r.mem.add('ev_retro', 'Retro Q4', inHours(30), inHours(31), 'práce');
+r.mem.add('ev_oldinv', 'Včerejší porada', inHours(-26), inHours(-25), 'práce');
+r.mem.add('ev_own', 'Zubař', inHours(48), inHours(49), 'osobní');
 
-const db = await import('../db.js');
-const calsync = await import('../calsync.js');
-const { APP_TOOLS } = await import('../app-tools.js');
+const calsync = { ...r.store, responseOf, humanError };
 
 let passed = 0;
 async function test(name, fn) {
   try { await fn(); passed++; } catch (err) { console.error(`FAIL ${name}\n  ${err.stack}`); process.exitCode = 1; }
 }
 
-const frames = [];
-calsync.setBroadcast((f) => frames.push(f));
-const call = (name, args) => APP_TOOLS.find((t) => t.name === name).handler(args, {});
+const tools = new Map();
+defineTools((def) => tools.set(def.name, def), r.store);
+const call = (name, args) => tools.get(name).handler(args, {});
 const text = (out) => out.content.map((c) => c.text).join('\n');
 
 const ANSWERS = {
@@ -65,7 +57,7 @@ await test('a sync keeps every answer and counts the open ones still ahead', asy
   assert.equal(calsync.responseMap().get('ev_uisync'), 'accepted');
   assert.deepEqual(calsync.listOpen().map((e) => [e.event_id, e.status]),
     [['ev_pu4test', 'needsAction'], ['ev_retro', 'tentative']]);
-  assert.deepEqual(calsync.syncState().last, last, 'kept in kacey_kv');
+  assert.deepEqual(calsync.syncState().last, last, 'kept in kv');
 });
 
 await test('frames say it started, then how it ended', () => {
@@ -170,6 +162,5 @@ await test('app_calendar_sync sync joins a running sync and reports the failure'
   assert.match(text(out), /nepovedla: bez sítě/);
 });
 
-db.close();
-rmSync(dir, { recursive: true, force: true });
+r.close();
 console.log(`calsync: ${passed} passed${process.exitCode ? ', SOME FAILED' : ''}`);

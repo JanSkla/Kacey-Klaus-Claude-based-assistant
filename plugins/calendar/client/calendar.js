@@ -17,9 +17,14 @@
    in the all-day strip. Tapping one ticks it off. They are a "source" of their
    own in Zdroje, so they can be switched off like any calendar.
 
-   Kacey also writes the calendar through conversation, so protocol.js calls
-   refreshCalendar() when one of her calendar tools finishes; otherwise an open
-   view would sit on rows that are no longer true.
+   Kacey also writes the calendar through conversation, so net/protocol.js
+   emits 'calendar:refresh' on the bus when one of her calendar tools
+   finishes; otherwise an open view would sit on rows that are no longer true.
+
+   Kacey 2: the calendar plugin's client (plugins/calendar). Its markup is
+   view.html (the view) and sick.html (the sheet on <body>); the home rail's
+   "Dnes" panel is the block calendar.today, "Další v kalendáři" the block
+   calendar.next. Imports only the kit and its own files.
 
    An event can be unsure (Kacey's own flag, `tentative` in the payload): it is
    drawn dotted with a "?" before its title, and the editor settles it.
@@ -36,21 +41,21 @@
    reaches the DOM through textContent.
    ========================================================================= */
 
-import { $ } from '../core/dom.js';
-import { el, fill, hhmm as fmtMin } from '../core/el.js';
-import * as store from '../core/store.js';
-import { go, onEnter } from './router.js';
-import { say } from './toast.js';
-import { CATS, CATEGORY_KEYS, KINDS } from '../core/routine-cats.js';
-import { effectiveDay, isActive, activeBlocks } from '../core/routine-day.js';
-import { openSheet, closeSheet, sheetOpen, isPhone } from './psheet.js';
-import { useService } from '../core/plugins.js';
-import { bucketOf, parseDue } from '../core/due.js';
-import * as bus from '../core/bus.js';
+import {
+  $, el, fill, hhmm as fmtMin, store, go, say, routineCats, routineDay as routineDayLib, due,
+  openSheet, closeSheet, isPhone, psheet, submit, clock
+} from '/js/sdk/kit.js';
 
-/* SHIM until calendar cutover: tasks are the tasks plugin's (client service
-   tasks.v1); without it, the store's copy, read-only. */
-function tasksSvc() { return useService('tasks.v1'); }
+var CATS = routineCats.CATS, CATEGORY_KEYS = routineCats.CATEGORY_KEYS, KINDS = routineCats.KINDS;
+var effectiveDay = routineDayLib.effectiveDay, isActive = routineDayLib.isActive, activeBlocks = routineDayLib.activeBlocks;
+var bucketOf = due.bucketOf, parseDue = due.parseDue;
+var sheetOpen = psheet.isOpen;
+
+/* The plugin's client ctx (k), set by initCalendar. Other plugins are reached
+   through their client services only (k.use): tasks.v1 for the lane's tasks
+   (without it, the store's copy, read-only), routine.v1 for the planner. */
+var K = null;
+function tasksSvc() { return K ? K.use('tasks.v1') : null; }
 function tasks() { var s = tasksSvc(); return s ? s.tasks() : (store.data.tasks || []); }
 function toggleTask(id) { var s = tasksSvc(); if (s) s.toggleTask(id); }
 function whenText(t) { var s = tasksSvc(); return s ? s.whenText(t) : ''; }
@@ -149,7 +154,7 @@ function edge(width, e) {
 function unsureWord(e) { return unsure(e) ? unsureWhy(e) + ' · ' : ''; }
 
 function sourceEnabled(source) {
-  var on = store.data.settings.calOn || {};
+  var on = store.data.calOn || {};
   return on[source] !== false;      // unknown sources default to visible
 }
 
@@ -370,7 +375,7 @@ function coveredMin(day) {
 
 /* ---- tasks in the calendar ---------------------------------------------- */
 
-var TASKS = 'úkoly';       // their row in Zdroje, and their key in settings.calOn
+var TASKS = 'úkoly';       // their row in Zdroje, and their key in the calOn section
 
 /** Tasks due on `date`, each with its parsed due (`p`); [] when switched off. */
 function tasksOn(date) {
@@ -783,9 +788,11 @@ function renderSources() {
     return el('button.btn.btn--fn', {
       type: 'button', 'aria-pressed': String(on),
       onclick: function () {
-        var next = Object.assign({}, store.data.settings.calOn);
-        next[s] = !on;
-        store.patchSettings({ calOn: next });
+        store.patch('calOn', function (prev) {
+          var next = Object.assign({}, prev || {});
+          next[s] = !on;
+          return next;
+        });
         render();
       }
     }, [
@@ -1175,15 +1182,12 @@ function field(caption, control) {
   return el('label.field.field--tight', [el('span.field__cap', caption), control]);
 }
 
-/* Sends a message as if typed — protocol.js's submit(), handed in by app.js. */
-var sendToKacey = null;
-
 /** Ask Kacey in the conversation — overlaps and history are hers to decide
-    (an Opus turn). The calendar stays; the toast leads to her answer. */
+    (an Opus turn), sent as if typed (the kit's submit). The calendar stays;
+    the toast leads to her answer. */
 function askKacey(text) {
-  if (!sendToKacey) return;
   hideCard();
-  sendToKacey(text);
+  submit(text);
   say('Otázka odešla Kacey do konverzace.', { label: 'Otevřít', run: function () { go('main'); } });
 }
 
@@ -1677,15 +1681,59 @@ export function renderDayTimeline(host, o) {
   }
 }
 
-function renderTodayTimeline() {
-  renderDayTimeline($('todayTimeline'), Object.assign({ metaEl: $('todayMeta') }, MAIN_TL));
+/* ---- the "Dnes" block (the home rail's slot, or a layout cell) ----------
+   Each mounted copy is { agenda, timeline, meta, date } — elements, not ids,
+   so the block can sit in the rail and in a layout page at once. The phone
+   shows the agenda list, the desktop the lane (phone-only / desk-only). */
+
+var todayHosts = [];
+
+export function mountTodayBlock(card) {
+  var entry = {
+    card: card,
+    date: el('span.cal-today__date'),
+    meta: el('span.card__meta.desk-only'),
+    agenda: el('div.card__body.card__body--scroll.phone-only.cal-today__agenda'),
+    timeline: el('div.daytl.desk-only')
+  };
+  card.classList.add('cal-today');
+  fill(card, [
+    el('div.card__head', [
+      el('h2.card__title.card__title--meta', ['Dnes', entry.date, ' ', entry.meta]),
+      el('button.link', { type: 'button', 'data-go': 'calendar' }, 'Kalendář')
+    ]),
+    entry.agenda,
+    // The day as a lane: routine, events, timed tasks, the now line.
+    entry.timeline
+  ]);
+  card.__calToday = entry;
+  todayHosts.push(entry);
+  paintToday(entry);
 }
 
-/* ---- the "Today" panel on the main view --------------------------------- */
+export function unmountTodayBlock(card) {
+  var entry = card && card.__calToday;
+  if (!entry) return;
+  todayHosts = todayHosts.filter(function (e) { return e !== entry; });
+  card.__calToday = null;
+}
+
+/* Which day the page believes it is ("Dnes · čt 15. října"): a stale day
+   shows as one, instead of as an oddly empty agenda. */
+function paintToday(entry) {
+  if (!entry.card.isConnected) return;
+  entry.date.textContent = ' · ' + due.dayWords(clock.today(), 'medium');
+  renderDayTimeline(entry.timeline, Object.assign({ metaEl: entry.meta }, MAIN_TL));
+  renderAgendaInto(entry.agenda);
+}
+
+/* ---- the "Today" agenda (the phone's list) -------------------------------- */
 
 export function renderTodayAgenda() {
-  renderTodayTimeline();
-  var host = $('todayAgenda');
+  todayHosts.forEach(function (entry) { if (entry.card.isConnected) paintToday(entry); });
+}
+
+function renderAgendaInto(host) {
   if (!host) return;
   if (!payload) { fill(host, el('p.empty', 'Načítám kalendář…')); return; }
 
@@ -1715,6 +1763,51 @@ export function renderTodayAgenda() {
         : sourceOf(e) + (e.all_day ? '' : ' · ' + clockOf(e.starts_at) + '–' + clockOf(e.ends_at))))
     ]);
   }));
+}
+
+/* ---- the "Další v kalendáři" block ------------------------------------------ */
+
+var nextHosts = [];
+
+export function mountNextBlock(card) {
+  var entry = { card: card, title: el('p.big'), meta: el('p.muted'), ask: null };
+  entry.ask = el('button.btn', {
+    type: 'button',
+    onclick: function () {
+      var n = nextUp();
+      if (!n) return;
+      go('main');
+      submit('Co potřebuju na "' + n.title + '"?');
+    }
+  }, 'Zeptat se na to');
+  card.classList.add('cal-next');
+  fill(card, [
+    el('div.card__head', [el('h2.card__title', 'Další v kalendáři'), el('button.link.push', { type: 'button', 'data-go': 'calendar' }, 'Kalendář')]),
+    el('div.card__body.cal-next__body', [entry.title, entry.meta, entry.ask])
+  ]);
+  card.__calNext = entry;
+  nextHosts.push(entry);
+  paintNext(entry);
+}
+
+export function unmountNextBlock(card) {
+  var entry = card && card.__calNext;
+  if (!entry) return;
+  nextHosts = nextHosts.filter(function (e) { return e !== entry; });
+  card.__calNext = null;
+}
+
+function paintNext(entry) {
+  if (!entry.card.isConnected) return;
+  var n = nextUp();
+  entry.title.textContent = n ? n.title : 'Nic dalšího dnes';
+  entry.meta.textContent = n ? n.meta : (payload ? 'Kalendář je na dnešek prázdný.' : 'Načítám kalendář…');
+  entry.ask.disabled = !n;
+}
+
+function renderBlocks() {
+  renderTodayAgenda();
+  nextHosts.forEach(paintNext);
 }
 
 /** The next thing in the day, for the main view's rail and the brief. */
@@ -1772,22 +1865,82 @@ function moveTo(start, n) {
 }
 
 function render() {
-  renderSpans();
-  renderMonth();
-  renderWeek();
-  renderSources();
-  renderLane();
-  renderTodayAgenda();
+  if ($('calSpans')) {
+    renderSpans();
+    renderMonth();
+    renderWeek();
+    renderSources();
+    renderLane();
+  }
+  renderBlocks();
+  // The shell's rail ("next up") and anyone else who summarises the calendar repaint now.
+  if (K) K.events.emit('calendar:painted');
 }
 
 /* ---- wiring ------------------------------------------------------------- */
 
-export function initCalendar(opts) {
-  if (opts && typeof opts.ask === 'function') sendToKacey = opts.ask;
-  /* SHIM until calendar cutover: the planner sheet is the routine plugin's
-     (plugins/routine, client service routine.v1). */
+var disposers = [];
+function listen(target, type, fn, capture) {
+  target.addEventListener(type, fn, capture);
+  disposers.push(function () { target.removeEventListener(type, fn, capture); });
+}
+
+/** Everything this module hung on window / document, the timers. */
+export function disposeCalendar() {
+  disposers.splice(0).forEach(function (fn) { try { fn(); } catch (e) { /* gone */ } });
+  clearInterval(syncPoll); syncPoll = null;
+  todayHosts = []; nextHosts = [];
+  K = null;
+}
+
+/** The plugin's k, once, before any block mounts: data and page-wide listeners. */
+export function startCalendar(k) {
+  K = k;
+  k.on('calendar_sync', function (msg) {
+    // This page's own press is answered by its POST; the frame only adds the end.
+    if (sync && sync.running && sync.running.mine && msg.running) return;
+    setSync({ last: msg.last, running: msg.running }, true);
+  });
+  // Kacey wrote the calendar (one of her calendar tools finished), or a
+  // cemented routine day changed: net/protocol.js says so on the bus.
+  k.events.on('calendar:refresh', function () { refreshCalendar(); });
+  listen(window, 'online', onConnectivity);
+  listen(window, 'offline', onConnectivity);
+  listen(window, 'mouseup', function () { dragAnchor = null; });
+  store.onChange(function () { if (k.alive() && payload) render(); });
+
+  refreshCalendar();
+  // The "now" line and the "x min left" labels go stale on their own.
+  var tick = setInterval(function () { if (payload) { if ($('dayLane')) renderLane(); renderBlocks(); } }, 60000);
+  disposers.push(function () { clearInterval(tick); });
+
+  /* `today` arrives with the month, so a page open across 04:00 would keep
+     the old one (core/clock.js). Move it at once — offline too — then fetch:
+     the new day may be in the next month, and the night run wrote to it. A
+     range that sat on today follows it; one moved elsewhere by hand stays. */
+  k.events.on('day', function (d) {
+    Object.keys(payloads).forEach(function (m) { payloads[m].today = d.to; });
+    if (selected === d.from) {
+      selected = d.to;
+      if (month === d.from.slice(0, 7)) month = d.to.slice(0, 7);
+    }
+    // Repaint with what is here first: offline the fetch fails, and the old
+    // day must not stay marked as today. A new month waits for its fetch.
+    if (payload && payload.month === month) render();
+    refreshCalendar();
+  });
+  // Back from the background on the same day: the now line, and the data if it is old.
+  k.events.on('clock', function (c) {
+    if (c.day || !payload) return;
+    if (Date.now() - fetchedAt > STALE_MS) refreshCalendar();
+    else { if ($('dayLane')) renderLane(); renderBlocks(); }
+  });
+}
+
+/** The view's own controls, once its template is in the page. */
+export function initCalendarView() {
   $('openRoutine').addEventListener('click', function () {
-    var r = useService('routine.v1');
+    var r = K && K.use('routine.v1');
     if (r && r.open) r.open(true);
     else say('Plugin Rutina je vypnutý — zapneš ho na stránce Pluginy.');
   });
@@ -1808,7 +1961,6 @@ export function initCalendar(opts) {
   });
   $('rangePrev').addEventListener('click', function () { moveTo(addDays(selected, -(span === 5 ? 7 : span)), span); });
   $('rangeNext').addEventListener('click', function () { moveTo(addDays(selected, span === 5 ? 7 : span), span); });
-  window.addEventListener('mouseup', function () { dragAnchor = null; });
 
   /* The phone's own header controls. With the month unfolded the arrows turn
      months; folded, they step the range — a week, or three days at 3 dny. */
@@ -1824,14 +1976,6 @@ export function initCalendar(opts) {
   $('calReloadM').addEventListener('click', function () { refreshCalendar(); say('Kalendář načten znovu.'); });
   $('calReload').addEventListener('click', refreshCalendar);
   $('calSyncBtn').addEventListener('click', runSync);
-  bus.on('calendar_sync', function (msg) {
-    // This page's own press is answered by its POST; the frame only adds the end.
-    if (sync && sync.running && sync.running.mine && msg.running) return;
-    setSync({ last: msg.last, running: msg.running }, true);
-  });
-  window.addEventListener('online', onConnectivity);
-  window.addEventListener('offline', onConnectivity);
-  if (navigator.onLine === false) renderSync();
 
   /* The routine on the shown date: add for the day, sick days, back to default. */
   $('routineAdd').addEventListener('click', function () { openAdd(selected); });
@@ -1839,7 +1983,14 @@ export function initCalendar(opts) {
     alterRoutine({ op: 'reset', dates: [selected] }, 'Výchozí rutina obnovena pro ' + dateShort(selected));
   });
   $('routineSick').addEventListener('click', function () { openSick(true); });
+  renderSync();
+  if (payload) render();
+}
+
+/** The sick-days sheet (the plugin's sick.html, on <body>), once it is in the page. */
+export function initSickSheet() {
   var sick = $('sickPanel');
+  if (!sick) return;
   $('sickClose').addEventListener('click', function () { openSick(false); });
   $('sickCancel').addEventListener('click', function () { openSick(false); });
   $('sickApply').addEventListener('click', applySick);
@@ -1847,41 +1998,16 @@ export function initCalendar(opts) {
   $('sickTo').addEventListener('input', renderSick);
   sick.addEventListener('click', function (ev) { if (ev.target === sick) openSick(false); });
   // Capture phase, like the other sheets: Escape closes this, not the conversation.
-  document.addEventListener('keydown', function (ev) {
+  listen(document, 'keydown', function (ev) {
     if (ev.key === 'Escape' && !sick.hidden) {
       openSick(false);
       ev.stopImmediatePropagation();
       ev.preventDefault();
     }
   }, true);
+}
 
-  onEnter('calendar', function () { if (!payload) refreshCalendar(); else render(); });
-  store.onChange(function () { if (payload) render(); });
-  onEnter('main', function () { if (payload) renderTodayTimeline(); });
-
-  refreshCalendar();
-  // The "now" line and the "x min left" labels go stale on their own.
-  setInterval(function () { if (payload) { renderLane(); renderTodayAgenda(); } }, 60000);
-
-  /* `today` arrives with the month, so a page open across 04:00 would keep
-     the old one (core/clock.js). Move it at once — offline too — then fetch:
-     the new day may be in the next month, and the night run wrote to it. A
-     range that sat on today follows it; one moved elsewhere by hand stays. */
-  bus.on('day', function (d) {
-    Object.keys(payloads).forEach(function (m) { payloads[m].today = d.to; });
-    if (selected === d.from) {
-      selected = d.to;
-      if (month === d.from.slice(0, 7)) month = d.to.slice(0, 7);
-    }
-    // Repaint with what is here first: offline the fetch fails, and the old
-    // day must not stay marked as today. A new month waits for its fetch.
-    if (payload && payload.month === month) render();
-    refreshCalendar();
-  });
-  // Back from the background on the same day: the now line, and the data if it is old.
-  bus.on('clock', function (c) {
-    if (c.day || !payload) return;
-    if (Date.now() - fetchedAt > STALE_MS) refreshCalendar();
-    else { renderLane(); renderTodayAgenda(); }
-  });
+/** Entering the view: the month, or a fresh one. */
+export function enterCalendar() {
+  if (!payload) refreshCalendar(); else render();
 }

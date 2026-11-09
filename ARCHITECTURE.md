@@ -159,7 +159,7 @@ panel, so a panel can be read on its own.
 | `labels.js`       | Re-labelling the chrome when language or mute changes    |
 | `theme.js`        | One hue drives the whole interface                       |
 | `voice-picker.js` | The voice select, and its fallback when XTTS is not running |
-| `calendar.js`     | The calendar viewer — see [the day model](#the-calendar-day-model) for what the server hands it |
+| `calendar.js` (plugins/calendar/client) | The calendar viewer — see [the day model](#the-calendar-day-model) for what the server hands it |
 
 `voice-picker.js` is here rather than in `voice/` because it is a form control
 that persists a preference. The engine it selects lives in `voice/tts.js`.
@@ -356,7 +356,7 @@ is one ending to understand rather than two. Neither touches the wake word, so
 | Wake on/off, mic-refused flag             | `voice/wake.js`      | `wakeIsEnabled()` `setWakeBlocked()` |
 | Wake mode, panel-open, samples             | `voice/wake-panel.js` | `wakeMode()` `setWakeMode()` |
 | The transport, `readyInfo`, tool depth     | `net/protocol.js`    | `sendFrame()` `readyInfo()` |
-| Calendar month, loading flag               | `ui/calendar.js`     | `refreshCalendar()`        |
+| Calendar month, loading flag               | plugins/calendar `client/calendar.js` | `refreshCalendar()`        |
 
 ## The two import cycles
 
@@ -463,14 +463,14 @@ empty — the UI then has nothing to decide.
 `tentative` and `tentative_note` say the event is **unsure** — a poster, a
 "maybe". klaus_memory has no column for that and syncs to Google and TimeTree,
 so it is Kacey's own flag: `kacey_event_flag`, keyed by `event_id`
-([eventflags.js](eventflags.js)). Kacey sets it with `app_calendar_tentative`,
+(plugins/calendar `server/store.js`). Kacey sets it with `app_calendar_tentative`,
 the event editor with `POST /api/calendar/:id/tentative`; confirming deletes the
 row, and deleting the event drops it. Outside Kacey the event looks ordinary.
 
 `response` is the owner's answer to an **invitation** — `needsAction`,
 `tentative` ("Možná"), `accepted`, `declined`, or null for an event that is
 not one. It is read from Google at each sync, not set here:
-[calsync.js](calsync.js) runs [tools/calendar_sync.py](tools/calendar_sync.py)
+plugins/calendar (`server/store.js`) runs [calendar_sync.py](plugins/calendar/server/py/calendar_sync.py)
 (klaus_memory's `calendar_sync`, then the answers from its result and from
 `source_meta`) and rewrites `kacey_event_response` — unless the answers could
 not be read at all, when the old ones stay. The UI draws an open one like an
