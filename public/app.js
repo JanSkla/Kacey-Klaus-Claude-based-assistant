@@ -34,8 +34,6 @@
      views/  one module per screen, all of them reading the same store
        main.js        the rail beside the chat
        (tasks: the list, focus mode and the runner are plugins/tasks)
-       journal.js     dictation, autosave, the side chat
-       library.js     every entry, filtered and searchable
        gallery.js     photos on kaceybody, described by Kacey, searched by meaning
        whiteboard.js  one board full screen: cards, areas, images, documents, arrows
        boards.js      the named boards, and Kacey's board edits in the chat
@@ -93,15 +91,13 @@ import { initTheme } from './js/ui/theme.js';
 import { initVoicePicker } from './js/ui/voice-picker.js';
 import { initSttPicker } from './js/ui/stt-picker.js';
 import {
-  submit, interrupt, startTransport, stopTransport, resumeTransport, askAside
+  submit, interrupt, startTransport, stopTransport, resumeTransport
 } from './js/net/protocol.js';
 import { initRouter } from './js/ui/router.js';
 import { initSheets } from './js/ui/psheet.js';
 import { initAttachments } from './js/ui/attachments.js';
 import { initShare } from './js/ui/share.js';
 import { initMain } from './js/views/main.js';
-import { initJournal } from './js/views/journal.js';
-import { initLibrary } from './js/views/library.js';
 import { initGallery } from './js/views/gallery.js';
 import { initWhiteboard } from './js/views/whiteboard.js';
 import { initBoards } from './js/views/boards.js';
@@ -189,8 +185,6 @@ initTheme();           // restores the hue, wires the presets, paints once
 /* SHIM until night-and-morning cutover: what the tasks plugin's
    "why" panel needs from features that are not plugins yet. */
 provideService('night.v1', { get night() { return night; }, editRule: editRule, ruleOrigin: ruleOrigin });
-initJournal(askAside);
-initLibrary();
 initGallery();
 initWhiteboard();
 initBoards();

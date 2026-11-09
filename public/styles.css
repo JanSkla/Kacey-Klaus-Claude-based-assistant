@@ -476,7 +476,7 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 .link { background: none; border: 0; padding: 0; font-size: 13px; color: var(--acc); cursor: pointer; }
 .link:hover { color: #fff; text-decoration: underline; }
 
-.input, .select, .prompt, .prose__area {
+.input, .select, .prompt {
   min-width: 0; background: var(--bg); border: 1px solid var(--line2);
   color: var(--ink); font: inherit; font-size: 14px; padding: 9px 10px;
 }
@@ -601,7 +601,7 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 .miczone { display: flex; }
 
 /* =======================================================================
-   LISTS — agenda, tasks, journal cards
+   LISTS — agenda, tasks
    ======================================================================= */
 
 .rowbtn {
@@ -642,28 +642,6 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 #taskTag { max-width: 210px; }
 #taskTag.is-guess { border-style: dotted; }
 
-.cards { padding: 14px 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; align-content: start; }
-.entry { border: 1px solid var(--line); background: var(--l2); padding: 14px 16px; }
-.entry.is-unfinished { border-color: var(--acc); }
-.entry__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ink3); }
-.entry.is-unfinished .entry__when { color: var(--acc); }
-.entry h3 { margin: 8px 0; font-size: 17px; font-weight: 600; }
-.entry p { margin: 0 0 10px; font-size: 14px; line-height: 1.6; text-wrap: pretty; }
-.entry__diag { color: var(--ink2); border-left: 3px solid var(--line2); padding-left: 10px; }
-.entry__foot { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-.entry__diag { margin-bottom: 0; }
-.entry__foot .btn { padding: 5px 10px; background: var(--l3); }
-.entry__foot .btn:hover { background: var(--line); }
-
-.bubbles { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
-.bubbles .msg__bubble { padding: 10px 12px; font-size: 14px; }
-.bubbles .msg { max-width: 96%; }
-
-/* =======================================================================
-   JOURNAL
-   ======================================================================= */
-
-.prose { padding: 0; display: flex; }
 
 /* The entry's tags, above the text. The same list the library filters on. */
 .tagstrip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 36px 0; }
@@ -671,10 +649,6 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 .tag__x { width: 22px; height: 22px; padding: 0; background: none; border: 0; color: var(--ink3); cursor: pointer; font: inherit; }
 .tag__x:hover { color: var(--ink); }
 .tag__input { flex: 0 1 180px; padding: 4px 8px; font-size: 13px; }
-.prose__area {
-  flex: 1; min-height: 0; resize: none; border: 0; background: transparent;
-  padding: 28px 36px; font-size: 17px; line-height: 1.75; color: var(--ink);
-}
 
 /* ---- shared components that lived in the calendar section (Kacey 1) ----
    The calendar's own rules are the calendar plugin's (plugins/calendar/client/view.css). */
@@ -1431,68 +1405,9 @@ html.is-nightwake body > :not(.nightview) { visibility: hidden; }
   #taskForm .btn { min-height: 48px; padding: 0 16px; }
 
   /* the checklist runner and focus: full-screen, no tab bar */
-  .view--full { padding: 0; }
-
-  /* =====================================================================
-     JOURNAL — dictate from the top card; the side chat is a sheet
-     ===================================================================== */
-  .view[data-view="journal"] > .col--stack,
-  .view[data-view="journal"] > .col--rail { display: contents; }
-  .view[data-view="journal"] .col--stack > .card--pad { order: 1; }
-  .view[data-view="journal"] > section.card { order: 2; }
-  .view[data-view="journal"] .col--rail > .card:last-child { order: 3; }
-  .view[data-view="journal"] .col--rail > .card:first-child { order: 4; }
-
-  .view[data-view="journal"] .card--pad {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center;
-  }
-  .view[data-view="journal"] .card--pad .card__title { display: none; }
-  .view[data-view="journal"] .card--pad .clock { font-size: 28px; line-height: 1.2; }
-  .view[data-view="journal"] .card--pad .muted { grid-column: 1; margin: 0; }
-  .view[data-view="journal"] .card--pad [data-dictate] { grid-column: 2; grid-row: 1 / span 2; min-height: 48px; }
-  .view[data-view="journal"] > section.card > .card__foot [data-dictate] { display: none; }
-  .view[data-view="journal"] > section.card > .card__head {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 0;
-  }
-  .view[data-view="journal"] > section.card > .card__head #jSaved { grid-column: 1; margin: 0; font-size: 12px; color: var(--ink3); }
-  .view[data-view="journal"] > section.card > .card__head #jFinish { grid-column: 2; grid-row: 1 / span 2; }
-  .view[data-view="journal"] #jFinish { min-height: 44px; padding: 0 16px; font-size: 14px; }
-  .prose__area { min-height: 300px; padding: 16px; font-size: 16px; line-height: 1.7; }
   .tagstrip { padding: 10px 14px 0; }
   .tag { font-size: 13px; padding: 0 0 0 10px; }
   .tag__x { width: 36px; height: 36px; font-size: 15px; }
-
-  .view[data-view="journal"] .col--rail > .card:last-child { background: none; border: 0; }
-  .view[data-view="journal"] .col--rail > .card:last-child > .card__title { display: none; }
-  .view[data-view="journal"] .col--rail > .card:last-child .fnlist { display: grid; grid-template-columns: 1fr 1fr; padding: 0; }
-  .view[data-view="journal"] .col--rail > .card:last-child .btn--fn { justify-content: center; font-weight: 400; background: var(--l2); border: 1px solid var(--line2); color: var(--ink); }
-  #jUnfinished { padding: 0; gap: 0; }
-  #jUnfinished .btn--fn { min-height: 56px; background: none; border: 0; border-top: 1px solid #2e2e2e; padding: 10px 14px; }
-
-  #jChatCard.is-psheet-open { height: calc(100% - 70px); }
-  #jChatCard .card__body { flex: 1 1 auto; }
-  #jChatCard .card__foot { padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); flex-wrap: nowrap; }
-
-  /* =====================================================================
-     LIBRARY — search first, filters on one swiping line, actions last
-     ===================================================================== */
-  .view[data-view="library"] { gap: 10px; }
-  .view[data-view="library"] > section.card { display: contents; }
-  .view[data-view="library"] .card__sub { order: 1; padding: 0; border: 0; }
-  .view[data-view="library"] .card__sub .input { width: 100%; background: var(--l1); }
-  .view[data-view="library"] > section.card > .card__head { order: 2; padding: 0; border: 0; flex-direction: column-reverse; align-items: stretch; }
-  .view[data-view="library"] > section.card > .card__head .card__title { display: none; }
-  .view[data-view="library"] #libFilters { margin: 0 -12px; padding: 0 12px; }
-  .view[data-view="library"] #libCount { margin: 0; }
-  .view[data-view="library"] .cards { order: 3; display: flex; flex-direction: column; gap: 10px; padding: 0; overflow: visible; }
-  .view[data-view="library"] > .col--rail { order: 4; }
-  .view[data-view="library"] .col--rail > .card { background: none; border: 0; }
-  .view[data-view="library"] .col--rail .card__title--bar { display: none; }
-  .view[data-view="library"] .col--rail .fnlist { display: grid; grid-template-columns: 1fr 1fr; padding: 0; }
-  .view[data-view="library"] .col--rail .fnlist .btn--accent { grid-column: 1 / -1; justify-content: center; }
-  .view[data-view="library"] .col--rail .fnlist .btn--fn:not(.btn--accent) { justify-content: center; font-size: 13px; }
-  .view[data-view="library"] .col--rail .card__foot { padding: 12px 0 0; border: 0; }
-  .entry__foot .btn { min-height: 40px; }
 
   /* =====================================================================
      BRIEF — ready card, three tiles, the spoken lines with their player,
@@ -1830,10 +1745,6 @@ html.is-nightwake body > :not(.nightview) { visibility: hidden; }
 
 /* ==== Kacey Desktop residuals (2026-10-08) ============================================ */
 .toast__open { flex: 1; min-height: 40px; }
-#jUnfinished .is-current { border-color: var(--acc); }
-#jUnfinished .is-current .rowbtn__time { color: var(--acc); }
-.junfinished__empty { margin: 0; padding: 4px 2px; }
-.entry--empty { grid-column: 1 / -1; padding: 28px; }
 .timercard .row .btn:nth-child(2), .timercard .row .btn:nth-child(3) { flex: 0 0 auto; padding: 9px 12px; }
 .preset__time { font-size: 14px; color: var(--ink2); }
 #secDown, #secUp { width: 32px; padding: 8px 0; font-size: 14px; background: var(--l3); }
@@ -1881,27 +1792,7 @@ html.is-nightwake body > :not(.nightview) { visibility: hidden; }
 
   
 
-  /* journal */
-  .view[data-view="journal"] .card--pad [data-dictate] { padding: 0 16px; font-size: 14px; font-weight: 600; gap: 8px; }
-  .view[data-view="journal"] .card--pad [data-dictate][aria-pressed="false"] { background: var(--acc); border: 0; color: var(--on-acc); }
-  .view[data-view="journal"] .card--pad [data-dictate][aria-pressed="false"] .dot { background: var(--on-acc); }
-  .view[data-view="journal"] .card--pad [data-dictate][aria-pressed="true"] { background: var(--l2); border: 1px solid var(--line2); color: var(--ink); }
-  #jUnfinished .btn--fn { display: block; text-align: left; padding: 8px 14px; border-left: 4px solid transparent; }
-  #jUnfinished .is-current { border-left-color: var(--acc); border-top-color: #2e2e2e; }
-  #jUnfinished .rowbtn__time { font-size: 12px; }
-  .junfinished__empty { padding: 12px 14px; font-size: 14px; }
   .card__title--bar { padding: 12px 14px; }
-
-  /* library */
-  .view[data-view="library"] .entry { background: var(--l1); padding: 14px; }
-  .view[data-view="library"] .entry h3 { margin: 6px 0; }
-  .view[data-view="library"] .entry__when { font-size: 12px; }
-  .view[data-view="library"] .entry__foot { margin-top: 12px; }
-  .view[data-view="library"] .entry__foot .btn.push { min-height: 40px; padding: 0 14px; background: var(--l3); border: 1px solid var(--line2); }
-  .view[data-view="library"] .entry--empty { padding: 20px; }
-  .view[data-view="library"] .entry--empty h3 { font-size: 16px; }
-  .view[data-view="library"] .col--rail .card__foot--block p { display: inline; margin: 0; font-size: 13px; line-height: 1.6; }
-  .view[data-view="library"] .col--rail .card__foot--block p.muted-3::after { content: " · "; }
 
   /* brief */
   .briefline { font-size: 15px; line-height: 1.55; }

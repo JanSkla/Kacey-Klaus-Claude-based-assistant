@@ -45,7 +45,8 @@ function paintPluginBadges() {
 
 /* Icons for primary nav items, by the manifest's icon name (DESIGN.md: 20/22px, stroke 1.6). */
 var ICONS = {
-  check: 'M4 7h4v4H4zM4 14h4v4H4zM11 9h9M11 16h9'
+  check: 'M4 7h4v4H4zM4 14h4v4H4zM11 9h9M11 16h9',
+  book: 'M6 4h11a1 1 0 0 1 1 1v15H6zM6 4a2 2 0 0 0-2 2v14h2'
 };
 function navIcon(name, size) {
   var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

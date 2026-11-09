@@ -2,7 +2,7 @@
  * Kacey — the tools that let her edit the app itself.
  *
  * klaus_memory owns memory and the calendar. This owns the rest of what is on
- * screen that is not a plugin yet: the journal, the lístečky, the rules.
+ * screen that is not a plugin yet: the lístečky, the rules.
  * (The tasks and the weekly routine are plugins: plugins/tasks, plugins/routine.) They run in THIS
  * process through the SDK's in-process MCP transport, so a tool call is a
  * function call against appstate.js — no subprocess, no socket, no second copy
@@ -76,15 +76,14 @@ const appRead = tool(
       .describe('Která část. "all" vrátí všechno.'),
   },
   async ({ section }) => {
-    const doc = appstate.get();
     const parts = [];
 
     /* Kacey 2: the plugins' describe() (skeleton.describe()). ROUTINE +
        ROUTINE DAYS are the routine plugin's, ŠTÍTKY + TASKS the tasks
-       plugin's, each in the place they always had; a `raw` text carries its
-       own heads. */
+       plugin's, JOURNAL the journal plugin's (titles only), each in the place
+       they always had; a `raw` text carries its own heads. */
     let extra = [];
-    if (section === 'all' || section === 'tasks' || section === 'routine') {
+    if (section === 'all' || section === 'tasks' || section === 'routine' || section === 'journal') {
       try { extra = describeExtra() || []; } catch (err) { extra = [{ title: 'Pluginy', text: `(nejde načíst: ${err.message})` }]; }
     }
     const describeOne = (d) => (d.raw ? d.text || '(nic)' : `${String(d.title || d.plugin).toUpperCase()}:\n${d.text || '(nic)'}`);
@@ -97,9 +96,8 @@ const appRead = tool(
       parts.push(own.length ? own.map(describeOne).join('\n\n') : 'ÚKOLY: (plugin Úkoly je vypnutý)');
     }
     if (section === 'all' || section === 'journal') {
-      parts.push('JOURNAL:\n' + (doc.journal.entries.length
-        ? doc.journal.entries.map((e) => `- (${e.id}) ${e.created.slice(0, 16)} "${e.title || 'bez názvu'}"${e.unfinished ? ' [rozepsané]' : ''}`).join('\n')
-        : '(žádné)'));
+      const own = extra.filter((d) => d && d.plugin === 'journal');
+      parts.push(own.length ? own.map(describeOne).join('\n\n') : 'JOURNAL: (plugin Deník je vypnutý)');
     }
     if (section === 'all' || section === 'stickies') {
       let notes;
@@ -108,40 +106,10 @@ const appRead = tool(
     }
     if (section === 'all') {
       for (const d of extra) {
-        if (d && d.plugin !== 'tasks' && d.plugin !== 'routine' && (d.title || d.text)) parts.push(describeOne(d));
+        if (d && d.plugin !== 'tasks' && d.plugin !== 'routine' && d.plugin !== 'journal' && (d.title || d.text)) parts.push(describeOne(d));
       }
     }
     return ok(parts.join('\n\n'));
-  },
-);
-
-const journalAdd = tool(
-  'app_journal_add',
-  'Ulož zápis do deníku. Používej, jen když to uživatel chce — deník je jeho ' +
-    'vlastní text, ne tvoje poznámky o něm.',
-  {
-    text: z.string().describe('Text zápisu.'),
-    title: z.string().optional().describe('Nadpis. Když chybí, odvodí se z textu.'),
-    tags: z.array(z.string()).optional().describe('Štítky.'),
-  },
-  async ({ text, title, tags }) => {
-    const body = String(text || '').trim();
-    if (!body) return fail('Prázdný zápis.');
-
-    const doc = appstate.get();
-    const before = { ...doc.journal, entries: doc.journal.entries.slice() };
-    const entry = {
-      id: 'j' + Date.now(),
-      created: new Date().toISOString(),
-      updated: new Date().toISOString(),
-      title: title || body.split(/[.\n]/)[0].split(/\s+/).slice(0, 6).join(' ') || 'Bez názvu',
-      text: body,
-      tags: tags || [],
-      unfinished: false,
-    };
-    appstate.setSection('journal', { ...doc.journal, entries: doc.journal.entries.concat([entry]) });
-    onWrite('journal', before);
-    return ok(`Zápis uložen: "${entry.title}" (${body.split(/\s+/).length} slov).`);
   },
 );
 
@@ -851,7 +819,7 @@ function matchesWords(fileName, words) {
 /* ---- the server --------------------------------------------------------- */
 
 export const APP_TOOLS = [
-  appRead, journalAdd, sticky,
+  appRead, sticky,
   rulesList, rulesetUpsert, ruleUpsert, ruleDelete, rulePreview,
   notificationsRead, morningAdd, speechToText, voiceVolume,
 ];
@@ -859,7 +827,7 @@ export const APP_TOOLS = [
 /** Fully-qualified names, for the allow-list in server.js. */
 export const APP_TOOL_NAMES = [
   'app_read',
-  'app_journal_add', 'app_sticky',
+  'app_sticky',
   'rules_list', 'ruleset_upsert', 'rule_upsert', 'rule_delete', 'rule_preview',
   'app_notifications', 'app_morning_add', 'app_upgrade_request',
   'app_gallery_save', 'app_gallery_search',
@@ -873,9 +841,10 @@ export function makeAppServer(ctx = {}) {
     name: APP_SERVER_NAME,
     version: '1.0.0',
     instructions:
-      'Nástroje pro úpravu Kaceyiny vlastní aplikace: deník ' +
+      'Nástroje pro úpravu Kaceyiny vlastní aplikace ' +
       '(úkoly mají svůj server „tasks“: app_task_add, app_task_update, app_task_list, app_task_tags; ' +
-      'týdenní rutina server „routine“: app_routine_paint, app_routine_erase, app_routine_hours, app_routine_alter), ' +
+      'týdenní rutina server „routine“: app_routine_paint, app_routine_erase, app_routine_hours, app_routine_alter; ' +
+      'deník server „journal“: app_journal_add): ' +
       'lístečky na ploše počítače (app_sticky), ' +
       'a pravidla nočního plánování (rules_*, rule_*), podle kterých se v noci samy zakládají úkoly. ' +
       '(nejisté události a synchronizaci kalendářů má server „calendar“: app_calendar_tentative, app_calendar_sync). ' +

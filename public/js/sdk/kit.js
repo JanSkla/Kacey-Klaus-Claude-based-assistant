@@ -32,6 +32,7 @@ import * as clock from '../core/clock.js';
 import * as voicevolume from '../core/voicevolume.js';
 import { askAside, isOnline, serverHas, submit } from '../net/protocol.js';
 import { orbState } from '../ui/orb.js';
+import { setDictationSink, dictationSink, startRecognition, stopRecognition, recognitionAvailable } from '../voice/recognition.js';
 import { voice, openModal, confirmSheet, collectTurnContext } from '../core/plugins.js';
 
 /** querySelectorAll as an array. `$` is by id (core/dom.js), as everywhere in Kacey. */
@@ -44,6 +45,19 @@ export function toast(text, opts) {
   opts = opts || {};
   say(text, opts.action || null, opts.open || null);
 }
+
+/* v2.0 addition (plugin journal): the core dictation sink. While a sink is set,
+   what the microphone hears goes to sink(text, isFinal) instead of the composer
+   (one sink at a time; setSink(null) gives the composer back). start() asks for
+   the microphone (one utterance — a continuous dictation re-opens it itself,
+   watching state.listening), stop(hard) lets go of it. */
+export var dictation = {
+  available: recognitionAvailable,
+  setSink: setDictationSink,
+  hasSink: function () { return !!dictationSink(); },
+  start: function () { state.micDesired = true; startRecognition(); },
+  stop: function (hard) { state.micDesired = false; stopRecognition(hard !== false); }
+};
 
 export var psheet = { open: openSheet, close: closeSheet, isOpen: sheetOpen, isPhone: isPhone };
 export var router = { go: go, onEnter: onEnter, onLeave: onLeave, onRoute: onRoute, currentView: currentView, params: currentRouteParams };

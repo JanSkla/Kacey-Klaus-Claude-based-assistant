@@ -358,6 +358,15 @@ k.voice.speak(text)  k.voice.lease(priority) ... (re-exports of the core voice s
   exported by `core/plugins.js` for Kacey 1 shell code (a plugin's own
   `k.provide` wins). Used as "SHIM until <plugin> cutover".
 - kit re-exports `submit(text)` (send a chat turn as the owner) and `orbState()`.
+
+**v2.0 addition (plugin journal):** kit exports `dictation` — the core dictation
+sink: `dictation.available()`, `dictation.setSink(fn(text, isFinal) | null)` (while a
+sink is set, what the microphone hears goes to it instead of the composer; one
+sink at a time, `null` gives the composer back), `dictation.hasSink()`,
+`dictation.start()` (one utterance; a continuous dictation re-opens it itself),
+`dictation.stop(hard = true)`. Test: `core/test/kit-dictation.mjs`. The sidenav
+knows the manifest icon `book`.
+
 `/js/sdk/kit.js` re-exports the core client modules a plugin may use: `el`, `$`,
 `$$`, `t`, `state`, `store` (legacy sections), `bus`, `toast`, `psheet`, `router`
 helpers, `due`, `tasktags`, `checklist`, `routine-day`, `routine-cats`, `board`,

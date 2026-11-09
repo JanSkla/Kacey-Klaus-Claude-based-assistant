@@ -14,18 +14,17 @@
    "konec" ends the session. It is checked here rather than in closing.js
    because it only means that while the journal is recording — the rest of the
    time it is an ordinary word.
+
+   Kacey 2: the journal plugin's editor (plugins/journal/client). Imports only
+   the kit and the plugin's own files; the microphone comes through the kit's
+   dictation sink, the side chat through askAside.
    ========================================================================= */
 
-import { $ } from '../core/dom.js';
-import { el, fill } from '../core/el.js';
-import { state } from '../core/state.js';
-import * as store from '../core/store.js';
-import { go, onEnter, currentView } from '../ui/router.js';
-import { say } from '../ui/toast.js';
-import { openSheet } from '../ui/psheet.js';
-import {
-  setDictationSink, startRecognition, stopRecognition, recognitionAvailable
-} from '../voice/recognition.js';
+import { $, el, fill, state, store, currentView, say, openSheet, askAside, dictation } from '/js/sdk/kit.js';
+import { wordCount, derivedTitle, newId } from '../shared/journal.js';
+
+var k = null;              // the plugin's client ctx (index.js)
+var wired = false;
 
 var STOP_WORDS = /^\s*(konec|finish|hotovo|dokončit|to je vše)\s*[.!]?\s*$/i;
 
@@ -38,6 +37,7 @@ var saveTimer = 0;
 var interimText = '';
 var chat = [];
 var draft = null;          // a started session with nothing written in it yet
+var ownSink = false;       // the dictation sink is this view's (never clear somebody else's)
 
 /* ---- entries ------------------------------------------------------------ */
 
@@ -51,11 +51,6 @@ function writeEntries(next) {
   store.patch('journal', Object.assign({}, store.data.journal, { entries: next }));
 }
 
-function wordCount(text) {
-  var trimmed = String(text || '').trim();
-  return trimmed ? trimmed.split(/\s+/).length : 0;
-}
-
 /**
  * Begin a session.
  *
@@ -67,7 +62,7 @@ function wordCount(text) {
 export function newEntry() {
   currentId = null;
   draft = {
-    id: 'j' + Date.now(),
+    id: newId(),
     created: new Date().toISOString(),
     updated: new Date().toISOString(),
     title: '',
@@ -102,14 +97,6 @@ function openEntry(id) {
   currentId = id;
   stopDictation();
   renderAll();
-}
-
-/* The title is the first few words of the entry: asking for one up front is
-   the fastest way to stop somebody writing anything at all. */
-function derivedTitle(text) {
-  var first = String(text || '').trim().split(/[.\n]/)[0] || '';
-  var words = first.split(/\s+/).slice(0, 6).join(' ');
-  return words || 'Bez názvu';
 }
 
 function saveText(text) {
@@ -148,12 +135,13 @@ function appendDictated(text) {
 }
 
 export function startDictation() {
-  if (!recognitionAvailable()) { say('Mikrofon není k dispozici.'); return; }
+  if (!dictation.available()) { say('Mikrofon není k dispozici.'); return; }
   if (!currentId && !draft) newEntry();
   dictating = true;
+  ownSink = true;
   started = Date.now();
 
-  setDictationSink(function (text, isFinal) {
+  dictation.setSink(function (text, isFinal) {
     if (!isFinal) { interimText = text; paintRecState(); return; }
     interimText = '';
     if (STOP_WORDS.test(text)) { finish(); return; }
@@ -161,8 +149,7 @@ export function startDictation() {
     paintRecState();
   });
 
-  state.micDesired = true;
-  startRecognition();
+  dictation.start();
 
   clearInterval(clockTimer);
   clockTimer = setInterval(paintClock, 1000);
@@ -173,21 +160,20 @@ export function startDictation() {
   supervisor = setInterval(function () {
     if (!dictating) return;
     if (state.listening || state.ttsPending > 0 || state.streaming || document.hidden) return;
-    state.micDesired = true;
-    startRecognition();
+    dictation.start();
   }, 700);
 
   paintClock(); paintRecState();
 }
 
 export function stopDictation() {
-  if (!dictating) { setDictationSink(null); return; }
+  if (!dictating) { if (ownSink) { dictation.setSink(null); ownSink = false; } return; }
   dictating = false;
   interimText = '';
   clearInterval(clockTimer); clearInterval(supervisor);
-  state.micDesired = false;
-  stopRecognition(true);
-  setDictationSink(null);
+  dictation.stop(true);
+  dictation.setSink(null);
+  ownSink = false;
   paintClock(); paintRecState();
 }
 
@@ -238,13 +224,20 @@ function renderChat() {
 
 /* ---- painting ----------------------------------------------------------- */
 
+function dictateButtons() {
+  var root = document.querySelector('.view[data-view="journal"]');
+  return root ? root.querySelectorAll('[data-dictate]') : [];
+}
+
 function paintClock() {
+  if (!$('jClock')) return;
   var secs = dictating ? Math.floor((Date.now() - started) / 1000) : 0;
   $('jClock').textContent = ('0' + Math.floor(secs / 60)).slice(-2) + ':' + ('0' + (secs % 60)).slice(-2);
 }
 
 function paintRecState() {
   var note = $('jRecState');
+  if (!note) return;
   // Paused with words already written: say how to carry on.
   if (!dictating) {
     note.textContent = $('jText') && $('jText').value.trim() ? 'Pozastaveno · klepni na Pokračovat' : 'Připraveno · klepni na Diktovat nebo piš';
@@ -253,7 +246,7 @@ function paintRecState() {
   else { note.textContent = 'Nahrávám · řekni „konec“ pro ukončení'; }
 
   // Two of these: the editor's footer on desktop, the clock card on a phone.
-  var btns = document.querySelectorAll('[data-dictate]');
+  var btns = dictateButtons();
   for (var i = 0; i < btns.length; i++) {
     btns[i].setAttribute('aria-pressed', String(dictating));
     // With text already in the entry, dictating again carries on from it.
@@ -359,15 +352,17 @@ function renderAll() {
 
 /* ---- wiring ------------------------------------------------------------- */
 
-export function initJournal(askKacey) {
-  if (!$('jText')) return;
+export function initJournal(kctx) {
+  k = kctx;
+  if (!$('jText') || wired) return;
+  wired = true;
 
   $('jText').addEventListener('input', function () {
     saveText($('jText').value);
     paintStats();
   });
 
-  var dictateBtns = document.querySelectorAll('[data-dictate]');
+  var dictateBtns = dictateButtons();
   for (var i = 0; i < dictateBtns.length; i++) dictateBtns[i].addEventListener('click', toggleDictation);
   // The side chat is a card beside the editor on desktop, a sheet on a phone.
   $('jChatOpen').addEventListener('click', function () {
@@ -390,32 +385,47 @@ export function initJournal(askKacey) {
     $('jChatInput').value = '';
     chat = chat.concat([{ who: 'Ty', text: text }]);
     renderChat();
-    askKacey(text, function (reply) {
+    askAside(text, function (reply) {
       chat = chat.concat([{ who: 'Kacey', text: reply }]);
       renderChat();
     });
   });
 
-  onEnter('journal', function () {
-    if (!currentId) {
-      // Resume the most recent unfinished entry rather than opening a blank
-      // one on top of it — an interrupted session is the common case.
-      var open = entries().filter(function (e) { return e.unfinished; }).pop();
-      if (open) currentId = open.id; else newEntry();
-    }
-    renderAll();
+  store.onChange(function () {
+    if (!k || !k.alive()) return;
+    /* The open entry went away under us (deleted on another page, or Kacey's
+       add was undone): forget it rather than writing into nothing. */
+    if (currentId && !entryById(currentId)) { currentId = null; draft = null; }
+    if (currentView() === 'journal') renderAll();
   });
 
-  // Leaving the view must let go of the microphone.
-  ['main', 'tasks', 'calendar', 'brief', 'timer', 'lights', 'controller', 'library', 'focus', 'task']
-    .forEach(function (v) { onEnter(v, stopDictation); });
-
-  store.onChange(function () { if (currentView() === 'journal') renderAll(); });
+  // The page was already on #journal when the plugin loaded (a reload lands on the same view).
+  if (currentView() === 'journal') enterJournal();
 }
+
+/** The view is shown (index.js view.enter). Leaving it stops the dictation (view.leave). */
+export function enterJournal() {
+  if (!wired) return;
+  if (!currentId && !draft) {
+    // Resume the most recent unfinished entry rather than opening a blank
+    // one on top of it — an interrupted session is the common case.
+    var open = entries().filter(function (e) { return e.unfinished; }).pop();
+    if (open) currentId = open.id; else newEntry();
+  }
+  renderAll();
+}
+
+/** The plugin is switched off on this page: let go of the microphone and the timers. */
+export function disposeJournal() {
+  stopDictation();
+  clearTimeout(saveTimer); clearInterval(clockTimer); clearInterval(supervisor);
+  wired = false;
+}
+
 
 /** Called by the library when it removes the entry currently open here. */
 export function forgetEntry(id) {
   if (currentId === id) { currentId = null; draft = null; renderAll(); }
 }
 
-export { openEntry, entries, wordCount };
+export { openEntry, entries };

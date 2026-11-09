@@ -1,0 +1,52 @@
+<div class="col col--stack col--stack-auto">
+  <section class="card card--pad">
+    <h2 class="card__title">Diktování</h2>
+    <p class="clock" id="jClock">00:00</p>
+    <p class="muted" id="jRecState">Připraveno · řekni „konec“ pro ukončení</p>
+    <button type="button" class="btn phone-only" data-dictate><span class="dot" aria-hidden="true"></span><span data-dictate-label>Diktovat</span></button>
+  </section>
+
+  <section class="card psheet" id="jChatCard" aria-label="KC chat">
+    <div class="psheet__head">
+      <h2 class="card__title card__title--bar">KC chat</h2>
+      <button type="button" class="sheet__close push phone-only" data-psheet-close aria-label="Zavřít">×</button>
+    </div>
+    <div class="card__body card__body--scroll bubbles" id="jChat"></div>
+    <form class="card__foot row" id="jChatForm">
+      <input class="input" id="jChatInput" type="text" placeholder="Zeptej se KC…" autocomplete="off" />
+      <button type="submit" class="btn">Zeptat</button>
+    </form>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card__head">
+    <h2 class="card__title card__title--lg" id="jTitle">Deník</h2>
+    <span class="muted push" id="jSaved">neuloženo</span>
+    <button type="button" class="btn btn--accent btn--sm" id="jFinish">Dokončit</button>
+  </div>
+  <div class="tagstrip" id="jTags" hidden></div>
+  <div class="card__body card__body--scroll prose" id="jBody">
+    <textarea class="prose__area" id="jText" spellcheck="false" placeholder="Mluv, nebo piš. Ukládá se samo."></textarea>
+  </div>
+  <div class="card__foot row">
+    <p class="muted" id="jStats">0 slov</p>
+    <button type="button" class="btn push" id="jDictate" data-dictate><span class="dot" aria-hidden="true"></span><span id="jDictateLabel" data-dictate-label>Diktovat</span></button>
+  </div>
+</section>
+
+<div class="col col--rail">
+  <section class="card">
+    <h2 class="card__title card__title--bar">Nedokončené</h2>
+    <div class="fnlist" id="jUnfinished"></div>
+  </section>
+  <section class="card">
+    <h2 class="card__title card__title--bar">Akce</h2>
+    <div class="fnlist">
+      <button type="button" class="btn btn--fn phone-only" id="jChatOpen">KC chat</button>
+      <button type="button" class="btn btn--fn" id="jNew">Nová relace</button>
+      <button type="button" class="btn btn--fn" id="jTag">Otagovat zápis</button>
+      <button type="button" class="btn btn--fn phone-only" data-go="library">Knihovna deníku</button>
+    </div>
+  </section>
+</div>

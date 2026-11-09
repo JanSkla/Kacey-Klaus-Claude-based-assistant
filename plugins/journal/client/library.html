@@ -1,0 +1,26 @@
+<section class="card">
+  <div class="card__head">
+    <h2 class="card__title card__title--lg">Knihovna deníku</h2>
+    <span class="muted" id="libCount">—</span>
+    <span class="chips push" id="libFilters"></span>
+  </div>
+  <div class="card__sub">
+    <input class="input" id="libQuery" type="text" placeholder="Hledat v zápisech…" autocomplete="off" />
+  </div>
+  <div class="card__body card__body--scroll cards" id="libEntries"></div>
+</section>
+
+<div class="col col--rail">
+  <section class="card">
+    <h2 class="card__title card__title--bar">Akce</h2>
+    <div class="fnlist">
+      <button type="button" class="btn btn--accent btn--fn phone-only" id="libNew">Nová relace deníku</button>
+      <button type="button" class="btn btn--fn" id="libReport">Měsíční přehled<span class="desk-only"> vzorců</span></button>
+      <button type="button" class="btn btn--fn" id="libExport">Export</button>
+    </div>
+    <div class="card__foot card__foot--block">
+      <p class="muted-3">Tento měsíc</p>
+      <p class="muted" id="libMonthNote">—</p>
+    </div>
+  </section>
+</div>

@@ -1,0 +1,13 @@
+# journal — changelog
+
+## 1.0.0 — 2026-11-09
+
+Ported from Kacey 1 (KC 1.0.23): the Deník view (typing, continuous dictation
+ending on "konec", autosave, tags, unfinished entries, the KC side chat through
+the aside API, the phone layout with the chat as a bottom sheet), the Knihovna
+deníku view (cards, search, tag filters, delete with undo, Markdown export, the
+month note), the app section `journal` (`GET /api/app`, `PUT /api/app/journal`),
+Kacey's `app_journal_add` and the JOURNAL part of `app_read`.
+New: per-entry routes under `/p/journal/entries`, service `notes.v1` (server
+and client), event `journal.changed`, block **Deník** (`journal.today`). Data
+imported from klaus.db (`kacey_journal_entry`) by `migrations/002_legacy.js`.

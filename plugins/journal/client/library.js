@@ -7,14 +7,16 @@
 
    Filters are derived from the entries' own tags rather than fixed, so a tag
    Kacey adds in conversation turns up here without anything being changed.
+
+   Kacey 2: the journal plugin's library view (plugins/journal/client); the
+   pure parts (tags, excerpt, month note, Markdown) are in shared/journal.js.
    ========================================================================= */
 
-import { $ } from '../core/dom.js';
-import { el, fill } from '../core/el.js';
-import * as store from '../core/store.js';
-import { go, onEnter } from '../ui/router.js';
-import { say } from '../ui/toast.js';
-import { openEntry, newEntry, wordCount, forgetEntry } from './journal.js';
+import { $, el, fill, store, go, say } from '/js/sdk/kit.js';
+import { openEntry, newEntry, forgetEntry } from './journal.js';
+import { wordCount, allTags as tagsOf, excerpt, monthNote, whenLabel, toMarkdown } from '../shared/journal.js';
+
+var k = null;
 
 var filter = 'all';
 var query = '';
@@ -22,17 +24,7 @@ var pendingDelete = null;   // entry id awaiting its second tap
 
 function entries() { return store.data.journal.entries || []; }
 
-function allTags() {
-  var seen = {};
-  entries().forEach(function (e) {
-    (e.tags || []).forEach(function (t) { seen[t] = (seen[t] || 0) + 1; });
-  });
-  // Commonest first, then alphabetical — a long tail of one-offs at the end is
-  // noise in a filter bar.
-  return Object.keys(seen).sort(function (a, b) {
-    return seen[b] - seen[a] || (a < b ? -1 : 1);
-  }).slice(0, 6);
-}
+function allTags() { return tagsOf(entries(), 6); }
 
 function matching() {
   var q = query.trim().toLowerCase();
@@ -43,23 +35,6 @@ function matching() {
     if (!q) return true;
     return ((e.title || '') + ' ' + (e.text || '') + ' ' + (e.summary || '')).toLowerCase().indexOf(q) >= 0;
   }).slice().reverse();
-}
-
-function whenLabel(iso) {
-  var d = new Date(iso);
-  if (isNaN(d)) return '—';
-  var today = new Date();
-  var clock = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-  if (d.toDateString() === today.toDateString()) return 'Dnes ' + clock;
-  return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + clock;
-}
-
-/** The first two sentences — enough to recognise an entry, short enough to scan. */
-function excerpt(text) {
-  var t = String(text || '').trim();
-  if (!t) return 'Prázdný zápis.';
-  var cut = t.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
-  return cut.length > 220 ? cut.slice(0, 217) + '…' : cut;
 }
 
 function renderFilters() {
@@ -142,25 +117,15 @@ function render() {
 /* A real observation about the month, computed from the entries — a made-up
    one would make the rest of the numbers here untrustworthy. */
 function renderMonthNote() {
-  var now = new Date();
-  var thisMonth = entries().filter(function (e) {
-    var d = new Date(e.created);
-    return !isNaN(d) && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-  });
-  if (!thisMonth.length) {
-    $('libMonthNote').textContent = 'Tenhle měsíc zatím nic.';
-    return;
-  }
-  var late = thisMonth.filter(function (e) {
-    var h = new Date(e.created).getHours();
-    return h >= 22 || h < 2;
-  }).length;
-  $('libMonthNote').textContent = thisMonth.length + ' zápisů' +
-    (late ? '. ' + late + ' z nich mezi 22:00 a 02:00.' : '.');
+  $('libMonthNote').textContent = monthNote(entries(), new Date());
 }
 
-export function initLibrary() {
-  if (!$('libEntries')) return;
+var wired = false;
+
+export function initLibrary(kctx) {
+  k = kctx;
+  if (!$('libEntries') || wired) return;
+  wired = true;
 
   $('libQuery').addEventListener('input', function () { query = $('libQuery').value; render(); });
   $('libNew').addEventListener('click', function () { newEntry(); go('journal'); });
@@ -169,9 +134,12 @@ export function initLibrary() {
   });
   $('libExport').addEventListener('click', exportEntries);
 
-  onEnter('library', render);
-  store.onChange(function () { if (!$('#library')) render(); });
+  store.onChange(function () { if (k && k.alive()) render(); });
+  render();
 }
+
+/** The view is shown (index.js view.enter). */
+export function renderLibrary() { render(); }
 
 /* Markdown, one file, downloaded locally. Nothing leaves the machine — the
    journal is the most private thing in the app and an export that posted it
@@ -180,13 +148,7 @@ function exportEntries() {
   var list = entries();
   if (!list.length) { say('Není co exportovat.'); return; }
 
-  var text = list.map(function (e) {
-    return '## ' + (e.title || 'Bez názvu') + '\n\n' +
-      '*' + whenLabel(e.created) + (e.tags && e.tags.length ? ' · ' + e.tags.join(', ') : '') + '*\n\n' +
-      (e.text || '') + '\n';
-  }).join('\n---\n\n');
-
-  var blob = new Blob(['# Deník\n\n' + text], { type: 'text/markdown' });
+  var blob = new Blob([toMarkdown(list, new Date())], { type: 'text/markdown' });
   var url = URL.createObjectURL(blob);
   var a = document.createElement('a');
   a.href = url;

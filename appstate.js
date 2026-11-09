@@ -1,8 +1,9 @@
 /**
  * Kacey — the application document.
  *
- * Everything the interface owns but klaus_memory does not: journal
- * entries, timer presets, and the controller's switches.
+ * Everything the interface owns but klaus_memory does not: timer presets
+ * and the controller's switches. The journal is the journal plugin's
+ * (plugins/journal, kacey.db p_journal_entry; app section `journal`).
  * Tasks, their checklists and tags are the tasks plugin's (plugins/tasks);
  * the weekly routine and its concrete days are the routine plugin's
  * (plugins/routine). get() still lists both, through tasks-shim.js and
@@ -41,7 +42,7 @@ export const LEGACY_STATE_PATH =
   process.env.KACEY_STATE_PATH || path.join(HERE, 'data', 'app-state.json');
 
 /** Sections a client may replace. Anything else is refused. */
-export const SECTIONS = ['journal', 'timers', 'settings', 'morning'];
+export const SECTIONS = ['timers', 'settings', 'morning'];
 
 const DEFAULT_SETTINGS = {
   hue: 193,
@@ -114,52 +115,8 @@ const DEFAULT_PRESETS = [
 /* ---- reading ------------------------------------------------------------- */
 
 
-function readJournal() {
-  const entries = open().prepare(
-    'SELECT * FROM kacey_journal_entry ORDER BY created_at',
-  ).all().map((r) => {
-    let tags = [];
-    try { tags = JSON.parse(r.tags); } catch { tags = []; }
-    return {
-      id: r.entry_id,
-      created: r.created_at,
-      updated: r.updated_at,
-      title: r.title,
-      text: r.body,
-      tags,
-      unfinished: !!r.unfinished,
-    };
-  });
-  return { entries };
-}
-
 /* ---- writing ------------------------------------------------------------- */
 
-
-function writeJournal(value) {
-  const stamp = now();
-  const entries = (value && Array.isArray(value.entries)) ? value.entries : [];
-  transact((h) => {
-    h.prepare('DELETE FROM kacey_journal_entry').run();
-    const insert = h.prepare(
-      `INSERT INTO kacey_journal_entry
-         (entry_id, title, body, tags, unfinished, sensitivity, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    );
-    for (const e of entries) {
-      insert.run(
-        String(e.id || ('j' + Date.now())),
-        String(e.title || ''),
-        String(e.text || ''),
-        JSON.stringify(Array.isArray(e.tags) ? e.tags : []),
-        e.unfinished ? 1 : 0,
-        e.sensitivity === 'cloud_safe' ? 'cloud_safe' : 'local_only',
-        String(e.created || stamp),
-        String(e.updated || stamp),
-      );
-    }
-  });
-}
 
 /* ---- the morning checklist ----------------------------------------------- */
 
@@ -181,7 +138,6 @@ export function get() {
     // GET /api/app takes the live ones from the plugin's app sections.
     tasks: tasks ? tasks.list() : [],
     checklists: tasks ? tasks.checklists() : {},
-    journal: readJournal(),
     // SHIM until night-and-morning cutover: the routine plugin's week (routine.v1).
     routine: routineWeek(),
     timers: { presets: kvGet('timers.presets', DEFAULT_PRESETS) },
@@ -195,7 +151,6 @@ export function setSection(name, value) {
   importLegacyOnce();
 
   switch (name) {
-    case 'journal': writeJournal(value); break;
     case 'timers': kvSet('timers.presets', (value && value.presets) || []); break;
     case 'settings': kvSet('settings', normalizeSettings(value)); break;
     case 'morning': kvSet('morning.checklist', normalizeChecklist(value, morningChecklist())); break;
@@ -237,7 +192,7 @@ function importLegacyOnce() {
     // SHIM until night-and-morning cutover: tasks (and their lists) go to the tasks plugin.
     if (Array.isArray(doc.tasks)) tasksService()?.replace(doc.tasks);
     if (doc.checklists) tasksService()?.setChecklists(doc.checklists);
-    if (doc.journal) writeJournal(doc.journal);
+    // doc.journal: the journal is the journal plugin's now; a pre-SQLite app-state.json keeps it in the .migrated file.
     if (doc.routine) routineService()?.write(doc.routine);   // SHIM: the routine plugin's
     if (doc.timers && Array.isArray(doc.timers.presets)) kvSet('timers.presets', doc.timers.presets);
     if (doc.settings) kvSet('settings', doc.settings);
@@ -247,7 +202,7 @@ function importLegacyOnce() {
     renameSync(LEGACY_STATE_PATH, aside);
     console.log(
       `[kacey] imported ${LEGACY_STATE_PATH} into SQLite ` +
-      `(${(doc.tasks || []).length} tasks, ${((doc.journal || {}).entries || []).length} journal entries); ` +
+      `(${(doc.tasks || []).length} tasks); ` +
       `the file is kept at ${aside}`,
     );
   } catch (err) {

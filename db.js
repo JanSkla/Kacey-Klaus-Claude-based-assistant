@@ -38,20 +38,10 @@ let db = null;
    writes those tables any more. */
 const SCHEMA = `
 
-CREATE TABLE IF NOT EXISTS kacey_journal_entry (
-  entry_id     TEXT PRIMARY KEY,
-  title        TEXT NOT NULL DEFAULT '',
-  body         TEXT NOT NULL DEFAULT '',
-  tags         TEXT NOT NULL DEFAULT '[]',        -- JSON array of strings
-  unfinished   INTEGER NOT NULL DEFAULT 1 CHECK (unfinished IN (0,1)),
-  -- The journal is the most private thing in the app, so it defaults the other
-  -- way from everything else: it does not leave the machine unless said so.
-  sensitivity  TEXT NOT NULL DEFAULT 'local_only'
-               CHECK (sensitivity IN ('cloud_safe','local_only')),
-  created_at   TEXT NOT NULL,
-  updated_at   TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS kacey_journal_created_idx ON kacey_journal_entry (created_at);
+/* The journal (kacey_journal_entry) is the journal plugin's (plugins/journal,
+   kacey.db p_journal_entry): its migration copied the rows out of this file,
+   read-only. Existing rows stay here untouched; nothing creates or writes
+   that table any more. */
 
 /* The routine's tables (kacey_routine_block / _override / _day) are the
    routine plugin's now (plugins/routine, kacey.db p_routine_*); rows already

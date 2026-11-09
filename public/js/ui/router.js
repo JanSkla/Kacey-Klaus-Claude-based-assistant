@@ -23,11 +23,11 @@ import { clear as clearToast } from './toast.js';
 import { closeSheet } from './psheet.js';
 
 /* tasks, task and focus are the tasks plugin's (plugins/tasks), registered at load. */
-var VIEWS = ['main', 'journal', 'library', 'gallery', 'boards', 'board', 'storage', 'brief', 'timer', 'lights', 'controller',
+var VIEWS = ['main', 'gallery', 'boards', 'board', 'storage', 'brief', 'timer', 'lights', 'controller',
   'morning', 'proposals', 'rules', 'upgrade'];
 
 var LABELS = {
-  main: 'main', journal: 'deník', library: 'knihovna deníku', gallery: 'galerie',
+  main: 'main', gallery: 'galerie',
   boards: 'whiteboardy', board: 'whiteboard', storage: 'úložiště',
   brief: 'ranní brief', timer: 'časovače', lights: 'světla',
   controller: 'controller',
@@ -37,7 +37,7 @@ var LABELS = {
 /* What the phone header says. The desktop header keeps the small label on the
    right; a phone has room for one word, so it is the view's name. */
 var TITLES = {
-  main: 'Kacey', journal: 'Deník', library: 'Knihovna deníku', gallery: 'Galerie',
+  main: 'Kacey', gallery: 'Galerie',
   boards: 'Whiteboardy', board: 'Whiteboard', storage: 'Úložiště',
   brief: 'Ranní brief', timer: 'Časovače', lights: 'Světla',
   controller: 'Controller',

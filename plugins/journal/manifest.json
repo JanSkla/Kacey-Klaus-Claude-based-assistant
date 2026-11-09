@@ -1,0 +1,45 @@
+{
+  "id": "journal",
+  "name": "Deník",
+  "version": "1.0.0",
+  "description": "Deník: jeden zápis po druhém, psaný nebo průběžně diktovaný („konec“ ukončí), ukládá se sám; rozepsané zápisy, otázka na Kacey k zápisu, knihovna všech zápisů s hledáním, štítky a exportem. Kacey ukládá zápis jen na požádání.",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "book",
+  "enabledByDefault": true,
+  "core": false,
+
+  "capabilities": ["db"],
+  "provides": ["notes.v1"],
+  "requires": [],
+  "enhances": [],
+
+  "tools": ["app_journal_add"],
+  "builtinTools": [],
+  "frames": [],
+  "clientFrames": [],
+  "events": { "emits": ["journal.changed"], "subscribes": [] },
+  "jobs": [],
+  "routes": [],
+  "appSections": ["journal"],
+  "settings": {},
+  "surfaces": {
+    "views": [
+      { "id": "journal", "title": "Deník", "label": "deník", "className": "view--triple", "nav": { "order": 30, "icon": "book", "primary": true } },
+      { "id": "library", "title": "Knihovna deníku", "label": "knihovna deníku", "className": "view--wide", "nav": { "order": 45 } }
+    ],
+    "blocks": [
+      { "id": "today", "title": "Deník", "minSpan": 3, "prefSpan": 4, "rows": 2 }
+    ],
+    "headerChips": [],
+    "chatCards": [],
+    "overlays": [],
+    "takeovers": [],
+    "settingsGroups": []
+  },
+  "persona": "persona.md",
+  "hostServices": [],
+  "sideEffects": [],
+  "devices": ["phone", "desktop", "kiosk", "bubble"],
+  "design": "pending"
+}
