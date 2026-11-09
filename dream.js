@@ -33,7 +33,7 @@ import { transact, kvGet } from './db.js';
 import { addDays } from './public/js/core/due.js';
 import { previewRules, logicalStart, hhmmOf } from './rules.js';
 import { dayOf as routineDay, activeBlocks } from './public/js/core/routine-day.js';
-import { dayView as routineDayView } from './routine-days.js';
+import { routineDayView } from './routine-shim.js';   // SHIM until night-and-morning cutover (routine.v1)
 import { weatherFor, weatherLine } from './weather.js';
 import {
   eligibleEvents, buildReasoningInput, parseReasoning, postValidate, briefInputHash,
@@ -353,9 +353,9 @@ export function currentBriefHash(date) {
   return briefInputHash({ date, events, tasks: doc.tasks, routine: routineFor(date) });
 }
 
-/** The routine's active blocks on `date`, overrides applied (routine-days.js). */
+/** The routine's active blocks on `date`, overrides applied (the routine plugin's dayView). */
 function routineFor(date) {
-  try { return activeBlocks(routineDayView(date)); } catch (err) { log(`routine for the brief: ${err.message}`); return []; }
+  try { const v = routineDayView(date); return v ? activeBlocks(v) : []; } catch (err) { log(`routine for the brief: ${err.message}`); return []; }
 }
 
 /* ---- the run ------------------------------------------------------------------ */

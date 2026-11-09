@@ -1,39 +1,41 @@
-// A routine block's room and teacher — appstate's routine section and the
-// migration that adds the two columns to an older table. Throwaway database.
-// Run: node test/routine-info.mjs
+// A routine block's room, teacher and class type — the routine plugin's
+// default week (server/days.js readWeek / writeWeek), and the Kacey 1 import
+// of a table from before rooms and teachers (migrations/002_legacy.js).
+// Kacey 1: test/routine-info.mjs. Run: node plugins/routine/test/routine-info.mjs
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const dir = mkdtempSync(path.join(os.tmpdir(), 'kacey-routine-'));
-process.env.KLAUS_DB = path.join(dir, 'test.db');
-process.env.KACEY_STATE_PATH = path.join(dir, 'no-such-file.json');
+import { openStandalone } from '../server/standalone.js';
 
-/* The routine table as it was before rooms and teachers. */
-{
-  const old = new DatabaseSync(process.env.KLAUS_DB);
-  old.exec(`CREATE TABLE kacey_routine_block (
-    day INTEGER NOT NULL CHECK (day BETWEEN 0 AND 6), slot INTEGER NOT NULL CHECK (slot BETWEEN 0 AND 95),
-    category TEXT NOT NULL, note TEXT, PRIMARY KEY (day, slot))`);
-  old.prepare("INSERT INTO kacey_routine_block VALUES (0, 37, 'study', 'Stará hodina')").run();
-  old.close();
-}
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PLUGIN = path.resolve(HERE, '..');
+let REPO = path.resolve(PLUGIN, '..', '..');
+if (path.basename(path.dirname(PLUGIN)) === '.staging') REPO = path.resolve(PLUGIN, '..', '..', '..');
+const repoUrl = (...rel) => pathToFileURL(path.join(REPO, ...rel)).href;
 
-const appstate = await import('../appstate.js');
-const db = await import('../db.js');
-const { templateBlocks } = await import('../public/js/core/routine-day.js');
+const { up } = await import('../migrations/002_legacy.js');
+const sa = openStandalone();
+const { templateBlocks } = await import(repoUrl('public', 'js', 'core', 'routine-day.js'));
+const appstate = { get: () => ({ routine: sa.store.readWeek() }), setSection: (_n, v) => sa.store.writeWeek(v) };
 
 let passed = 0;
 function test(name, fn) {
   try { fn(); passed++; } catch (err) { console.error(`FAIL ${name}\n  ${err.stack}`); process.exitCode = 1; }
 }
 
-test('an older table gains the columns and keeps its rows', () => {
-  const cols = db.open().prepare('PRAGMA table_info(kacey_routine_block)').all().map((c) => c.name);
-  assert.ok(cols.includes('room') && cols.includes('who') && cols.includes('kind'));
+/* The routine table as it was before rooms and teachers, imported read-only. */
+const old = new DatabaseSync(':memory:');
+old.exec(`CREATE TABLE kacey_routine_block (
+  day INTEGER NOT NULL CHECK (day BETWEEN 0 AND 6), slot INTEGER NOT NULL CHECK (slot BETWEEN 0 AND 95),
+  category TEXT NOT NULL, note TEXT, PRIMARY KEY (day, slot))`);
+old.prepare("INSERT INTO kacey_routine_block VALUES (0, 37, 'study', 'Stará hodina')").run();
+await up({ db: sa.db, kv: sa.kv, log: () => {} }, { legacy: old });
+old.close();
+
+test('an older table is imported and keeps its rows', () => {
   const r = appstate.get().routine;
   assert.equal(r.grid['0-37'], 'study');
   assert.equal(r.notes['0-37'], 'Stará hodina');
@@ -79,6 +81,5 @@ test('info for a slot nobody painted is not stored', () => {
   assert.deepEqual(appstate.get().routine.info, {});
 });
 
-db.close();
-rmSync(dir, { recursive: true, force: true });
+sa.close();
 console.log(`routine-info: ${passed} passed`);

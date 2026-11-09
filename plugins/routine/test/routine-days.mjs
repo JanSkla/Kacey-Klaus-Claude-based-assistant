@@ -1,22 +1,31 @@
 // The routine on concrete dates: overrides (cancel, sick range, add, move,
 // reset), overlaps left for Kacey, cementing finished days, and amending them
-// — routine-days.js over public/js/core/routine-day.js. Throwaway database.
-// Run: node test/routine-days.mjs
+// — the routine plugin's store (server/days.js) over public/js/core/routine-day.js.
+// In-memory database (server/standalone.js). Kacey 1: test/routine-days.mjs.
+// Run: node plugins/routine/test/routine-days.mjs
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const dir = mkdtempSync(path.join(os.tmpdir(), 'kacey-rdays-'));
-process.env.KLAUS_DB = path.join(dir, 'test.db');
-process.env.KACEY_STATE_PATH = path.join(dir, 'no-such-file.json');
+import { openStandalone } from '../server/standalone.js';
 
-const appstate = await import('../appstate.js');
-const db = await import('../db.js');
-const rd = await import('../routine-days.js');
-const core = await import('../public/js/core/routine-day.js');
-const { previewRules } = await import('../rules.js');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PLUGIN = path.resolve(HERE, '..');
+let REPO = path.resolve(PLUGIN, '..', '..');
+if (path.basename(path.dirname(PLUGIN)) === '.staging') REPO = path.resolve(PLUGIN, '..', '..', '..');
+const repoUrl = (...rel) => pathToFileURL(path.join(REPO, ...rel)).href;
+
+const sa = openStandalone();
+const rd = sa.store;
+const core = await import(repoUrl('public', 'js', 'core', 'routine-day.js'));
+const { previewRules } = await import(repoUrl('rules.js'));
+/* Kacey 1's names: the routine section of the app document. */
+const appstate = {
+  get: () => ({ routine: rd.readWeek() }),
+  setSection: (name, value) => rd.writeWeek(value),
+  readOverrides: (a, b) => rd.readOverrides(a, b),
+};
 
 let passed = 0;
 function test(name, fn) {
@@ -36,7 +45,7 @@ appstate.setSection('routine', { grid, notes, info: {}, wake: 420, sleep: 1350 }
 
 // Wednesday 7. 10. 2026, noon. History began on Monday.
 const NOW = new Date(2026, 9, 7, 12, 0);
-db.kvSet('routine.history_since', '2026-10-05');
+sa.kv.set('history_since', '2026-10-05');
 
 const active = (v) => core.activeBlocks(v).map((b) => `${b.cat}@${b.s}`);
 const view = (d, now = NOW) => rd.dayView(d, now);
@@ -174,6 +183,5 @@ test('Kacey reads the days with their ids', () => {
   assert.match(text, /2026-10-07 st 7\. 10\. \[zapsáno v historii\]/);
 });
 
-db.close();
-rmSync(dir, { recursive: true, force: true });
+sa.close();
 console.log(`routine-days: ${passed} passed`);

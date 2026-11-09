@@ -42,7 +42,6 @@
        brief.js       the spoken daily brief
        timers.js      timers and their presets
        controller.js  sources, memory sections, tool permissions
-       routine.js     the painted week the calendar lane draws underneath
        lights.js      frames lightsd, the separate lights app
 
      voice/  the microphone and the speakers, and who may hold them
@@ -111,7 +110,6 @@ import { initStorage } from './js/views/storage.js';
 import { initBrief } from './js/views/brief.js';
 import { initTimers } from './js/views/timers.js';
 import { initController } from './js/views/controller.js';
-import { initRoutine } from './js/views/routine.js';
 import { initLights } from './js/views/lights.js';
 import { installDebugSurface } from './js/debug.js';
 import { initActivity, followSpeaking } from './js/net/activity.js';
@@ -190,7 +188,6 @@ initTheme();           // restores the hue, wires the presets, paints once
    Everything below draws from js/core/store.js, which is still empty at this
    point — store.load() lands later and re-renders through its subscribers, so
    nothing here has to wait for the network. */
-initRoutine();
 /* The calendar asks Kacey about a routine overlap through the conversation;
    handed in, so calendar.js and protocol.js do not import each other. */
 initCalendar({ ask: submit });

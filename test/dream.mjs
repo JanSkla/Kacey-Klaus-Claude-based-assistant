@@ -34,6 +34,7 @@ const db = await import('../db.js');
 const appstate = await import('../appstate.js');
 const nightstore = await import('../nightstore.js');
 const tasksShim = await import('../tasks-shim.js');
+const routineShim = await import('../routine-shim.js');
 const { runNight } = await import('../dream.js');
 
 let passed = 0;
@@ -46,7 +47,8 @@ async function test(name, fn) {
 const grid = {};
 for (let s = 28; s < 32; s++) grid['4-' + s] = 'gym';
 for (let s = 64; s < 68; s++) grid['4-' + s] = 'study';
-appstate.setSection('routine', { grid, notes: {}, wake: 360, sleep: 1380 });
+// The routine is the routine plugin's (routine.v1; unbound here: routine-shim's own store).
+routineShim.routineService().write({ grid, notes: {}, wake: 360, sleep: 1380 });
 
 nightstore.seedStarterRules();
 nightstore.upsertRule({

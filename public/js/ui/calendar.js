@@ -29,7 +29,7 @@
    carries a "+", and a finished day is drawn from its cemented copy (sent with
    the month). Tapping a block changes it for that one date; "Nemoc / volno"
    cancels a range of days. Everything goes through /api/routine/alter — the
-   same alter() Kacey's app_routine_alter calls (routine-days.js) — except
+   same alter() Kacey's app_routine_alter calls (plugins/routine) — except
    amending a cemented day, which only Kacey can do.
 
    Titles come from the model and from external calendars, so every one of them
@@ -41,8 +41,7 @@ import { el, fill, hhmm as fmtMin } from '../core/el.js';
 import * as store from '../core/store.js';
 import { go, onEnter } from './router.js';
 import { say } from './toast.js';
-import { CATS } from '../views/routine.js';
-import { CATEGORY_KEYS, KINDS } from '../core/routine-cats.js';
+import { CATS, CATEGORY_KEYS, KINDS } from '../core/routine-cats.js';
 import { effectiveDay, isActive, activeBlocks } from '../core/routine-day.js';
 import { openSheet, closeSheet, sheetOpen, isPhone } from './psheet.js';
 import { useService } from '../core/plugins.js';
@@ -1785,6 +1784,13 @@ function render() {
 
 export function initCalendar(opts) {
   if (opts && typeof opts.ask === 'function') sendToKacey = opts.ask;
+  /* SHIM until calendar cutover: the planner sheet is the routine plugin's
+     (plugins/routine, client service routine.v1). */
+  $('openRoutine').addEventListener('click', function () {
+    var r = useService('routine.v1');
+    if (r && r.open) r.open(true);
+    else say('Plugin Rutina je vypnutý — zapneš ho na stránce Pluginy.');
+  });
   $('calPrev').addEventListener('click', function () { showMonth(shiftMonth(month, -1)); });
   $('calNext').addEventListener('click', function () { showMonth(shiftMonth(month, 1)); });
   $('calToday').addEventListener('click', function () {

@@ -2,7 +2,8 @@
  * Kacey — the tools that let her edit the app itself.
  *
  * klaus_memory owns memory and the calendar. This owns the rest of what is on
- * screen: the weekly routine, the task list, the journal. They run in THIS
+ * screen that is not a plugin yet: the journal, the lístečky, the rules.
+ * (The tasks and the weekly routine are plugins: plugins/tasks, plugins/routine.) They run in THIS
  * process through the SDK's in-process MCP transport, so a tool call is a
  * function call against appstate.js — no subprocess, no socket, no second copy
  * of the document that could disagree with the one the browser reads.
@@ -24,7 +25,7 @@ import { z } from 'zod';
 import * as appstate from './appstate.js';
 import { LOGICAL_DAY_START_HOUR } from './config.js';
 import { DAY_START_HOUR } from './public/js/core/due.js';
-import { CATEGORY_KEYS, KINDS } from './public/js/core/routine-cats.js';
+import { CATEGORY_KEYS } from './public/js/core/routine-cats.js';
 import { MAX_ITEMS, newKey } from './public/js/core/checklist.js';
 import { VOICE_STEP, clampVolume, stepVolume } from './public/js/core/voicevolume.js';
 import { logicalDateOf } from './rules.js';
@@ -32,7 +33,6 @@ import * as nightstore from './nightstore.js';
 import * as eventflags from './eventflags.js';
 import * as calsync from './calsync.js';
 import * as notifications from './notifications.js';
-import * as routineDays from './routine-days.js';
 import * as gallery from './gallery.js';
 import * as whiteboard from './whiteboard.js';
 import * as stickies from './stickies.js';
@@ -49,19 +49,9 @@ if (DAY_START_HOUR !== LOGICAL_DAY_START_HOUR) {
 
 export const APP_SERVER_NAME = 'kacey-app';
 
-/* The routine's categories come from the file the browser uses too
-   (public/js/core/routine-cats.js); the days are spelled here. */
+/* The routine's categories (the rules' routine trigger) come from the file
+   the browser uses too (public/js/core/routine-cats.js). */
 const CATEGORIES = CATEGORY_KEYS;
-const DAYS = ['po', 'ut', 'st', 'ct', 'pa', 'so', 'ne'];
-const DAY_ALIASES = {
-  po: 0, pondělí: 0, pondeli: 0, mon: 0, monday: 0, '0': 0,
-  ut: 1, út: 1, úterý: 1, utery: 1, tue: 1, tuesday: 1, '1': 1,
-  st: 2, středa: 2, streda: 2, wed: 2, wednesday: 2, '2': 2,
-  ct: 3, čt: 3, čtvrtek: 3, ctvrtek: 3, thu: 3, thursday: 3, '3': 3,
-  pa: 4, pá: 4, pátek: 4, patek: 4, fri: 4, friday: 4, '4': 4,
-  so: 5, sobota: 5, sat: 5, saturday: 5, '5': 5,
-  ne: 6, neděle: 6, nedele: 6, sun: 6, sunday: 6, '6': 6,
-};
 
 /** Called after every successful write, with the section name and an undo value. */
 let onWrite = () => {};
@@ -77,48 +67,6 @@ export function setDescribeSource(fn) { describeExtra = typeof fn === 'function'
 function ok(text) { return { content: [{ type: 'text', text }] }; }
 function fail(text) { return { content: [{ type: 'text', text }], isError: true }; }
 
-/** 'HH:MM' -> minutes since midnight. Throws on anything else. */
-function minutesOf(clock) {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(String(clock).trim());
-  if (!m) throw new Error(`čas musí být "HH:MM", ne "${clock}"`);
-  const mins = Number(m[1]) * 60 + Number(m[2]);
-  if (mins < 0 || mins > 1440) throw new Error(`čas mimo rozsah: "${clock}"`);
-  return mins;
-}
-
-function hhmm(mins) {
-  return String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
-}
-
-function dayIndex(day) {
-  const key = String(day).trim().toLowerCase();
-  if (key in DAY_ALIASES) return DAY_ALIASES[key];
-  throw new Error(`neznámý den: "${day}"`);
-}
-
-/** The routine grid as human-readable blocks — what the model should read back. */
-function describeRoutine(routine) {
-  const lines = [];
-  for (let day = 0; day < 7; day++) {
-    const blocks = [];
-    let cur = null;
-    for (let i = 0; i < 96; i++) {
-      const cat = routine.grid[day + '-' + i];
-      if (cat && cur && cur.cat === cat) cur.n++;
-      else { if (cur) blocks.push(cur); cur = cat ? { cat, i, n: 1 } : null; }
-    }
-    if (cur) blocks.push(cur);
-    const text = blocks.map((b) => {
-      const note = routine.notes[day + '-' + b.i];
-      const i = (routine.info || {})[day + '-' + b.i] || {};
-      const where = [i.kind && KINDS[i.kind] ? KINDS[i.kind].label : '', i.room, i.who].filter(Boolean).join(', ');
-      return `${hhmm(b.i * 15)}-${hhmm((b.i + b.n) * 15)} ${b.cat}${note ? ` "${note}"` : ''}${where ? ` (${where})` : ''}`;
-    }).join(', ');
-    lines.push(`${DAYS[day]}: ${text || '(prázdné)'}`);
-  }
-  return lines.join('\n');
-}
-
 /* ---- the tools ---------------------------------------------------------- */
 
 const appRead = tool(
@@ -133,26 +81,19 @@ const appRead = tool(
     const doc = appstate.get();
     const parts = [];
 
-    if (section === 'all' || section === 'routine') {
-      parts.push(
-        `ROUTINE (vstávání ${hhmm(doc.routine.wake)}, spánek ${hhmm(doc.routine.sleep)}):\n` +
-        describeRoutine(doc.routine),
-      );
-      /* The week as it will really be: the default plus each date's changes,
-         and the recent past where it diverged (cemented, amendable). #n are
-         the ids app_routine_alter's remove / keep_overlap take. */
-      let days;
-      try { days = routineDays.describeDays(); } catch (err) { days = `(nejde spočítat: ${err.message})`; }
-      parts.push('ROUTINE DAYS (konkrétní dny; posledních 7 jen upravené, dalších 14 všechny):\n' + days);
-    }
-    /* Kacey 2: the plugins' describe() (skeleton.describe()). ŠTÍTKY + TASKS
-       are the tasks plugin's, in the place they always had; a `raw` text
-       carries its own heads. */
+    /* Kacey 2: the plugins' describe() (skeleton.describe()). ROUTINE +
+       ROUTINE DAYS are the routine plugin's, ŠTÍTKY + TASKS the tasks
+       plugin's, each in the place they always had; a `raw` text carries its
+       own heads. */
     let extra = [];
-    if (section === 'all' || section === 'tasks') {
+    if (section === 'all' || section === 'tasks' || section === 'routine') {
       try { extra = describeExtra() || []; } catch (err) { extra = [{ title: 'Pluginy', text: `(nejde načíst: ${err.message})` }]; }
     }
     const describeOne = (d) => (d.raw ? d.text || '(nic)' : `${String(d.title || d.plugin).toUpperCase()}:\n${d.text || '(nic)'}`);
+    if (section === 'all' || section === 'routine') {
+      const own = extra.filter((d) => d && d.plugin === 'routine');
+      parts.push(own.length ? own.map(describeOne).join('\n\n') : 'ROUTINE: (plugin Rutina je vypnutý)');
+    }
     if (section === 'all' || section === 'tasks') {
       const own = extra.filter((d) => d && d.plugin === 'tasks');
       parts.push(own.length ? own.map(describeOne).join('\n\n') : 'ÚKOLY: (plugin Úkoly je vypnutý)');
@@ -169,230 +110,12 @@ const appRead = tool(
     }
     if (section === 'all') {
       for (const d of extra) {
-        if (d && d.plugin !== 'tasks' && (d.title || d.text)) parts.push(describeOne(d));
+        if (d && d.plugin !== 'tasks' && d.plugin !== 'routine' && (d.title || d.text)) parts.push(describeOne(d));
       }
     }
     return ok(parts.join('\n\n'));
   },
 );
-
-const routinePaint = tool(
-  'app_routine_paint',
-  'Natři bloky v týdenní rutině. Rutina je tvar běžného týdne — ne konkrétní ' +
-    'události (ty patří do kalendáře). Používej pro import rozvrhu z obrázku ' +
-    'nebo pro úpravu jednotlivých bloků. Čas se zaokrouhluje na 15 minut.',
-  {
-    blocks: z.array(z.object({
-      days: z.array(z.string()).describe('Dny: "po","ut","st","ct","pa","so","ne" (nebo 0-6).'),
-      from: z.string().describe('Začátek "HH:MM".'),
-      to: z.string().describe('Konec "HH:MM".'),
-      category: z.enum(CATEGORIES)
-        .describe('Kategorie bloku.'),
-      note: z.string().optional().describe('Volitelný popisek bloku, např. "Laborka" nebo název předmětu.'),
-      room: z.string().max(80).optional().describe('Místnost, jak ji píše rozvrh, např. "T2:C2-85".'),
-      who: z.string().max(80).optional().describe('Vyučující, např. "Fischer J."; víc lidí čárkou.'),
-      kind: z.enum(['pr', 'cv', 'lab']).optional()
-        .describe('Typ výuky podle rozvrhu: "pr" přednáška, "cv" cvičení, "lab" laboratoř. Jen u školních bloků.'),
-    })).describe('Bloky k natření.'),
-    replace: z.boolean().optional()
-      .describe('true = nejdřív smaž celou stávající rutinu (import celého rozvrhu). ' +
-                'false/vynecháno = jen přimaluj k tomu, co tam je.'),
-  },
-  async ({ blocks, replace }) => {
-    const doc = appstate.get();
-    const before = { grid: { ...doc.routine.grid }, notes: { ...doc.routine.notes }, info: { ...doc.routine.info } };
-
-    const grid = replace ? {} : { ...doc.routine.grid };
-    const notes = replace ? {} : { ...doc.routine.notes };
-    const info = replace ? {} : { ...doc.routine.info };
-
-    let painted = 0;
-    const skipped = [];
-
-    try {
-      for (const block of blocks) {
-        const from = minutesOf(block.from);
-        const to = minutesOf(block.to);
-        if (to <= from) throw new Error(`"${block.from}"-"${block.to}" nedává smysl`);
-
-        for (const day of block.days) {
-          const d = dayIndex(day);
-          let first = null;
-          for (let m = Math.floor(from / 15) * 15; m < to; m += 15) {
-            // Sleep hours are not paintable — the same rule the planner enforces.
-            if (m < doc.routine.wake || m >= doc.routine.sleep) {
-              skipped.push(`${DAYS[d]} ${hhmm(m)}`);
-              continue;
-            }
-            const slot = m / 15;
-            grid[d + '-' + slot] = block.category;
-            if (first === null) first = slot;
-            painted++;
-          }
-          if (block.note && first !== null) notes[d + '-' + first] = block.note;
-          if ((block.room || block.who || block.kind) && first !== null) {
-            info[d + '-' + first] = {
-              ...(block.room ? { room: block.room } : {}), ...(block.who ? { who: block.who } : {}), ...(block.kind ? { kind: block.kind } : {}),
-            };
-          }
-        }
-      }
-    } catch (err) {
-      return fail(`Nenatřeno: ${err.message}. Nic se nezměnilo.`);
-    }
-
-    /* Nothing landed — every slot fell in the sleep band. Writing and
-       broadcasting here would pop an "app changed" toast for a change that did
-       not happen, and hand the user an undo that undoes nothing. */
-    if (!painted && !replace) {
-      return fail(
-        `Nenatřeno nic — všech ${skipped.length} slotů padlo do spánku ` +
-        `(${hhmm(doc.routine.wake)}–${hhmm(doc.routine.sleep)}). ` +
-        'Posuň vstávání nebo spánek přes app_routine_hours a zkus to znovu.',
-      );
-    }
-
-    appstate.setSection('routine', { ...doc.routine, grid, notes, info });
-    onWrite('routine', { ...doc.routine, ...before });
-
-    const hours = Math.round(painted / 4 * 10) / 10;
-    return ok(
-      `Natřeno ${painted} patnáctiminutových bloků (${hours} h)` +
-      (replace ? ', stará rutina smazána' : '') + '.' +
-      (skipped.length ? ` Přeskočeno ${skipped.length} slotů ve spánku (${skipped.slice(0, 4).join(', ')}${skipped.length > 4 ? '…' : ''}) — když je potřebuješ, posuň vstávání/spánek přes app_routine_hours.` : '') +
-      '\n\nNový stav:\n' + describeRoutine({ grid, notes, info }),
-    );
-  },
-);
-
-const routineErase = tool(
-  'app_routine_erase',
-  'Smaž bloky z rutiny — buď konkrétní rozsah, nebo celou rutinu.',
-  {
-    all: z.boolean().optional().describe('true = smaž celou rutinu.'),
-    days: z.array(z.string()).optional().describe('Dny, kterých se to týká (když ne "all").'),
-    from: z.string().optional().describe('Začátek "HH:MM".'),
-    to: z.string().optional().describe('Konec "HH:MM".'),
-  },
-  async ({ all, days, from, to }) => {
-    const doc = appstate.get();
-    const before = { grid: { ...doc.routine.grid }, notes: { ...doc.routine.notes }, info: { ...doc.routine.info } };
-
-    if (all) {
-      appstate.setSection('routine', { ...doc.routine, grid: {}, notes: {}, info: {} });
-      onWrite('routine', { ...doc.routine, ...before });
-      return ok('Celá rutina smazána.');
-    }
-
-    if (!days || !days.length || !from || !to) {
-      return fail('Buď "all": true, nebo days + from + to. Nic se nezměnilo.');
-    }
-
-    const grid = { ...doc.routine.grid };
-    const notes = { ...doc.routine.notes };
-    const info = { ...doc.routine.info };
-    let removed = 0;
-    try {
-      const f = minutesOf(from), t = minutesOf(to);
-      for (const day of days) {
-        const d = dayIndex(day);
-        for (let m = Math.floor(f / 15) * 15; m < t; m += 15) {
-          const key = d + '-' + (m / 15);
-          if (key in grid) { delete grid[key]; removed++; }
-          delete notes[key];
-          delete info[key];
-        }
-      }
-    } catch (err) {
-      return fail(`Nesmazáno: ${err.message}. Nic se nezměnilo.`);
-    }
-
-    appstate.setSection('routine', { ...doc.routine, grid, notes, info });
-    onWrite('routine', { ...doc.routine, ...before });
-    return ok(`Smazáno ${removed} bloků.`);
-  },
-);
-
-const routineHours = tool(
-  'app_routine_hours',
-  'Nastav čas vstávání a spánku. Hodiny mimo tenhle rozsah jsou v plánovači ' +
-    'šrafované a nejdou natřít.',
-  {
-    wake: z.string().optional().describe('Vstávání "HH:MM".'),
-    sleep: z.string().optional().describe('Spánek "HH:MM".'),
-  },
-  async ({ wake, sleep }) => {
-    const doc = appstate.get();
-    const before = { ...doc.routine };
-    const next = { ...doc.routine };
-
-    try {
-      if (wake) next.wake = minutesOf(wake);
-      if (sleep) next.sleep = minutesOf(sleep);
-    } catch (err) {
-      return fail(`${err.message}. Nic se nezměnilo.`);
-    }
-    if (next.sleep - next.wake < 240) {
-      return fail('Mezi vstáváním a spánkem musí být aspoň 4 hodiny. Nic se nezměnilo.');
-    }
-
-    appstate.setSection('routine', next);
-    onWrite('routine', before);
-    return ok(`Vstávání ${hhmm(next.wake)}, spánek ${hhmm(next.sleep)}.`);
-  },
-);
-
-/* One date's routine, not the default week (routine-days.js). The calendar's
-   buttons call the same alter() with the same operations; the one thing only
-   this tool can do is amend a day already cemented in history. */
-const routineAlter = tool(
-  'app_routine_alter',
-  'Změň rutinu jen pro konkrétní den (nebo dny) — výchozí týden zůstane, jak je. ' +
-    'Na nemoc, zrušený trénink, posunutou posilovnu, jednorázový blok. Stav konkrétních dnů a id změn (#n) vrátí app_read (ROUTINE DAYS). ' +
-    'op: "cancel" (date + from/to bloku, volitelně category; bez from/to = celý den), ' +
-    '"cancel_range" (from_date–to_date, volitelně categories, reason — dny nemoci), ' +
-    '"add" (date, from, to, category, note…), ' +
-    '"move" (date + from/to původního bloku, new_from, volitelně new_to a to_date v témž týdnu), ' +
-    '"reset" (dates nebo from_date–to_date nebo group_id — vrátí dny na výchozí rutinu), ' +
-    '"remove" (id — odebere jednu změnu, u přesunu celý přesun), ' +
-    '"keep_overlap" (id přidaného bloku — překryv s výchozím blokem nechat, oba platí). ' +
-    'Minulé dny jsou zapsané v historii; měnit je smíš jen ty, když pán řekne, že na to zapomněl. ' +
-    'Když přidaný nebo přesunutý blok překryje výchozí blok, oba zůstanou vedle sebe a vrátí se ⚠: ' +
-    'rozhodni sama, jestli výchozí blok zrušit (cancel), nebo nechat obojí (keep_overlap) — když to není jasné, zeptej se.',
-  {
-    op: z.enum(['cancel', 'cancel_range', 'add', 'move', 'reset', 'remove', 'keep_overlap']),
-    date: z.string().optional().describe('Den "YYYY-MM-DD".'),
-    from: z.string().optional().describe('Začátek "HH:MM" (u cancel/move: blok, kterého se to týká).'),
-    to: z.string().optional().describe('Konec "HH:MM".'),
-    category: z.enum(CATEGORIES).optional(),
-    from_date: z.string().optional().describe('Začátek rozsahu dnů "YYYY-MM-DD".'),
-    to_date: z.string().optional().describe('Konec rozsahu (včetně), nebo u move cílový den.'),
-    categories: z.array(z.enum(CATEGORIES)).optional().describe('cancel_range: jen tyto kategorie; vynech = všechno.'),
-    new_from: z.string().optional().describe('move: nový začátek "HH:MM".'),
-    new_to: z.string().optional().describe('move: nový konec; vynech = stejná délka.'),
-    dates: z.array(z.string()).optional().describe('reset: konkrétní dny.'),
-    group_id: z.number().int().optional().describe('reset: celá skupina (přesun, dny nemoci).'),
-    id: z.number().int().optional().describe('remove / keep_overlap: id změny (#n).'),
-    note: z.string().max(80).optional(),
-    room: z.string().max(80).optional(),
-    who: z.string().max(80).optional(),
-    reason: z.string().max(120).optional().describe('Proč, krátce: "nemoc", "doktor".'),
-  },
-  async (args) => {
-    const input = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined && v !== null));
-    /* move's target day travels as to_date in the shared schema too. */
-    let out;
-    try {
-      out = routineDays.alter(input, { origin: 'kacey' });
-    } catch (err) {
-      return fail(`${err.message}${/Nic se nezměnilo/.test(err.message) ? '' : ' Nic se nezměnilo.'}`);
-    }
-    onWrite('routine_days');
-    const views = out.dates.slice(0, 7).map((d) => routineDays.describeDay(routineDays.dayView(d)));
-    return ok([out.summary, ...out.warnings, '', 'Teď:', ...views].join('\n'));
-  },
-);
-
 
 const journalAdd = tool(
   'app_journal_add',
@@ -1217,14 +940,14 @@ function matchesWords(fileName, words) {
 /* ---- the server --------------------------------------------------------- */
 
 export const APP_TOOLS = [
-  appRead, routinePaint, routineErase, routineHours, routineAlter, journalAdd, sticky,
+  appRead, journalAdd, sticky,
   rulesList, rulesetUpsert, ruleUpsert, ruleDelete, rulePreview, calendarTentative, calendarSync,
   notificationsRead, morningAdd, speechToText, voiceVolume,
 ];
 
 /** Fully-qualified names, for the allow-list in server.js. */
 export const APP_TOOL_NAMES = [
-  'app_read', 'app_routine_paint', 'app_routine_erase', 'app_routine_hours', 'app_routine_alter',
+  'app_read',
   'app_journal_add', 'app_sticky',
   'rules_list', 'ruleset_upsert', 'rule_upsert', 'rule_delete', 'rule_preview',
   'app_calendar_tentative', 'app_calendar_sync', 'app_notifications', 'app_morning_add', 'app_upgrade_request',
@@ -1239,18 +962,15 @@ export function makeAppServer(ctx = {}) {
     name: APP_SERVER_NAME,
     version: '1.0.0',
     instructions:
-      'Nástroje pro úpravu Kaceyiny vlastní aplikace: týdenní rutina, deník ' +
-      '(úkoly mají svůj server „tasks“: app_task_add, app_task_update, app_task_list, app_task_tags), ' +
+      'Nástroje pro úpravu Kaceyiny vlastní aplikace: deník ' +
+      '(úkoly mají svůj server „tasks“: app_task_add, app_task_update, app_task_list, app_task_tags; ' +
+      'týdenní rutina server „routine“: app_routine_paint, app_routine_erase, app_routine_hours, app_routine_alter), ' +
       'lístečky na ploše počítače (app_sticky), ' +
       'a pravidla nočního plánování (rules_*, rule_*), podle kterých se v noci samy zakládají úkoly. ' +
       'Nejisté události kalendáře označuje app_calendar_tentative. ' +
       'Synchronizaci kalendářů a pozvánky bez odpovědi obstarává app_calendar_sync. ' +
       'Oznámení z telefonu a zprávy z Instagramu čte app_notifications. ' +
-      'Rutina je tvar běžného týdne (opakující se bloky), NE konkrétní události — ' +
-      'ty patří do kalendáře přes klaus-memory. Změna jen pro konkrétní den (nemoc, zrušený nebo posunutý trénink) ' +
-      'je app_routine_alter, ne app_routine_paint — výchozí týden zůstane. Před úpravou si přečti stav přes app_read. ' +
-      'Když uživatel pošle obrázek rozvrhu, přečti ho a natři přes app_routine_paint ' +
-      's replace: true; u každé hodiny vyplň note (předmět), room (místnost) a who (vyučující). ' +
+      'Před úpravou si přečti stav přes app_read. ' +
       'Novou funkci nebo změnu aplikace samotné předáš přes app_upgrade_request. ' +
       'Fotku z chatu uložíš do pánovy Galerie přes app_gallery_save (popis a štítky píšeš ty); ' +
       'na staré fotky se ptá app_gallery_search. ' +

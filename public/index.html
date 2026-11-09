@@ -1484,68 +1484,7 @@
   </div>
 </div>
 
-<!-- ============================================================
-     ROUTINE PLANNER — days run down, hours run across.
-     ============================================================ -->
-<div class="sheet" id="routinePanel" hidden>
-  <div class="sheet__box sheet__box--xwide" role="dialog" aria-modal="true" aria-labelledby="routineTitle">
-    <div class="sheet__head">
-      <h2 class="sheet__title" id="routineTitle">Plánovač rutiny</h2>
-      <span class="muted">dny dolů, hodiny doprava</span>
-      <button type="button" class="sheet__close push" id="routineClose" aria-label="Zavřít">×</button>
-    </div>
-
-    <div class="sheet__bar">
-      <span class="label desk-only">ŠTĚTEC</span>
-      <span class="chips" id="brushes"></span>
-      <button type="button" class="btn btn--sm push" id="revertRoutine" disabled>Beze změn</button>
-      <button type="button" class="btn btn--sm btn--dangerghost" id="askClearGrid">Vymazat vše</button>
-    </div>
-
-    <div class="dirty" id="routineDirty" hidden>
-      <span>Neuložené úpravy od otevření<span class="desk-only"> plánovače</span></span>
-      <button type="button" class="btn btn--sm btn--outlineaccent" id="revertRoutineStrip">↶ Vrátit</button>
-    </div>
-
-    <div class="confirm" id="confirmClear" hidden>
-      <span>
-        <b>Vymazat celou rutinu?</b>
-        <em>Každý natřený blok i<span class="desk-only"> jeho</span> poznámka zmizí.<span class="desk-only"> Kalendářních událostí se to netýká.</span> Do zavření plánovače jde vrátit.</em>
-      </span>
-      <button type="button" class="btn push" id="cancelClearGrid">Nechat být</button>
-      <button type="button" class="btn btn--dangerfill" id="clearGrid">Vymazat vše</button>
-    </div>
-
-    <div class="sheet__bar">
-      <span class="row"><span class="muted-3">Vstávání</span>
-        <button type="button" class="btn btn--step" id="wakeDownR">−</button>
-        <b class="num" id="wakeLabelR">07:00</b>
-        <button type="button" class="btn btn--step" id="wakeUpR">+</button>
-      </span>
-      <span class="row"><span class="muted-3">Spánek</span>
-        <button type="button" class="btn btn--step" id="sleepDownR">−</button>
-        <b class="num" id="sleepLabelR">22:30</b>
-        <button type="button" class="btn btn--step" id="sleepUpR">+</button>
-      </span>
-      <span class="muted-3 desk-only">šrafované hodiny jsou spánek — nejdou natřít</span>
-    </div>
-
-    <div class="sheet__body">
-      <div class="daypick phone-only" id="routineDays" role="group" aria-label="Den"></div>
-      <p class="muted-3 phone-only daypaint__lede">Táhni prstem dolů po dni a natřeš 15minutové úseky. Šrafované je spánek. Štětec <b>Poznámka</b> + klepnutí blok pojmenuje.</p>
-      <div class="daypaint phone-only" id="routineCol"></div>
-      <div class="grid" id="routineGrid"></div>
-      <div class="weektotals">
-        <p class="label">TÝDEN V KOSTCE</p>
-        <div id="weekTotals"></div>
-      </div>
-    </div>
-
-    <div class="sheet__foot">
-      <button type="button" class="btn btn--accent push" id="routineDone">Hotovo</button>
-    </div>
-  </div>
-</div>
+<!-- The routine planner sheet (#routinePanel) is the routine plugin's: plugins/routine/client/planner.html. -->
 
 <!-- ============================================================
      SICK DAYS — the routine cancelled over a range of dates.

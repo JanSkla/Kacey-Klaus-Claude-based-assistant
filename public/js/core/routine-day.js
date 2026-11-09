@@ -13,7 +13,7 @@
    Kacey's tools all resolve a date through effectiveDay(), so they cannot
    disagree about whether the gym is on.
 
-   An override, as the server hands it out (routine-days.js):
+   An override, as the server hands it out (plugins/routine/server/days.js):
      { id, date, kind: 'cancel'|'add', slot_from, slot_to, category,
        note, room, who, reason, group_id, group_kind: 'move'|'range'|null,
        overlap: 'pending'|'keep'|null, origin }

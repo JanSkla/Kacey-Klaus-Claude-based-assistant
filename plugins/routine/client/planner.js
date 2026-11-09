@@ -15,22 +15,20 @@
    Sleep hours cannot be painted. That is not a rule about tidiness — the
    calendar lane draws them as hatching and would otherwise show a work block
    inside a night.
+
+   Kacey 2 (plugin routine): moved from public/js/views/routine.js (KC 1.0.23).
+   Imports only the kit. The sheet (planner.html) is the plugin's own
+   element on <body>, put there by index.js; the "Upravit rutinu" button in
+   the calendar opens it through the client service routine.v1 (open()).
+   The data is the legacy app section `routine` in the kit's store.
    ========================================================================= */
 
-import { $ } from '../core/dom.js';
-import { el, fill, hhmm } from '../core/el.js';
-import * as store from '../core/store.js';
-import { say } from '../ui/toast.js';
-import { isPhone } from '../ui/psheet.js';
-import { CATS, KINDS, KIND_KEYS } from '../core/routine-cats.js';
-import * as bus from '../core/bus.js';
-import { today } from '../core/clock.js';
-import { dowOf } from '../core/due.js';
+import { $, el, fill, hhmm, store, say, isPhone, routineCats, bus, clock, due } from '/js/sdk/kit.js';
 
-/* The categories live in core/ so the server (Kacey's tools, the rules)
-   reads the same list; re-exported here for the calendar, which has always
-   imported them from this module. */
-export { CATS };
+var CATS = routineCats.CATS, KINDS = routineCats.KINDS, KIND_KEYS = routineCats.KIND_KEYS;
+var today = clock.today, dowOf = due.dowOf;
+var alive = true;          // false once the plugin is disabled on this page (store/bus listeners cannot be removed)
+var cleanups = [];
 
 var DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
 
@@ -550,6 +548,7 @@ function render() {
 /* ---- open / close ------------------------------------------------------- */
 
 export function openRoutine(open) {
+  if (!sheet) return;
   if (!open) saveNote();
   sheet.hidden = !open;
   snapshot = open ? JSON.parse(shape(store.data.routine)) : null;
@@ -563,31 +562,35 @@ export function openRoutine(open) {
 export function initRoutine() {
   sheet = $('routinePanel');
   if (!sheet) return;
+  alive = true;
 
-  $('openRoutine').addEventListener('click', function () { openRoutine(true); });
   $('routineClose').addEventListener('click', function () { openRoutine(false); });
   $('routineDone').addEventListener('click', function () { openRoutine(false); });
   sheet.addEventListener('click', function (ev) { if (ev.target === sheet) openRoutine(false); });
 
   /* Capture phase, like the other sheets: Escape has to close this rather than
      reach the interrupt handler on document. */
-  document.addEventListener('keydown', function (ev) {
+  function onKey(ev) {
     if (ev.key === 'Escape' && sheet && !sheet.hidden) {
       openRoutine(false);
       ev.stopImmediatePropagation();
       ev.preventDefault();
     }
-  }, true);
+  }
+  document.addEventListener('keydown', onKey, true);
+  cleanups.push(function () { document.removeEventListener('keydown', onKey, true); });
 
   initTouchPainting($('routineGrid'));
   initColumnTouch($('routineCol'));
 
   // A drag that ends outside the grid still has to stop painting.
-  window.addEventListener('mouseup', function () {
+  function onUp() {
     if (!painting) return;
     painting = false; lastSlot = -1;
     render();                         // one full rebuild when the stroke ends
-  });
+  }
+  window.addEventListener('mouseup', onUp);
+  cleanups.push(function () { window.removeEventListener('mouseup', onUp); });
 
   function shiftTime(key, delta) {
     var r = store.data.routine;
@@ -614,11 +617,19 @@ export function initRoutine() {
     say('Rutina vymazána. Do zavření plánovače jde vrátit.');
   });
 
-  store.onChange(render);
+  store.onChange(function () { if (alive) render(); });
   /* A new day (core/clock.js) moves the grid's "today" mark; a phone left on
      today's column follows it into the next one, one moved by hand stays. */
   bus.on('day', function (d) {
+    if (!alive) return;
     if (phoneDay === dowOf(d.from)) phoneDay = dowOf(d.to);
     render();
   });
+}
+
+/** The plugin went away on this page: listeners that cannot be removed go quiet. */
+export function disposeRoutine() {
+  alive = false;
+  cleanups.splice(0).forEach(function (fn) { try { fn(); } catch (e) { /* gone */ } });
+  sheet = null;
 }

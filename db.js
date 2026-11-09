@@ -53,63 +53,9 @@ CREATE TABLE IF NOT EXISTS kacey_journal_entry (
 );
 CREATE INDEX IF NOT EXISTS kacey_journal_created_idx ON kacey_journal_entry (created_at);
 
-/* One row per painted quarter-hour. The browser works in a flat
-   '<day>-<slot>' map because that is what makes dragging cheap; the database
-   works in rows because that is what makes a week queryable. */
-CREATE TABLE IF NOT EXISTS kacey_routine_block (
-  day        INTEGER NOT NULL CHECK (day  BETWEEN 0 AND 6),
-  slot       INTEGER NOT NULL CHECK (slot BETWEEN 0 AND 95),
-  category   TEXT NOT NULL,
-  note       TEXT,
-  -- Where and with whom, for a class: "T2:C2-85", "Fischer J.". Like the
-  -- note, only the block's first slot carries them.
-  room       TEXT,
-  who        TEXT,
-  -- The class's type: 'pr' přednáška, 'cv' cvičení, 'lab' laboratoř (routine-cats.js KINDS).
-  kind       TEXT,
-  PRIMARY KEY (day, slot)
-);
-
-/* The routine diverging on one date (routine-days.js, public/js/core/
-   routine-day.js): a run cancelled while sick, the gym moved to the evening.
-   The default week above is untouched; a date resolves to its weekday's
-   blocks minus its cancels plus its adds. A move is a cancel and an add with
-   one group_id, a sick range one whole-day cancel per date. Rows for a date
-   stay after it is cemented, as the record of what was changed. */
-CREATE TABLE IF NOT EXISTS kacey_routine_override (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  date       TEXT NOT NULL,                       -- 'YYYY-MM-DD', the clock day of the grid
-  kind       TEXT NOT NULL CHECK (kind IN ('cancel','add')),
-  slot_from  INTEGER NOT NULL CHECK (slot_from BETWEEN 0 AND 95),
-  slot_to    INTEGER NOT NULL CHECK (slot_to BETWEEN 1 AND 96),
-  category   TEXT,                                -- a cancel: NULL = every category
-  note       TEXT,
-  room       TEXT,
-  who        TEXT,
-  reason     TEXT,
-  group_id   INTEGER,
-  group_kind TEXT CHECK (group_kind IS NULL OR group_kind IN ('move','range')),
-  -- An add on top of a default block: 'pending' until Kacey decides.
-  overlap    TEXT CHECK (overlap IS NULL OR overlap IN ('pending','keep')),
-  origin     TEXT NOT NULL DEFAULT 'user' CHECK (origin IN ('user','kacey')),
-  created_at TEXT NOT NULL,
-  CHECK (slot_to > slot_from)
-);
-CREATE INDEX IF NOT EXISTS kacey_routine_override_date_idx ON kacey_routine_override (date);
-
-/* A finished day, cemented: what the routine actually was that date, written
-   once when the logical day ends and never again by the default week. Kacey
-   can amend it from the conversation ("I forgot, I was sick yesterday");
-   prev_blocks is the copy before her last amend. */
-CREATE TABLE IF NOT EXISTS kacey_routine_day (
-  date        TEXT PRIMARY KEY,
-  blocks      TEXT NOT NULL,                      -- JSON, routine-day.js's resolved blocks
-  altered     INTEGER NOT NULL DEFAULT 0 CHECK (altered IN (0,1)),
-  cemented_at TEXT NOT NULL,
-  source      TEXT NOT NULL CHECK (source IN ('rollover','catchup')),
-  amended_at  TEXT,
-  prev_blocks TEXT
-);
+/* The routine's tables (kacey_routine_block / _override / _day) are the
+   routine plugin's now (plugins/routine, kacey.db p_routine_*); rows already
+   here are imported read-only by its migration and left in place. */
 
 /* Everything small and shapeless: wake/sleep times, timer presets, checklists,
    the controller's switches. A table each would be five tables of one row. */
@@ -346,14 +292,6 @@ export function open() {
    the file is klaus_memory's. */
 
 function migrate(h) {
-
-  /* A routine block's room and teacher (a timetable imported from the
-     school's system). Nullable, so existing blocks simply have neither. */
-  const routineCols = h.prepare('PRAGMA table_info(kacey_routine_block)').all().map((c) => c.name);
-  if (!routineCols.includes('room')) h.exec('ALTER TABLE kacey_routine_block ADD COLUMN room TEXT');
-  if (!routineCols.includes('who')) h.exec('ALTER TABLE kacey_routine_block ADD COLUMN who TEXT');
-  // ...and its type (přednáška / cvičení / laboratoř). Nullable like the other two.
-  if (!routineCols.includes('kind')) h.exec('ALTER TABLE kacey_routine_block ADD COLUMN kind TEXT');
 
   /* The learning loop (docs/DREAM.md §13) needs when the event started, to
      tell "the evening before" from "an hour before". */
