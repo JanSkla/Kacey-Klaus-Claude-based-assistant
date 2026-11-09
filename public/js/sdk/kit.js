@@ -1,0 +1,75 @@
+/* =========================================================================
+   /js/sdk/kit.js — the only skeleton module a plugin client imports
+   (SKELETON-API.md §5.2). Plugins import from here, their own client/ and
+   shared/ folders, and nothing else of the shell: what is re-exported here is
+   the client API the skeleton keeps stable.
+
+     import { kit } from '/js/sdk/kit.js';          // everything, as one object
+     import { el, $, toast, due } from '/js/sdk/kit.js';
+
+   Pure helpers used by two or more plugins live in public/js/core/ and are
+   re-exported below as namespaces (due, tasktags, checklist, routineDay,
+   routineCats, board, filekind, clock).
+   ========================================================================= */
+
+import { el, append, fill, hhmm, mmss } from '../core/el.js';
+import { $ } from '../core/dom.js';
+import { t } from '../core/i18n.js';
+import { state, MOCK, KIOSK, EMBED } from '../core/state.js';
+import * as store from '../core/store.js';
+import * as bus from '../core/bus.js';
+import { say, clear as clearToast } from '../ui/toast.js';
+import { openSheet, closeSheet, isPhone, sheetOpen } from '../ui/psheet.js';
+import { go, onEnter, onLeave, onRoute, currentView, currentRouteParams } from '../ui/router.js';
+import * as due from '../core/due.js';
+import * as tasktags from '../core/tasktags.js';
+import * as checklist from '../core/checklist.js';
+import * as routineDay from '../core/routine-day.js';
+import * as routineCats from '../core/routine-cats.js';
+import * as board from '../core/board.js';
+import * as filekind from '../core/filekind.js';
+import * as clock from '../core/clock.js';
+import * as voicevolume from '../core/voicevolume.js';
+import { askAside, isOnline, serverHas } from '../net/protocol.js';
+import { voice, openModal, confirmSheet, collectTurnContext } from '../core/plugins.js';
+
+/** querySelectorAll as an array. `$` is by id (core/dom.js), as everywhere in Kacey. */
+export function $$(selector, root) {
+  return Array.prototype.slice.call((root || document).querySelectorAll(selector));
+}
+
+/** One toast line (ui/toast.js `say`): opts { action: { label, run }, open: fn }. */
+export function toast(text, opts) {
+  opts = opts || {};
+  say(text, opts.action || null, opts.open || null);
+}
+
+export var psheet = { open: openSheet, close: closeSheet, isOpen: sheetOpen, isPhone: isPhone };
+export var router = { go: go, onEnter: onEnter, onLeave: onLeave, onRoute: onRoute, currentView: currentView, params: currentRouteParams };
+
+export {
+  el, append, fill, hhmm, mmss,
+  $, t, state, MOCK, KIOSK, EMBED,
+  store, bus,
+  say, clearToast,
+  openSheet, closeSheet, isPhone,
+  go, onEnter, onLeave, onRoute, currentView,
+  due, tasktags, checklist, routineDay, routineCats, board, filekind, clock, voicevolume,
+  askAside, isOnline, serverHas,
+  voice, openModal, confirmSheet as confirm, collectTurnContext
+};
+
+export var kit = {
+  el: el, append: append, fill: fill, hhmm: hhmm, mmss: mmss,
+  $: $, $$: $$, t: t, state: state, MOCK: MOCK, KIOSK: KIOSK, EMBED: EMBED,
+  store: store, bus: bus,
+  toast: toast, say: say, clearToast: clearToast,
+  psheet: psheet, openModal: openModal, confirm: confirmSheet,
+  router: router, go: go, onEnter: onEnter, onLeave: onLeave, onRoute: onRoute, currentView: currentView,
+  due: due, tasktags: tasktags, checklist: checklist, routineDay: routineDay, routineCats: routineCats,
+  board: board, filekind: filekind, clock: clock, voicevolume: voicevolume,
+  voice: voice,
+  askAside: askAside, isOnline: isOnline, serverHas: serverHas
+};
+
+export default kit;

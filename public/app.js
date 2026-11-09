@@ -59,6 +59,12 @@
        transport-socket.js / transport-mock.js  two takes on one interface
        protocol.js    the frame pipeline both transports feed
 
+     Kacey 2 (docs/redesign/SKELETON-API.md §5) — the plugin shell:
+       core/plugins.js  the client plugin registry and loader (/api/plugins/client)
+       core/layout.js   the layout mesh: pages of blocks, #page/<id>
+       sdk/kit.js       what plugin clients import
+       views/plugins.js the Pluginy page
+
      debug.js  window.kacey / window.kaceyWake — reaches across all four, which
                is exactly why it sits outside them.
 
@@ -122,6 +128,10 @@ import { initScreenLock } from './js/ui/screenlock.js';
 import { initUpgrade } from './js/views/upgrade.js';
 import { initHistory } from './js/ui/history.js';
 import { initClock } from './js/core/clock.js';
+import { initPluginsPage } from './js/views/plugins.js';
+import { loadPlugins } from './js/core/plugins.js';
+import { initLayout, registerCoreBlock } from './js/core/layout.js';
+import { onRoute } from './js/ui/router.js';
 
 /* =======================================================================
    1. THE ORB'S FOLLOWERS
@@ -205,11 +215,80 @@ initMiniPlayer();
 initSheets();
 initUpgrade();
 initHistory();
+initPluginsPage();    // the core view 'plugins' (Pluginy)
+initCoreBlocks();     // the chat and the rail, lent to the layout mesh's pages
 initClock();          // after every view: they listen for 'day' and 'clock' on the bus
+/* The plugins load over the network; the router does not wait for them — a
+   hash naming a plugin view opens once that view registers (router.js). */
+loadPlugins().catch(function (e) { console.warn('[kacey] plugins did not load', e); });
+initLayout({ container: document.getElementById('layoutHost') })
+  .catch(function (e) { console.warn('[kacey] layout mesh did not start', e); });
 initRouter();
 initShare();          // after the router: a share lands in the chat view
 
 store.load();
+
+/* ---- Kacey 2: the core blocks of the layout mesh ----------------------
+
+   The home view (#main) stays exactly as it was. Layout pages (#page/<id>,
+   core/layout.js) can place the chat ('core.chat') and the rail ('core.rail':
+   the Dnes and Dnešní úkoly cards plus "Další na řadě") — the SAME nodes, so
+   the conversation, the composer and the microphone keep one home. They are
+   lent to the page only while a page is on screen and go back to their place
+   in #main as soon as it is not; a comment node marks each place. */
+function lendable(nodes, grow) {
+  nodes = nodes.filter(Boolean);
+  grow = grow || [];
+  var marks = nodes.map(function (n) {
+    var m = document.createComment(' kacey: home slot ');
+    n.parentNode.insertBefore(m, n);
+    return m;
+  });
+  var inner = null;
+  var lent = {
+    place: function () {
+      if (!inner || !onMeshPage) return;
+      nodes.forEach(function (n, i) {
+        if (n.parentNode === inner) return;
+        /* In the cell (a flex column) the column grows as it did in #main's grid. */
+        n.style.flex = grow[i] ? '1 1 auto' : '0 0 auto';
+        n.style.minHeight = '0';
+        inner.appendChild(n);
+      });
+    },
+    restore: function () {
+      nodes.forEach(function (n, i) {
+        var m = marks[i];
+        n.style.flex = '';
+        n.style.minHeight = '';
+        if (m.parentNode && m.nextSibling !== n) m.parentNode.insertBefore(n, m.nextSibling);
+      });
+    },
+    mount: function (el) { inner = el; lent.place(); },
+    /* Only the cell currently holding the nodes gives them back: on a page
+       switch the new cell mounts before the old one unmounts. */
+    unmount: function (el) { if (inner !== el) return; inner = null; lent.restore(); }
+  };
+  return lent;
+}
+
+/* Declared without a value: initCoreBlocks() runs (hoisted) before these lines. */
+var onMeshPage;
+var lentBlocks;
+
+function initCoreBlocks() {
+  var home = document.querySelector('.view[data-view="main"]');
+  if (!home) return;
+  var chat = lendable([home.querySelector('.col--chat')], [true]);
+  var rail = lendable([home.querySelector('.col--stack'), home.querySelector('.col--rail')], [true, false]);
+  lentBlocks = [chat, rail];
+  registerCoreBlock('core.chat', { title: 'Chat', minSpan: 4, prefSpan: 8, rows: 'fill', mount: chat.mount, unmount: chat.unmount });
+  registerCoreBlock('core.rail', { title: 'Dnes, úkoly a další na řadě', minSpan: 3, prefSpan: 4, rows: 'fill', mount: rail.mount, unmount: rail.unmount });
+  onRoute(function (view) {
+    onMeshPage = typeof view === 'string' && view.indexOf('page/') === 0;
+    lentBlocks.forEach(function (b) { if (onMeshPage) b.place(); else b.restore(); });
+  });
+}
 
 /* Restarting the session: drop the socket and open a new one. The server binds
    one Claude session per connection, so this is the whole of it. */

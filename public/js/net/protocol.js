@@ -36,6 +36,12 @@ import { makeMockTransport } from './transport-mock.js';
 import { announceVoicePage, onVoiceWake, onVoiceStop } from '../voice/voicecast.js';
 import { receiveUpgrade, noteVersion } from '../views/upgrade.js';
 import { noteWeb, flushWeb, dropWeb } from '../ui/websources.js';
+/* Kacey 2: frames this file does not know go to the plugins (server events,
+   their own frame types, chat cards, toasts); every user turn carries the
+   plugins' page context; the layout_edit tool's ops land in the mesh. */
+import { dispatchFrame, collectTurnContext, setSender } from '../core/plugins.js';
+import { applyLayoutOps, deviceRole } from '../core/layout.js';
+import { say } from '../ui/toast.js';
 
 var transport = null;
 var toolDepth = 0;
@@ -58,7 +64,7 @@ export function askAside(text, onReply) {
 
   aside = { buffer: '', done: onReply };
   noteTurn();
-  var ok = transport.send({ type: 'user_message', text: msg });
+  var ok = transport.send({ type: 'user_message', text: msg, context: turnContext() });
   if (!ok) { aside = null; onReply(t().errOfflineSend); return false; }
   return true;
 }
@@ -277,9 +283,49 @@ export function onServer(msg) {
       if (msg.section !== 'proposals') applyRemoteChange(typeof msg.section === 'string' ? msg.section : null, msg.undo, msg.quiet === true);
       break;
 
+    case 'event':
+      /* A server bus event (plugin.enabled, clock.day, <plugin>.<x>, …). */
+      dispatchFrame(msg);
+      break;
+
+    case 'layout_ops':
+      /* Kacey's layout_edit tool: applied here (and saved) like a hand edit,
+         so the page's "Vrátit" undoes it. A frame for another device role
+         (layout_edit with role) is not this page's. */
+      receiveLayoutOps(msg);
+      break;
+
     default:
-      break; // unknown frame types are ignored, not fatal
+      /* A plugin's frame type or chat card, or a core toast; anything nobody
+         handles is ignored, not fatal. */
+      dispatchFrame(msg);
+      break;
   }
+}
+
+/* The plugins' k.turnContext() data, { <pluginId>: data }; never fatal. */
+function turnContext() {
+  try {
+    var ctx = collectTurnContext();
+    return ctx && Object.keys(ctx).length ? ctx : undefined;
+  } catch (e) {
+    console.error('[kacey] turn context failed', e);
+    return undefined;
+  }
+}
+
+function receiveLayoutOps(msg) {
+  if (!Array.isArray(msg.ops) || !msg.ops.length) return;
+  if (typeof msg.role === 'string' && msg.role !== deviceRole()) return;
+  Promise.resolve()
+    .then(function () { return applyLayoutOps(msg.ops); })
+    .then(function (r) {
+      if (r && r.ok === false) say('Rozložení se nepodařilo změnit: ' + (r.error || 'neznámá chyba'));
+    })
+    .catch(function (e) {
+      console.error('[kacey] layout ops failed', e);
+      say('Rozložení se nepodařilo změnit.');
+    });
 }
 
 var connCountdown = 0;
@@ -368,7 +414,7 @@ export function submit(text) {
   dom.input.value = '';
   dom.input.classList.remove('is-interim');
 
-  var ok = transport.send({ type: 'user_message', text: msg, images: images, board: state.pageBoard || undefined });
+  var ok = transport.send({ type: 'user_message', text: msg, images: images, board: state.pageBoard || undefined, context: turnContext() });
   if (!ok) showAlert(t().errOfflineSend);
   else { clearAttachments(); syncOrb(); }
 }
@@ -396,6 +442,9 @@ export function startTransport() {
     : makeSocketTransport(onServer, onConn, query);
   onConn('connecting');
   transport.start();
+  // plugin k.send() goes out through sendFrame (set at runtime, not at module
+  // evaluation: core/plugins.js may evaluate after this module in an import cycle)
+  setSender(sendFrame);
 }
 
 /** A new connection — a new Claude session, or `id` resumed from the history. */
@@ -409,7 +458,7 @@ export function reconnect(id) {
 /* One frame out from a caller that is not submit(): the interrupt sent when the
    user talks over a reply. False if there is nowhere to send it. */
 export function sendFrame(obj) {
-  return !!transport && transport.send(obj);
+  return !!transport && transport.isOpen() && !!transport.send(obj);
 }
 
 export function stopTransport() { if (transport) transport.stop(); }

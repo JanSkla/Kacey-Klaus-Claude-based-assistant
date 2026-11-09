@@ -11,6 +11,10 @@
 <link rel="icon" href="icons/icon-192.png" />
 <link rel="apple-touch-icon" href="icons/icon-180.png" />
 <link rel="stylesheet" href="styles.css" />
+<!-- Kacey 2: the plugin shell (Pluginy page, header chips, overlay and
+     takeover layers) and the layout mesh (#page/<id>). -->
+<link rel="stylesheet" href="css/plugins.css" />
+<link rel="stylesheet" href="css/layout.css" />
 </head>
 <body>
 
@@ -57,6 +61,8 @@
 
   <span class="top__end">
     <span class="top__view" id="viewLabel">main</span>
+    <!-- Kacey 2: the plugins' header chips (k.headerChip, core/plugins.js). -->
+    <span class="hchips" id="headerChips"></span>
     <!-- Improving the app from the chat (views/upgrade.js): one chip carries the
          job's state — busy (accent, pulsing, progress underline), Ke schválení
          (warn), Nová verze připravena (ok). -->
@@ -201,6 +207,7 @@
     <button type="button" class="sidenav__item" data-go="brief">Ranní brief</button>
     <button type="button" class="sidenav__item" data-go="morning">Ráno<span class="sidenav__badge" id="fnMorningMeta">checklist</span></button>
     <button type="button" class="sidenav__item" data-go="rules">Pravidla<span class="sidenav__badge" id="fnRulesMeta"></span></button>
+    <button type="button" class="sidenav__item" data-go="plugins">Pluginy</button>
   </div>
 </nav>
 
@@ -1446,6 +1453,16 @@
   </div>
 </section>
 
+<!-- ================= KACEY 2 =================
+     Pluginy: on/off, inspect, import/export, restart (views/plugins.js).
+     Layout pages (#page/<id>): the mesh host (core/layout.js); the chat and
+     the rail are lent to it while a page is showing (app.js). Plugin views
+     add their own sections here at runtime (core/plugins.js). -->
+<section class="view view--full" data-view="plugins" hidden></section>
+<section class="view view--full view--page" data-view="page" hidden>
+  <div class="mesh" id="layoutHost"></div>
+</section>
+
 </main>
 
 <!-- ============================================================
@@ -1498,6 +1515,7 @@
       <button type="button" class="morelist__row" data-go="timer" data-tab="timer">Časovače</button>
       <button type="button" class="morelist__row" data-go="lights" data-tab="lights">Světla <span class="morelist__meta" id="moreLightsMeta"></span></button>
       <button type="button" class="morelist__row" data-go="controller" data-tab="controller">Controller</button>
+      <button type="button" class="morelist__row" data-go="plugins" data-tab="plugins">Pluginy</button>
     </div>
   </div>
 </div>
@@ -1772,6 +1790,10 @@
 
 <!-- polite announcer for completed assistant turns -->
 <p class="sr-only" id="announcer" aria-live="polite" aria-atomic="true"></p>
+
+<!-- Kacey 2: plugin overlays (z 25, click-through) and takeovers (z 55). -->
+<div class="overlaylayer" id="overlayLayer"></div>
+<div class="takeoverlayer" id="takeoverLayer" hidden></div>
 
 <!-- Classic scripts, not modules: the Node tests in test/ load them by
      evaluating the source, and wake-worklet.js is fetched by relative URL at

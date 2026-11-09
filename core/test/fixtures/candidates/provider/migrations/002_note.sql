@@ -1,0 +1,1 @@
+ALTER TABLE {{t:item}} ADD COLUMN note TEXT;

@@ -1,0 +1,7 @@
+{
+  "id": "broken",
+  "name": "Rozbitý",
+  "version": "1.0.0",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey"
+}

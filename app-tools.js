@@ -96,6 +96,11 @@ const DAY_ALIASES = {
 let onWrite = () => {};
 export function setWriteListener(fn) { onWrite = typeof fn === 'function' ? fn : () => {}; }
 
+/* Kacey 2: the plugins' ctx.describe() contributions (skeleton.describe()),
+   appended to app_read "all". server.js registers the source. */
+let describeExtra = () => [];
+export function setDescribeSource(fn) { describeExtra = typeof fn === 'function' ? fn : () => []; }
+
 /* ---- small helpers ------------------------------------------------------ */
 
 function ok(text) { return { content: [{ type: 'text', text }] }; }
@@ -191,6 +196,13 @@ const appRead = tool(
       let notes;
       try { notes = stickies.describe(); } catch (err) { notes = `(nejde načíst: ${err.message})`; }
       parts.push('LÍSTEČKY (na ploše počítače, přes všechny stránky):\n' + notes);
+    }
+    if (section === 'all') {
+      let extra = [];
+      try { extra = describeExtra() || []; } catch (err) { extra = [{ title: 'Pluginy', text: `(nejde načíst: ${err.message})` }]; }
+      for (const d of extra) {
+        if (d && (d.title || d.text)) parts.push(`${String(d.title || d.plugin).toUpperCase()}:\n${d.text || '(nic)'}`);
+      }
     }
     return ok(parts.join('\n\n'));
   },

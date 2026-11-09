@@ -1,0 +1,29 @@
+{
+  "id": "provider",
+  "name": "Poskytovatel",
+  "version": "1.1.0",
+  "description": "Testovací plugin: služba demo.v1, nástroje, routy, události.",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "box",
+  "enabledByDefault": true,
+  "capabilities": ["db", "kv", "files", "schedule", "secrets"],
+  "provides": ["demo.v1"],
+  "tools": ["demo_echo", "demo_fail"],
+  "builtinTools": ["WebSearch"],
+  "frames": ["provider.frame"],
+  "clientFrames": ["provider.hello"],
+  "events": { "emits": ["provider.ping"], "subscribes": [] },
+  "jobs": ["refresh", "nightly"],
+  "routes": ["/api/demo-legacy"],
+  "appSections": ["demo"],
+  "settings": {
+    "greeting": { "type": "string", "default": "Ahoj", "label": "Pozdrav" },
+    "loud": { "type": "boolean", "default": false, "label": "Nahlas" },
+    "theme": { "type": "string", "default": "light", "scope": "device" }
+  },
+  "surfaces": { "blocks": [{ "id": "count", "title": "Počet" }] },
+  "persona": "persona.md",
+  "sideEffects": ["speak"],
+  "design": "pending"
+}

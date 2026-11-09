@@ -1,0 +1,12 @@
+{
+  "id": "consumer",
+  "name": "Spotřebitel",
+  "version": "0.1.0",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "capabilities": ["kv"],
+  "requires": ["demo.v1"],
+  "enhances": ["calendar.v1"],
+  "tools": ["consumer_ask"],
+  "events": { "emits": ["consumer.done"], "subscribes": ["provider.ping"] }
+}

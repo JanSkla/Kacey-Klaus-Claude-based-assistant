@@ -24,3 +24,9 @@ voicelab/stt_state.json
 # data/ remains ignored: it holds the pre-SQLite app-state.json on machines
 # that have not started the new build yet, plus its .migrated copy afterwards.
 data/
+
+# Kacey 2: plugin data and kacey.db snapshots land in data/ (data/plugins/<id>/,
+# data/backups/) when KACEY_DB sits at the repo root — ignored above. Test
+# databases and the skeleton tests' scratch workspaces never go in either.
+*.kacey-test.db
+core/test/.tmp/

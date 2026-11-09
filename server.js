@@ -3,16 +3,18 @@
  *
  * Browser (voice+text UI)  ->  this server  ->  Claude Agent SDK  ->  klaus_memory MCP
  *
- * One WebSocket connection == one continuous Claude session. The SDK is driven in
- * "streaming input" mode: a single query() call lives for the whole connection and
- * we push user turns into it through an async generator, so the assistant remembers
- * earlier turns without us replaying history.
+ * One WebSocket connection == one continuous Claude session (core/session.js
+ * KaceySession). Kacey 2: the plugin skeleton (core/skeleton.js) is created
+ * right after the express app, so its routes and the plugin route dispatcher
+ * come before the Kacey 1 routes below (strangler: a legacy prefix is claimed
+ * only by an ENABLED plugin that declares it; otherwise the Kacey 1 handler
+ * here answers). It starts just before the listeners open.
  */
 
 import express from 'express';
 import { WebSocketServer } from 'ws';
-import { query, getSessionMessages } from '@anthropic-ai/claude-agent-sdk';
-import { readFileSync, existsSync } from 'node:fs';
+import { getSessionMessages } from '@anthropic-ai/claude-agent-sdk';
+import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -47,61 +49,21 @@ import * as stt from './stt.js';
 import { makeFrameProxy } from './frameproxy.js';
 import { webTracker, webOfTranscript, isTurnStart } from './web.js';
 import { addDays, turnClock } from './public/js/core/due.js';
+import { setDescribeSource } from './app-tools.js';
+import { createSkeleton } from './core/skeleton.js';
+import { KaceySession, explainError, NUDGE_START } from './core/session.js';
+import { loadCorePersona, makePersonaComposer, composePersona } from './core/persona.js';
+import { createLlmService } from './core/llm.js';
+import { coreServers, CORE_TOOL_NAMES } from './core/core-tools.js';
 
 import {
   HERE, VERSION, PORT, HOST, MODEL, EFFORT, PERSONA_PATH, PUBLIC_DIR,
   PYTHON_BIN, KLAUS_MEMORY_PYTHONPATH, KLAUS_DB, KLAUS_CALENDARS, KLAUS_ENV_FILE,
   MCP_SERVERS, MEMORY_TOOLS, ALLOWED_TOOLS, CHAT_DISALLOWED_TOOLS, WEB_TOOLS,
   FALLBACK_PERSONA, OWNER_PROFILE, TURN_CONTEXT,
-  XTTS_URL, VOICES, DEFAULT_VOICE, TTS_DOTS, NOWPLAYING_URL, DUCK_PERCENT,
+  XTTS_URL, STT_URL, VOICES, DEFAULT_VOICE, TTS_DOTS, NOWPLAYING_URL, DUCK_PERCENT,
   LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, SELFUPDATE, GALLERY_DIR, WHITEBOARD_DIR,
 } from './config.js';
-
-// ---------------------------------------------------------------------------
-// Persona
-// ---------------------------------------------------------------------------
-
-// The logical day ends at 04:00, so 01:30 still belongs to the previous date.
-function logicalNow(now = new Date()) {
-  const shifted = new Date(now.getTime() - LOGICAL_DAY_START_HOUR * 3600 * 1000);
-  const today = `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, '0')}-${String(shifted.getDate()).padStart(2, '0')}`;
-  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  return { today, time };
-}
-
-function renderPersona(template, now = new Date()) {
-  const { today, time } = logicalNow(now);
-  const filled = template
-    .replace(/\{\{OWNER_PROFILE\}\}/g, OWNER_PROFILE)
-    .replace(/\{\{TODAY\}\}/g, today)
-    .replace(/\{\{NOW\}\}/g, time)
-    .replace(/\{\{TURN_CONTEXT\}\}/g, TURN_CONTEXT);
-
-  // Fail loudly rather than shipping "{{FOO}}" to the model as instructions.
-  const leftover = filled.match(/\{\{[A-Z_]+\}\}/g);
-  if (leftover) {
-    console.warn(
-      `[kacey] WARNING: unsubstituted persona placeholders: ${[...new Set(leftover)].join(', ')}. ` +
-        `Add them to renderPersona() in server.js or remove them from the persona file.`,
-    );
-  }
-  return filled;
-}
-
-function loadPersona() {
-  try {
-    const text = readFileSync(PERSONA_PATH, 'utf8').trim();
-    if (!text) throw new Error('persona file is empty');
-    log(`persona loaded from ${PERSONA_PATH} (${text.length} chars)`);
-    return text;
-  } catch (err) {
-    console.warn(
-      `[kacey] WARNING: could not load persona from ${PERSONA_PATH} (${err.message}). ` +
-        `Using the built-in default. Set KACEY_PERSONA_PATH to point at your own file.`,
-    );
-    return FALLBACK_PERSONA;
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -109,464 +71,50 @@ function loadPersona() {
 
 const log = (...a) => console.log('[kacey]', ...a);
 
-/** Strip the mcp__server__ prefix so the UI shows "memory_search". */
-const shortToolName = (name) =>
-  name?.startsWith('mcp__') ? name.split('__').slice(2).join('__') || name : name;
-
-/* What the user is told when a turn dies for a reason explainError() below does
-   not recognise. The SDK's own wording is English diagnostics
-   ("[ede_diagnostic] result_type=user stop_reason=tool_use") that means nothing
-   to the person in the room, so it is never passed through; it goes to the log. */
-const ERR_TURN = 'Něco se nepovedlo. Zkus to prosím znovu.';
-
-/* Not a failure but a real loss of capability, so it is worth saying out loud —
-   she will answer, just without knowing anything about you. */
-const ERR_NO_MEMORY = 'Teď nemám přístup k paměti ani ke kalendáři.';
-
-const AUTH_HINT =
-  'Kacey není přihlášená ke Claude. Na serveru spusť `claude`, přihlas se a restartuj Kacey ' +
-  '(nebo nastav ANTHROPIC_API_KEY).';
-
-function isAuthError(err) {
-  return err === 'authentication_failed' || err === 'oauth_org_not_allowed';
-}
-
-/* The text of an assistant error message — the SDK puts the real reason there
-   ("API Error: 400 Claude Code 2.1.220 does not support this model; …") while
-   `error` is often just 'unknown'. */
-function errorText(msg) {
-  return (msg.message?.content || [])
-    .map((b) => (b.type === 'text' ? b.text : ''))
-    .join(' ').trim();
-}
-
-/**
- * What to tell the person when a turn fails, from the SDK's error code and
- * text. Shown as an alert, never spoken (protocol.js cancels speech on
- * `error`), so it can name the cause and what to do about it. Anything not
- * recognised stays the plain sentence, plus a pointer to the log, which always
- * gets the full detail.
- */
-function explainError(code, text = '') {
-  const t = String(text);
-  if (isAuthError(code) || /not authenticated|invalid.*(api key|token)|API Error: 401/i.test(t)) return AUTH_HINT;
-  if (/does not support this model|or newer is required/i.test(t)) {
-    const need = /version ([\d.]+) or newer/i.exec(t);
-    return `Model ${MODEL} potřebuje novější Claude Agent SDK${need ? ` (Claude Code ${need[1]}+)` : ''}. ` +
-      'Na serveru spusť `npm install` a restartuj Kacey, nebo nastav KACEY_MODEL na starší model.';
-  }
-  if (code === 'model_not_found' || /model.{0,40}(not found|not_found|does not exist)/i.test(t)) {
-    return `Model „${MODEL}“ API nezná. Zkontroluj KACEY_MODEL v nastavení serveru.`;
-  }
-  if (code === 'rate_limit' || /rate.?limit|usage limit|\b429\b/i.test(t)) {
-    return 'Došel limit používání Claude. Zkus to za chvíli znovu.';
-  }
-  if (code === 'overloaded' || /overloaded|\b529\b/i.test(t)) {
-    return 'Claude je teď přetížený. Zkus to za chvíli znovu.';
-  }
-  if (code === 'billing_error' || code === 'account_on_hold') {
-    return 'Účet Claude, na kterém Kacey běží, je pozastavený nebo nemá zaplaceno. Zkontroluj ho na claude.ai.';
-  }
-  if (code === 'server_error' || /API Error: 5\d\d/.test(t)) {
-    return 'Claude má výpadek na své straně. Zkus to za chvíli znovu.';
-  }
-  if (/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed|network/i.test(t)) {
-    return 'Kacey se nedostane ke Claude. Zkontroluj připojení serveru k internetu.';
-  }
-  if (code === 'max_output_tokens') return 'Odpověď byla moc dlouhá a uřízla se. Zkus otázku zúžit.';
-  return ERR_TURN + ' Podrobnosti jsou v logu serveru.';
-}
-
-// ---------------------------------------------------------------------------
-// One WebSocket connection == one Kacey session
-// ---------------------------------------------------------------------------
-
-class KaceySession {
-  /**
-   * `embed`: a page shown inside the comparison (selfupdate.js) — its Claude
-   * session starts only if someone actually writes to it, so two framed copies
-   * of the app do not spawn two idle sessions. `resume`: a conversation from
-   * the history, picked up where it ended.
-   */
-  constructor(ws, persona, { embed = false, resume = null } = {}) {
-    this.ws = ws;
-    this.embed = embed;
-    this.resume = resume;
-    this.started = false;
-    // Rendered per connection, so {{TODAY}}/{{NOW}} are when it opened. A
-    // session open across 04:00 keeps that date here; every turn carries the
-    // current one (due.js turnClock, below), which is the one she goes by.
-    this.persona = renderPersona(persona);
-    this.sessionId = null;
-
-    // Streaming-input plumbing: user turns are queued here and handed to the SDK
-    // by the async generator below.
-    this.pending = [];
-    this.wake = null;
-    this.closed = false;
-
-    // Maps tool_use_id -> short tool name, so we can pair a tool_result back to
-    // the tool that produced it and emit { phase: 'end' }.
-    this.toolNames = new Map();
-
-    // WebSearch / WebFetch calls by tool_use_id, with their input: the query or
-    // the address, which the page shows under the answer (web.js).
-    this.web = webTracker(WEB_TOOLS);
-
-    // True once we have seen at least one text_delta. From then on we trust the
-    // delta stream for assistant text and ignore the completed assistant text
-    // blocks (which would otherwise duplicate everything the UI already spoke).
-    this.sawTextDelta = false;
-
-    this.turnActive = false;
-
-    // Set when the user cancels a turn ("ticho", or the stop button), so the
-    // `result` that follows is not reported to them as a failure.
-    this.interrupted = false;
-
-    // The pictures of the last turn that had any — what "ulož mi tuto fotku"
-    // points at, even a turn or two after the photo came (app_gallery_save).
-    this.lastImages = [];
-
-    // The whiteboard the page has open as this turn was sent — what "tady",
-    // "na plochu" and "tohle" point at (app_whiteboard_*): { id, view, selected }.
-    this.pageBoard = null;
-  }
-
-  send(frame) {
-    if (this.ws.readyState === 1) this.ws.send(JSON.stringify(frame));
-  }
-
-  /**
-   * Queue a user turn for the live SDK session.
-   *
-   * `images` are base64 blocks from the composer's attachments. A turn with
-   * images sends an array of content blocks instead of a plain string — the
-   * text still carries the nudge below, because it has to be the LAST thing
-   * the model reads and blocks are read in order.
-   */
-  /* The board on the owner's screen, so "dej to sem" needs no question. */
-  boardNote() {
-    const id = this.pageBoard?.id;
-    const b = id ? whiteboard.get(id) : null;
-    if (!b) return '';
-    return ` Pán má na obrazovce otevřený whiteboard „${b.name}“ (${b.id}, ${b.doc.items.length} objektů)` +
-      (this.pageBoard.selected?.length ? `, vybráno ${this.pageBoard.selected.length}` : '') +
-      ' — „tady“, „na plochu“ a „tohle“ myslí ten; přečti ho přes app_whiteboard_read.';
-  }
-
-  pushUserMessage(text, images) {
-    // Two rules keep slipping despite being in the persona, because the system
-    // prompt sits far back in context while the model's tool-use reflex fires
-    // right here: it opens with an English "I'll check your calendar." and it
-    // refers to itself in masculine. Restating them on the turn itself puts
-    // them in the most recent context, where they actually hold.
-    // Kept short so it cannot crowd out what the user actually said.
-    // The date rides along too: the persona's {{TODAY}} is from when the
-    // session opened, and a phone keeps one open for days.
-    const nudge =
-      '\n\n[systémová poznámka: ' + turnClock(new Date(), LOGICAL_DAY_START_HOUR) + ' Veškerý text česky — včetně úvodní věty před ' +
-      'použitím nástroje. O sobě mluv v ženském rodě (ráda, podívala jsem se). ' +
-      'Anglicky jen tehdy, když uživatel píše anglicky.' + this.boardNote() + ']';
-
-    const list = Array.isArray(images) ? images : [];
-    const content = list.length
-      ? [
-          ...list.map((img) => ({
-            type: 'image',
-            source: { type: 'base64', media_type: img.media_type, data: img.data },
-          })),
-          { type: 'text', text: text + nudge },
-        ]
-      : text + nudge;
-
-    this.pending.push({
-      type: 'user',
-      message: { role: 'user', content },
-      parent_tool_use_id: null,
-      session_id: this.sessionId ?? undefined,
-    });
-    if (this.wake) {
-      const w = this.wake;
-      this.wake = null;
-      w();
-    }
-  }
-
-  async *userMessageStream() {
-    while (!this.closed) {
-      if (this.pending.length === 0) {
-        await new Promise((resolve) => {
-          this.wake = resolve;
-        });
-        continue;
-      }
-      yield this.pending.shift();
-    }
-  }
-
-  start() {
-    this.started = true;
-    this.query = query({
-      prompt: this.userMessageStream(),
-      options: {
-        model: MODEL,
-        effort: EFFORT,
-        ...(this.resume ? { resume: this.resume } : {}),
-
-        // The persona replaces the Claude Code system prompt entirely — we do not
-        // want coding-agent instructions in a voice assistant.
-        systemPrompt: this.persona,
-
-        // SDK isolation: do not load settings.json / CLAUDE.md from disk. Kacey's
-        // behaviour comes from persona/kacey.md alone.
-        settingSources: [],
-
-        /* klaus-memory (a subprocess) plus Kacey's own app tools, which run in
-           THIS process — see app-tools.js. One server object per session so a
-           restart cannot leave a stale instance behind. */
-        mcpServers: {
-          ...MCP_SERVERS,
-          [APP_SERVER_NAME]: makeAppServer({
-            sessionId: () => this.sessionId,
-            images: () => this.lastImages,
-            board: () => this.pageBoard,
-            send: (frame) => this.send(frame),
-          }),
-        },
-
-        // Use ONLY the server above. Without this, the SDK also auto-fetches the
-        // account's claude.ai cloud connectors — Gmail, Google Calendar, Slack,
-        // Notion and a dozen more turned up in Kacey's session. settingSources: []
-        // does not stop them (they are not a settings source), and 15 servers
-        // racing at startup is also what made klaus-memory time out.
-        strictMcpConfig: true,
-
-        // No built-in tools but the read-only web (config.js WEB_TOOLS); the
-        // rest are the allow-listed MCP tools.
-        tools: WEB_TOOLS.filter((t) => appstate.toolAllowed(t)),
-        // Filtered through the controller's switches, so denying a tool there
-        // actually removes it from the session rather than only dimming a chip.
-        allowedTools: [...ALLOWED_TOOLS, ...APP_TOOL_NAMES].filter((t) => appstate.toolAllowed(t)),
-        // A web tool switched off in the Controller is not only left out of
-        // `tools` but refused outright.
-        disallowedTools: [...CHAT_DISALLOWED_TOOLS, ...WEB_TOOLS.filter((t) => !appstate.toolAllowed(t))],
-
-        // Never prompt for permission (there is no terminal and no human to ask);
-        // anything not pre-approved above is denied outright. This is what keeps a
-        // voice turn from hanging forever on an invisible confirmation prompt.
-        permissionMode: 'dontAsk',
-
-        // Needed for the `delta` frames the frontend speaks as it arrives.
-        includePartialMessages: true,
-
-        stderr: (data) => {
-          // klaus_memory writes warnings to stderr (e.g. no OPENROUTER_API_KEY).
-          // That is normal — log it, never treat it as failure.
-          const line = data.toString().trim();
-          if (line) log('cli/mcp stderr:', line.slice(0, 500));
-        },
-      },
-    });
-
-    this.pump();
-  }
-
-  async pump() {
-    try {
-      for await (const msg of this.query) {
-        this.handle(msg);
-      }
-    } catch (err) {
-      if (this.closed) return;
-      log('session error:', err?.message || err);
-      this.send({ type: 'error', message: explainError(null, err?.message) });
-      this.send({ type: 'done' });
-      this.turnActive = false;
-    }
-  }
-
-  handle(msg) {
-    switch (msg.type) {
-      case 'system':
-        if (msg.subtype === 'init') {
-          this.sessionId = msg.session_id;
-          this.send({ type: 'session', sessionId: msg.session_id, resumed: !!this.resume });
-          if (this.firstText && !this.embed && !PREVIEW) chats.touch(msg.session_id, this.firstText);
-          this.firstText = null;
-
-          const servers = msg.mcp_servers || [];
-          log(
-            `session ${msg.session_id} ready | model=${msg.model} | ` +
-              `mcp=${servers.map((s) => `${s.name}:${s.status}`).join(', ') || 'none'} | ` +
-              `tools=${(msg.tools || []).length}`,
-          );
-          for (const s of servers) {
-            if (s.status !== 'connected') {
-              log(`WARNING: memory server "${s.name}" is ${s.status} — no memory this session.`);
-              this.send({ type: 'error', message: ERR_NO_MEMORY });
-            }
-          }
-        }
-        return;
-
-      // Streamed assistant text -> `delta`. TEXT ONLY: we deliberately ignore
-      // thinking_delta and input_json_delta so no reasoning or tool-call JSON is
-      // ever spoken aloud.
-      case 'stream_event': {
-        const ev = msg.event;
-        if (
-          msg.parent_tool_use_id == null &&
-          ev?.type === 'content_block_delta' &&
-          ev.delta?.type === 'text_delta' &&
-          ev.delta.text
-        ) {
-          this.sawTextDelta = true;
-          this.send({ type: 'delta', text: ev.delta.text });
-        }
-        return;
-      }
-
-      case 'assistant': {
-        // Auth (and other hard model errors) arrive as an assistant message whose
-        // text is the error string. Surface it as `error` — never as `delta`, or
-        // the browser would read "Failed to authenticate..." out loud.
-        if (msg.error) {
-          // The code is often just 'unknown'; the reason is in the text. Both
-          // go to the log, and explainError() turns them into something the
-          // person can act on.
-          const text = errorText(msg);
-          log(`assistant error: ${msg.error}${text ? ` — ${text}` : ''}`);
-          this.errorShown = true;
-          this.send({ type: 'error', message: explainError(msg.error, text) });
-          return;
-        }
-
-        for (const block of msg.message?.content ?? []) {
-          if (block.type === 'tool_use') {
-            const short = shortToolName(block.name);
-            this.toolNames.set(block.id, short);
-            this.web.use(block);
-            this.send({ type: 'tool', name: short, phase: 'start' });
-          } else if (block.type === 'text' && !this.sawTextDelta && block.text) {
-            // Fallback only: partial messages unavailable, so send the whole text.
-            this.send({ type: 'delta', text: block.text });
-          }
-        }
-        return;
-      }
-
-      case 'user': {
-        // Tool results come back as synthetic user messages.
-        const content = msg.message?.content;
-        if (!Array.isArray(content)) return;
-        for (const block of content) {
-          if (block.type === 'tool_result') {
-            const frame = this.web.result(block, content.length === 1 ? msg.tool_use_result : null);
-            if (frame) this.send(frame);
-            const name = this.toolNames.get(block.tool_use_id);
-            if (name) {
-              this.toolNames.delete(block.tool_use_id);
-              this.send({ type: 'tool', name, phase: 'end' });
-            }
-          }
-        }
-        return;
-      }
-
-      case 'result': {
-        // End of a turn: success, failure, or a turn the user cancelled.
-        if (msg.subtype !== 'success') {
-          const detail = (msg.errors || []).join('; ') || msg.subtype;
-          if (this.interrupted) {
-            /* The user said "ticho" or pressed stop. The SDK reports the aborted
-               turn as a failure, which it is not — it is exactly what was asked
-               for, and there is nothing to tell anyone.
-
-               Staying quiet also matters beyond the wording: an `error` frame
-               clears resumeVoiceLoop in the browser, which would kill the
-               hands-free loop that barge-in deliberately keeps alive. Saying
-               "ticho" is meant to stop her talking, not to end the
-               conversation. */
-            log(`turn cancelled by the user (${detail})`);
-          } else {
-            log(`turn failed: ${detail}`);
-            // Once per turn: an assistant error before this already said why.
-            if (!this.errorShown) this.send({ type: 'error', message: explainError(null, detail) });
-          }
-        }
-        for (const denial of msg.permission_denials || []) {
-          log('permission denied:', denial.tool_name);
-        }
-        // Close any tool that never reported a result (e.g. interrupted).
-        for (const [, name] of this.toolNames) {
-          this.send({ type: 'tool', name, phase: 'end' });
-        }
-        this.toolNames.clear();
-        this.web.clear();
-
-        this.turnActive = false;
-        this.interrupted = false;
-        this.send({ type: 'done' });
-        return;
-      }
-
-      default:
-        // Everything else (status, thinking-token counters, hooks, task events…)
-        // is deliberately not forwarded: `delta` must stay clean speech.
-        return;
-    }
-  }
-
-  onUserMessage(text, images) {
-    if (!this.started) this.start();
-    if (this.sessionId && !this.embed && !PREVIEW) chats.touch(this.sessionId, text);
-    else this.firstText = this.firstText || text;
-    this.turnActive = true;
-    this.errorShown = false;
-    this.interrupted = false;
-    this.send({ type: 'thinking' });
-    if (Array.isArray(images) && images.length) this.lastImages = images;
-    this.pushUserMessage(text, images);
-  }
-
-  async onInterrupt() {
-    if (!this.turnActive) return;
-    this.interrupted = true;
-    try {
-      await this.query?.interrupt();
-      log('turn interrupted');
-    } catch (err) {
-      log('interrupt failed:', err?.message || err);
-      // Make sure the UI is never left spinning.
-      if (this.turnActive) {
-        this.turnActive = false;
-        this.send({ type: 'done' });
-      }
-    }
-  }
-
-  dispose() {
-    this.closed = true;
-    if (this.wake) {
-      const w = this.wake;
-      this.wake = null;
-      w();
-    }
-    try {
-      this.query?.close?.();
-    } catch {
-      /* already gone */
-    }
-  }
-}
-
 // ---------------------------------------------------------------------------
 // HTTP + WebSocket
 // ---------------------------------------------------------------------------
 
-const persona = loadPersona();
+/* The core persona (persona/core.md, or KACEY_PERSONA_PATH): Kacey 1's
+   persona plus a {{PLUGINS}} slot the enabled plugins' fragments go into. */
+const persona = loadCorePersona();
+const composePersonaFor = makePersonaComposer(persona);
 const app = express();
+
+/* ---------------------------------------------------------------------------
+ * Kacey 2 — the plugin skeleton (core/skeleton.js, docs/redesign/SKELETON-API.md).
+ *
+ * Created here, before any Kacey 1 route, so /api/plugins, /api/system,
+ * /api/layouts, /plugins/<id>/… and the plugin route dispatcher are mounted
+ * first. The dispatcher claims a legacy prefix only for a RUNNING plugin
+ * that declares it in manifest.routes; for anything else it falls through
+ * to the Kacey 1 handlers below, so a path is never handled twice.
+ *
+ * The platform services (TTS, voice bridge, …) are defined further down;
+ * `platform` is filled in before skeleton.start(), which is when plugins get
+ * their ctx.
+ * ------------------------------------------------------------------------- */
+
+/** Open chat sessions, for skeleton sendTo(sessionId, frame). */
+const sessions = new Set();
+const platform = {};
+const skeleton = await createSkeleton({
+  app,
+  broadcast: (frame) => broadcast(frame),
+  sendTo: (sessionId, frame) => {
+    for (const s of sessions) if (s.sessionId === sessionId) s.send(frame);
+  },
+  config: {
+    VERSION, PORT, HOST, MODEL, EFFORT, PREVIEW, KLAUS_DB, LOGICAL_DAY_START_HOUR,
+    LIGHTSD_URL, NOWPLAYING_URL, XTTS_URL, STT_URL,
+    ...(process.env.KACEY_DB ? { KACEY_DB: process.env.KACEY_DB } : {}),
+    shutdown: () => shutdown(1),
+    services: platform,
+  },
+  log: (...a) => console.log('[kacey]', ...a),
+});
+// app_read "all" also lists what the plugins describe (ctx.describe).
+setDescribeSource(() => skeleton.describe());
 
 /* ---------------------------------------------------------------------------
  * The conversation history (the chat's "Historie konverzací").
@@ -593,8 +141,6 @@ const chats = {
   },
   has(id) { return chats.list().some((c) => c.id === id); },
 };
-
-const NUDGE_START = '\n\n[systémová poznámka';
 
 /** A stored session as the transcript shows it: user and Kacey text, and
  *  after an answer that went to the web its sources ({ role: 'web', frames },
@@ -773,11 +319,30 @@ app.get('/api/app', (_req, res) => {
   appstate.seedTools(ALLOWED_TOOLS);
   // deniedTools is read-only context, not part of the stored document: these
   // are refused by configuration and no switch in the UI can change that.
-  res.json({ ...appstate.get(), deniedTools: CHAT_DISALLOWED_TOOLS });
+  // Kacey 2: sections owned by an enabled plugin (ctx.appSection) come from it.
+  let owned = {};
+  try { owned = skeleton.appSections.read(); } catch (err) { log(`plugin app sections not read: ${err.message}`); }
+  res.json({ ...appstate.get(), ...owned, deniedTools: CHAT_DISALLOWED_TOOLS });
 });
 
-app.put('/api/app/:section', express.json({ limit: '1mb' }), (req, res) => {
+app.put('/api/app/:section', express.json({ limit: '1mb' }), async (req, res) => {
   const name = String(req.params.section || '');
+  /* Kacey 2 (SKELETON-API §4.10): a section an enabled plugin owns goes to
+     that plugin, which broadcasts app_changed itself; the rest stays here. */
+  if (skeleton.appSections.has(name)) {
+    const value = req.body && Object.prototype.hasOwnProperty.call(req.body, 'value') ? req.body.value : req.body;
+    if (value === undefined) return res.status(400).json({ error: 'nothing to store' });
+    const origin = typeof req.body?.origin === 'string' ? req.body.origin.slice(0, 64) : (req.get('x-kacey-origin') || null);
+    const rev = Number.isInteger(req.body?.base_rev) ? req.body.base_rev : (Number.isInteger(req.body?.rev) ? req.body.rev : undefined);
+    try {
+      const out = await skeleton.appSections.write(name, value, { origin, rev });
+      const extra = out && typeof out === 'object' && !Array.isArray(out) && 'value' in out ? out : { value: out };
+      return res.json({ ok: true, section: name, ...extra });
+    } catch (err) {
+      if (err.code === 'CONFLICT') return res.status(409).json({ error: err.message, tasksRev: err.rev, rev: err.rev });
+      return res.status(400).json({ error: err.message });
+    }
+  }
   if (!appstate.SECTIONS.includes(name)) {
     return res.status(404).json({ error: `unknown section "${name}"` });
   }
@@ -1451,6 +1016,17 @@ function pageBoardOf(v) {
   return { id: v.id, view, selected };
 }
 
+/* The board on the owner's screen, so "dej to sem" needs no question — a
+   sentence of the per-turn note (KaceySession boardNote). */
+function boardNote(pageBoard) {
+  const id = pageBoard?.id;
+  const b = id ? whiteboard.get(id) : null;
+  if (!b) return '';
+  return `Pán má na obrazovce otevřený whiteboard „${b.name}“ (${b.id}, ${b.doc.items.length} objektů)` +
+    (pageBoard.selected?.length ? `, vybráno ${pageBoard.selected.length}` : '') +
+    ' — „tady“, „na plochu“ a „tohle“ myslí ten; přečti ho přes app_whiteboard_read.';
+}
+
 const boardError = (res, err, status = 400) => res.status(status).json({ ok: false, error: err?.message || 'Whiteboard se nepodařilo uložit.' });
 
 app.get('/api/whiteboards', (req, res) => {
@@ -1698,6 +1274,27 @@ function nextUp() {
 
 const voicePayload = () => ({ ...voice.status(), lock: screen.isLocked(), next: nextUp() });
 
+/* Presence for plugins (ctx.presence): the last time someone was seen at a
+   page — a presence frame, a tap, a message. Listeners hear every sighting
+   (throttled to one a minute); the bus gets presence.changed. */
+const presence = (() => {
+  let last = null;
+  let lastEmit = 0;
+  const listeners = new Set();
+  return {
+    get: () => ({ lastSeen: last, present: !!last && Date.now() - Date.parse(last) < 10 * 60000 }),
+    on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    note(kind) {
+      last = new Date().toISOString();
+      if (Date.now() - lastEmit < 60000) return;
+      lastEmit = Date.now();
+      const state = { ...presence.get(), kind };
+      for (const fn of listeners) { try { fn(state); } catch (err) { log(`presence listener failed: ${err.message}`); } }
+      try { skeleton.bus.emit('presence.changed', state, { local: true }); } catch { /* bus gone */ }
+    },
+  };
+})();
+
 app.use(['/api/voice', '/api/next', '/api/wake', '/api/presence', '/api/screen/lock', '/api/screen/keep', '/api/screen/vinyl'], voiceCors);
 
 /* The lock: the square button in Kacey's header holds the bedside screen on —
@@ -1913,6 +1510,31 @@ app.post('/api/tts', express.json({ limit: '64kb' }), async (req, res) => {
 /* The installed web app's share target is caught by public/sw.js. This only
    answers when the worker is not running yet (first launch after install), so
    the share opens Kacey instead of a 404 — the image itself is lost then. */
+/* Kacey 2: what the plugins get as ctx.llm / ctx.tts / ctx.stt / ctx.screen /
+   ctx.presence / ctx.voice / ctx.hostServices (core/plugins/ctx.js). Filled in
+   here because these live further up this file; the plugins only receive
+   them at skeleton.start(), below. */
+Object.assign(platform, {
+  llm: createLlmService({ log: (...a) => log('[llm]', ...a) }),
+  tts: {
+    synthesize: async (text, v = DEFAULT_VOICE) => (await synthesize(text, v)).audio,
+    voices: () => VOICES,
+  },
+  stt: {
+    transcribe: (buffer, opts) => stt.transcribe(buffer, opts),
+    health: () => stt.health(),
+  },
+  screen: {
+    hold: (reason, ms = 0) => screen.hold(String(reason), true, { ttlMs: Number(ms) || 0 }),
+    release: (reason) => screen.hold(String(reason), false),
+    isLocked: () => screen.isLocked(),
+    onLockChange: (fn) => screen.onLockChange(fn),
+  },
+  presence,
+  voice,
+  hostServices: { lightsd: LIGHTSD_URL, nowplayingd: NOWPLAYING_URL, xtts: XTTS_URL, stt: STT_URL },
+});
+
 app.post('/share-target', (_req, res) => res.redirect(303, '/#main'));
 
 /* The branch's preview, framed in the comparison on this origin (selfupdate.js). */
@@ -2029,7 +1651,33 @@ wss.on('connection', (ws, req) => {
   const wanted = params.get('resume');
   const resume = wanted && !embed && chats.has(wanted) ? wanted : null;
   log(`client connected${embed ? ' (embedded)' : ''}${resume ? ` (resuming ${resume})` : ''}`);
-  const session = new KaceySession(ws, persona, { embed, resume });
+  /* core/session.js: the Kacey 1 turn engine plus the enabled plugins' MCP
+     servers, persona fragments and turn hooks (skeleton.llm), the legacy
+     kacey-app tools (app-tools.js) while they are being ported, and the
+     always-on kacey-core server (layout_edit). Recycled at the next turn
+     boundary whenever the plugin set changes. */
+  const session = new KaceySession(ws, {
+    skeleton,
+    persona: composePersonaFor,
+    embed,
+    resume,
+    legacyServer: { name: APP_SERVER_NAME, make: makeAppServer, toolNames: APP_TOOL_NAMES },
+    chats,
+    log,
+    PREVIEW,
+    toolAllowed: (name) => appstate.toolAllowed(name),
+    boardNote,
+    coreMcpServers: coreServers(MCP_SERVERS, {
+      skeleton,
+      broadcast: (frame) => broadcast(frame),
+      turn: { send: (frame) => session.send(frame), sessionId: () => session.sessionId },
+    }),
+    coreAllowedTools: [...ALLOWED_TOOLS, ...CORE_TOOL_NAMES],
+  });
+  sessions.add(session);
+  /* What a plugin's ctx.ws.on handler gets as `conn`; the session id is read
+     when the frame arrives (it is null until the SDK has started). */
+  const conn = { get sessionId() { return session.sessionId; }, send: (frame) => session.send(frame) };
 
   // Sent immediately, before the SDK has finished booting, so the UI can render.
   /* `features` tells the page which of its optional frames this server
@@ -2037,7 +1685,7 @@ wss.on('connection', (ws, req) => {
      so a newer page must not send `interaction` to an older server. */
   session.send({
     type: 'ready', version: VERSION, model: MODEL, mcpServers: Object.keys(MCP_SERVERS),
-    features: ['night', 'voicecast', 'notifications', 'history', ...(SELFUPDATE ? ['upgrade'] : [])],
+    features: ['night', 'voicecast', 'notifications', 'history', 'plugins', ...(SELFUPDATE ? ['upgrade'] : [])],
     preview: PREVIEW,
   });
   session.send({ type: 'night_state', ...nightState() });
@@ -2060,6 +1708,14 @@ wss.on('connection', (ws, req) => {
       return;
     }
 
+    /* Kacey 2: a frame type an enabled plugin declares in clientFrames goes to
+       its ctx.ws.on handlers first. The chat's own two never do. */
+    if (frame?.type !== 'user_message' && frame?.type !== 'interrupt') {
+      let handled = false;
+      try { handled = skeleton.handleClientFrame(frame, conn); } catch (err) { log(`plugin frame ${frame?.type} failed: ${err.message}`); }
+      if (handled) return;
+    }
+
     if (frame?.type === 'user_message') {
       const text = typeof frame.text === 'string' ? frame.text.trim() : '';
       const images = sanitiseImages(frame.images);
@@ -2077,8 +1733,10 @@ wss.on('connection', (ws, req) => {
         return;
       }
       noteInteraction('message');
+      if (!PREVIEW && !embed) presence.note('message');
       session.pageBoard = pageBoardOf(frame.board);
-      session.onUserMessage(text || 'Podívej se na tohle.', images);
+      // frame.context: the browser's k.turnContext() data, { <pluginId>: data }.
+      session.onUserMessage(text || 'Podívej se na tohle.', images, frame.context);
     } else if (frame?.type === 'interrupt') {
       await session.onInterrupt();
     } else if ((PREVIEW || embed) && frame?.type !== 'user_message') {
@@ -2087,9 +1745,10 @@ wss.on('connection', (ws, req) => {
     } else if (frame?.type === 'interaction') {
       // A tap, a key, the wake word — the page throttles these. Anything else
       // in `kind` is dropped silently: it is a signal, not a request.
-      if (INTERACTION_KINDS.includes(frame.kind)) noteInteraction(frame.kind);
+      if (INTERACTION_KINDS.includes(frame.kind)) { noteInteraction(frame.kind); presence.note(frame.kind); }
     } else if (frame?.type === 'presence') {
       notePresence();
+      presence.note('presence');
     } else if (frame?.type === 'speaking') {
       noteSpeaking(frame.on === true);
       ducker.update({ speaking: frame.on === true });
@@ -2109,11 +1768,43 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => {
     log('client disconnected');
     voice.drop(session);
+    sessions.delete(session);
     session.dispose();
   });
 
   ws.on('error', (err) => log('websocket error:', err?.message || err));
 });
+
+/* Kacey 2: open kacey.db, run the core migrations, start the enabled
+   plugins — before the listeners open, so the first page already sees them.
+   A broken skeleton must not take Kacey 1 down: it is logged and the app
+   runs without plugins. */
+
+/* Failing-plugin isolation beyond the request boundary: an unhandled
+   rejection or a throw in a timer from plugin code stops that plugin (marked
+   failed, counted toward the 3-failure auto-disable) instead of the whole
+   process. A non-plugin uncaught exception stays fatal (logged, clean
+   shutdown); a non-plugin unhandled rejection is logged and Kacey goes on. */
+let fatalSeen = false;
+process.on('unhandledRejection', (reason) => {
+  const key = skeleton.fault(reason);
+  if (key) return log(`plugin ${key}: unhandled rejection — plugin stopped: ${reason?.stack || reason}`);
+  log(`WARNING: unhandled rejection: ${reason?.stack || reason}`);
+});
+process.on('uncaughtException', (err) => {
+  const key = skeleton.fault(err);
+  if (key) return log(`plugin ${key}: uncaught exception — plugin stopped: ${err?.stack || err}`);
+  log(`FATAL: uncaught exception: ${err?.stack || err}`);
+  if (fatalSeen) process.exit(1);
+  fatalSeen = true;
+  try { shutdown(1); } catch { process.exit(1); }
+});
+
+try {
+  await skeleton.start();
+} catch (err) {
+  log(`WARNING: plugin skeleton failed to start (${err?.stack || err}) — running without plugins`);
+}
 
 if (loopback) {
   loopback.on('error', (err) => log(`loopback listener failed (${err.message}) — the kiosk needs http://localhost:${PORT}`));
@@ -2173,7 +1864,9 @@ server.listen(PORT, HOST, () => {
      so {{TODAY}} is the day being planned. */
   const briefPersona = (date) => {
     const [y, m, d] = date.split('-').map(Number);
-    return renderPersona(persona, new Date(y, m - 1, d, 7, 0));
+    let fragments = [];
+    try { fragments = skeleton.llm({ turn: {} }).persona || []; } catch (err) { log(`brief: plugin persona not read (${err.message})`); }
+    return composePersonaFor(fragments, new Date(y, m - 1, d, 7, 0));
   };
   // Morning first, so the night's first tick already carries it.
   // The brief's lines are rendered to audio with the default voice at night.
@@ -2204,8 +1897,12 @@ function shutdown(code = 0) {
   appstate.flushNow();            // close the database cleanly
   for (const ws of wss.clients) ws.close();
   loopback?.close();
-  server.close(() => process.exit(code));
   setTimeout(() => process.exit(code), 2000);
+  // The plugins stop (ctx.onStop, kacey.db closed) before the process goes.
+  Promise.resolve()
+    .then(() => skeleton.stop())
+    .catch((err) => log(`skeleton stop failed: ${err?.message || err}`))
+    .finally(() => server.close(() => process.exit(code)));
 }
 
 for (const sig of ['SIGINT', 'SIGTERM']) {

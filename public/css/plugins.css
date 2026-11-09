@@ -1,0 +1,164 @@
+/* =========================================================================
+   Kacey 2 — the plugin shell's own styles: the layers plugins draw into
+   (header chips, overlay layer, takeover layer, chat cards), the restart
+   banner, and the Pluginy page (views/plugins.js). Linked at boot by
+   views/plugins.js / core/plugins.js.
+
+   Tokens and components only (DESIGN.md §2, §3): square, monospace, the one
+   accent; rows are `.srow` + `.switch`, confirmations `.confirm`, the banner
+   is drawn like `.uptoast`. Mobile first; the desktop additions sit in the
+   min-width: 761px block at the end.
+   ========================================================================= */
+
+/* ---- the layers ---------------------------------------------------------- */
+
+/* Header chips (k.headerChip), right side of the top bar, ordered by `order`. */
+.hchips { display: flex; align-items: center; gap: 10px; }
+.hchips:empty { display: none; }
+.hchips__chip { display: flex; align-items: center; }
+.hchips__chip:empty { display: none; }
+
+/* The floating layer (k.overlay): z 25 like the stickies. The layer and each
+   plugin's host let clicks through; what a plugin puts in them does not. */
+.overlaylayer { position: fixed; inset: 0; z-index: 25; pointer-events: none; }
+.overlaylayer__item { position: absolute; inset: 0; pointer-events: none; }
+.overlaylayer__item > * { pointer-events: auto; }
+
+/* Takeovers (k.takeover): one at a time, over everything but the version
+   switch (.upswitch, 60). */
+.takeoverlayer { position: fixed; inset: 0; z-index: 55; display: flex; background: var(--bg); }
+.takeoverlayer[hidden] { display: none; }
+.takeoverlayer__item { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+.takeoverlayer__item[hidden] { display: none; }
+
+/* A plugin's card in the chat log (k.chatCard): the bubble's column, its own content. */
+.msg--card { display: flex; flex-direction: column; gap: 4px; }
+.msg--card > * { max-width: 100%; }
+
+/* ---- the restart banner (global, drawn like .uptoast) -------------------- */
+
+.rbanner {
+  position: fixed; left: 10px; right: 10px; top: calc(62px + env(safe-area-inset-top)); z-index: 40; display: flex;
+  background: var(--l1); border: 1px solid var(--line2); border-left: 3px solid var(--warn); box-shadow: 0 2px 6px rgb(0 0 0 / .5);
+}
+.rbanner[hidden] { display: none; }
+.rbanner[data-st="busy"] { border-left-color: var(--acc); }
+.rbanner__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; }
+.rbanner__title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
+.rbanner__sub { margin: 0; font-size: 13px; color: var(--ink2); }
+.rbanner__list { margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink2); }
+.rbanner__list b { font-weight: 600; color: var(--ink); }
+.rbanner__acts { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
+.rbanner__acts .btn { min-height: 44px; padding: 0 16px; }
+.rbanner__dot { width: 10px; height: 10px; flex: none; background: var(--acc); animation: pulseDot 1.4s infinite; }
+.is-embed .rbanner { display: none !important; }
+/* On the Pluginy page its own strip carries the button; the banner shows only while restarting. */
+body[data-view="plugins"] .rbanner:not([data-st]) { display: none; }
+
+/* ---- the Pluginy page ----------------------------------------------------- */
+
+.view--plugins { grid-template-columns: minmax(0, 1fr); }
+.plugins { min-height: 0; }
+.plugins__meta { font-size: 13px; }
+.plugins__body { display: flex; flex-direction: column; gap: 12px; padding: 4px 12px 16px; }
+
+/* The page's own copy of the restart notice (stays when the banner is put off). */
+.plugins__restart {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; padding: 10px 14px;
+  background: var(--warn-dim); border-left: 3px solid var(--warn);
+}
+.plugins__restart[hidden] { display: none; }
+.plugins__restarttext { flex: 1 1 220px; min-width: 0; }
+.plugins__restarttext b { display: block; font-size: 14px; font-weight: 600; }
+.plugins__restarttext em { display: block; font-size: 13px; font-style: normal; color: var(--ink2); overflow-wrap: anywhere; }
+
+/* The import review report. */
+.plugins__review { margin-top: 8px; padding: 12px 14px; background: var(--l2); border-left: 3px solid var(--acc); }
+.plugins__review[hidden] { display: none; }
+.plugins__review[data-st="ok"] { border-left-color: var(--ok); }
+.plugins__review[data-st="err"] { border-left-color: var(--err); }
+.plugins__reviewhead { display: flex; align-items: center; gap: 12px; }
+.plugins__reviewhead b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+
+.plugins__list { display: flex; flex-direction: column; }
+
+/* One plugin. */
+.plug { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.plug .srow { border-bottom: 0; }
+.plug__row { align-items: flex-start; }
+.plug__row .switch { margin-top: 2px; }
+.plug__row .srow__state { min-width: 0; padding-top: 2px; }
+.plug__name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
+.plug__ver { font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.plug__badges { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.plug__badge { padding: 1px 6px; font-size: 12px; color: var(--ink2); border: 1px solid var(--line2); white-space: nowrap; }
+.plug__badge--acc { color: var(--acc); border-color: var(--acc); }
+.plug__state--err { color: var(--err); }
+.plug[data-st="off"] .plug__name > span:first-child { color: var(--ink2); }
+.plug__err { margin: 0 0 8px; padding: 6px 10px; font-size: 13px; color: var(--ink); background: var(--l2); border-left: 3px solid var(--err); overflow-wrap: anywhere; }
+.plug__confirm { margin: 0 0 8px; padding: 12px 14px; }
+.plug__confirm > div { flex: 1 1 220px; min-width: 0; }
+.plug__acts { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 2px 0 6px; }
+.plug__acts .link { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
+.plug__tick { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; color: var(--ink2); cursor: pointer; }
+
+/* Inspect. */
+.plug__inspect { padding: 4px 0 12px; }
+.plug__inspect[hidden] { display: none; }
+.plug__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.plug__sec { min-width: 0; }
+.plug__cap2 { margin: 14px 0 6px; font-size: 11px; letter-spacing: .08em; color: var(--ink3); }
+.plug__cap2:first-child { margin-top: 4px; }
+.plug__dl { margin: 0; }
+.plug__dlrow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 8px 0; border-bottom: 1px solid #2e2e2e; }
+.plug__dlrow dt { font-size: 12px; letter-spacing: .06em; color: var(--ink3); }
+.plug__dlrow dd { margin: 0; min-width: 0; font-size: 13px; color: var(--ink2); overflow-wrap: anywhere; }
+.plug__chips { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; }
+.plug__code { font-family: var(--mono); font-size: 12px; padding: 1px 6px; background: var(--l2); color: var(--ink); overflow-wrap: anywhere; }
+.plug__none { margin: 0; font-size: 13px; color: var(--ink3); }
+.plug__live { font-size: 12px; color: var(--ok); }
+.plug__line { margin: 8px 0; font-size: 13px; color: var(--ink2); overflow-wrap: anywhere; }
+.plug__meta { font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.plug__tables { display: flex; flex-direction: column; gap: 8px; }
+.plug__table { padding: 8px 10px; background: var(--l2); }
+.plug__tablehead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.plug__cols { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
+.plug__col { font-size: 12px; color: var(--ink3); }
+.plug__col b { font-weight: 400; color: var(--ink2); }
+
+.plug__tool .srow__text b, .plug__setting .srow__text b { font-size: 14px; }
+.plug__input { width: 160px; max-width: 45%; flex: none; }
+
+.plug__health { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; }
+.plug__dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--ink3); }
+.plug__health[data-ok="1"] .plug__dot { background: var(--ok); }
+.plug__health[data-ok="0"] { color: var(--err); }
+.plug__health[data-ok="0"] .plug__dot { background: var(--err); }
+
+.plug__groups { display: flex; flex-direction: column; gap: 8px; }
+.plug__preview { margin-top: 10px; min-height: calc(var(--rows, 2) * 96px); background: var(--bg); border: 1px dashed var(--line2); overflow: auto; }
+.plug__preview[hidden] { display: none; }
+
+.plug__files summary { min-height: 44px; display: flex; align-items: center; font-size: 13px; color: var(--acc); cursor: pointer; }
+.plug__filelist { margin: 0; padding: 0; list-style: none; max-height: 240px; overflow: auto; }
+.plug__filelist li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid #2e2e2e; }
+
+/* The capabilities sheet (enabling an imported plugin). */
+.plug__caps { display: flex; flex-direction: column; margin-top: 10px; }
+.plug__cap { display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid #2e2e2e; font-size: 13px; color: var(--ink2); }
+.plug__capnote { margin: 12px 0 0; padding: 8px 10px; font-size: 13px; color: var(--ink2); background: var(--warn-dim); border-left: 3px solid var(--warn); }
+
+/* ---- desktop ---------------------------------------------------------- */
+
+@media (min-width: 761px) {
+  .rbanner { left: auto; top: auto; right: 20px; bottom: 20px; width: 420px; max-width: calc(100% - 40px); }
+  .rbanner__acts { display: flex; }
+  .rbanner__acts .btn { min-height: 40px; }
+  .plugins__body { padding: 4px 20px 20px; }
+  .plug__acts .link { min-height: 32px; }
+  .plug__grid { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px 28px; }
+  .plug__dlrow { grid-template-columns: 190px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+  .plug__files summary { min-height: 32px; }
+  .plug__cap { min-height: 36px; }
+}

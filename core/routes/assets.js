@@ -1,0 +1,38 @@
+/**
+ * Kacey 2 — static plugin assets (SKELETON-API.md §1).
+ *
+ * /plugins/<key>/client/* and /plugins/<key>/shared/* for every installed
+ * plugin; '<id>@candidate' maps to plugins/.candidates/<id>/. Server code,
+ * migrations and tests are never served. Cache: revalidate every time (ETag),
+ * since plugins hot-reload.
+ */
+
+import express from 'express';
+import path from 'node:path';
+
+export function assetsMiddleware(skel) {
+  const cache = new Map(); // dir -> static handler
+  const handlerFor = (dir) => {
+    let h = cache.get(dir);
+    if (!h) {
+      h = express.static(dir, { fallthrough: true, index: false, dotfiles: 'ignore', maxAge: 0, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') });
+      if (cache.size > 500) cache.clear();
+      cache.set(dir, h);
+    }
+    return h;
+  };
+
+  return (req, res, next) => {
+    const m = /^\/plugins\/([^/]+)\/(client|shared)(\/.*)$/.exec(req.path);
+    if (!m) return next();
+    let key;
+    try { key = decodeURIComponent(m[1]); } catch { return next(); }
+    const rec = skel.host.get(key);
+    if (!rec) return next();
+    const dir = path.join(rec.dir, m[2]);
+    const origUrl = req.url;
+    const q = origUrl.indexOf('?');
+    req.url = m[3] + (q >= 0 ? origUrl.slice(q) : '');
+    handlerFor(dir)(req, res, (err) => { req.url = origUrl; next(err); });
+  };
+}
