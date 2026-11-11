@@ -1,0 +1,33 @@
+<section class="card">
+  <div class="card__head">
+    <h2 class="card__title card__title--lg">Časovače</h2>
+    <span class="muted" id="timerCount">—</span>
+  </div>
+  <div class="card__body card__body--scroll">
+    <p class="label">RYCHLE</p>
+    <div class="presetgrid" id="timerPresets"></div>
+
+    <p class="label">VLASTNÍ</p>
+    <form class="customtimer" id="customTimer">
+      <span class="row">
+        <button type="button" class="btn btn--step" id="minDown" aria-label="Méně minut">−</button>
+        <span class="clock clock--sm" id="customLabel">25:00</span>
+        <button type="button" class="btn btn--step" id="minUp" aria-label="Více minut">+</button>
+      </span>
+      <span class="row">
+        <span class="muted-3">sekundy</span>
+        <button type="button" class="btn btn--sm" id="secDown">−15</button>
+        <button type="button" class="btn btn--sm" id="secUp">+15</button>
+      </span>
+      <input class="input" id="timerLabel" type="text" placeholder="Pojmenuj to — „těstoviny“, „protažení“…" autocomplete="off" />
+      <button type="submit" class="btn btn--accent">Spustit</button>
+    </form>
+
+    <p class="label">ULOŽENÉ</p>
+    <div class="savedgrid" id="namedPresets"></div>
+  </div>
+</section>
+
+<div class="col col--rail">
+  <div class="col col--scroll" id="activeTimers"></div>
+</div>

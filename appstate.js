@@ -1,8 +1,9 @@
 /**
  * Kacey — the application document.
  *
- * Everything the interface owns but klaus_memory does not: timer presets
- * and the controller's switches. The journal is the journal plugin's
+ * Everything the interface owns but klaus_memory does not: the controller's
+ * switches. Timer presets are the timers plugin's (plugins/timers; app
+ * section `timers`). The journal is the journal plugin's
  * (plugins/journal, kacey.db p_journal_entry; app section `journal`).
  * Tasks, their checklists and tags are the tasks plugin's (plugins/tasks);
  * the weekly routine and its concrete days are the routine plugin's
@@ -41,7 +42,7 @@ export const LEGACY_STATE_PATH =
   process.env.KACEY_STATE_PATH || path.join(HERE, 'data', 'app-state.json');
 
 /** Sections a client may replace. Anything else is refused. */
-export const SECTIONS = ['timers', 'settings', 'morning'];
+export const SECTIONS = ['settings', 'morning'];
 
 const DEFAULT_SETTINGS = {
   hue: 193,
@@ -102,13 +103,6 @@ export function setVoiceVolume(percent, { by = 'owner' } = {}) {
   return voiceVolume();
 }
 
-const DEFAULT_PRESETS = [
-  { label: 'Pomodoro', secs: 1500 },
-  { label: 'Krátká pauza', secs: 300 },
-  { label: 'Steak, každá strana', secs: 240 },
-  { label: 'Pračka', secs: 3300 },
-  { label: 'Šlofík', secs: 1200 },
-];
 
 /* ---- reading ------------------------------------------------------------- */
 
@@ -138,7 +132,6 @@ export function get() {
     checklists: tasks ? tasks.checklists() : {},
     // SHIM until night-and-morning cutover: the routine plugin's week (routine.v1).
     routine: routineWeek(),
-    timers: { presets: kvGet('timers.presets', DEFAULT_PRESETS) },
     settings,
     morning: morningChecklist(),
   };
@@ -149,7 +142,6 @@ export function setSection(name, value) {
   importLegacyOnce();
 
   switch (name) {
-    case 'timers': kvSet('timers.presets', (value && value.presets) || []); break;
     case 'settings': kvSet('settings', normalizeSettings(value)); break;
     case 'morning': kvSet('morning.checklist', normalizeChecklist(value, morningChecklist())); break;
     default: break;
@@ -192,7 +184,7 @@ function importLegacyOnce() {
     if (doc.checklists) tasksService()?.setChecklists(doc.checklists);
     // doc.journal: the journal is the journal plugin's now; a pre-SQLite app-state.json keeps it in the .migrated file.
     if (doc.routine) routineService()?.write(doc.routine);   // SHIM: the routine plugin's
-    if (doc.timers && Array.isArray(doc.timers.presets)) kvSet('timers.presets', doc.timers.presets);
+    // doc.timers: the presets are the timers plugin's now; a pre-SQLite app-state.json keeps them in the .migrated file.
     if (doc.settings) kvSet('settings', doc.settings);
     kvSet('migrated.from_json', true);
 

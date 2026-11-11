@@ -1,0 +1,65 @@
+/* timers — moved from public/styles.css (Kacey 1.0.23). */
+.presetgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.presetgrid .btn { font-size: 16px; font-weight: 600; padding: 18px 10px; }
+.savedgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.savedgrid .btn { justify-content: space-between; width: 100%; padding: 11px 14px; font-size: 14px; border-left: 4px solid var(--acc); }
+.customtimer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 18px; background: var(--l2); border: 1px solid var(--line); }
+.customtimer .input { flex: 1 1 180px; }
+
+.timercard { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; background: var(--l1); border: 1px solid var(--line); }
+.timercard.is-done { border-color: var(--acc); }
+.timercard__head { display: flex; align-items: baseline; gap: 10px; font-size: 14px; }
+.timercard__head b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 400; }
+.timercard__head em { font-size: 13px; font-style: normal; color: var(--ink3); }
+.timercard__big { margin: 0; font-size: 40px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.timercard.is-done .timercard__big { font-size: 34px; color: var(--acc); }
+.timercard .row .btn { flex: 1 1 auto; font-size: 13px; }
+.timercard .row .btn--x { flex: 0 0 auto; }
+.timercard .row .btn:nth-child(2), .timercard .row .btn:nth-child(3) { flex: 0 0 auto; padding: 9px 12px; }
+
+.timers__emptytitle { margin: 0; font-size: 15px; font-weight: 600; }
+.timers__emptytext { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: var(--ink2); }
+.preset__time { font-size: 14px; color: var(--ink2); }
+
+/* block timers.running (Kacey 2) */
+.tmblock__list { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; }
+.tmblock__row { display: flex; align-items: baseline; gap: 10px; }
+.tmblock__row b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 400; font-size: 14px; }
+.tmblock__left { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tmblock__row.is-done .tmblock__left { color: var(--acc); }
+.tmblock__row.is-paused .tmblock__left { color: var(--ink3); }
+.tmblock__quick { flex-wrap: wrap; gap: 6px; }
+
+@media (max-width: 760px) {
+  /* the phone: what is running first, then the ways to start one */
+  .view[data-plugin="timers"] > .col--rail { order: 0; }
+  .view[data-plugin="timers"] > .card { order: 1; background: none; border: 0; }
+  .view[data-plugin="timers"] > .card > .card__head { display: none; }
+  .view[data-plugin="timers"] > .card > .card__body { padding: 0; overflow: visible; }
+  .view[data-plugin="timers"] .col--scroll { overflow: visible; }
+  .view[data-plugin="timers"] .label { margin: 6px 0 10px; }
+
+  .presetgrid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .presetgrid .btn { min-height: 56px; padding: 0 6px; font-size: 15px; }
+  .customtimer { flex-direction: column; align-items: stretch; gap: 10px; padding: 14px; background: var(--l1); }
+  .customtimer > .row:first-child { flex-wrap: nowrap; }
+  .customtimer > .row:first-child .clock--sm { flex: 1; font-size: 34px; }
+  .customtimer .btn--step { width: 52px; height: 52px; font-size: 18px; background: var(--l2); }
+  .customtimer > .row:nth-child(2) .muted-3 { margin-right: auto; }
+  .customtimer .input { flex: 0 0 auto; }
+  .customtimer .btn--accent { min-height: 48px; font-size: 15px; }
+  .savedgrid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .savedgrid .btn { min-height: 52px; font-size: 15px; }
+  .timercard .row .btn { min-height: 44px; font-size: 14px; }
+
+  .timercard { padding: 14px; gap: 8px; }
+  .timercard__big, .timercard.is-done .timercard__big { font-size: 44px; line-height: 1.1; }
+  .timercard .row { gap: 6px; }
+  .timercard .row .btn:nth-child(2) { flex: none; padding: 0 14px; }
+  .timercard .row .btn--x { width: 44px; flex: none; padding: 0; font-size: 16px; background: none; border-color: var(--line); color: var(--ink3); }
+}
+
+/* 320px still has to work. */
+@media (max-width: 360px) {
+  .presetgrid { grid-template-columns: repeat(2, 1fr); }
+}

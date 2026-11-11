@@ -379,6 +379,10 @@ the input (test `core/test/kit-composer.mjs`); `kit.dictation` / `kit.composer` 
 sidebar's Další group and the phone's Víc sheet — carry a `[data-nav-badge]` span, so
 `k.nav.badge` shows there as well (test `core/test/sidenav-badges.mjs`).
 
+**v2.0 addition (plugin timers):** `kit.voice.chime()` plays the short two-note
+chime (Kacey 1 voice/chime.js `playWakeChime`; silent while muted) — a finished
+timer's sound (test `core/test/kit-voice-chime.mjs`).
+
 `/js/sdk/kit.js` re-exports the core client modules a plugin may use: `el`, `$`,
 `$$`, `t`, `state`, `store` (legacy sections), `bus`, `toast`, `psheet`, `router`
 helpers, `due`, `tasktags`, `checklist`, `routine-day`, `routine-cats`,

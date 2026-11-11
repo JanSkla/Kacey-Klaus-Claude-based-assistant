@@ -35,7 +35,6 @@
        (tasks: the list, focus mode and the runner are plugins/tasks)
        (gallery: the photos are plugins/gallery; whiteboards: plugins/whiteboards)
        brief.js       the spoken daily brief
-       timers.js      timers and their presets
        controller.js  sources, memory sections, tool permissions
        lights.js      frames lightsd, the separate lights app
 
@@ -96,7 +95,6 @@ import { initAttachments } from './js/ui/attachments.js';
 import { initShare } from './js/ui/share.js';
 import { initMain } from './js/views/main.js';
 import { initBrief } from './js/views/brief.js';
-import { initTimers } from './js/views/timers.js';
 import { initController } from './js/views/controller.js';
 import { initLights } from './js/views/lights.js';
 import { installDebugSurface } from './js/debug.js';
@@ -178,7 +176,6 @@ initTheme();           // restores the hue, wires the presets, paints once
    "why" panel needs from features that are not plugins yet. */
 provideService('night.v1', { get night() { return night; }, editRule: editRule, ruleOrigin: ruleOrigin });
 initBrief();
-initTimers();
 initController(restartSession);
 initLights();
 initMain();

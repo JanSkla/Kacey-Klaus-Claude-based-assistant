@@ -24,13 +24,13 @@ import { closeSheet } from './psheet.js';
 
 /* tasks, task and focus are the tasks plugin's (plugins/tasks), gallery the gallery
    plugin's (plugins/gallery), boards and board the whiteboards plugin's
-   (plugins/whiteboards), storage the storage plugin's (plugins/storage): registered at load. */
-var VIEWS = ['main', 'brief', 'timer', 'lights', 'controller',
+   (plugins/whiteboards), storage the storage plugin's (plugins/storage), timer the timers plugin's (plugins/timers): registered at load. */
+var VIEWS = ['main', 'brief', 'lights', 'controller',
   'morning', 'proposals', 'rules', 'upgrade'];
 
 var LABELS = {
   main: 'main',
-  brief: 'ranní brief', timer: 'časovače', lights: 'světla',
+  brief: 'ranní brief', lights: 'světla',
   controller: 'controller',
   morning: 'ráno', proposals: 'návrhy', rules: 'pravidla', upgrade: 'porovnání verzí'
 };
@@ -39,7 +39,7 @@ var LABELS = {
    right; a phone has room for one word, so it is the view's name. */
 var TITLES = {
   main: 'Kacey',
-  brief: 'Ranní brief', timer: 'Časovače', lights: 'Světla',
+  brief: 'Ranní brief', lights: 'Světla',
   controller: 'Controller',
   morning: 'Ráno', proposals: 'Návrhy', rules: 'Pravidla', upgrade: 'Porovnání'
 };

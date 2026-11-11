@@ -36,6 +36,7 @@ import { openSheet, closeSheet } from '../ui/psheet.js';
 import {
   feedTTS, flushTTS, cancelSpeech, primeTTS, playClip, speechVolume, applySpeechVolume
 } from '../voice/tts.js';
+import { playWakeChime } from '../voice/chime.js';
 
 export var registry = {
   views: new Map(),
@@ -470,6 +471,8 @@ export var voice = {
   stop: cancelSpeech,
   prime: primeTTS,
   playClip: playClip,
+  /* v2.0 addition (plugin timers): the short two-note chime (silent while muted). */
+  chime: playWakeChime,
   volume: speechVolume,
   setVolume: applySpeechVolume,
   lease: voiceLease

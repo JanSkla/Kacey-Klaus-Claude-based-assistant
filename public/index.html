@@ -172,7 +172,6 @@
   </div>
   <div class="sidenav__group sidenav__group--more">
     <p class="sidenav__head">DALŠÍ</p>
-    <button type="button" class="sidenav__item" data-go="timer">Časovače</button>
     <button type="button" class="sidenav__item" data-go="brief">Ranní brief</button>
     <button type="button" class="sidenav__item" data-go="morning">Ráno<span class="sidenav__badge" id="fnMorningMeta">checklist</span></button>
     <button type="button" class="sidenav__item" data-go="rules">Pravidla<span class="sidenav__badge" id="fnRulesMeta"></span></button>
@@ -421,44 +420,6 @@
       <p class="muted">Kacey je nenačítá, dokud je nezapneš v Zdrojích dat.</p>
       <button type="button" class="btn btn--sm" data-go="controller">Otevřít Controller</button>
     </div>
-  </div>
-</section>
-
-<!-- ================= TIMERS ================= -->
-<section class="view view--split" data-view="timer" hidden>
-  <section class="card">
-    <div class="card__head">
-      <h2 class="card__title card__title--lg">Časovače</h2>
-      <span class="muted" id="timerCount">—</span>
-      <span class="muted-3 push">Řekni „KC, deset minut“ pro totéž</span>
-    </div>
-    <div class="card__body card__body--scroll">
-      <p class="label">RYCHLE</p>
-      <div class="presetgrid" id="timerPresets"></div>
-
-      <p class="label">VLASTNÍ</p>
-      <form class="customtimer" id="customTimer">
-        <span class="row">
-          <button type="button" class="btn btn--step" id="minDown" aria-label="Méně minut">−</button>
-          <span class="clock clock--sm" id="customLabel">25:00</span>
-          <button type="button" class="btn btn--step" id="minUp" aria-label="Více minut">+</button>
-        </span>
-        <span class="row">
-          <span class="muted-3">sekundy</span>
-          <button type="button" class="btn btn--sm" id="secDown">−15</button>
-          <button type="button" class="btn btn--sm" id="secUp">+15</button>
-        </span>
-        <input class="input" id="timerLabel" type="text" placeholder="Pojmenuj to — „těstoviny“, „protažení“…" autocomplete="off" />
-        <button type="submit" class="btn btn--accent">Spustit</button>
-      </form>
-
-      <p class="label">ULOŽENÉ</p>
-      <div class="savedgrid" id="namedPresets"></div>
-    </div>
-  </section>
-
-  <div class="col col--rail">
-    <div class="col col--scroll" id="activeTimers"></div>
   </div>
 </section>
 
@@ -936,7 +897,6 @@
       <button type="button" class="morelist__row" data-go="brief" data-tab="brief">Ranní brief</button>
       <button type="button" class="morelist__row" data-go="morning" data-tab="morning">Ráno <span class="morelist__meta" id="moreMorningMeta">checklist</span></button>
       <button type="button" class="morelist__row" data-go="rules" data-tab="rules">Pravidla <span class="morelist__meta" id="moreRulesMeta"></span></button>
-      <button type="button" class="morelist__row" data-go="timer" data-tab="timer">Časovače</button>
       <button type="button" class="morelist__row" data-go="lights" data-tab="lights">Světla <span class="morelist__meta" id="moreLightsMeta"></span></button>
       <button type="button" class="morelist__row" data-go="controller" data-tab="controller">Controller</button>
       <button type="button" class="morelist__row" data-go="plugins" data-tab="plugins">Pluginy</button>

@@ -47,7 +47,7 @@ const SCHEMA = `
    routine plugin's now (plugins/routine, kacey.db p_routine_*); rows already
    here are imported read-only by its migration and left in place. */
 
-/* Everything small and shapeless: wake/sleep times, timer presets, checklists,
+/* Everything small and shapeless: wake/sleep times, checklists,
    the controller's switches. A table each would be five tables of one row. */
 CREATE TABLE IF NOT EXISTS kacey_kv (
   key        TEXT PRIMARY KEY,

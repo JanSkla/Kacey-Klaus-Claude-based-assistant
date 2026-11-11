@@ -310,7 +310,7 @@ app.get('/api/voices', async (_req, res) => {
 });
 
 /* ---------------------------------------------------------------------------
- * The application document — tasks, journal, routine (their plugins' sections), timers, settings.
+ * The application document — tasks, journal, routine, timers (their plugins' sections), settings.
  *
  * Everything the interface owns that klaus_memory does not. One document, read
  * whole and written section at a time. Stored in klaus_memory's SQLite file in

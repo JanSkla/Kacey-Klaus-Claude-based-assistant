@@ -37,7 +37,6 @@ export var data = {
   /* overrides: read-only, from the server — this date's divergences from the
      default week (core/routine-day.js); changed through /api/routine/alter. */
   routine: { grid: {}, notes: {}, info: {}, wake: 420, sleep: 1350, overrides: [] },
-  timers: { presets: [] },
   checklists: {},
   /* The morning checklist for the coming mornings (core/checklist.js). */
   morning: { items: [], once: [] },

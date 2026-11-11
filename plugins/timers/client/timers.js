@@ -1,45 +1,42 @@
 /* =========================================================================
-   TIMERS.
+   timers — the running timers and the Časovače screen (Kacey 1:
+   public/js/views/timers.js).
 
    Running timers live in the browser and nowhere else: a timer is about the
    next twenty minutes, and one that survived a reload three hours later would
-   be a lie. The saved presets DO persist — those are a preference.
+   be a lie. The saved presets DO persist (the `timers` app section) — those
+   are a preference.
 
    A finished timer says so out loud through the same chime the rest of the app
    uses, because the point of a kitchen timer is that you are not looking at
    the screen.
    ========================================================================= */
 
-import { $ } from '../core/dom.js';
-import { el, fill, mmss } from '../core/el.js';
-import * as store from '../core/store.js';
-import { say } from '../ui/toast.js';
-import { currentView } from '../ui/router.js';
-import { playWakeChime } from '../voice/chime.js';
-
-var QUICK = [60, 180, 300, 600, 900, 1200, 1500, 2700, 3600, 5400, 7200, 14400];
+import { el, fill, mmss, store, say, voice } from '/js/sdk/kit.js';
+import { QUICK, quickLabel } from '../shared/presets.js';
 
 var running = [];          // { id, label, total, left, running }
 var customMin = 25, customSec = 0;
 var ticker = 0;
+var root = null;           // the view's section (null until mounted)
+var listeners = new Set(); // repaint hooks (the block)
 
-function label(secs) {
-  if (secs % 3600 === 0) return (secs / 3600) + ' h';
-  if (secs >= 3600) return Math.floor(secs / 3600) + ' h ' + Math.round((secs % 3600) / 60);
-  return (secs / 60) + ' min';
-}
+function $(id) { return root ? root.querySelector('#' + id) : null; }
+function saved() { return (store.data.timers && store.data.timers.presets) || []; }
 
 export function startTimer(secs, name) {
-  running = [{ id: Date.now(), label: String(name || '').trim(), total: secs, left: secs, running: true }]
+  running = [{ id: Date.now() + Math.random(), label: String(name || '').trim(), total: secs, left: secs, running: true }]
     .concat(running);
   tick();
   render();
   say('Časovač spuštěn · ' + (name || mmss(secs)));
 }
 
+function anyRunning() { return running.some(function (t) { return t.running && t.left > 0; }); }
+
 function tick() {
   clearInterval(ticker);
-  if (!running.some(function (t) { return t.running && t.left > 0; })) return;
+  if (!anyRunning()) return;
   ticker = setInterval(function () {
     var finished = [];
     running = running.map(function (t) {
@@ -49,23 +46,40 @@ function tick() {
       return Object.assign({}, t, { left: Math.max(0, left), running: left > 0 });
     });
     if (finished.length) {
-      playWakeChime();
+      if (voice.chime) voice.chime();
       say('Časovač doběhl · ' + finished.join(', '));
     }
     render();
-    if (!running.some(function (t) { return t.running && t.left > 0; })) clearInterval(ticker);
+    if (!anyRunning()) clearInterval(ticker);
   }, 1000);
+}
+
+export function toggle(id) {
+  running = running.map(function (x) {
+    if (x.id !== id) return x;
+    return x.left === 0 ? Object.assign({}, x, { left: x.total, running: true }) : Object.assign({}, x, { running: !x.running });
+  });
+  tick(); render();
+}
+export function addMinute(id) {
+  running = running.map(function (x) {
+    return x.id === id ? Object.assign({}, x, { left: x.left + 60, total: x.total + 60, running: true }) : x;
+  });
+  tick(); render();
+}
+export function remove(id) {
+  running = running.filter(function (x) { return x.id !== id; });
+  tick(); render();
 }
 
 /* ---- rendering ---------------------------------------------------------- */
 
 function renderPresets() {
   fill($('timerPresets'), QUICK.map(function (secs) {
-    return el('button.btn', { type: 'button', onclick: function () { startTimer(secs, ''); } }, label(secs));
+    return el('button.btn', { type: 'button', onclick: function () { startTimer(secs, ''); } }, quickLabel(secs));
   }));
-
-  var saved = (store.data.timers.presets || []);
-  fill($('namedPresets'), saved.length ? saved.map(function (p) {
+  var list = saved();
+  fill($('namedPresets'), list.length ? list.map(function (p) {
     return el('button.btn', {
       type: 'button', onclick: function () { startTimer(p.secs, p.label); }
     }, [el('span', p.label), el('span.num.preset__time', mmss(p.secs))]);
@@ -75,7 +89,6 @@ function renderPresets() {
 function renderActive() {
   var host = $('activeTimers');
   if (!host) return;
-
   fill(host, running.length ? running.map(function (t) {
     var done = t.left === 0;
     return el('div.timercard' + (done ? '.is-done' : ''), [
@@ -89,42 +102,17 @@ function renderActive() {
                'background:' + (t.running ? 'var(--acc)' : 'var(--ink3)') + ';transition:width 900ms linear'
       })),
       el('span.row', [
-        el('button.btn.btn--sm', {
-          type: 'button',
-          onclick: function () {
-            running = running.map(function (x) {
-              return x.id === t.id
-                ? Object.assign({}, x, done
-                    ? { left: x.total, running: true }
-                    : { running: !x.running })
-                : x;
-            });
-            tick(); render();
-          }
-        }, done ? 'Znovu' : t.running ? 'Pauza' : 'Pokračovat'),
-        el('button.btn.btn--sm', {
-          type: 'button',
-          onclick: function () {
-            running = running.map(function (x) {
-              return x.id === t.id
-                ? Object.assign({}, x, { left: x.left + 60, total: x.total + 60, running: true })
-                : x;
-            });
-            tick(); render();
-          }
-        }, '+1 min'),
+        el('button.btn.btn--sm', { type: 'button', onclick: function () { toggle(t.id); } },
+          done ? 'Znovu' : t.running ? 'Pauza' : 'Pokračovat'),
+        el('button.btn.btn--sm', { type: 'button', onclick: function () { addMinute(t.id); } }, '+1 min'),
         el('button.btn.btn--sm.btn--x.btn--dangerghost', {
-          type: 'button', 'aria-label': 'Zrušit časovač',
-          onclick: function () {
-            running = running.filter(function (x) { return x.id !== t.id; });
-            tick(); render();
-          }
+          type: 'button', 'aria-label': 'Zrušit časovač', onclick: function () { remove(t.id); }
         }, '×')
       ])
     ]);
   }) : el('div.card.card--pad', [
     el('p.timers__emptytitle', 'Nic neběží.'),
-    el('p.timers__emptytext', 'Vyber délku, nebo to řekni nahlas — „KC, deset minut“. Časovače běží dál, i když jsi jinde v aplikaci.')
+    el('p.timers__emptytext', 'Vyber délku. Časovače běží dál, i když jsi jinde v aplikaci.')
   ]));
 
   $('timerCount').textContent = running.filter(function (t) { return t.running; }).length +
@@ -132,15 +120,18 @@ function renderActive() {
   $('customLabel').textContent = mmss(customMin * 60 + customSec);
 }
 
-function render() {
-  if (!$('timerPresets')) return;
-  renderPresets();
-  renderActive();
+export function render() {
+  if ($('timerPresets')) { renderPresets(); renderActive(); }
+  listeners.forEach(function (fn) { try { fn(); } catch (e) { console.error('[plugin timers]', e); } });
 }
+
+/** A repaint hook (the block); returns the unsubscribe. */
+export function onRender(fn) { listeners.add(fn); return function () { listeners.delete(fn); }; }
 
 /* ---- wiring ------------------------------------------------------------- */
 
-export function initTimers() {
+export function mountView(section) {
+  root = section;
   if (!$('timerPresets')) return;
 
   $('minDown').addEventListener('click', function () { customMin = Math.max(0, customMin - 1); render(); });
@@ -155,17 +146,20 @@ export function initTimers() {
     var name = $('timerLabel').value.trim();
     startTimer(secs, name);
     // A named custom timer is worth keeping; an anonymous one is not.
-    if (name && !(store.data.timers.presets || []).some(function (p) { return p.label === name; })) {
-      store.patch('timers', Object.assign({}, store.data.timers, {
-        presets: (store.data.timers.presets || []).concat([{ label: name, secs: secs }])
+    var list = saved();
+    if (name && !list.some(function (p) { return p.label === name; })) {
+      store.patch('timers', Object.assign({}, store.data.timers || {}, {
+        presets: list.concat([{ label: name, secs: secs }])
       }));
     }
     $('timerLabel').value = '';
   });
-
-  store.onChange(function () { if (currentView() === 'timer') render(); });
   render();
 }
 
+export function unmountView() { root = null; }
+
 /** Running timers, for anything that wants to show them elsewhere. */
 export function activeTimers() { return running; }
+
+export function dispose() { clearInterval(ticker); ticker = 0; listeners.clear(); root = null; }

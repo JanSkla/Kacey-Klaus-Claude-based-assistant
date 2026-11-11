@@ -708,22 +708,7 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
    TIMERS
    ======================================================================= */
 
-.presetgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
-.presetgrid .btn { font-size: 16px; font-weight: 600; padding: 18px 10px; }
-.savedgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
-.savedgrid .btn { justify-content: space-between; width: 100%; padding: 11px 14px; font-size: 14px; border-left: 4px solid var(--acc); }
-.customtimer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 18px; background: var(--l2); border: 1px solid var(--line); }
-.customtimer .input { flex: 1 1 180px; }
 
-.timercard { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; background: var(--l1); border: 1px solid var(--line); }
-.timercard.is-done { border-color: var(--acc); }
-.timercard__head { display: flex; align-items: baseline; gap: 10px; font-size: 14px; }
-.timercard__head b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 400; }
-.timercard__head em { font-size: 13px; font-style: normal; color: var(--ink3); }
-.timercard__big { margin: 0; font-size: 40px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.timercard.is-done .timercard__big { font-size: 34px; color: var(--acc); }
-.timercard .row .btn { flex: 1 1 auto; font-size: 13px; }
-.timercard .row .btn--x { flex: 0 0 auto; }
 
 /* =======================================================================
    CONTROLLER extras
@@ -806,8 +791,6 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
    TASK RUNNER + FOCUS
    ======================================================================= */
 
-.timers__emptytitle { margin: 0; font-size: 15px; font-weight: 600; }
-.timers__emptytext { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: var(--ink2); }
 
 /* =======================================================================
    SHEETS (routine planner, voiceprint)
@@ -1442,28 +1425,6 @@ html.is-nightwake body > :not(.nightview) { visibility: hidden; }
   .injected { min-height: 44px; }
 
   /* =====================================================================
-     TIMERS — what is running first, then the ways to start one
-     ===================================================================== */
-  .view[data-view="timer"] > .col--rail { order: 0; }
-  .view[data-view="timer"] > .card { order: 1; background: none; border: 0; }
-  .view[data-view="timer"] > .card > .card__head { display: none; }
-  .view[data-view="timer"] > .card > .card__body { padding: 0; overflow: visible; }
-  .view[data-view="timer"] .col--scroll { overflow: visible; }
-  .view[data-view="timer"] .label { margin: 6px 0 10px; }
-  .presetgrid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .presetgrid .btn { min-height: 56px; padding: 0 6px; font-size: 15px; }
-  .customtimer { flex-direction: column; align-items: stretch; gap: 10px; padding: 14px; background: var(--l1); }
-  .customtimer > .row:first-child { flex-wrap: nowrap; }
-  .customtimer > .row:first-child .clock--sm { flex: 1; font-size: 34px; }
-  .customtimer .btn--step { width: 52px; height: 52px; font-size: 18px; background: var(--l2); }
-  .customtimer > .row:nth-child(2) .muted-3 { margin-right: auto; }
-  .customtimer .input { flex: 0 0 auto; }
-  .customtimer .btn--accent { min-height: 48px; font-size: 15px; }
-  .savedgrid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .savedgrid .btn { min-height: 52px; font-size: 15px; }
-  .timercard .row .btn { min-height: 44px; font-size: 14px; }
-
-  /* =====================================================================
      LIGHTS — one line of where it lives, then the app itself
      ===================================================================== */
   .view[data-view="lights"] .viewbar { gap: 8px; }
@@ -1723,7 +1684,6 @@ html.is-nightwake body > :not(.nightview) { visibility: hidden; }
 @media (max-width: 360px) {
   .tab span { font-size: 10px; }
   .conn__short { display: none; }
-  .presetgrid { grid-template-columns: repeat(2, 1fr); }
 }
 
 /* Night view on the phone (Claude Design 5d): one centered column, the reply in accent, only "Zpět spát". */
@@ -1745,8 +1705,6 @@ html.is-nightwake body > :not(.nightview) { visibility: hidden; }
 
 /* ==== Kacey Desktop residuals (2026-10-08) ============================================ */
 .toast__open { flex: 1; min-height: 40px; }
-.timercard .row .btn:nth-child(2), .timercard .row .btn:nth-child(3) { flex: 0 0 auto; padding: 9px 12px; }
-.preset__time { font-size: 14px; color: var(--ink2); }
 #secDown, #secUp { width: 32px; padding: 8px 0; font-size: 14px; background: var(--l3); }
 .bleedbar__home { min-height: 36px; padding: 0 16px; font-size: 14px; }
 #pWhenTime { width: 110px; text-align: center; margin-left: 8px; }
@@ -1804,12 +1762,6 @@ html.is-nightwake body > :not(.nightview) { visibility: hidden; }
   .view[data-view="brief"] .prompt { min-height: 110px; padding: 12px 14px; border-top: 0; font-size: 16px; background: var(--bg); }
   #briefRegen { justify-content: center; }
 
-  /* timers */
-  .timercard { padding: 14px; gap: 8px; }
-  .timercard__big, .timercard.is-done .timercard__big { font-size: 44px; line-height: 1.1; }
-  .timercard .row { gap: 6px; }
-  .timercard .row .btn:nth-child(2) { flex: none; padding: 0 14px; }
-  .timercard .row .btn--x { width: 44px; flex: none; padding: 0; font-size: 16px; background: none; border-color: var(--line); color: var(--ink3); }
 
   /* controller */
   .switch { width: 52px; height: 28px; flex: 0 0 52px; }

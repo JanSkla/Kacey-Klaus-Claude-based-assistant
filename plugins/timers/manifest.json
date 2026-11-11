@@ -1,0 +1,40 @@
+{
+  "id": "timers",
+  "name": "Časovače",
+  "version": "1.0.0",
+  "description": "Kuchyňské časovače: rychlé délky, vlastní minuty a sekundy, pojmenované uložené časovače. Běžící časovače žijí jen ve stránce; doběhnutý časovač cinkne a ohlásí se.",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "clock",
+  "enabledByDefault": true,
+  "core": false,
+
+  "capabilities": ["kv"],
+  "provides": ["timers.v1"],
+  "requires": [],
+  "enhances": [],
+
+  "tools": [],
+  "builtinTools": [],
+  "frames": [],
+  "clientFrames": [],
+  "events": { "emits": ["timers.changed"], "subscribes": [] },
+  "jobs": [],
+  "routes": [],
+  "appSections": ["timers"],
+  "settings": {},
+  "surfaces": {
+    "views": [{ "id": "timer", "title": "Časovače", "label": "časovače", "className": "view--split", "nav": { "order": 55, "icon": "clock" } }],
+    "blocks": [{ "id": "running", "title": "Časovače", "minSpan": 2, "prefSpan": 3, "rows": 2 }],
+    "headerChips": [],
+    "chatCards": [],
+    "overlays": [],
+    "takeovers": [],
+    "settingsGroups": []
+  },
+  "persona": "persona.md",
+  "hostServices": [],
+  "sideEffects": [],
+  "devices": ["phone", "desktop", "kiosk"],
+  "design": "pending"
+}
