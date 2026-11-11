@@ -55,7 +55,7 @@ export function takeSentences(buf, final) {
 }
 
 /* What of a sentence is said out loud. The persona keeps addresses out of
-   her answers — the sources are under the answer in the chat (ui/websources.js)
+   her answers — the sources are under the answer in the chat (plugins/web-search)
    — but a slipped "https://www.ordinace-novakova.cz/hodiny" read letter by
    letter is the worst thing a voice can do, so it is caught here as well:
    a Markdown link keeps its words, a bare address goes. */

@@ -97,7 +97,7 @@ function session(opts = {}) {
 await test('mergeLlmOptions: core + legacy + plugins, memory cannot be shadowed', () => {
   const logs = [];
   const m = S.mergeLlmOptions({
-    llm: { mcpServers: { tasks: 1, 'klaus-memory': 'evil' }, allowedTools: ['mcp__tasks__a', 'mcp__tasks__b'], builtinTools: ['WebSearch', 'Read'] },
+    llm: { mcpServers: { tasks: 1, 'klaus-memory': 'evil' }, allowedTools: ['mcp__tasks__a', 'mcp__tasks__b'], builtinTools: ['WebSearch', 'WebFetch', 'Read'] },
     legacy: { name: 'kacey-app', server: 'L', toolNames: ['mcp__kacey-app__x'] },
     coreMcpServers: { 'klaus-memory': 'M' },
     coreAllowedTools: ['mcp__klaus-memory__memory_search', 'WebSearch', 'WebFetch'],
@@ -117,8 +117,10 @@ await test('mergeLlmOptions: core + legacy + plugins, memory cannot be shadowed'
 
 await test('mergeLlmOptions without a skeleton is Kacey 1 exactly', () => {
   const m = S.mergeLlmOptions({ legacy: { name: 'kacey-app', server: 'L', toolNames: ['mcp__kacey-app__x'] } });
-  assert.deepEqual(m.tools, config.WEB_TOOLS);
+  // no built-in tools without a plugin declaring them (the web is web-search's)
+  assert.deepEqual(m.tools, []);
   assert.deepEqual(m.allowedTools, [...config.ALLOWED_TOOLS, 'mcp__kacey-app__x']);
+  assert.ok(!m.allowedTools.includes('WebSearch'));
   assert.deepEqual(m.disallowedTools, config.CHAT_DISALLOWED_TOOLS);
   assert.deepEqual(Object.keys(m.mcpServers), ['kacey-app', ...Object.keys(config.MCP_SERVERS)]);
 });
@@ -159,7 +161,7 @@ await test('start: merged options, composed persona, legacy getters', async () =
   s.dispose();
 });
 
-await test('a turn: thinking, deltas, tool frames, observers, web frame, done', async () => {
+await test('a turn: thinking, deltas, tool frames, observers, done (no web frame from the core)', async () => {
   const script = (m) => [
     { type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Podívám se.' } } },
     { type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'secret' } } },
@@ -178,18 +180,19 @@ await test('a turn: thinking, deltas, tool frames, observers, web frame, done', 
   s.onUserMessage('Přidej mléko', [], { tasks: { view: 'list' }, 'NOPE': 1 });
   await settle(10);
   const types = ws.sent.map((f) => f.type);
-  assert.deepEqual(types, ['session', 'thinking', 'delta', 'tool', 'tool', 'tool', 'web', 'tool', 'done']);
+  assert.deepEqual(types, ['session', 'thinking', 'delta', 'tool', 'tool', 'tool', 'tool', 'done']);
   assert.deepEqual(ws.sent.filter((f) => f.type === 'delta').map((f) => f.text), ['Podívám se.']);
   assert.deepEqual(ws.sent.filter((f) => f.type === 'tool').map((f) => `${f.name}:${f.phase}`),
     ['app_task_add:start', 'app_task_add:end', 'WebSearch:start', 'WebSearch:end']);
-  const web = ws.sent.find((f) => f.type === 'web');
-  assert.equal(web.sources[0].url, 'https://chmu.cz/');
+  // the `web` source frame is the web-search plugin's (its onToolResult observer)
+  assert.ok(!ws.sent.some((f) => f.type === 'web'));
   assert.equal(sk.observed.length, 2);
   assert.deepEqual(
     { name: sk.observed[0].name, fullName: sk.observed[0].fullName, input: sk.observed[0].input, result: sk.observed[0].result, isError: sk.observed[0].isError },
     { name: 'app_task_add', fullName: 'mcp__tasks__app_task_add', input: { title: 'Mléko' }, result: 'ok', isError: false });
   assert.equal(typeof sk.observed[0].send, 'function');
   assert.equal(sk.observed[1].name, 'WebSearch');
+  assert.match(String(sk.observed[1].content), /Links:/);
   // uiContext reaches the tools' turn getters, cleaned.
   assert.deepEqual(sk.turns[0].uiContext(), { tasks: { view: 'list' } });
   assert.equal(sk.turns[0].sessionId(), 'sess-1');
@@ -305,20 +308,13 @@ await test('a skeleton whose llm() throws still gives a working core session', a
   s.dispose();
 });
 
-await test('webTracking off: no web frame from the session, observers still run', async () => {
-  const script = () => [
-    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'w1', name: 'WebSearch', input: { query: 'q' } }] } },
-    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'w1', content: 'Links: [{"title":"a","url":"https://a.cz"}]' }] } },
-    { type: 'result', subtype: 'success' },
-  ];
-  const { s, ws, sk } = session({ query: fakeQuery(script), extra: { webTracking: () => false } });
-  s.start();
-  await settle();
-  s.onUserMessage('hledej');
-  await settle(10);
-  assert.ok(!ws.sent.some((f) => f.type === 'web'));
-  assert.equal(sk.observed.length, 1);
-  s.dispose();
+await test('isTurnStart: the owner’s own messages only', () => {
+  assert.equal(S.isTurnStart({ type: 'user', message: { content: 'Ahoj' } }), true);
+  assert.equal(S.isTurnStart({ type: 'user', message: { content: [{ type: 'text', text: 'a' }, { type: 'image' }] } }), true);
+  assert.equal(S.isTurnStart({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'x' }] } }), false);
+  assert.equal(S.isTurnStart({ type: 'user', parent_tool_use_id: 'p', message: { content: 'sub' } }), false);
+  assert.equal(S.isTurnStart({ type: 'assistant', message: { content: 'x' } }), false);
+  assert.equal(S.isTurnStart(null), false);
 });
 
 console.log(`session-turns: ${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

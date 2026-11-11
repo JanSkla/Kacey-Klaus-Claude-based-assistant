@@ -37,14 +37,13 @@ import { BRIEF_AUDIO_DIR } from './dream.js';
 import * as monitor from './monitor.js';
 import * as stt from './stt.js';
 import { makeFrameProxy } from './frameproxy.js';
-import { webTracker, webOfTranscript, isTurnStart } from './web.js';
 import { turnClock } from './public/js/core/due.js';
 import { setDescribeSource } from './app-tools.js';
 import { createSkeleton } from './core/skeleton.js';
 import { bindWeatherService } from './weather.js';   // SHIM until night-and-morning cutover
 import { bindTasksService } from './tasks-shim.js';  // SHIM until night-and-morning cutover
 import { bindRoutineService } from './routine-shim.js';  // SHIM until night-and-morning cutover
-import { KaceySession, explainError, NUDGE_START } from './core/session.js';
+import { KaceySession, explainError, NUDGE_START, isTurnStart } from './core/session.js';
 import { loadCorePersona, makePersonaComposer, composePersona } from './core/persona.js';
 import { createLlmService } from './core/llm.js';
 import { coreServers, CORE_TOOL_NAMES } from './core/core-tools.js';
@@ -52,7 +51,7 @@ import { coreServers, CORE_TOOL_NAMES } from './core/core-tools.js';
 import {
   HERE, VERSION, PORT, HOST, MODEL, EFFORT, PERSONA_PATH, PUBLIC_DIR,
   PYTHON_BIN, KLAUS_MEMORY_PYTHONPATH, KLAUS_DB, KLAUS_CALENDARS, KLAUS_ENV_FILE,
-  MCP_SERVERS, MEMORY_TOOLS, ALLOWED_TOOLS, CHAT_DISALLOWED_TOOLS, WEB_TOOLS,
+  MCP_SERVERS, MEMORY_TOOLS, ALLOWED_TOOLS, CHAT_DISALLOWED_TOOLS,
   FALLBACK_PERSONA, OWNER_PROFILE, TURN_CONTEXT,
   XTTS_URL, STT_URL, VOICES, DEFAULT_VOICE, TTS_DOTS, NOWPLAYING_URL, DUCK_PERCENT,
   LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, SELFUPDATE, STORAGE_DIR,
@@ -146,13 +145,14 @@ const chats = {
 };
 
 /** A stored session as the transcript shows it: user and Kacey text, and
- *  after an answer that went to the web its sources ({ role: 'web', frames },
- *  the same `web` frames the live turn sent — web.js). */
+ *  after each answer the plugins' chat cards for that turn ({ role: 'card',
+ *  frame } — skeleton.historyCards / ctx.history.cards; the web-search
+ *  plugin's sources card was Kacey 1 { role: 'web', frames }). */
 function transcriptOf(messages) {
   const out = [];
-  const web = webOfTranscript(messages, WEB_TOOLS);
+  const cards = skeleton.historyCards(messages);
   let turn = -1;
-  const sources = () => { if (turn >= 0 && web[turn]?.length) out.push({ role: 'web', frames: web[turn] }); };
+  const sources = () => { if (turn >= 0) for (const frame of cards[turn] || []) out.push({ role: 'card', frame }); };
   for (const m of messages) {
     if (m.parent_tool_use_id) continue;
     const content = m.message?.content;
@@ -1171,7 +1171,7 @@ server.listen(PORT, HOST, () => {
         'and Kacey will have no memory and no calendar. Set KLAUS_DB.');
   }
   // Whether the external calendars are wired up: the calendar plugin says so at its start.
-  log(`allowed tools (${ALLOWED_TOOLS.length}): ${[...MEMORY_TOOLS, ...WEB_TOOLS].join(', ')}`);
+  log(`allowed tools (${ALLOWED_TOOLS.length}): ${[...MEMORY_TOOLS].join(', ')}`);
   // Photos left "describing" by the last run: the gallery plugin resumes them at its start.
   if (PREVIEW) {
     log('PREVIEW of a kaceyFeature branch — no night routine, no screen, no music');

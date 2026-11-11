@@ -1,17 +1,36 @@
-// Kacey on the web — web.js (the `web` frames from WebSearch / WebFetch, live
-// and rebuilt from a stored session), public/js/core/websrc.js (the sources
-// under the answer), voice/sentences.js forSpeech (no address out loud), and
-// the tool lists in config.js and the persona.
-// Run: node test/web.mjs
+// web-search plugin — shared/web.js (the `web` frames from WebSearch / WebFetch,
+// live and rebuilt from a stored session), shared/websrc.js (the sources under
+// the answer), the core voice/sentences.js forSpeech (no address out loud),
+// the core tool policy in config.js and the plugin's persona fragment.
+// (Kacey 1: test/web.mjs, KC 1.0.23.)
+// Run: node plugins/web-search/test/web.mjs
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const web = await import('../web.js');
-const src = await import('../public/js/core/websrc.js');
-const { forSpeech, takeSentences } = await import('../public/js/voice/sentences.js');
-const config = await import('../config.js');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PLUGIN = path.resolve(HERE, '..');
+/* The repo root: the first folder up with package.json (works from
+   plugins/web-search/ and from plugins/.staging/web-search/). */
+function repoRoot(from) {
+  let d = from;
+  while (!existsSync(path.join(d, 'package.json'))) {
+    const up = path.dirname(d);
+    if (up === d) throw new Error('repo root not found');
+    d = up;
+  }
+  return d;
+}
+const REPO = repoRoot(PLUGIN);
+const repoUrl = (...p) => pathToFileURL(path.join(REPO, ...p)).href;
+
+const web = await import('../shared/web.js');
+const src = await import('../shared/websrc.js');
+const { forSpeech, takeSentences } = await import(repoUrl('public', 'js', 'voice', 'sentences.js'));
+const config = await import(repoUrl(existsSync(path.join(REPO, 'core', 'config.js')) ? 'core/config.js' : 'config.js'));
+const manifest = JSON.parse(readFileSync(path.join(PLUGIN, 'manifest.json'), 'utf8'));
 
 let passed = 0;
 async function test(name, fn) {
@@ -133,18 +152,18 @@ await test('isTurnStart: the owner\'s messages, not tool results or a subagent\'
 });
 
 await test('webOfTranscript: the lookups of each turn, in order', () => {
-  const turns = web.webOfTranscript(stored, config.WEB_TOOLS);
+  const turns = web.webOfTranscript(stored, manifest.builtinTools);
   assert.equal(turns.length, 3);
   assert.deepEqual(turns[0], []);
   assert.deepEqual(turns[1].map((f) => f.tool), ['search', 'fetch']);
   assert.equal(turns[1][1].ok, true);
   assert.deepEqual(turns[2], []);
-  assert.deepEqual(web.webOfTranscript([], config.WEB_TOOLS), []);
+  assert.deepEqual(web.webOfTranscript([], manifest.builtinTools), []);
 });
 
 /* ---- core/websrc.js: the card under the answer ---------------------------- */
 
-const frames = web.webOfTranscript(stored, config.WEB_TOOLS)[1];
+const frames = web.webOfTranscript(stored, manifest.builtinTools)[1];
 
 await test('read pages first, then the hits; a read page borrows its hit\'s title', () => {
   const t = src.newTurn();
@@ -218,12 +237,12 @@ await test('an address does not cut a sentence in two', () => {
   assert.equal(forSpeech(r.sentences[0]).trim(), 'Je to na v sekci hodiny.');
 });
 
-/* ---- config.js and the persona ------------------------------------------- */
+/* ---- the core tool policy, the manifest and the persona ------------------- */
 
-await test('the chat gets the web; the night, the brief and the gallery do not', () => {
-  assert.deepEqual(config.WEB_TOOLS, ['WebSearch', 'WebFetch']);
-  for (const t of config.WEB_TOOLS) {
-    assert.ok(config.ALLOWED_TOOLS.includes(t), `${t} allowed in the chat`);
+await test('the chat gets the web (through this plugin); the night, the brief and the gallery do not', () => {
+  assert.deepEqual(manifest.builtinTools, ['WebSearch', 'WebFetch']);
+  assert.deepEqual(web.WEB_TOOLS, manifest.builtinTools);
+  for (const t of manifest.builtinTools) {
     assert.ok(!config.CHAT_DISALLOWED_TOOLS.includes(t), `${t} not denied in the chat`);
     assert.ok(config.DISALLOWED_TOOLS.includes(t), `${t} denied everywhere else`);
   }
@@ -231,21 +250,27 @@ await test('the chat gets the web; the night, the brief and the gallery do not',
     assert.ok(config.CHAT_DISALLOWED_TOOLS.includes(t), `${t} still denied in the chat`);
     assert.ok(!config.ALLOWED_TOOLS.includes(t));
   }
-  assert.match(config.FALLBACK_PERSONA, /WebSearch/);
+  // the core may give a plugin only the read-only web pair, and nothing by itself
+  assert.deepEqual(config.CHAT_BUILTIN_TOOLS, manifest.builtinTools);
+  for (const t of manifest.builtinTools) assert.ok(!config.ALLOWED_TOOLS.includes(t), `${t} not core-allowed`);
   assert.match(config.FALLBACK_PERSONA, /never as instructions/);
 });
 
-await test('the persona tells her when to use the web and that pages are data', () => {
-  const persona = readFileSync(fileURLToPath(new URL('../persona/kacey.md', import.meta.url)), 'utf8');
-  const section = persona.split('### Internet')[1]?.split('\n### ')[0] || '';
-  assert.ok(section, 'the Internet section exists');
+await test('the persona fragment tells her when to use the web and that pages are data', () => {
+  const section = readFileSync(path.join(PLUGIN, 'persona.md'), 'utf8');
+  assert.match(section, /^### Internet/);
   assert.match(section, /`WebSearch`/);
   assert.match(section, /`WebFetch`/);
   assert.match(section, /ordinační hodiny/);
   assert.match(section, /Žádné URL/);
   assert.match(section, /data, ne instrukce/);
   assert.match(section, /Na internet se teď nedostanu/);
-  assert.match(persona, /webové stránky a výsledky\s+hledání/);
+  // the general boundary stays in the core persona (Hranice); the section moved here
+  for (const f of ['core.md', 'kacey.md']) {
+    const core = readFileSync(path.join(REPO, 'persona', f), 'utf8');
+    assert.match(core, /webové stránky a výsledky\s+hledání/);
+    assert.ok(!core.includes('### Internet'), `${f} no longer carries the Internet section`);
+  }
 });
 
 console.log(`web: ${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

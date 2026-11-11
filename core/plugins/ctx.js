@@ -47,6 +47,7 @@ export function newReg() {
     persona: [],               // string | () => string
     turnContext: [],           // (turn) => string
     toolObservers: [],         // (evt) => void
+    historyCards: [],          // (messages) => cards[][] (v2.0 addition, web-search)
     router: null,
     wsHandlers: new Map(),     // type -> [fn]
     offs: [],                  // bus / presence / misc unsubscribers
@@ -226,6 +227,18 @@ export function createCtx(host, rec) {
       return true;
     },
     instructions(text) { reg.instructions = String(text || ''); },
+    /* v2.0 addition (web-search): switch off some of this plugin's OWN tools
+       (manifest.tools / builtinTools) on the host's deny list — only ever
+       narrows what the chat gets. For carrying over a Kacey 1 switch in a
+       legacy import. Not for a candidate. */
+    deny(names) {
+      if (candidate) return false;
+      const own = new Set([...(manifest.tools || []), ...(manifest.builtinTools || [])]);
+      const list = [].concat(names || []).filter((n) => own.has(n));
+      if (!list.length) return false;
+      const cur = host.deniedTools()[key] || [];
+      return host.setDeniedTools(key, [...new Set([...cur, ...list])]).ok === true;
+    },
   };
   ctx.persona = {
     fragment(textOrFn) { if (textOrFn) reg.persona.push(textOrFn); },
@@ -233,6 +246,14 @@ export function createCtx(host, rec) {
   ctx.turn = {
     context(fn) { if (typeof fn === 'function') reg.turnContext.push(fn); },
     onToolResult(fn) { if (typeof fn === 'function') reg.toolObservers.push(fn); },
+  };
+  /* v2.0 addition (web-search): decorate a reopened conversation. fn(messages)
+     gets the SDK's stored session and returns, per turn (index = the turn's
+     place among the owner's own messages, core/session.js isTurnStart), the
+     chat-card frames to show after that turn's answer: [[], [{ type, ... }], ...].
+     Frame types must be in manifest.frames or surfaces.chatCards. */
+  ctx.history = {
+    cards(fn) { if (typeof fn === 'function') reg.historyCards.push(fn); },
   };
 
   // ---- HTTP / WS --------------------------------------------------------------

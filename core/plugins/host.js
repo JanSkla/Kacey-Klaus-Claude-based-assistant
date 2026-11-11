@@ -575,7 +575,7 @@ export class PluginHost extends EventEmitter {
     if (reg === rec.reg) this.services.withdrawAll(rec.key);
     reg.stopFns = []; reg.jobs = []; reg.offs = [];
     reg.tools.clear(); reg.wsHandlers.clear(); reg.appSections.clear(); reg.settingsListeners.clear();
-    reg.persona = []; reg.turnContext = []; reg.toolObservers = [];
+    reg.persona = []; reg.turnContext = []; reg.toolObservers = []; reg.historyCards = [];
     reg.router = null; reg.describe = null; reg.health = null;
   }
 

@@ -1,15 +1,22 @@
 /**
- * Kacey on the web — where an answer from the internet came from.
+ * web-search plugin — where an answer from the internet came from.
+ * (Kacey 1: web.js in the repo root; copied here, KC 1.0.23.)
  *
- * She has two read-only built-ins, WebSearch and WebFetch (config.js
- * WEB_TOOLS). She never reads an address aloud, so the page shows the sources
- * under her answer instead: a `web` frame per lookup, live (server.js
- * KaceySession) and again when a conversation is reopened from the history
- * (webOfTranscript, from the SDK's own stored session — nothing extra is kept).
+ * She has two read-only built-ins, WebSearch and WebFetch (manifest
+ * builtinTools). She never reads an address aloud, so the page shows the
+ * sources under her answer instead: a `web` frame per lookup, live (the
+ * plugin's ctx.turn.onToolResult observer, server/index.js) and again when a
+ * conversation is reopened from the history (webOfTranscript, from the SDK's
+ * own stored session — nothing extra is kept).
  *
  * Only http(s) addresses get through: the page turns them into links. Titles
  * are cut short; they come from the open web and go in as text.
+ *
+ * Isomorphic and pure (no node: imports): server/ and test/ import it.
  */
+
+/** The SDK built-ins this plugin turns on (manifest.builtinTools). */
+export const WEB_TOOLS = ['WebSearch', 'WebFetch'];
 
 export const WEB_SOURCES_MAX = 4;          // hits kept per search
 const TITLE_MAX = 160;
@@ -107,7 +114,7 @@ export function webFrame(call, block, structured = null) {
  * tool_use, `result(block, structured)` for every tool_result — the latter
  * returns the frame, or null when the result was not a web lookup.
  */
-export function webTracker(webTools = ['WebSearch', 'WebFetch']) {
+export function webTracker(webTools = WEB_TOOLS) {
   const calls = new Map();
   return {
     use(block) {
@@ -136,9 +143,10 @@ export function isTurnStart(m) {
 /**
  * The lookups of each turn of a stored session, for the transcript: a list of
  * frames per turn, indexed by the turn's place among the isTurnStart messages.
- * transcriptOf (server.js) puts them after that turn's answer.
+ * The core history route puts them after that turn's answer (see
+ * server/index.js transcriptCards).
  */
-export function webOfTranscript(messages, webTools) {
+export function webOfTranscript(messages, webTools = WEB_TOOLS) {
   const track = webTracker(webTools);
   const out = [];
   let turn = -1;

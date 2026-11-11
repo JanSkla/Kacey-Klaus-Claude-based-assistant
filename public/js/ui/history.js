@@ -16,7 +16,6 @@ import { state, EMBED } from '../core/state.js';
 import { el, fill } from '../core/el.js';
 import { addMessage, showAlert } from './log.js';
 import { reconnect } from '../net/protocol.js';
-import { showWeb } from './websources.js';
 import { replayChatCard } from '../core/plugins.js';
 
 var btn = null, panel = null;
@@ -84,10 +83,10 @@ function resume(id) {
   }).then(function (data) {
     dom.log.textContent = '';
     (data.messages || []).forEach(function (m) {
-      if (m.role === 'web') showWeb(m.frames);
-      /* A stored plugin frame (Kacey 2, §5.3 chatCard): its card, if a
-         running plugin draws that frame type. */
-      else if (m.role === 'card' && m.frame) replayChatCard(m.frame);
+      /* A stored plugin frame (Kacey 2, §5.3 chatCard; the server's
+         skeleton.historyCards — e.g. the web-search sources card): its card,
+         if a running plugin draws that frame type. */
+      if (m.role === 'card' && m.frame) replayChatCard(m.frame);
       else addMessage(m.role === 'user' ? 'user' : 'assistant', m.text);
     });
     reconnect(id);

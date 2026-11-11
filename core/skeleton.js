@@ -127,6 +127,31 @@ export async function createSkeleton({ app = null, broadcast = () => {}, sendTo 
       return buildLlm(host, { turn });
     },
 
+    /**
+     * v2.0 addition (web-search): the plugins' chat cards for a stored
+     * conversation (ctx.history.cards) — per turn (isTurnStart order) a list
+     * of card frames, merged over the live plugins. Never throws.
+     */
+    historyCards(messages) {
+      const out = [];
+      for (const rec of host.running()) {
+        if (rec.candidate || !rec.reg) continue;
+        const types = new Set([...(rec.manifest.frames || []), ...(rec.manifest.surfaces?.chatCards || [])]);
+        for (const fn of rec.reg.historyCards || []) {
+          let per;
+          try { per = fn(messages || []); } catch (e) { log(`[${rec.key}] history.cards:`, e.message); continue; }
+          if (!Array.isArray(per)) continue;
+          per.forEach((cards, i) => {
+            for (const c of [].concat(cards || [])) {
+              if (!c || typeof c.type !== 'string' || !types.has(c.type)) continue;
+              (out[i] || (out[i] = [])).push(c);
+            }
+          });
+        }
+      }
+      return out;
+    },
+
     onChange(fn) {
       host.on('changed', fn);
       return () => host.off('changed', fn);

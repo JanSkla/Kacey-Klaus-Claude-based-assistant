@@ -34,7 +34,6 @@ import { makeSocketTransport } from './transport-socket.js';
 import { makeMockTransport } from './transport-mock.js';
 import { announceVoicePage, onVoiceWake, onVoiceStop } from '../voice/voicecast.js';
 import { receiveUpgrade, noteVersion } from '../views/upgrade.js';
-import { noteWeb, flushWeb, dropWeb } from '../ui/websources.js';
 /* Kacey 2: frames this file does not know go to the plugins (server events,
    their own frame types, chat cards, toasts); every user turn carries the
    plugins' page context; the layout_edit tool's ops land in the mesh. */
@@ -189,12 +188,14 @@ export function onServer(msg) {
       break;
 
     case 'done':
-      if (aside) { state.streaming = false; endAside(); syncOrb(); break; }
+      if (aside) { state.streaming = false; endAside(); syncOrb(); bus.emit('chat.turnEnd', { ok: true, aside: true }); break; }
       toolDepth = 0;
       unlockHint();
       flushTTS();
       endAssistant();
-      flushWeb();
+      /* v2.0 (web-search): a plugin that collected something during the turn
+         puts its card under the answer now (k.showChatCard). */
+      bus.emit('chat.turnEnd', { ok: true, aside: false });
       // muted? then nothing will speak — reopen the mic straight away
       if (state.ttsPending === 0) setTimeout(maybeResumeVoiceLoop, 250);
       break;
@@ -204,23 +205,21 @@ export function onServer(msg) {
         state.streaming = false;
         endAside(typeof msg.message === 'string' && msg.message ? msg.message : t().errRec);
         syncOrb();
+        bus.emit('chat.turnEnd', { ok: false, aside: true });
         break;
       }
       toolDepth = 0;
       unlockHint();
       cancelSpeech();
       endAssistant(true);
-      dropWeb();
+      bus.emit('chat.turnEnd', { ok: false, aside: false });
       showAlert(typeof msg.message === 'string' && msg.message ? msg.message : t().errRec, true);
       state.resumeVoiceLoop = false;
       break;
 
-    case 'web':
-      /* What a web search found or a page she read (server.js webFrame).
-         Collected and drawn under the answer when the turn is done; a side
-         chat's turn has no answer in the transcript to put it under. */
-      if (!aside) noteWeb(msg);
-      break;
+    /* 'web' (what a web search found or a page she read) is the web-search
+       plugin's frame: the default branch hands it to the plugin layer, which
+       collects it and draws the sources card on chat.turnEnd. */
 
     /* 'gallery' (a photo saved, described or deleted, or the photos Kacey found
        for this chat) is the gallery plugin's frame: the default branch hands it

@@ -284,10 +284,12 @@ function hideTakeover(key) {
 /** Where chat cards go (ui/log.js may take this over). fn(element, frame). */
 export function setChatCardSink(fn) { chatCardSink = typeof fn === 'function' ? fn : null; }
 
-function defaultSink(node) {
+function defaultSink(node, frame) {
   var log = document.getElementById('log');
   if (!log) return;
-  var li = el('li.msg.msg--assistant.msg--card', node);
+  /* data-card = the frame type, so a plugin's CSS can size its own card
+     (v2.0 addition, web-search). */
+  var li = el('li.msg.msg--assistant.msg--card', { 'data-card': frame && frame.type ? String(frame.type) : '' }, node);
   log.appendChild(li);
   var wrap = document.getElementById('logwrap');
   if (wrap && wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight < 240) wrap.scrollTop = wrap.scrollHeight;
@@ -638,6 +640,17 @@ export function makeK(pluginInfo) {
       var entry = { plugin: pid, type: frameType, render: render };
       registry.chatCards.set(frameType, entry);
       own(function () { if (registry.chatCards.get(frameType) === entry) registry.chatCards.delete(frameType); });
+    },
+
+    /* v2.0 addition (web-search): put one of this plugin's own chat cards into
+       the log now (e.g. after collecting a turn's frames, on chat.turnEnd).
+       The frame goes through the k.chatCard renderer like a replayed one.
+       Returns true when a card was shown. */
+    showChatCard: function (frame) {
+      if (!live() || !frame || typeof frame.type !== 'string') return false;
+      var card = registry.chatCards.get(frame.type);
+      if (!card || card.plugin !== pid) return false;
+      return replayChatCard(frame);
     },
 
     overlay: function (def) {

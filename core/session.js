@@ -29,9 +29,8 @@
 import { query as sdkQuery } from '@anthropic-ai/claude-agent-sdk';
 
 import {
-  MODEL, EFFORT, MCP_SERVERS, ALLOWED_TOOLS, CHAT_DISALLOWED_TOOLS, WEB_TOOLS, LOGICAL_DAY_START_HOUR,
+  MODEL, EFFORT, MCP_SERVERS, ALLOWED_TOOLS, CHAT_DISALLOWED_TOOLS, LOGICAL_DAY_START_HOUR,
 } from '../config.js';
-import { webTracker } from '../web.js';
 import { turnClock } from '../public/js/core/due.js';
 import { composePersona } from './persona.js';
 
@@ -44,6 +43,18 @@ const defaultLog = (...a) => console.log('[kacey]', ...a);
 /** Strip the mcp__server__ prefix so the UI shows "memory_search". */
 export const shortToolName = (name) =>
   name?.startsWith('mcp__') ? name.split('__').slice(2).join('__') || name : name;
+
+/**
+ * A stored SDK message the owner wrote — not a tool result, not a subagent's.
+ * The turn index of a stored conversation counts these (the history route and
+ * ctx.history.cards agree on it). Moved from Kacey 1 web.js.
+ */
+export function isTurnStart(m) {
+  if (m?.type !== 'user' || m.parent_tool_use_id) return false;
+  const content = m.message?.content;
+  return typeof content === 'string'
+    || (Array.isArray(content) && !content.some((b) => b?.type === 'tool_result'));
+}
 
 /** Where the per-turn system note starts in a stored user message (history replay cuts there). */
 export const NUDGE_START = '\n\n[systémová poznámka';
@@ -147,7 +158,6 @@ export function mergeLlmOptions({
   legacy = null,
   coreMcpServers = MCP_SERVERS,
   coreAllowedTools = ALLOWED_TOOLS,
-  webTools = WEB_TOOLS,
   disallowedTools = CHAT_DISALLOWED_TOOLS,
   toolAllowed = () => true,
   log = defaultLog,
@@ -163,7 +173,7 @@ export function mergeLlmOptions({
     ...coreMcpServers,
   };
 
-  const builtins = uniq([...webTools, ...(llm?.builtinTools || [])])
+  const builtins = uniq([...(llm?.builtinTools || [])])
     .filter((t) => !disallowedTools.includes(t));
   // Filtered through the tool switches, so denying a tool actually removes it
   // from the session rather than only dimming a chip.
@@ -234,11 +244,10 @@ export class KaceySession {
    * `log`           log function.  `PREVIEW`  a kaceyFeature preview process.
    * `toolAllowed`   (fullName) => boolean — the Controller tool switches
    *                 (appstate.toolAllowed). Default: everything allowed.
-   * `webTracking`   boolean | () => boolean — whether this session sends the
-   *                 `web` source frames itself (web.js). Turn it off once the
-   *                 web plugin sends them from its onToolResult observer.
    * `query`, `model`, `effort`, `coreMcpServers`, `coreAllowedTools`,
-   * `webTools`, `disallowedTools`, `dayStartHour`  — injectable for tests.
+   * `disallowedTools`, `dayStartHour`  — injectable for tests.
+   * (The `web` source frames are the web-search plugin's, sent from its
+   * ctx.turn.onToolResult observer — Kacey 1 webTracking is gone.)
    */
   constructor(ws, {
     skeleton = null,
@@ -250,13 +259,11 @@ export class KaceySession {
     log = defaultLog,
     PREVIEW = false,
     toolAllowed = () => true,
-    webTracking = true,
     query = sdkQuery,
     model = MODEL,
     effort = EFFORT,
     coreMcpServers = MCP_SERVERS,
     coreAllowedTools = ALLOWED_TOOLS,
-    webTools = WEB_TOOLS,
     disallowedTools = CHAT_DISALLOWED_TOOLS,
     dayStartHour = LOGICAL_DAY_START_HOUR,
   } = {}) {
@@ -270,13 +277,11 @@ export class KaceySession {
     this.log = log;
     this.PREVIEW = PREVIEW;
     this.toolAllowed = toolAllowed;
-    this.webTracking = webTracking;
     this.queryFn = query;
     this.model = model;
     this.effort = effort;
     this.coreMcpServers = coreMcpServers;
     this.coreAllowedTools = coreAllowedTools;
-    this.webTools = webTools;
     this.disallowedTools = disallowedTools;
     this.dayStartHour = dayStartHour;
 
@@ -316,10 +321,6 @@ export class KaceySession {
     // can be paired back to the tool that produced it ({ phase: 'end' } and
     // the onToolResult observers).
     this.toolCalls = new Map();
-
-    // WebSearch / WebFetch calls by tool_use_id, with their input: the query or
-    // the address, which the page shows under the answer (web.js).
-    this.web = webTracker(webTools);
 
     // True once we have seen at least one text_delta. From then on we trust the
     // delta stream for assistant text and ignore the completed assistant text
@@ -468,7 +469,6 @@ export class KaceySession {
       legacy: this.legacy(),
       coreMcpServers: this.coreMcpServers,
       coreAllowedTools: this.coreAllowedTools,
-      webTools: this.webTools,
       disallowedTools: this.disallowedTools,
       toolAllowed: this.toolAllowed,
       log: this.log,
@@ -502,8 +502,8 @@ export class KaceySession {
         // racing at startup is also what made klaus-memory time out.
         strictMcpConfig: true,
 
-        // No built-in tools but the read-only web (and what a plugin declares in
-        // builtinTools); the rest are the allow-listed MCP tools.
+        // No built-in tools but what a plugin declares in builtinTools (the
+        // read-only web: web-search); the rest are the allow-listed MCP tools.
         tools: merged.tools,
         allowedTools: merged.allowedTools,
         disallowedTools: merged.disallowedTools,
@@ -582,10 +582,6 @@ export class KaceySession {
     }
   }
 
-  webTrackingOn() {
-    return typeof this.webTracking === 'function' ? !!this.webTracking() : this.webTracking !== false;
-  }
-
   handle(msg) {
     switch (msg.type) {
       case 'system':
@@ -645,7 +641,6 @@ export class KaceySession {
           if (block.type === 'tool_use') {
             const short = shortToolName(block.name);
             this.toolCalls.set(block.id, { name: short, fullName: block.name, input: block.input ?? {} });
-            if (this.webTrackingOn()) this.web.use(block);
             this.send({ type: 'tool', name: short, phase: 'start' });
           } else if (block.type === 'text' && !this.sawTextDelta && block.text) {
             // Fallback only: partial messages unavailable, so send the whole text.
@@ -662,10 +657,6 @@ export class KaceySession {
         for (const block of content) {
           if (block.type === 'tool_result') {
             const structured = content.length === 1 ? msg.tool_use_result : null;
-            if (this.webTrackingOn()) {
-              const frame = this.web.result(block, structured);
-              if (frame) this.send(frame);
-            }
             const call = this.toolCalls.get(block.tool_use_id);
             this.notifyToolResult(call, block, structured);
             if (call) {
@@ -706,7 +697,6 @@ export class KaceySession {
           this.send({ type: 'tool', name: call.name, phase: 'end' });
         }
         this.toolCalls.clear();
-        this.web.clear();
 
         this.turnActive = false;
         this.interrupted = false;

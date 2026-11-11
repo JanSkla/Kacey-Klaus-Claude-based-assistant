@@ -1,8 +1,9 @@
 /* =========================================================================
    The sources of one turn that went to the web — collected from its `web`
-   frames (web.js on the server), merged into the list the chat shows under
-   Kacey's answer (ui/websources.js): the pages she read first, then the
-   search hits, each address once.
+   frames (shared/web.js, sent by server/index.js), merged into the list the
+   chat shows under Kacey's answer (client/websources.js): the pages she read
+   first, then the search hits, each address once.
+   (Kacey 1: public/js/core/websrc.js; copied here, KC 1.0.23.)
 
    No DOM, no state — tested in test/web.mjs.
    ========================================================================= */

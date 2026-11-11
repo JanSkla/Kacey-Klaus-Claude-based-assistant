@@ -257,6 +257,26 @@ History replay maps legacy `mcp__kacey-app__X` names through an alias table.
 Client turn context: the browser sends `user_message.context = { <id>: data }`
 collected from `k.turnContext()` providers; it reaches `turn.uiContext[<id>]`.
 
+**v2.0 additions (plugin web-search):**
+- `ctx.turn.onToolResult` events carry `{ name, fullName, input, result, content,
+  structured, isError, sessionId, send }` — `content` is the raw tool_result
+  content, `structured` the SDK's `tool_use_result` (when the message held one result).
+- `ctx.history.cards((messages) => cards[][])` — decorate a conversation reopened
+  from Historie konverzací: gets the SDK's stored messages, returns per turn (index
+  = the turn's place among the owner's own messages, `core/session.js isTurnStart`)
+  the chat-card frames to show after that turn's answer. Frame types must be in
+  `manifest.frames` or `surfaces.chatCards`. `skeleton.historyCards(messages)`
+  merges the live plugins; the history route (`GET /api/chat/sessions/:id`) sends
+  each as `{ role: 'card', frame }` (Kacey 1 `{ role: 'web', frames }` is gone).
+  Test: `core/test/history-cards.mjs`.
+- `ctx.tools.deny(names)` — put some of the plugin's OWN tools / builtinTools on the
+  host deny list (only narrows; not for a candidate). For carrying over a Kacey 1
+  switch in a legacy import.
+- Built-in tools: the core no longer turns any on by itself (Kacey 1 `WEB_TOOLS` in
+  `ALLOWED_TOOLS`). `config.js CHAT_BUILTIN_TOOLS` (`WebSearch`, `WebFetch`) is the
+  list a plugin's `builtinTools` may open for the chat; everything else in
+  `DISALLOWED_TOOLS` stays refused. `KaceySession` lost `webTracking` / `webTools`.
+
 ### 4.9 HTTP and WS: `ctx.routes`, `ctx.frames`, `ctx.ws`
 - `ctx.routes` is an `express.Router` mounted at `/p/<id>/` and, for each prefix in
   `manifest.routes`, at that root prefix (legacy compatibility). A gate returns 404
@@ -403,6 +423,14 @@ and the `board` turn getter: the open board is the plugin's `k.turnContext` →
 storage plugin used it). The storage plugin reads its Kacey 1 bytes folder from
 `ctx.config.STORAGE_DIR` (server.js passes config.js `STORAGE_DIR`, env
 `KACEY_STORAGE_DIR`); without it, `ctx.files`.
+
+**v2.0 additions (plugin web-search):**
+- `k.showChatCard(frame)` — put one of the plugin's own chat cards into the log now
+  (through its `k.chatCard` renderer, like a replayed one); true when shown.
+- The chat-card `li.msg--card` carries `data-card="<frame type>"` for the plugin's CSS.
+- Client bus event `chat.turnEnd` `{ ok, aside }` — protocol.js on every `done` /
+  `error` (aside = a side question, `askAside`). Plugins listen with `k.events.on`.
+- Test: `core/test/history-cards.mjs` (static checks).
 
 ### 5.3 Surfaces
 | Surface | Where | Notes |

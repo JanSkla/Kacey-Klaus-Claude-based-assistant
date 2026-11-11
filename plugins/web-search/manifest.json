@@ -1,0 +1,41 @@
+{
+  "id": "web-search",
+  "name": "Internet",
+  "version": "1.0.0",
+  "description": "Hledání na internetu a čtení stránek (WebSearch, WebFetch). Adresy Kacey nečte nahlas — zdroje ukáže kartou pod odpovědí, i v historii konverzací.",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "globe",
+  "enabledByDefault": true,
+  "core": false,
+
+  "capabilities": ["kv", "net"],
+
+  "provides": ["web-search.v1"],
+  "requires": [],
+  "enhances": [],
+
+  "tools": [],
+  "builtinTools": ["WebSearch", "WebFetch"],
+  "frames": ["web"],
+  "clientFrames": [],
+  "events": { "emits": ["web-search.lookup"], "subscribes": [] },
+  "jobs": [],
+  "routes": [],
+  "appSections": [],
+  "settings": {},
+  "surfaces": {
+    "views": [],
+    "blocks": [],
+    "headerChips": [],
+    "chatCards": ["web"],
+    "overlays": [],
+    "takeovers": [],
+    "settingsGroups": []
+  },
+  "persona": "persona.md",
+  "hostServices": [],
+  "sideEffects": [],
+  "devices": ["phone", "desktop", "kiosk", "bubble"],
+  "design": "pending"
+}
