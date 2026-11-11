@@ -251,7 +251,7 @@ export function onServer(msg) {
 
     case 'screen_lock':
       /* The screen lock was pressed on another page (POST /api/screen/lock):
-         every header shows the same state — ui/screenlock.js. */
+         every header shows the same state — plugins/bedside-kiosk (lock chip). */
       bus.emit('screen_lock', msg);
       break;
 

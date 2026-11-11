@@ -254,32 +254,7 @@ function runNow(force) {
   });
 }
 
-/* ---- the second monitor (monitor.js) ---------------------------------------
-   The kiosk is hidden behind Moonlight while it runs, so this is mostly read
-   from another screen: polled while the Controller shows. */
-
-var monitor = null;          // GET /api/monitor, or null before the first answer
-var monitorBusy = null;       // 'on' / 'off' while a toggle is in flight, else null
-
-function loadMonitor() {
-  return fetch('/api/monitor').then(function (r) { return r.json(); })
-    .then(function (d) { monitor = d; renderMonitor(); })
-    .catch(function () { /* offline: keep the last answer */ });
-}
-
-function setMonitor(on) {
-  monitorBusy = on ? 'on' : 'off';
-  renderMonitor();
-  fetch('/api/monitor', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ on: on })
-  }).then(function (r) { return r.json(); }).then(function (d) {
-    monitor = d;
-    if (d.error) say(d.error);
-    else say(on ? 'Druhý monitor zapnutý — obrazovka u postele teď patří počítači.' : 'Druhý monitor vypnutý — zpátky Kacey.');
-  }).catch(function (e) { say('Druhý monitor nejde přepnout: ' + e.message); })
-    .then(function () { monitorBusy = null; renderMonitor(); });
-}
+/* The second monitor is the bedside-kiosk plugin's settings group. */
 
 /** 'v 21:04' today, 'včera 23:12', or '6. 10. 23:12'. */
 function whenWord(iso) {
@@ -290,32 +265,6 @@ function whenWord(iso) {
   var today = new Date(); today.setHours(0, 0, 0, 0);
   var ago = Math.round((today - day) / 864e5);
   return ago === 0 ? 'v ' + hm : ago === 1 ? 'včera ' + hm : d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + hm;
-}
-
-function renderMonitor() {
-  if (!$('ctrlMonitor')) return;
-  var m = monitor || {};
-  var on = m.state === 'on';
-  var usable = on || !!m.available;
-  var meta = !monitor ? 'zjišťuji…'
-    : !usable ? (m.why || 'tady nejde')
-    : monitorBusy ? (monitorBusy === 'on' ? 'spojuji s počítačem — asi 10 s' : 'vypínám — vrací se Kacey')
-    : on ? 'plocha počítače je na obrazovce u postele' : 'obrazovka u postele jako druhý monitor PC';
-  // The last change, or why it failed: "Naposledy: zapnuto v 21:04" / "…: <chyba> · včera 23:12".
-  var last = !m.since ? '' : 'Naposledy: ' + (m.error ? m.error + ' · ' + whenWord(m.since).replace(/^v /, 'dnes ') : (on ? 'zapnuto ' : 'vypnuto ') + whenWord(m.since));
-  fill($('ctrlMonitor'), [
-    el('div.srow', [
-      el('span.srow__text', [el('b', 'Obrazovka u postele'), el('em', meta)]),
-      el('span.srow__state' + (on && !monitorBusy ? '.is-acc' : !usable && monitor ? '.is-planned' : ''), { 'aria-live': 'polite' },
-        monitorBusy ? '…' : on ? 'zapnuto' : usable ? 'vypnuto' : 'nenastaveno'),
-      el('button.switch' + (monitorBusy ? '.is-busy' : ''), {
-        type: 'button', 'aria-pressed': String(on), 'aria-label': 'Druhý monitor',
-        disabled: !usable || !!monitorBusy,
-        onclick: function () { setMonitor(!on); }
-      }, el('span.switch__knob'))
-    ]),
-    last ? el('p.srow__last', last) : null
-  ]);
 }
 
 /* ---- the morning checklist ---------------------------------------------------
@@ -387,8 +336,6 @@ function render() {
   if (!$('ctrlSources')) return;
   renderChecklist();
   if (!calCounts) loadCalCounts();
-  renderMonitor();
-  loadMonitor();
   fill($('ctrlSources'), SOURCES.map(function (r) { return toggleRow('sources', r); }));
   fill($('ctrlMemory'), MEMORY.map(function (r) { return toggleRow('memory', r); }));
   renderTools();
@@ -416,7 +363,6 @@ export function initController(restartSession) {
   initTtsVolume({ whenWord: whenWord });
 
   onEnter('controller', render);
-  setInterval(function () { if (currentView() === 'controller' && !monitorBusy) loadMonitor(); }, 5000);
   store.onChange(function () { if (currentView() === 'controller') render(); });
   onNight(function (what) { if (what === 'state' && currentView() === 'controller') renderNightState(); });
 }

@@ -1,0 +1,39 @@
+{
+  "id": "bedside-kiosk",
+  "name": "Obrazovka u postele",
+  "version": "1.0.0",
+  "description": "Obrazovka u postele: zámek obrazovky v hlavičce a druhý monitor (Moonlight přes kiosk, služba monitor.v1).",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "screen",
+  "enabledByDefault": true,
+  "core": false,
+
+  "capabilities": ["device.screen", "process.spawn", "secrets"],
+  "provides": ["monitor.v1"],
+  "requires": [],
+  "enhances": [],
+
+  "tools": [],
+  "builtinTools": [],
+  "frames": [],
+  "clientFrames": [],
+  "events": { "emits": ["bedside-kiosk.monitor"], "subscribes": [] },
+  "jobs": [],
+  "routes": ["/api/monitor"],
+  "appSections": [],
+  "settings": {},
+  "surfaces": {
+    "views": [],
+    "blocks": [],
+    "headerChips": [{ "id": "lock", "order": 90 }],
+    "chatCards": [],
+    "overlays": [],
+    "takeovers": [],
+    "settingsGroups": [{ "id": "monitor", "title": "Druhý monitor" }]
+  },
+  "hostServices": [],
+  "sideEffects": ["screen", "external"],
+  "devices": ["phone", "desktop", "kiosk", "bubble"],
+  "design": "pending"
+}

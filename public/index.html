@@ -82,19 +82,7 @@
     </span>
     <!-- The mini player (what nowplayingd plays): the music plugin's header chip. -->
     <!-- Lístečky (the bin and the note button): the stickies plugin's header chip. -->
-    <!-- The screen lock (ui/screenlock.js): pressed, the bedside panel never
-         goes dark by itself; released, the idle timeout runs again. -->
-    <button type="button" class="iconbtn" id="screenLock" aria-pressed="false"
-            aria-label="Nechat obrazovku vždy zapnutou"
-            title="Obrazovka zhasne po nečinnosti — klepnutím ji nechat vždy zapnutou">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-        <path d="M2.5 4h19v12.5h-19z M8.5 20.5h7 M12 16.5v4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-        <!-- The padlock inside the screen: shut while the screen may not go dark (ui/screenlock.js). -->
-        <rect x="8.5" y="10" width="7" height="5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-        <g id="screenLockShut" style="display:none"><path d="M10 10V8.4a2 2 0 0 1 4 0V10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></g>
-        <g id="screenLockOpen"><path d="M10 10V8.4a2 2 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></g>
-      </svg>
-    </button>
+    <!-- The screen lock: the bedside-kiosk plugin's header chip. -->
     <button type="button" class="iconbtn" id="controllerBtn" aria-label="Controller — nastavení" title="Controller">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
     </button>
@@ -469,12 +457,7 @@
         <p class="srow__note srow__note--sm">Změny platí od příštího rána; upravit to jde i přímo na ranní obrazovce. Kacey položku přidá i z konverzace — co má platit jen na jedno ráno, nese štítek „jen zítra“. „Projít návrhy od Kacey“ se přidá samo, když nějaké návrhy jsou.</p>
       </div>
 
-      <!-- monitor.js: Moonlight over the kiosk, the PC's virtual display -->
-      <div>
-        <h3 class="subhead">Druhý monitor</h3>
-        <div id="ctrlMonitor"></div>
-        <p class="srow__note">Obrazovka u postele rozšíří plochu počítače — obraz naběhne asi za 10 s. Ukončíš to tady, nebo na notebooku Ctrl+Alt+Shift+Q — pak se vrátí Kacey.</p>
-      </div>
+      <!-- Druhý monitor: the bedside-kiosk plugin's settings group. -->
 
       <div>
         <h3 class="subhead">Oprávnění nástrojů</h3>
