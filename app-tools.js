@@ -31,7 +31,6 @@ import { VOICE_STEP, clampVolume, stepVolume } from './public/js/core/voicevolum
 import { logicalDateOf } from './rules.js';
 import * as nightstore from './nightstore.js';
 import * as notifications from './notifications.js';
-import * as stickies from './stickies.js';
 import * as storage from './storage.js';
 import * as stt from './stt.js';
 import {
@@ -79,9 +78,9 @@ const appRead = tool(
     /* Kacey 2: the plugins' describe() (skeleton.describe()). ROUTINE +
        ROUTINE DAYS are the routine plugin's, ŠTÍTKY + TASKS the tasks
        plugin's, JOURNAL the journal plugin's (titles only), each in the place
-       they always had; a `raw` text carries its own heads. */
+       they always had (LÍSTEČKY the stickies plugin's); a `raw` text carries its own heads. */
     let extra = [];
-    if (section === 'all' || section === 'tasks' || section === 'routine' || section === 'journal') {
+    if (section === 'all' || section === 'tasks' || section === 'routine' || section === 'journal' || section === 'stickies') {
       try { extra = describeExtra() || []; } catch (err) { extra = [{ title: 'Pluginy', text: `(nejde načíst: ${err.message})` }]; }
     }
     const describeOne = (d) => (d.raw ? d.text || '(nic)' : `${String(d.title || d.plugin).toUpperCase()}:\n${d.text || '(nic)'}`);
@@ -98,76 +97,19 @@ const appRead = tool(
       parts.push(own.length ? own.map(describeOne).join('\n\n') : 'JOURNAL: (plugin Deník je vypnutý)');
     }
     if (section === 'all' || section === 'stickies') {
-      let notes;
-      try { notes = stickies.describe(); } catch (err) { notes = `(nejde načíst: ${err.message})`; }
-      parts.push('LÍSTEČKY (na ploše počítače, přes všechny stránky):\n' + notes);
+      const own = extra.filter((d) => d && d.plugin === 'stickies');
+      parts.push(own.length ? own.map(describeOne).join('\n\n') : 'LÍSTEČKY: (plugin Lístečky je vypnutý)');
     }
     if (section === 'all') {
       for (const d of extra) {
-        if (d && d.plugin !== 'tasks' && d.plugin !== 'routine' && d.plugin !== 'journal' && (d.title || d.text)) parts.push(describeOne(d));
+        if (d && d.plugin !== 'tasks' && d.plugin !== 'routine' && d.plugin !== 'journal' && d.plugin !== 'stickies' && (d.title || d.text)) parts.push(describeOne(d));
       }
     }
     return ok(parts.join('\n\n'));
   },
 );
 
-/* Lístečky (stickies.js): notes the desktop shows over every page. The
-   module broadcasts its own `stickies` frame, so no onWrite here. */
-const stickyCount = (n, all = false) => {
-  if (n === 1) return all ? 'ten jeden lísteček' : '1 lísteček';
-  return n < 5 ? `${all ? 'všechny ' : ''}${n} lístečky` : `${all ? 'všech ' : ''}${n} lístečků`;
-};
-const sticky = tool(
-  'app_sticky',
-  'Lísteček na ploše počítače — zůstane na očích přes všechny stránky, dokud ho pán nesmaže. ' +
-    'Napiš nový (add), přepiš (edit), smaž (remove), smaž všechny (clear — až když to pán potvrdí) ' +
-    'nebo vrať naposledy smazané (restore). Jen když o lísteček pán řekne; ' +
-    'úkol s termínem patří do úkolů (app_task_add). Na telefonu lístečky vidět nejsou.',
-  {
-    action: z.enum(['add', 'edit', 'remove', 'clear', 'restore']).describe(
-      'add = nový lísteček, edit = přepsat text, remove = smazat jeden, clear = smazat všechny, ' +
-      'restore = vrátit naposledy smazaný lísteček (po clear všechny).'),
-    text: z.string().max(stickies.TEXT_MAX).optional().describe('add / edit: text lístečku, krátce, jak to řekl pán.'),
-    which: z.string().optional().describe('edit / remove: id (vypíše app_read, LÍSTEČKY) nebo slova z textu („ten o mámě“).'),
-    sure: z.boolean().optional().describe('clear: true jen když pán na otázku „Smazat všech N lístečků?“ odpověděl ano.'),
-  },
-  async ({ action, text, which, sure }) => {
-    try {
-      if (action === 'add') {
-        const body = String(text || '').trim();
-        if (!body) return fail('Prázdný lísteček — co na něj napsat?');
-        const n = stickies.create({ text: body, by: 'kacey' });
-        return ok(`Lísteček (${n.id}) je na ploše počítače, vpravo nahoře: „${n.text}“.`);
-      }
-      if (action === 'clear') {
-        const all = stickies.list();
-        if (!all.length) return ok('Na ploše žádné lístečky nejsou — není co mazat.');
-        // Like the header's bin: never without a yes.
-        if (sure !== true) {
-          return ok(`Nic jsem nesmazala. Zeptej se pána: „Smazat ${stickyCount(all.length, true)}?“ ` +
-            `Až řekne ano, zavolej clear se sure: true. Lístečky:\n${stickies.describe(all)}`);
-        }
-        const gone = stickies.removeAll({ by: 'kacey' });
-        return ok(`Smazáno ${stickyCount(gone.length)} — do dne je vrátí tlačítko Vrátit na počítači nebo restore.`);
-      }
-      if (action === 'restore') {
-        const back = stickies.restoreLast({ by: 'kacey' });
-        return ok(`${back.length === 1 ? 'Vrácen 1 lísteček' : `Vráceno ${stickyCount(back.length)}`} na plochu počítače, kde byly: ` +
-          back.map((n) => `„${n.text.replace(/\s+/g, ' ').trim() || 'prázdný'}“`).join(', ') + '.');
-      }
-      const n = stickies.find(which);
-      if (!n) return fail(`Nevím, který lísteček. Lístečky:\n${stickies.describe()}`);
-      if (action === 'edit') {
-        const body = String(text || '').trim();
-        if (!body) return fail('Prázdný text — smazat ho je remove.');
-        stickies.update(n.id, { text: body }, { by: 'kacey' });
-        return ok(`Lísteček (${n.id}) přepsán: „${body}“.`);
-      }
-      stickies.remove(n.id, { by: 'kacey' });
-      return ok(`Lísteček „${n.text.replace(/\s+/g, ' ').trim() || 'prázdný'}“ smazán — pán ho do dne vrátí tlačítkem Vrátit.`);
-    } catch (err) { return fail(err.message); }
-  },
-);
+/* Lístečky (app_sticky) are the stickies plugin's (plugins/stickies). */
 
 /* Přepis řeči: which model writes the owner's dictation down (stt.js). A
    switch takes about a minute; the pages hear it as an `stt` frame. */
@@ -628,7 +570,7 @@ function matchesWords(fileName, words) {
 /* ---- the server --------------------------------------------------------- */
 
 export const APP_TOOLS = [
-  appRead, sticky,
+  appRead,
   rulesList, rulesetUpsert, ruleUpsert, ruleDelete, rulePreview,
   notificationsRead, morningAdd, speechToText, voiceVolume,
 ];
@@ -636,7 +578,6 @@ export const APP_TOOLS = [
 /** Fully-qualified names, for the allow-list in server.js. */
 export const APP_TOOL_NAMES = [
   'app_read',
-  'app_sticky',
   'rules_list', 'ruleset_upsert', 'rule_upsert', 'rule_delete', 'rule_preview',
   'app_notifications', 'app_morning_add', 'app_upgrade_request',
   'app_storage', 'app_stt',
@@ -653,7 +594,7 @@ export function makeAppServer(ctx = {}) {
       '(úkoly mají svůj server „tasks“: app_task_add, app_task_update, app_task_list, app_task_tags; ' +
       'týdenní rutina server „routine“: app_routine_paint, app_routine_erase, app_routine_hours, app_routine_alter; ' +
       'deník server „journal“: app_journal_add): ' +
-      'lístečky na ploše počítače (app_sticky), ' +
+      '(lístečky na ploše počítače má server „stickies“: app_sticky), ' +
       'a pravidla nočního plánování (rules_*, rule_*), podle kterých se v noci samy zakládají úkoly. ' +
       '(nejisté události a synchronizaci kalendářů má server „calendar“: app_calendar_tentative, app_calendar_sync). ' +
       'Oznámení z telefonu a zprávy z Instagramu čte app_notifications. ' +

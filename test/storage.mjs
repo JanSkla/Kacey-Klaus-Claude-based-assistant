@@ -300,5 +300,6 @@ await test('seedSamples: five files into a table that never had one, never again
   assert.equal(storage.seedSamples(), 0);
 });
 
-rmSync(dir, { recursive: true, force: true });
+db.close();
+rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 console.log(`storage: ${passed} passed`);

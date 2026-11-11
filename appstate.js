@@ -33,7 +33,6 @@ import { HERE, MORNING_ITEMS } from './config.js';
 import { normalizeChecklist } from './public/js/core/checklist.js';
 import { open, transact, kvGet, kvSet, now, close } from './db.js';
 import { DEFAULT_VOLUME, clampVolume, validVolume } from './public/js/core/voicevolume.js';
-import { importFromSettings as importStickies } from './stickies.js';
 import { tasksService } from './tasks-shim.js';   // SHIM until night-and-morning cutover
 import { routineService, routineWeek } from './routine-shim.js';   // SHIM until night-and-morning cutover
 
@@ -63,10 +62,9 @@ const DEFAULT_SETTINGS = {
 function normalizeSettings(value) {
   const next = { ...(value && typeof value === 'object' && !Array.isArray(value) ? value : {}) };
   delete next.taskTags;
-  /* The sticky notes have their own table (stickies.js). Notes the draft kept
-     here move across first; a page still holding settings.stickies must not
-     write them back. */
-  importStickies();
+  /* The sticky notes are the stickies plugin's (its migration took in a
+     Kacey 1 draft's settings.stickies); a page still holding settings.stickies
+     must not write them back. */
   delete next.stickies;
   /* Kacey's volume has its own door (setVoiceVolume): a settings save keeps
      the stored one, so a page that loaded before she was turned down cannot

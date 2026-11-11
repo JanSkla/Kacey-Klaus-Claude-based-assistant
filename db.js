@@ -167,22 +167,8 @@ CREATE INDEX IF NOT EXISTS kacey_notification_key_idx ON kacey_notification (and
 /* kacey_whiteboard (whiteboards) is the whiteboards plugin's now: p_whiteboards_board in
    kacey.db (plugins/whiteboards/migrations); its rows are imported from here once. */
 
-/* Lístečky (stickies.js): sticky notes over every page of the desktop. Place
-   and size in px from the window's top left; x/y NULL until the note is first
-   dragged (the page puts it in the top right corner). A deleted note keeps
-   its row for a day, so Vrátit can put it back. */
-CREATE TABLE IF NOT EXISTS kacey_sticky (
-  sticky_id    TEXT PRIMARY KEY,
-  text         TEXT NOT NULL DEFAULT '',
-  x            INTEGER,
-  y            INTEGER,
-  w            INTEGER NOT NULL DEFAULT 240,
-  h            INTEGER NOT NULL DEFAULT 180,
-  origin       TEXT NOT NULL DEFAULT 'user' CHECK (origin IN ('user','kacey')),
-  deleted_at   TEXT,
-  created_at   TEXT NOT NULL,
-  updated_at   TEXT NOT NULL
-);
+/* kacey_sticky (stickies) is the stickies plugin's now: p_stickies_sticky in
+   kacey.db (plugins/stickies/migrations); its rows are imported from here once. */
 
 /* Úložiště (storage.js): files moved between the owner's devices. The bytes
    sit in STORAGE_DIR under file_id; this row is the name it came with. A

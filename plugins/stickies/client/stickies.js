@@ -10,6 +10,9 @@
    is no note, deletes them all — after its own question — and its Vrátit
    brings the whole batch back. Kacey writes and clears them too (app_sticky).
 
+   Kacey 2: the stickies plugin (client/index.js mounts the header chip and
+   the overlay; the server is plugins/stickies/server).
+
    Stored on the server, one row per note (stickies.js, /api/stickies). This
    page sends only the fields that changed — the text debounced, a place or
    size when the drag ends — and keeps them while offline, to send when the
@@ -21,13 +24,11 @@
    on a 390px one.
    ========================================================================= */
 
-import { $ } from '../core/dom.js';
-import { el } from '../core/el.js';
-import * as bus from '../core/bus.js';
-import { say } from './toast.js';
+import { $, el, bus, say } from '/js/sdk/kit.js';
+import { MAX, SIZE, count } from '../shared/stickies.js';
 
-var MAX = 12;
-var W = 240, H = 180;
+var W = SIZE.w, H = SIZE.h;
+var alive = function () { return true; };
 var ORIGIN = 'p' + Math.random().toString(36).slice(2, 10);
 
 var layer = null;
@@ -161,7 +162,6 @@ function gone(id) {
 
 /* ---- Smazat všechny lístečky --------------------------------------------- */
 
-function count(n) { return n === 1 ? '1 lísteček' : n < 5 ? n + ' lístečky' : n + ' lístečků'; }
 
 function askAll(open) {
   var drop = $('stickyAllDrop'), btn = $('stickyAllBtn');
@@ -235,12 +235,16 @@ function initAll() {
   btn.addEventListener('click', function () { askAll($('stickyAllDrop').hidden); });
   $('stickyAllKeep').addEventListener('click', function () { askAll(false); btn.focus(); });
   $('stickyAllGo').addEventListener('click', removeAll);
-  document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape' && !$('stickyAllDrop').hidden) { askAll(false); btn.focus(); }
-  });
-  document.addEventListener('pointerdown', function (ev) {
-    if (!$('stickyAllDrop').hidden && !ev.target.closest('#stickyAll')) askAll(false);
-  });
+  docKey = function (ev) {
+    var drop = $('stickyAllDrop');
+    if (ev.key === 'Escape' && drop && !drop.hidden) { askAll(false); btn.focus(); }
+  };
+  docDown = function (ev) {
+    var drop = $('stickyAllDrop');
+    if (drop && !drop.hidden && !ev.target.closest('#stickyAll')) askAll(false);
+  };
+  document.addEventListener('keydown', docKey);
+  document.addEventListener('pointerdown', docDown);
 }
 
 function offerBack(note, msg) {
@@ -380,7 +384,8 @@ function paint() {
 
 /* ---- frames and the connection ------------------------------------------- */
 
-function onFrame(msg) {
+export function onFrame(msg) {
+  if (!alive() || !layer) return;
   if (!msg || msg.origin === ORIGIN) return;
   if (msg.event === 'deleted' && msg.by === 'kacey') {
     var n = noteOf(msg.id);
@@ -393,6 +398,7 @@ function onFrame(msg) {
 }
 
 function onConn(st) {
+  if (!alive() || !layer) return;
   // 'connecting' is not offline yet: the HTTP side usually still answers.
   online = st !== 'offline';
   if (st !== 'online') return;
@@ -402,16 +408,57 @@ function onConn(st) {
   else reloadSoon();
 }
 
-export function initStickies() {
-  layer = el('div.stickies', { 'aria-label': 'Lístečky' });
-  document.body.appendChild(layer);
+/** The header chip: the bin (Smazat všechny lístečky, with its question) and the note button. */
+export var CHIP_HTML =
+  '<span class="stickyall desk-only" id="stickyAll">' +
+    '<button type="button" class="iconbtn stickyall__btn" id="stickyAllBtn" aria-label="Smazat všechny lístečky" title="Žádné lístečky ke smazání" aria-expanded="false" aria-controls="stickyAllDrop" disabled>' +
+      '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' +
+    '</button>' +
+    '<div class="stickyall__drop confirm" id="stickyAllDrop" role="alertdialog" aria-labelledby="stickyAllTitle" hidden>' +
+      '<span><b id="stickyAllTitle">Smazat všechny lístečky?</b>' +
+      '<em id="stickyAllSub">Zmizí ze všech stránek i z ostatních počítačů. Hned potom je půjde vrátit.</em></span>' +
+      '<button type="button" class="btn push" id="stickyAllKeep">Nechat</button>' +
+      '<button type="button" class="btn btn--dangerfill" id="stickyAllGo">Smazat všechny</button>' +
+    '</div>' +
+  '</span>' +
+  '<button type="button" class="iconbtn desk-only" id="stickyBtn" aria-label="Nový lísteček" title="Nový lísteček — zůstane na očích na každé stránce">' +
+    '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 4h16v10l-6 6H4z M14 20v-6h6 M8 9h8 M8 12.5h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' +
+  '</button>';
+
+var winOnline = function () { if (alive()) flushAll(); };
+var winHide = function () { flushAll(true); };
+var winResize = function () { paint(); };
+var docKey = null, docDown = null;
+var connHooked = false;   // core/bus has no off(): hooked once per page, guarded by alive()
+
+/** Mount the header chip (chipEl gets CHIP_HTML) and the notes layer (inside layerHost).
+    isAlive: false once the plugin is disposed on this page (bus listeners stay). */
+export function initStickies(chipEl, layerHost, isAlive) {
+  if (typeof isAlive === 'function') alive = isAlive;
+  chipEl.innerHTML = CHIP_HTML;
+  // data-overlay: the tasks plugin's runwins look for a bare .stickies layer to share; not this one (it goes with the plugin).
+  layer = el('div.stickies', { 'aria-label': 'Lístečky', 'data-overlay': 'stickies' });
+  layerHost.appendChild(layer);
   var btn = $('stickyBtn');
   if (btn) btn.addEventListener('click', create);
   initAll();
-  bus.on('stickies', onFrame);
-  bus.on('conn', onConn);
-  window.addEventListener('online', function () { flushAll(); });
-  window.addEventListener('pagehide', function () { flushAll(true); });
-  window.addEventListener('resize', paint);
+  if (!connHooked) { connHooked = true; bus.on('conn', onConn); }
+  window.addEventListener('online', winOnline);
+  window.addEventListener('pagehide', winHide);
+  window.addEventListener('resize', winResize);
   load();
+}
+
+/** The plugin goes away on this page: what is unsaved goes out, the listeners go. */
+export function disposeStickies() {
+  try { flushAll(true); } catch (e) { /* offline */ }
+  Object.keys(flushTimer).forEach(function (id) { clearTimeout(flushTimer[id]); });
+  clearTimeout(loadTimer);
+  window.removeEventListener('online', winOnline);
+  window.removeEventListener('pagehide', winHide);
+  window.removeEventListener('resize', winResize);
+  if (docKey) document.removeEventListener('keydown', docKey);
+  if (docDown) document.removeEventListener('pointerdown', docDown);
+  if (layer && layer.parentNode) layer.parentNode.removeChild(layer);
+  layer = null; notes = []; nodes = {}; dirty = {}; flushTimer = {};
 }

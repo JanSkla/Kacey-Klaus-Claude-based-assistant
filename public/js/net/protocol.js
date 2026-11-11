@@ -230,11 +230,9 @@ export function onServer(msg) {
        this chat, or Kacey asking this page to open one) is the whiteboards
        plugin's frame: the default branch hands it to the plugin layer. */
 
-    case 'stickies':
-      /* A sticky note made, changed or deleted by Kacey or another page
-         (stickies.js on the server, ui/stickies.js here). */
-      bus.emit('stickies', msg);
-      break;
+    /* 'stickies' (a sticky note made, changed or deleted by Kacey or another
+       page) is the stickies plugin's frame: the default branch hands it to
+       the plugin layer. */
 
     case 'storage':
       /* A file uploaded, deleted or put back in the Úložiště — usually from

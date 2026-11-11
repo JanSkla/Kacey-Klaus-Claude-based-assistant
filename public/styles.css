@@ -2262,7 +2262,9 @@ html.is-nightwake body > :not(.nightview) { visibility: hidden; }
   .gchat__thumb { width: 84px; height: 84px; }
 }
 
-/* ==== Lístečky — sticky notes over every page (ui/stickies.js, 2026-10-22) ==============
+/* ==== Floating windows (.stickies layer, .sticky) — the lístečky look, shared by the
+   stickies plugin's notes and the tasks plugin's runwins (2026-10-22). The note-only
+   rules (ask strip, text, header bin) are plugins/stickies/client/view.css. ===========
    A whiteboard card lifted off the board: --l1, a 4px edge in the whiteboard's žlutá,
    the corner widget's shadow. Over the views and the mini player's panel, under the
    sheets. Desktop only. */
@@ -2278,38 +2280,12 @@ html.is-nightwake body > :not(.nightview) { visibility: hidden; }
 .sticky__bar { flex: none; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 2px 0 12px; cursor: grab; user-select: none; touch-action: none; }
 .sticky.is-dragging .sticky__bar { cursor: grabbing; }
 .sticky__kicker { flex: 1; font-size: 11px; letter-spacing: .06em; color: var(--c); }
-/* × asks in a strip under the bar: the .confirm look, small enough for a 180px note. */
-.sticky__ask {
-  flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 6px 6px; padding: 8px 8px 8px 10px;
-  background: var(--l2); border-left: 4px solid var(--err); border-bottom: 1px solid var(--err); cursor: default;
-}
-.sticky__ask b { flex: 1; font-size: 13px; font-weight: 600; white-space: nowrap; }
-.sticky__askbtns { display: flex; gap: 6px; margin-left: auto; }
-.sticky__askbtns .btn { min-height: 26px; padding: 2px 10px; font-size: 12px; }
-.sticky.is-asking { border-color: var(--err); border-top-color: var(--c); }
-.sticky.is-asking .sticky__text { opacity: .5; }
-/* Smazat všechny lístečky: the header bin and its question dropping below it (like .mini__drop). */
-.stickyall { position: relative; display: flex; }
-.stickyall__btn:hover:not(:disabled), .stickyall__btn[aria-expanded="true"] { color: var(--err); }
-.stickyall__btn:disabled { opacity: .45; cursor: default; background: var(--l2); color: var(--ink2); }
-.stickyall__btn[aria-expanded="true"] { border-color: var(--err); }
-.stickyall__drop {
-  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; width: 360px;
-  border: 1px solid var(--line2); border-left: 4px solid var(--err); border-bottom-color: var(--err);
-  box-shadow: 0 8px 24px rgb(0 0 0 / .5); gap: 12px;
-}
-.stickyall__drop > span { flex: 1 0 100%; }
 .sticky__x {
   width: 28px; height: 28px; flex: none; display: grid; place-items: center; padding: 0; cursor: pointer;
   background: none; border: 1px solid transparent; color: var(--ink3); font: inherit; font-size: 18px; line-height: 1;
 }
 .sticky__x:hover { color: var(--ink); background: var(--l2); }
 .sticky__x[aria-expanded="true"] { color: var(--err); border-color: var(--err); }
-.sticky__text {
-  flex: 1; min-height: 0; width: 100%; padding: 2px 12px 14px; resize: none; border: 0; outline: none;
-  background: none; color: var(--ink); font: inherit; font-size: 14px; line-height: 1.5;
-}
-.sticky__text::placeholder { color: var(--ink3); }
 .sticky:focus-within { border-color: var(--line2); outline: 1px solid var(--acc); outline-offset: -1px; }
 @media (max-width: 760px) { .stickies { display: none; } }
 
