@@ -30,7 +30,6 @@ import { MAX_ITEMS, newKey } from './public/js/core/checklist.js';
 import { VOICE_STEP, clampVolume, stepVolume } from './public/js/core/voicevolume.js';
 import { logicalDateOf } from './rules.js';
 import * as nightstore from './nightstore.js';
-import * as notifications from './notifications.js';
 import * as stt from './stt.js';
 import {
   RuleSchema, explainIssues, describeRule, describeTrigger, describeTiming, describeItem,
@@ -344,55 +343,8 @@ const rulePreview = tool(
 /* Unsure calendar events (app_calendar_tentative) and the calendar sync
    (app_calendar_sync) are the calendar plugin's tools: plugins/calendar. */
 
-/* The phone's notifications (notifications.js), read only — except marking
-   them read, which is what "díky, to stačí" after a readout means. Sensitive
-   rows (login codes, secret notifications) come back without their text. */
-const notificationsRead = tool(
-  'app_notifications',
-  'Oznámení z pánova telefonu (přeposílá je aplikace Kacey na Androidu). ' +
-  '"unread" = co je nepřečtené, ze všech aplikací. "apps" = přehled po aplikacích. ' +
-  '"dm" = konverzace ze soukromých zpráv Instagramu; s conversation vrátí celé vlákno. ' +
-  '"mark_read" označí jako přečtené (s conversation jen to vlákno, s app_package jen tu aplikaci, ' +
-  'bez nich všechno) — jen když to pán chce nebo když jsi mu je právě přečetla. ' +
-  'Nečti zprávy doslova, pokud o to pán nepožádá; řekni kdo píše a o co jde.',
-  {
-    action: z.enum(['unread', 'apps', 'dm', 'mark_read']),
-    conversation: z.string().max(300).optional().describe('Název vlákna (jméno nebo skupina), jak ho vrátil "dm".'),
-    app_package: z.string().max(200).optional().describe('Balíček aplikace, např. "com.instagram.android".'),
-    limit: z.number().int().min(1).max(200).optional(),
-  },
-  async ({ action, conversation, app_package, limit }) => {
-    try {
-      if (action === 'apps') {
-        const rows = notifications.apps();
-        return ok(rows.length
-          ? rows.map((a) => `- ${a.app} (${a.package}): ${a.unread} nepřečtených z ${a.total}, poslední ${a.last_at.slice(0, 16)}`).join('\n')
-          : 'Z telefonu zatím žádná oznámení nepřišla.');
-      }
-      if (action === 'unread') {
-        const rows = notifications.list({ unread: true, package: app_package, limit: limit || 60 });
-        return ok(rows.length ? `Nepřečtené (${rows.length}), nejnovější nahoře:\n${rows.map(notifications.describe).join('\n')}` : 'Nic nepřečteného.');
-      }
-      if (action === 'dm') {
-        const pkg = app_package || notifications.INSTAGRAM;
-        if (conversation) {
-          const rows = notifications.thread(pkg, conversation, { limit: limit || 60 });
-          return ok(rows.length ? `Vlákno „${conversation}“, nejstarší nahoře:\n${rows.map(notifications.describe).join('\n')}` : `Vlákno „${conversation}“ neznám.`);
-        }
-        const rows = notifications.threads(pkg, { limit: limit || 30 });
-        return ok(rows.length
-          ? rows.map((t) => `- „${t.conversation}“${t.group ? ' (skupina)' : ''}: ${t.unread} nepřečtených, poslední ${notifications.describe(t.last).slice(2)}`).join('\n')
-          : 'Žádné zprávy z Instagramu.');
-      }
-      const changed = notifications.markRead(conversation || app_package
-        ? { package: app_package || notifications.INSTAGRAM, conversation }
-        : { all: true });
-      return ok(`Označeno jako přečtené: ${changed}.`);
-    } catch (err) {
-      return fail(`${err.message}. Nic se nezměnilo.`);
-    }
-  },
-);
+/* The phone's notifications (app_notifications) are the notifications plugin's tool:
+   plugins/notifications. */
 
 /* ---- the morning checklist -------------------------------------------------- */
 
@@ -486,14 +438,14 @@ function makeUpgradeRequest(ctx) {
 export const APP_TOOLS = [
   appRead,
   rulesList, rulesetUpsert, ruleUpsert, ruleDelete, rulePreview,
-  notificationsRead, morningAdd, speechToText, voiceVolume,
+  morningAdd, speechToText, voiceVolume,
 ];
 
 /** Fully-qualified names, for the allow-list in server.js. */
 export const APP_TOOL_NAMES = [
   'app_read',
   'rules_list', 'ruleset_upsert', 'rule_upsert', 'rule_delete', 'rule_preview',
-  'app_notifications', 'app_morning_add', 'app_upgrade_request',
+  'app_morning_add', 'app_upgrade_request',
   'app_stt',
   'app_voice_volume',
 ].map((n) => `mcp__${APP_SERVER_NAME}__${n}`);
@@ -511,7 +463,6 @@ export function makeAppServer(ctx = {}) {
       '(lístečky na ploše počítače má server „stickies“: app_sticky), ' +
       'a pravidla nočního plánování (rules_*, rule_*), podle kterých se v noci samy zakládají úkoly. ' +
       '(nejisté události a synchronizaci kalendářů má server „calendar“: app_calendar_tentative, app_calendar_sync). ' +
-      'Oznámení z telefonu a zprávy z Instagramu čte app_notifications. ' +
       'Před úpravou si přečti stav přes app_read. ' +
       'Novou funkci nebo změnu aplikace samotné předáš přes app_upgrade_request. ' +
       'Fotky v Galerii má server „gallery“ (app_gallery_save, app_gallery_search), whiteboardy server „whiteboards“ ' +

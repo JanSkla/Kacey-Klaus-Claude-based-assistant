@@ -1,0 +1,46 @@
+{
+  "id": "notifications",
+  "name": "Oznámení z telefonu",
+  "version": "1.0.0",
+  "description": "Kopie oznámení z telefonu (přeposílá je aplikace Kacey na Androidu na /api/notify): uložená bez duplicit, zprávy z Instagramu po vláknech, přihlašovací kódy jen lokálně. Kacey je čte a shrnuje.",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "bell",
+  "enabledByDefault": true,
+  "core": false,
+
+  "capabilities": ["db", "kv", "llm", "notifications.read"],
+  "provides": ["notifications.v1"],
+  "requires": [],
+  "enhances": [],
+
+  "tools": ["app_notifications"],
+  "builtinTools": [],
+  "frames": ["notifications"],
+  "clientFrames": [],
+  "events": { "emits": ["notifications.changed"], "subscribes": [] },
+  "jobs": [],
+  "routes": ["/api/notify", "/api/notifications"],
+  "appSections": [],
+  "settings": {
+    "keepDays": {
+      "type": "integer", "default": 30, "min": 1, "max": 365,
+      "label": "Uchovávat oznámení (dní)",
+      "description": "Jak dlouho se drží kopie oznámení z telefonu; starší se mažou (Kacey 1: KACEY_NOTIFY_KEEP_DAYS)."
+    }
+  },
+  "surfaces": {
+    "views": [],
+    "blocks": [],
+    "headerChips": [],
+    "chatCards": [],
+    "overlays": [],
+    "takeovers": [],
+    "settingsGroups": []
+  },
+  "persona": "persona.md",
+  "hostServices": [],
+  "sideEffects": ["llm"],
+  "devices": ["phone", "desktop", "kiosk", "bubble"],
+  "design": "pending"
+}
