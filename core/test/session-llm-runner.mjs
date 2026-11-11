@@ -111,6 +111,33 @@ await test('run: timeout interrupts and rejects with code timeout', async () => 
   assert.equal(q.calls[0].closed, true);
 });
 
+await test('run: images go out as one user message of image blocks + the text (v2.0 addition, plugin gallery)', async () => {
+  const q = fakeQuery(ok('{"title":"x"}'));
+  const svc = L.createLlmService({ query: q, log: () => {} });
+  assert.equal(svc.supports.images, true);
+  const r = await svc.run({ prompt: 'Popiš.', system: 's', images: [{ media_type: 'image/png', data: 'AAAA', extra: 1 }], effort: 'low', maxTurns: 1 });
+  assert.equal(r.text, '{"title":"x"}');
+  const sent = [];
+  for await (const m of q.calls[0].prompt) sent.push(m);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].type, 'user');
+  assert.deepEqual(sent[0].message.content, [
+    { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } },
+    { type: 'text', text: 'Popiš.' },
+  ]);
+  assert.equal(q.calls[0].options.maxTurns, 1);
+  // no images: the prompt stays a plain string
+  const q2 = fakeQuery(ok('a'));
+  await L.createLlmService({ query: q2, log: () => {} }).run({ prompt: 'p', images: [] });
+  assert.equal(q2.calls[0].prompt, 'p');
+  // a wrong picture is the caller's mistake
+  await assert.rejects(svc.run({ prompt: 'p', images: [{ media_type: 'application/pdf', data: 'AAAA' }] }), /media_type/);
+  await assert.rejects(svc.run({ prompt: 'p', images: [{ media_type: 'image/png', data: '' }] }), /media_type/);
+  await assert.rejects(svc.run({ prompt: 'p', images: 'x' }), /array/);
+  await assert.rejects(svc.run({ prompt: 'p', images: new Array(5).fill({ media_type: 'image/png', data: 'AAAA' }) }), /at most 4/);
+  await assert.rejects(svc.run({ prompt: 'p', images: [{ media_type: 'image/png', data: 'A'.repeat(7 * 1024 * 1024) }] }), /5 MB/);
+});
+
 await test('makeSdkRunner: the Kacey 1 shape resolves with the text', async () => {
   const q = fakeQuery(ok('věta'));
   const runner = L.makeSdkRunner({ query: q, log: () => {}, mcpServers: MEM });

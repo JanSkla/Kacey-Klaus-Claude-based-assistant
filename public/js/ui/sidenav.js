@@ -175,7 +175,10 @@ export function renderNav() {
       return el('button.sidenav__item', { type: 'button', 'data-go': 'plugins' }, 'Pluginy');
     });
     items.forEach(function (it) {
-      side.insertBefore(el('button.sidenav__item', { type: 'button', 'data-go': it.go, 'data-nav-gen': it.kind }, it.label), sideEnd);
+      /* v2.0 addition (plugin gallery): a smaller item carries k.nav.badge too (Kacey 1: navBadgeGallery). */
+      side.insertBefore(el('button.sidenav__item', { type: 'button', 'data-go': it.go, 'data-nav-gen': it.kind }, [
+        it.label, el('span.sidenav__badge', { 'data-nav-badge': it.go })
+      ]), sideEnd);
     });
   }
 
@@ -186,7 +189,9 @@ export function renderNav() {
       return el('button.morelist__row', { type: 'button', 'data-go': 'plugins', 'data-tab': 'plugins' }, 'Pluginy');
     });
     items.forEach(function (it) {
-      more.insertBefore(el('button.morelist__row', { type: 'button', 'data-go': it.go, 'data-tab': it.go, 'data-nav-gen': it.kind }, it.label), moreEnd);
+      more.insertBefore(el('button.morelist__row', { type: 'button', 'data-go': it.go, 'data-tab': it.go, 'data-nav-gen': it.kind }, [
+        it.label + ' ', el('span.morelist__meta', { 'data-nav-badge': it.go })
+      ]), moreEnd);
     });
   }
 

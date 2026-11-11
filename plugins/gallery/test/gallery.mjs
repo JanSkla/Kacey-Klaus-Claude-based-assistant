@@ -1,25 +1,36 @@
-// The photo gallery — gallery.js (saving, describing, the search, restarts),
-// vectors.js (the built-in embedder) and Kacey's app_gallery_save /
-// app_gallery_search. Throwaway database and folder; the model call that
-// writes descriptions is swapped for a stand-in.
-// Run: node test/gallery.mjs
+// The photo store — server/gallery.js (saving, describing, the search,
+// restarts), server/vectors.js (the built-in embedder) and server/describe.js.
+// Ported from Kacey 1 test/gallery.mjs: the same cases against createGallery()
+// on a throwaway database (the plugin's own table, migrations/001_init.sql)
+// and folder; the model call is swapped for a stand-in. Kacey's two tools
+// are exercised through the real PluginHost in test/plugin.mjs.
+// Run: node plugins/gallery/test/gallery.mjs
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, existsSync, readdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
 
-const dir = mkdtempSync(path.join(os.tmpdir(), 'kacey-gallery-'));
-process.env.KLAUS_DB = path.join(dir, 'test.db');
-process.env.KACEY_GALLERY_DIR = path.join(dir, 'photos');
-// Never let the one-time JSON import find (and rename!) a real app-state.json.
-process.env.KACEY_STATE_PATH = path.join(dir, 'no-such-file.json');
-delete process.env.KACEY_EMBED_URL;
+import * as vectors from '../server/vectors.js';
+import { createGallery, sniff } from '../server/gallery.js';
+import { parseDescription, makeDescriber } from '../server/describe.js';
 
-const vectors = await import('../vectors.js');
-const gallery = await import('../gallery.js');
-const db = await import('../db.js');
-const { makeGalleryTools } = await import('../app-tools.js');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const tmp = mkdtempSync(path.join(os.tmpdir(), 'kacey-gallery-'));
+const photosDir = path.join(tmp, 'photos');
+
+/* The plugin's table, as the skeleton would make it (p_gallery_photo). */
+const raw = new DatabaseSync(path.join(tmp, 'kacey.db'));
+const sql = readFileSync(path.join(HERE, '..', 'migrations', '001_init.sql'), 'utf8').replace(/\{\{t:(\w+)\}\}/g, 'p_gallery_$1');
+raw.exec(sql);
+const db = {
+  t: (n) => `p_gallery_${n}`,
+  get: (s, ...p) => raw.prepare(s).get(...p),
+  all: (s, ...p) => raw.prepare(s).all(...p),
+  run: (s, ...p) => raw.prepare(s).run(...p),
+};
 
 let passed = 0;
 async function test(name, fn) {
@@ -32,10 +43,11 @@ const PDF = Buffer.from('%PDF-1.7 not a photo at all').toString('base64');
 const png = { media_type: 'image/png', data: PNG };
 
 const events = [];
-gallery.onEvent((ev) => events.push(ev));
+const embedder = vectors.createEmbedder(() => ({ url: '', model: '' }));
+const gallery = createGallery({ db, dir: photosDir, embedder, onEvent: (ev) => events.push(ev) });
 
-const files = () => (existsSync(process.env.KACEY_GALLERY_DIR) ? readdirSync(process.env.KACEY_GALLERY_DIR) : []);
-const row = (id) => db.open().prepare('SELECT * FROM kacey_photo WHERE photo_id = ?').get(id);
+const files = () => (existsSync(photosDir) ? readdirSync(photosDir) : []);
+const row = (id) => db.get('SELECT * FROM p_gallery_photo WHERE photo_id = ?', id);
 async function settled(id) {
   for (let i = 0; i < 100; i++) {
     const p = gallery.get(id);
@@ -70,12 +82,40 @@ await test('a vector survives the database blob', () => {
   assert.ok(Math.abs(vectors.cosine(v, back) - 1) < 1e-6);
 });
 
+await test('the embedder reads its settings on every call; a dead service falls back to the built-in one', async () => {
+  let url = '';
+  const warned = [];
+  const e = vectors.createEmbedder(() => ({ url, model: '' }), (...a) => warned.push(a.join(' ')));
+  assert.deepEqual(e.describeIndex(), { model: vectors.LOCAL_MODEL, remote: false });
+  url = 'http://127.0.0.1:9';          // nothing listens there
+  assert.deepEqual(e.describeIndex(), { model: vectors.DEFAULT_REMOTE_MODEL, remote: true });
+  const r = await e.embed('pes');
+  assert.equal(r.model, vectors.LOCAL_MODEL);
+  assert.ok(warned.length >= 1);
+});
+
+/* ---- the describer ----------------------------------------------------------- */
+
+await test('describe: the JSON in the answer; no model, a candidate or a huge photo is a Czech reason', async () => {
+  assert.deepEqual(parseDescription('Tady: {"title":"A","tags":["b"]} hotovo'), { title: 'A', tags: ['b'] });
+  assert.throws(() => parseDescription('nic'), /nevrátil JSON/);
+  const calls = [];
+  const live = makeDescriber({ candidate: false, llm: { run: async (o) => { calls.push(o); return { text: JSON.stringify(DOG) }; } } });
+  assert.equal((await live(png)).title, DOG.title);
+  assert.deepEqual(calls[0].images, [png], 'the picture goes with the prompt');
+  assert.equal(calls[0].maxTurns, 1);
+  assert.equal(calls[0].mcp, 'none');
+  await assert.rejects(makeDescriber({ candidate: false, llm: null })(png), /není k dispozici/);
+  await assert.rejects(makeDescriber({ candidate: true, llm: { run: async () => ({ text: '{}' }) } })(png), /náhled/);
+  await assert.rejects(live({ media_type: 'image/png', data: 'A'.repeat(8 * 1024 * 1024) }), /moc velká/);
+});
+
 /* ---- saving ------------------------------------------------------------------- */
 
 await test('sniff reads the bytes, not the label', () => {
-  assert.equal(gallery.sniff(Buffer.from(PNG, 'base64')), 'image/png');
-  assert.equal(gallery.sniff(Buffer.from(JPEG, 'base64')), 'image/jpeg');
-  assert.equal(gallery.sniff(Buffer.from(PDF, 'base64')), null);
+  assert.equal(sniff(Buffer.from(PNG, 'base64')), 'image/png');
+  assert.equal(sniff(Buffer.from(JPEG, 'base64')), 'image/jpeg');
+  assert.equal(sniff(Buffer.from(PDF, 'base64')), null);
 });
 
 await test('not a photo, or nothing at all, is refused and nothing is written', async () => {
@@ -83,7 +123,7 @@ await test('not a photo, or nothing at all, is refused and nothing is written', 
   await assert.rejects(gallery.save({ image: { media_type: 'image/png', data: '' } }), /prázdná/);
   await assert.rejects(gallery.save({}), /prázdná/);
   assert.equal(files().length, 0);
-  assert.equal(db.open().prepare('SELECT COUNT(*) n FROM kacey_photo').get().n, 0);
+  assert.equal(db.get('SELECT COUNT(*) n FROM p_gallery_photo').n, 0);
 });
 
 let dogId;
@@ -97,7 +137,7 @@ await test('from the chat, with Kacey\'s description: ready at once, stored with
   assert.equal(p.name, '.._IMG_1.png', 'no path in a name');
   assert.deepEqual(p.tags, ['pes', 'zahrada', 'chalupa']);
   assert.match(p.url, /^\/gallery-files\/p.+\.png$/);
-  assert.ok(existsSync(path.join(process.env.KACEY_GALLERY_DIR, row(p.id).file)));
+  assert.ok(existsSync(path.join(photosDir, row(p.id).file)));
   assert.equal(row(p.id).embed_model, vectors.LOCAL_MODEL);
   assert.ok(row(p.id).embedding.length === 512 * 4);
   assert.ok(!('keywords' in p) && !('embedding' in p), 'the page never sees the vector or keywords');
@@ -157,6 +197,7 @@ await test('no question: everything, newest first, with the tags counted', async
   assert.equal(r.index.vectors, 3);
   assert.equal(r.index.remote, false);
   assert.ok(r.tags.some((t) => t.name === 'účtenka' && t.count === 1));
+  assert.equal((await gallery.list({ limit: 1 })).photos.length, 1);
 });
 
 await test('by meaning: the dog for "zvíře", the receipt for "paragon z alzy", the ridge for "hory v zimě"', async () => {
@@ -184,6 +225,7 @@ await test('a photo still being described is listed but not searched', async () 
   const p = await gallery.save({ image: png });
   assert.ok((await gallery.list()).photos.some((x) => x.id === p.id));
   assert.equal((await gallery.list()).describing, 1);
+  assert.equal(gallery.pending(), 1);
   assert.ok(!(await gallery.list({ q: 'pes' })).photos.some((x) => x.id === p.id));
   release(DOG);
   await settled(p.id);
@@ -191,16 +233,16 @@ await test('a photo still being described is listed but not searched', async () 
 });
 
 await test('vectors from another embedder are made again on the next search', async () => {
-  db.open().prepare(`UPDATE kacey_photo SET embed_model = 'old-model' WHERE photo_id = ?`).run(dogId);
+  db.run(`UPDATE p_gallery_photo SET embed_model = 'old-model' WHERE photo_id = ?`, dogId);
   await gallery.list({ q: 'pes' });
   assert.equal(row(dogId).embed_model, vectors.LOCAL_MODEL);
 });
 
-/* ---- restarts and deleting ------------------------------------------------------------- */
+/* ---- restarts, files and deleting ------------------------------------------------------- */
 
 await test('after a restart, a photo left "describing" is described again from its file', async () => {
   gallery.setDescriber(async () => RECEIPT);
-  db.open().prepare(`UPDATE kacey_photo SET status = 'describing' WHERE photo_id = ?`).run(snowId);
+  db.run(`UPDATE p_gallery_photo SET status = 'describing' WHERE photo_id = ?`, snowId);
   assert.equal(gallery.resumeInterrupted(), 1);
   assert.equal((await settled(snowId)).title, 'Účtenka z Alzy');
   assert.equal(gallery.resumeInterrupted(), 0);
@@ -208,12 +250,28 @@ await test('after a restart, a photo left "describing" is described again from i
 
 await test('a stuck photo whose file is gone ends "failed", not for ever "describing"', async () => {
   const p = await gallery.save({ image: png, meta: DOG });
-  rmSync(path.join(process.env.KACEY_GALLERY_DIR, row(p.id).file));
-  db.open().prepare(`UPDATE kacey_photo SET status = 'describing' WHERE photo_id = ?`).run(p.id);
+  rmSync(path.join(photosDir, row(p.id).file));
+  db.run(`UPDATE p_gallery_photo SET status = 'describing' WHERE photo_id = ?`, p.id);
   gallery.resumeInterrupted();
   assert.equal(gallery.get(p.id).status, 'failed');
   assert.match(gallery.get(p.id).error, /chybí/);
   gallery.remove(p.id);
+});
+
+await test('locate serves plain names from the folders only', () => {
+  const f = row(dogId).file;
+  assert.deepEqual(gallery.locate(f), { dir: photosDir, file: f });
+  assert.equal(gallery.locate('../' + f), null);
+  assert.equal(gallery.locate('.hidden'), null);
+  assert.equal(gallery.locate('nope.png'), null);
+});
+
+await test('a second folder is read (Kacey 1 files), never written or deleted', async () => {
+  const other = path.join(tmp, 'old');
+  const g2 = createGallery({ db, dir: path.join(tmp, 'own'), readDirs: [path.join(tmp, 'own'), photosDir], embedder, filesUrl: '/p/gallery@candidate/files/' });
+  assert.ok(g2.locate(row(dogId).file), 'the live folder is read');
+  assert.match(g2.get(dogId).url, /^\/p\/gallery@candidate\/files\//);
+  assert.ok(!existsSync(other));
 });
 
 await test('deleting takes the row and both files', async () => {
@@ -226,43 +284,8 @@ await test('deleting takes the row and both files', async () => {
   assert.deepEqual(events.at(-1), { event: 'removed', photo: { id: p.id } });
 });
 
-/* ---- Kacey's tools --------------------------------------------------------------------------- */
-
-await test('app_gallery_save: no photo in the chat is an error that says what to do', async () => {
-  const [save] = makeGalleryTools({ images: () => [], send: () => {} });
-  const out = await save.handler({ title: 'Pes', caption: 'Pes v trávě.', tags: ['pes'] }, {});
-  assert.ok(out.isError);
-  assert.match(out.content[0].text, /pošle/);
-});
-
-await test('app_gallery_save stores the chat\'s photo and shows it in that chat', async () => {
-  const sent = [];
-  const [save] = makeGalleryTools({ images: () => [png, { media_type: 'image/jpeg', data: JPEG }], send: (f) => sent.push(f) });
-  const out = await save.handler({ image: 2, ...DOG, title: 'Druhý pes' }, {});
-  assert.ok(!out.isError, out.content[0].text);
-  assert.match(out.content[0].text, /Uloženo do Galerie: .*Druhý pes/);
-  assert.equal(sent[0].type, 'gallery');
-  assert.equal(sent[0].event, 'saved_chat');
-  assert.equal(sent[0].photo.source, 'chat');
-  assert.equal(sent[0].photo.media_type, 'image/jpeg');
-  assert.ok((await save.handler({ image: 3, ...DOG }, {})).isError, 'there is no third picture');
-});
-
-await test('app_gallery_search answers Kacey and sends the hits to the chat', async () => {
-  const sent = [];
-  const [, search] = makeGalleryTools({ images: () => [], send: (f) => sent.push(f) });
-  const out = await search.handler({ query: 'zvíře' }, {});
-  assert.match(out.content[0].text, /nejpodobnější první/);
-  assert.match(out.content[0].text, /pes/i);
-  assert.equal(sent[0].event, 'hits');
-  assert.equal(sent[0].query, 'zvíře');
-  assert.ok(sent[0].photos.length >= 1);
-
-  const none = await search.handler({ query: 'kvantový počítač' }, {});
-  assert.match(none.content[0].text, /Nic podobného/);
-});
-
 gallery.setDescriber(null);
-db.close();
-rmSync(dir, { recursive: true, force: true });
+gallery.stop();
+raw.close();
+try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* windows locks */ }
 console.log(`gallery: ${passed} passed${process.exitCode ? ', SOME FAILED' : ''}`);

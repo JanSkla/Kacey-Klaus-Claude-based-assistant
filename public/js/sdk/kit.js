@@ -33,6 +33,7 @@ import * as voicevolume from '../core/voicevolume.js';
 import { askAside, isOnline, serverHas, submit } from '../net/protocol.js';
 import { orbState } from '../ui/orb.js';
 import { setDictationSink, dictationSink, startRecognition, stopRecognition, recognitionAvailable } from '../voice/recognition.js';
+import { addFiles } from '../ui/attachments.js';
 import { voice, openModal, confirmSheet, collectTurnContext } from '../core/plugins.js';
 
 /** querySelectorAll as an array. `$` is by id (core/dom.js), as everywhere in Kacey. */
@@ -57,6 +58,15 @@ export var dictation = {
   hasSink: function () { return !!dictationSink(); },
   start: function () { state.micDesired = true; startRecognition(); },
   stop: function (hard) { state.micDesired = false; stopRecognition(hard !== false); }
+};
+
+/* v2.0 addition (plugin gallery): the chat composer, for a plugin that hands
+   the owner something to ask about. composer.attach(files) puts image Files
+   into the composer's attachments (same checks and downscale as the paperclip;
+   resolves when they are in), composer.focus() puts the caret in the input. */
+export var composer = {
+  attach: function (files) { return addFiles(files); },
+  focus: function () { var input = $('input'); if (input) input.focus(); }
 };
 
 export var psheet = { open: openSheet, close: closeSheet, isOpen: sheetOpen, isPhone: isPhone };
@@ -87,7 +97,9 @@ export var kit = {
   voice: voice,
   askAside: askAside, isOnline: isOnline, serverHas: serverHas,
   /* v2.0 additions: send a chat turn as the owner (the tasks dock), and the orb's state ('idle', 'thinking', …). */
-  submit: submit, orbState: orbState
+  submit: submit, orbState: orbState,
+  /* v2.0 additions: the dictation sink (plugin journal) and the chat composer (plugin gallery). */
+  dictation: dictation, composer: composer
 };
 
 export default kit;

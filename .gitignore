@@ -30,3 +30,4 @@ data/
 # databases and the skeleton tests' scratch workspaces never go in either.
 *.kacey-test.db
 core/test/.tmp/
+plugins/*/test/.tmp/

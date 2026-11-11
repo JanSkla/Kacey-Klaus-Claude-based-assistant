@@ -222,11 +222,9 @@ export function onServer(msg) {
       if (!aside) noteWeb(msg);
       break;
 
-    case 'gallery':
-      /* A photo saved, described or deleted, or the photos Kacey found for
-         this chat (gallery.js on the server, views/gallery.js here). */
-      bus.emit('gallery', msg);
-      break;
+    /* 'gallery' (a photo saved, described or deleted, or the photos Kacey found
+       for this chat) is the gallery plugin's frame: the default branch hands it
+       to the plugin layer (k.on + its chat card). */
 
     case 'whiteboard':
       /* A board made, changed, renamed or deleted (by Kacey or another page),

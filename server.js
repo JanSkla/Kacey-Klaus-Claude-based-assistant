@@ -36,7 +36,6 @@ import { ruleOffers, draftRuleFromExamples } from './nightplan.js';
 import { BRIEF_AUDIO_DIR, makeSdkRunner } from './dream.js';
 import * as notifications from './notifications.js';
 import * as monitor from './monitor.js';
-import * as gallery from './gallery.js';
 import * as whiteboard from './whiteboard.js';
 import * as stickies from './stickies.js';
 import * as storage from './storage.js';
@@ -44,7 +43,7 @@ import * as stt from './stt.js';
 import { makeFrameProxy } from './frameproxy.js';
 import { webTracker, webOfTranscript, isTurnStart } from './web.js';
 import { turnClock } from './public/js/core/due.js';
-import { setDescribeSource } from './app-tools.js';
+import { setDescribeSource, bindGalleryService } from './app-tools.js';   // bindGalleryService: SHIM until whiteboards cutover
 import { createSkeleton } from './core/skeleton.js';
 import { bindWeatherService } from './weather.js';   // SHIM until night-and-morning cutover
 import { bindTasksService } from './tasks-shim.js';  // SHIM until night-and-morning cutover
@@ -60,7 +59,7 @@ import {
   MCP_SERVERS, MEMORY_TOOLS, ALLOWED_TOOLS, CHAT_DISALLOWED_TOOLS, WEB_TOOLS,
   FALLBACK_PERSONA, OWNER_PROFILE, TURN_CONTEXT,
   XTTS_URL, STT_URL, VOICES, DEFAULT_VOICE, TTS_DOTS, NOWPLAYING_URL, DUCK_PERCENT,
-  LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, SELFUPDATE, GALLERY_DIR, WHITEBOARD_DIR,
+  LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, SELFUPDATE, WHITEBOARD_DIR,
 } from './config.js';
 
 // ---------------------------------------------------------------------------
@@ -121,6 +120,8 @@ bindWeatherService(() => (skeleton.services.has('weather.v1') ? skeleton.service
 bindTasksService(() => (skeleton.services.has('tasks.v1') ? skeleton.services.use('tasks.v1') : null));
 // SHIM until night-and-morning cutover: appstate.get().routine, dream.js reach routine.v1 (plugins/routine).
 bindRoutineService(() => (skeleton.services.has('routine.v1') ? skeleton.services.use('routine.v1') : null));
+// SHIM until whiteboards cutover: app_whiteboard_edit's image items look the photo up in gallery.v1 (plugins/gallery).
+bindGalleryService(() => (skeleton.services.has('gallery.v1') ? skeleton.services.use('gallery.v1') : null));
 
 /* ---------------------------------------------------------------------------
  * The conversation history (the chat's "Historie konverzací").
@@ -639,50 +640,8 @@ app.post('/api/notifications/summary', express.json({ limit: '1kb' }), async (re
   }
 });
 
-/* ---------------------------------------------------------------------------
- * The photo gallery (gallery.js). The Galerie screen uploads here; the chat's
- * app_gallery_save writes through the same module. Every change goes out as a
- * `gallery` frame, so an open grid fills in as descriptions land.
- * ------------------------------------------------------------------------- */
-
-gallery.onEvent((ev) => broadcast({ type: 'gallery', ...ev }));
-
-const galleryImage = (v) => (v && typeof v === 'object' && typeof v.data === 'string'
-  && /^[A-Za-z0-9+/]+={0,2}$/.test(v.data) ? { media_type: String(v.media_type || ''), data: v.data } : null);
-
-app.get('/api/gallery', async (req, res) => {
-  try {
-    res.json({ ok: true, ...(await gallery.list({ q: String(req.query.q || '').slice(0, 300), tag: String(req.query.tag || '').slice(0, 60) })) });
-  } catch (err) {
-    log(`gallery list failed: ${err?.message || err}`);
-    res.status(500).json({ ok: false, error: 'Galerii se nepodařilo načíst.' });
-  }
-});
-
-app.post('/api/gallery', express.json({ limit: '40mb' }), async (req, res) => {
-  const b = req.body || {};
-  try {
-    const photo = await gallery.save({
-      image: galleryImage(b.image), thumb: galleryImage(b.thumb), small: galleryImage(b.small),
-      name: typeof b.name === 'string' ? b.name : '', width: b.width, height: b.height,
-      taken_at: typeof b.taken_at === 'string' ? b.taken_at : undefined, source: 'gallery',
-    });
-    res.json({ ok: true, photo });
-  } catch (err) {
-    res.status(400).json({ ok: false, error: err?.message || 'Fotku se nepodařilo uložit.' });
-  }
-});
-
-app.post('/api/gallery/:id/retry', (req, res) => {
-  try { res.json({ ok: true, photo: gallery.retry(req.params.id) }); } catch (err) { res.status(404).json({ ok: false, error: err.message }); }
-});
-
-app.delete('/api/gallery/:id', (req, res) => {
-  if (gallery.remove(req.params.id)) res.json({ ok: true, deleted: true });
-  else res.status(404).json({ ok: false, error: 'Taková fotka není — možná už je smazaná.' });
-});
-
-app.use('/gallery-files', express.static(GALLERY_DIR, { maxAge: '30d', immutable: true, fallthrough: false }));
+/* The photo gallery (/api/gallery…, /gallery-files/…) is the gallery plugin's
+   (plugins/gallery, manifest.routes): the plugin host serves those paths. */
 
 /* ---------------------------------------------------------------------------
  * Whiteboards (whiteboard.js). The Whiteboard screen saves the whole document
@@ -1514,19 +1473,11 @@ server.listen(PORT, HOST, () => {
   }
   // Whether the external calendars are wired up: the calendar plugin says so at its start.
   log(`allowed tools (${ALLOWED_TOOLS.length}): ${[...MEMORY_TOOLS, ...WEB_TOOLS].join(', ')}`);
-  /* Photos the last run was still describing when it stopped. */
-  try {
-    const n = gallery.resumeInterrupted();
-    if (n) log(`gallery: describing ${n} photo(s) again after the restart`);
-  } catch (err) { log(`gallery resume failed: ${err.message}`); }
+  // Photos left "describing" by the last run: the gallery plugin resumes them at its start.
   if (PREVIEW) {
     log('PREVIEW of a kaceyFeature branch — no night routine, no screen, no music');
     // The calendar's preview sync and sample invitations: the calendar plugin (config.PREVIEW).
-    // An empty gallery shows nothing to compare: paint a few sample photos.
-    import('./gallery-samples.js')
-      .then((m) => m.seedSamples())
-      .then((n) => { if (n) log(`gallery: ${n} sample photos for the preview`); })
-      .catch((err) => log(`gallery samples not made: ${err.message}`));
+    // An empty gallery's sample photos: the gallery plugin (config.PREVIEW).
     // And two whiteboards, so the gallery and a full board have something to show.
     try { const n = whiteboard.seedSamples(); if (n) log(`whiteboard: ${n} sample boards for the preview`); } catch (err) { log(`whiteboard samples not made: ${err.message}`); }
     // And a sticky note, so the layer over every page shows.

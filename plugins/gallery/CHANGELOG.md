@@ -1,0 +1,22 @@
+# gallery — changelog
+
+## 1.0.0 — 2026-11-11
+
+Ported from Kacey 1 (KC 1.0.23): the Galerie view (grid of square tiles,
+search by meaning with five-bar match strength, tag chips, upload with local
+previews and retry, the camera sheet on a computer / the phone's camera app,
+drag and drop, offline handling), the photo sheet (‹ › stepping, tags as
+filters, retry the description, download, two-tap delete, "Zeptat se Kacey"
+into the composer), the chat cards (a photo Kacey saved, the strip of search
+hits with "Ukázat hledání v galerii"), Kacey's `app_gallery_save` and
+`app_gallery_search`, the background description by the model, the hashed
+512-d vectors (or an Ollama `/api/embed`), resuming photos left "describing"
+after a restart, and the eight painted preview samples.
+Kacey 1 paths keep working: `/api/gallery`, `/api/gallery/:id/retry`,
+`DELETE /api/gallery/:id`, `/gallery-files/<file>`.
+New: the plugin routes under `/p/gallery/` (`photos`, `photos/:id`,
+`photos/:id/retry`, `files/<file>`, `?limit=` on the list), service
+`gallery.v1` (server and client), local event `gallery.changed`, block
+**Nejnovější fotky** (`gallery.recent`), settings `embedUrl` / `embedModel`
+(they apply without a restart). Rows imported from klaus.db (`kacey_photo`) by
+`migrations/002_legacy.js`; the files stay in Kacey 1's folder.

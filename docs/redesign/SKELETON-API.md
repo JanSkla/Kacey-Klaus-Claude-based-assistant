@@ -305,6 +305,10 @@ ctx.describe(() => ({ title, text, raw? }))      // contributes to the core app_
 ctx.previewSeed(async () => {})                  // seeds sample data for candidates / previews
 ctx.ui.toast(text, { sessionId? })               // toast frame to browsers
 ```
+**v2.0 addition (plugin gallery):** `ctx.llm.run` also takes `maxTurns` and `images` —
+`[{ media_type, data }]` (base64 png/jpeg/webp/gif, at most 4, each at most 5 MB decoded;
+a wrong one throws) sent with the prompt as one user message of image blocks + the text;
+`ctx.llm.supports.images === true`. Test: `core/test/session-llm-runner.mjs`.
 
 ## 5. Client
 
@@ -366,6 +370,14 @@ sink at a time, `null` gives the composer back), `dictation.hasSink()`,
 `dictation.start()` (one utterance; a continuous dictation re-opens it itself),
 `dictation.stop(hard = true)`. Test: `core/test/kit-dictation.mjs`. The sidenav
 knows the manifest icon `book`.
+
+**v2.0 additions (plugin gallery):** kit exports `composer` — the chat composer:
+`composer.attach(files)` puts image Files into the composer's attachments (the paperclip's
+checks and downscale; resolves when they are in), `composer.focus()` puts the caret in
+the input (test `core/test/kit-composer.mjs`); `kit.dictation` / `kit.composer` are on the
+`kit` object too. A plugin view's smaller (non-primary) generated nav entries — the
+sidebar's Další group and the phone's Víc sheet — carry a `[data-nav-badge]` span, so
+`k.nav.badge` shows there as well (test `core/test/sidenav-badges.mjs`).
 
 `/js/sdk/kit.js` re-exports the core client modules a plugin may use: `el`, `$`,
 `$$`, `t`, `state`, `store` (legacy sections), `bus`, `toast`, `psheet`, `router`

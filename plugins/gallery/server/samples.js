@@ -1,19 +1,17 @@
 /**
- * Kacey — sample photos for the gallery, in a preview only.
+ * Galerie — sample photos, in a preview only (Kacey 1 gallery-samples.js).
  *
- * A preview of the gallery branch starts from a copy of the database with no
- * photos in it, which shows nothing of the grid, the tags or the search. So a
- * preview (KACEY_PREVIEW=1) with an empty gallery gets eight painted scenes
- * with the kind of descriptions Kacey writes. The running app never does.
+ * A preview starts with no photos, which shows nothing of the grid, the tags
+ * or the search. So a self-build candidate (ctx.previewSeed) or the core
+ * lane's preview process (config.PREVIEW) with an empty gallery gets eight
+ * painted scenes with the kind of descriptions Kacey writes. The running app
+ * never does.
  *
  * The scenes are drawn pixel by pixel and encoded as PNG with node:zlib —
  * nothing to install, nothing checked into the repository.
  */
 
 import { deflateSync } from 'node:zlib';
-
-import * as gallery from './gallery.js';
-import { open } from './db.js';
 
 const W = 640, H = 480;
 
@@ -215,10 +213,9 @@ const SCENES = [
   },
 ];
 
-/** Paint and store the samples when a preview's gallery is empty. */
-export async function seedSamples() {
-  const n = open().prepare('SELECT COUNT(*) AS n FROM kacey_photo').get().n;
-  if (n) return 0;
+/** Paint and store the samples when a preview's gallery (createGallery) is empty. Returns how many. */
+export async function seedSamples(gallery) {
+  if (gallery.count()) return 0;
   // Oldest first, so the newest lands on top of the grid.
   const scenes = [...SCENES].sort((a, b) => b.days - a.days);
   for (const s of scenes) {

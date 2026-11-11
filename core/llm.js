@@ -63,7 +63,12 @@ function errorText(msg) {
  * `model`, `effort`, `timeoutMs`, `maxTurns`  defaults for every run.
  * `log`        diagnostics (stderr lines of the memory server, timeouts).
  *
- * -> { run({ prompt, system?, tools?, mcp?, model?, effort?, timeoutMs?, maxTurns? }) }
+ * -> { run({ prompt, system?, tools?, mcp?, model?, effort?, timeoutMs?, maxTurns?, images? }), supports }
+ *
+ * v2.0 addition (plugin gallery): `images` — [{ media_type, data }] (base64;
+ * png/jpeg/webp/gif, at most 4, each at most 5 MB decoded) sent with the
+ * prompt as one user message of image blocks + the text. `supports.images`
+ * says so to callers that must work with an older service.
  *
  * run() resolves with { text, sessionId, durationMs, costUsd, numTurns, usage }
  * and rejects with an Error whose message is the model's own error text when
@@ -81,15 +86,16 @@ export function createLlmService({
   log = (...a) => console.log('[llm]', ...a),
 } = {}) {
   async function run({
-    prompt, system = '', tools, mcp = 'none', model, effort, timeoutMs, maxTurns,
+    prompt, system = '', tools, mcp = 'none', model, effort, timeoutMs, maxTurns, images,
   } = {}) {
     if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('llm.run: prompt is required');
+    const pics = cleanImages(images);
     const memory = mcp === 'memory' && mcpServers?.[MCP_SERVER_NAME];
     const allowed = memory ? scopeTools(tools, 'memory') : [];
     const limit = Number(timeoutMs) > 0 ? Number(timeoutMs) : defaultTimeout;
 
     const q = query({
-      prompt,
+      prompt: pics.length ? withImages(prompt, pics) : prompt,
       options: {
         model: model || defaultModel,
         effort: EFFORTS.includes(effort) ? effort : defaultEffort,
@@ -147,7 +153,42 @@ export function createLlmService({
     }
   }
 
-  return { run };
+  return { run, supports: { images: true } };
+}
+
+export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const IMAGE_MAX_COUNT = 4;
+
+/* The images of a run, checked: a wrong type, an empty or oversized picture
+   is the caller's mistake and throws (a silent drop would have the model
+   describe nothing). */
+function cleanImages(images) {
+  if (images == null) return [];
+  if (!Array.isArray(images)) throw new Error('llm.run: images must be an array');
+  if (images.length > IMAGE_MAX_COUNT) throw new Error(`llm.run: at most ${IMAGE_MAX_COUNT} images`);
+  return images.map((img) => {
+    if (!img || typeof img.data !== 'string' || !img.data || !IMAGE_TYPES.includes(img.media_type)) {
+      throw new Error('llm.run: an image needs media_type (png/jpeg/webp/gif) and base64 data');
+    }
+    if (Math.floor(img.data.length * 3 / 4) > IMAGE_MAX_BYTES) throw new Error('llm.run: image over 5 MB');
+    return { media_type: img.media_type, data: img.data };
+  });
+}
+
+/* One user message: the pictures, then the words (the SDK's streaming input). */
+async function* withImages(prompt, pics) {
+  yield {
+    type: 'user',
+    message: {
+      role: 'user',
+      content: [
+        ...pics.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.media_type, data: img.data } })),
+        { type: 'text', text: prompt },
+      ],
+    },
+    parent_tool_use_id: null,
+  };
 }
 
 function runError(timedOut, limit, message) {

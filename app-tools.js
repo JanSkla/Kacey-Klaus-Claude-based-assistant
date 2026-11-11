@@ -31,7 +31,6 @@ import { VOICE_STEP, clampVolume, stepVolume } from './public/js/core/voicevolum
 import { logicalDateOf } from './rules.js';
 import * as nightstore from './nightstore.js';
 import * as notifications from './notifications.js';
-import * as gallery from './gallery.js';
 import * as whiteboard from './whiteboard.js';
 import * as stickies from './stickies.js';
 import * as storage from './storage.js';
@@ -542,63 +541,14 @@ function makeUpgradeRequest(ctx) {
 
 /* ---- the photo gallery ---------------------------------------------------- */
 
-/* Both need the session: the save takes the picture the owner sent in the
-   chat (`ctx.images()`), and both show the photos in that chat (`ctx.send`)
-   as a `gallery` frame the page draws under Kacey's words. */
-
-function makeGallerySave(ctx) {
-  return tool(
-    'app_gallery_save',
-    'Uloží fotku, kterou pán poslal do chatu, do jeho Galerie na serveru — „ulož mi tuto fotku“, „dej to do galerie“. ' +
-      'Fotku vidíš, takže popis napíšeš ty: title (2–6 slov), caption (1–2 věty, co je na ní; neodhaduj, kdo jsou lidé), ' +
-      'tags (3–8 štítků malými písmeny) a keywords (10–25 slov pro hledání: nadřazené pojmy, synonyma, barvy, místo, text na fotce). ' +
-      'Pán popisky neupravuje, tak ať sedí. Poslal-li víc obrázků a neřekl který, ulož všechny (volej nástroj pro každý).',
-    {
-      image: z.number().int().min(1).max(4).optional().describe('Kolikátý obrázek z poslední zprávy s obrázky (od 1). Výchozí 1.'),
-      title: z.string().min(2).max(80),
-      caption: z.string().min(3).max(400),
-      tags: z.array(z.string().min(1).max(30)).min(1).max(8),
-      keywords: z.array(z.string().min(1).max(40)).max(25).optional(),
-    },
-    async ({ image = 1, title, caption, tags, keywords }) => {
-      const list = ctx?.images?.() || [];
-      const img = list[image - 1];
-      if (!img) return fail('V téhle konverzaci žádnou fotku nemám — popros pána, ať ji pošle (sponka nebo vložit).');
-      try {
-        const photo = await gallery.save({ image: img, source: 'chat', meta: { title, caption, tags, keywords } });
-        if (photo.status !== 'ready') return ok('Uloženo do Galerie, ale tvůj popis se nepoužil — popis a štítky dopíše galerie sama za chvilku.');
-        ctx?.send?.({ type: 'gallery', event: 'saved_chat', photo });
-        return ok(`Uloženo do Galerie: ${gallery.describeForModel(photo)}`);
-      } catch (err) {
-        return fail(`Neuloženo: ${err.message}`);
-      }
-    },
-  );
-}
-
-function makeGallerySearch(ctx) {
-  return tool(
-    'app_gallery_search',
-    'Hledá v pánově Galerii fotek podle významu („fotka psa z chalupy“, „účtenka z Alzy“, „ty západy slunce z léta“) ' +
-      'nebo podle štítku. Vrátí nejpodobnější fotky s datem, popisem a štítky; pánovi se zároveň ukážou náhledy v chatu, ' +
-      'takže je nevypisuj všechny — řekni, co jsi našla, a zmiň nejlepší shodu.',
-    {
-      query: z.string().max(300).describe('Co hledá, jeho slovy. Prázdné = nejnovější fotky.'),
-      tag: z.string().max(60).optional().describe('Jen fotky s tímto štítkem.'),
-      limit: z.number().int().min(1).max(12).optional(),
-    },
-    async ({ query: q, tag, limit = 6 }) => {
-      let r;
-      try { r = await gallery.list({ q, tag: tag || '', limit }); } catch (err) {
-        return fail(`Galerii se nepodařilo prohledat: ${err.message}`);
-      }
-      const ready = r.photos.filter((p) => p.status === 'ready');
-      ctx?.send?.({ type: 'gallery', event: 'hits', query: q, tag: tag || '', photos: ready });
-      if (!r.total) return ok('Galerie je zatím prázdná.');
-      if (!ready.length) return ok(`Nic podobného jsem nenašla (v galerii je ${r.total} fotek).`);
-      return ok(`${ready.length} fotek (z ${r.total}), nejpodobnější první:\n` + ready.map(gallery.describeForModel).join('\n'));
-    },
-  );
+/* app_gallery_save / app_gallery_search are the gallery plugin's (plugins/gallery,
+   MCP server "gallery"). SHIM until whiteboards cutover: app_whiteboard_edit
+   still looks image items up by photo id here, through gallery.v1. server.js
+   binds the skeleton's service; unbound (tests, plugin off) there is no photo. */
+let galleryService = () => null;
+export function bindGalleryService(get) { galleryService = typeof get === 'function' ? get : () => null; }
+function galleryPhoto(id) {
+  try { return galleryService()?.get(id) ?? null; } catch { return null; }
 }
 
 /* ---- whiteboards ---------------------------------------------------------- */
@@ -672,7 +622,7 @@ function makeWhiteboardEdit(ctx) {
     async ({ board, ops }) => {
       try {
         const { b } = boardFor(ctx, board);
-        const r = whiteboard.applyOps(b, ops, { gallery: (id) => gallery.get(id) });
+        const r = whiteboard.applyOps(b, ops, { gallery: galleryPhoto });   // SHIM until whiteboards cutover (gallery.v1)
         if (r.changes) ctx?.send?.({ type: 'whiteboard', event: 'edited_chat', board: whiteboard.summary(r.board), counts: r.counts });
         const head = r.changes
           ? `Hotovo na ${r.board.name} (${r.board.id}): přidáno ${r.counts.added}, upraveno ${r.counts.changed}, smazáno ${r.counts.removed}.`
@@ -830,7 +780,6 @@ export const APP_TOOL_NAMES = [
   'app_sticky',
   'rules_list', 'ruleset_upsert', 'rule_upsert', 'rule_delete', 'rule_preview',
   'app_notifications', 'app_morning_add', 'app_upgrade_request',
-  'app_gallery_save', 'app_gallery_search',
   'app_whiteboard_read', 'app_whiteboard_edit', 'app_whiteboard_manage', 'app_storage', 'app_stt',
   'app_voice_volume',
 ].map((n) => `mcp__${APP_SERVER_NAME}__${n}`);
@@ -851,8 +800,7 @@ export function makeAppServer(ctx = {}) {
       'Oznámení z telefonu a zprávy z Instagramu čte app_notifications. ' +
       'Před úpravou si přečti stav přes app_read. ' +
       'Novou funkci nebo změnu aplikace samotné předáš přes app_upgrade_request. ' +
-      'Fotku z chatu uložíš do pánovy Galerie přes app_gallery_save (popis a štítky píšeš ty); ' +
-      'na staré fotky se ptá app_gallery_search. ' +
+      'Fotky v Galerii má server „gallery“ (app_gallery_save, app_gallery_search; id fotky pro obrázek na whiteboard najde app_gallery_search). ' +
       'Whiteboardy (volné plochy na třídění myšlenek: karty s textem, barevné obdélníky jako oblasti, obrázky, ' +
       'dokumenty a šipky) čte app_whiteboard_read, mění app_whiteboard_edit a spravuje app_whiteboard_manage. ' +
       'Když pán chce něco ujasnit nebo rozvrhnout („pomoz mi ujasnit si povinnosti“), sesbírej podklady z aplikace ' +
@@ -861,7 +809,7 @@ export function makeAppServer(ctx = {}) {
       'z chatu uložit jako soubor, smazat, vrátit, otevřít. ' +
       'Který model přepisuje pánovo diktování (Whisper small, large v3, turbo nebo Parakeet), ukáže a přepne app_stt. ' +
       'Jak nahlas mluvíš ty sama („mluv tišeji“, „hlasitost na 40“), ukáže a nastaví app_voice_volume.',
-    tools: [...APP_TOOLS, makeUpgradeRequest(ctx), ...makeGalleryTools(ctx), ...makeWhiteboardTools(ctx), ...makeStorageTools(ctx)],
+    tools: [...APP_TOOLS, makeUpgradeRequest(ctx), ...makeWhiteboardTools(ctx), ...makeStorageTools(ctx)],
   });
 }
 
@@ -875,7 +823,3 @@ export function makeWhiteboardTools(ctx = {}) {
   return [makeWhiteboardRead(ctx), makeWhiteboardEdit(ctx), makeWhiteboardManage(ctx)];
 }
 
-/** The two gallery tools for one session (tests call them directly). */
-export function makeGalleryTools(ctx = {}) {
-  return [makeGallerySave(ctx), makeGallerySearch(ctx)];
-}

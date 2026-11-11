@@ -1,7 +1,8 @@
 /* =========================================================================
-   THE GALLERY.
+   THE GALLERY (Kacey 1: public/js/views/gallery.js, ported to the gallery
+   plugin's client).
 
-   Photos kept on kaceybody (gallery.js on the server): taken here, uploaded,
+   Photos kept on kaceybody (the plugin's server): taken here, uploaded,
    dropped onto the grid, or saved from the chat ("ulož mi tuto fotku"). Kacey
    writes each one's title, caption and tags — the owner never edits them —
    and the search ranks by meaning, so "hory v zimě" finds the snowy ridge
@@ -9,25 +10,26 @@
 
    The grid fills in as it happens: a photo on its way up is a local preview
    ("Nahrávám…"), then the server's row ("Popisuji…"), then the described
-   photo, each step a `gallery` frame from the server (protocol.js → bus).
+   photo, each step a `gallery` frame from the server (k.on('gallery')).
 
-   The same frames draw the gallery's part of the chat: a saved photo as a
-   card under Kacey's words, a search as a strip of thumbnails.
+   The same frame type draws the gallery's part of the chat (chatCard): a
+   saved photo as a card under Kacey's words, a search as a strip of
+   thumbnails — renderChatCard() below, registered by index.js.
+
+   Kacey 1 → plugin: imports only from the kit; requests go to the plugin's
+   own routes (/p/gallery/photos…; the Kacey 1 /api/gallery paths still answer
+   for anything else); the sidebar count is k.nav.badge; "Zeptat se Kacey"
+   puts the photo into the composer through kit.composer.
    ========================================================================= */
 
-import { $ } from '../core/dom.js';
-import * as dom from '../core/dom.js';
-import { el, fill } from '../core/el.js';
-import * as bus from '../core/bus.js';
-import { go, onEnter, currentView } from '../ui/router.js';
-import { say } from '../ui/toast.js';
-import { addFiles } from '../ui/attachments.js';
+import { $, el, fill, go, currentView, say, composer } from '/js/sdk/kit.js';
 
 var TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 var THUMB_EDGE = 480;          // the grid's copy
 var MODEL_EDGE = 1568;         // what the model reads; wider gains nothing
 var MAX_BYTES = 25 * 1024 * 1024;
 
+var K = null;                  // the plugin's client ctx (index.js)
 var photos = [];               // what the server last listed (plus local uploads on top)
 var uploads = [];              // { key, file, url, name, state: 'uploading' | 'error', error, offline }
 var tags = [];
@@ -37,13 +39,17 @@ var openId = null;             // the photo in the sheet
 var armedDelete = false;
 var loadSeq = 0, queryTimer = 0;
 var loaded = false, stale = false;   // a list has come at least once; the last load failed
+var listeners = [];            // fn() after every change of the list (the layout block)
+
+/* The plugin's own routes (k.api: /p/gallery/… — or /p/gallery@candidate/… for a candidate). */
+function api(path, init) { return K ? K.api(path, init) : fetch('/p/gallery/' + path, init); }
 
 /* ---- words ------------------------------------------------------------------- */
 
-function plural(n, one, few, many) { return n === 1 ? one : n >= 2 && n <= 4 ? few : many; }
-function fotek(n) { return n + ' ' + plural(n, 'fotka', 'fotky', 'fotek'); }
+export function plural(n, one, few, many) { return n === 1 ? one : n >= 2 && n <= 4 ? few : many; }
+export function fotek(n) { return n + ' ' + plural(n, 'fotka', 'fotky', 'fotek'); }
 
-function dayLabel(iso, withTime) {
+export function dayLabel(iso, withTime) {
   var d = new Date(iso);
   if (isNaN(d)) return '';
   var now = new Date();
@@ -66,14 +72,23 @@ function strength(score, best) {
   return Math.max(1, Math.min(5, Math.round(score / best * 5)));
 }
 
+/* ---- what the block reads ------------------------------------------------------ */
+
+/** The newest photos as last listed (no search applied), for the layout block. */
+export function snapshot() {
+  return { photos: query.trim() || tag ? [] : photos.slice(), total: total, describing: describing, loaded: loaded, stale: stale, filtered: !!(query.trim() || tag) };
+}
+export function onListChange(fn) { if (typeof fn === 'function') listeners.push(fn); }
+function changed() { listeners.slice().forEach(function (fn) { try { fn(); } catch (e) { console.error('[plugin gallery] listener', e); } }); }
+
 /* ---- loading ------------------------------------------------------------------ */
 
-function load() {
+export function load() {
   var seq = ++loadSeq;
   var qs = new URLSearchParams();
   if (query.trim()) qs.set('q', query.trim());
   if (tag) qs.set('tag', tag);
-  return fetch('/api/gallery?' + qs.toString(), { cache: 'no-store' })
+  return api('photos?' + qs.toString(), { cache: 'no-store' })
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (seq !== loadSeq) return;
@@ -89,6 +104,9 @@ function load() {
     .catch(function () {
       if (seq !== loadSeq) return;
       stale = true;
+      changed();
+      var grid = $('galGrid');
+      if (!grid) return;
       var off = navigator.onLine === false;
       // What was loaded before stays on screen; only an empty grid says it failed.
       if (loaded) {
@@ -96,8 +114,8 @@ function load() {
         $('galHint').textContent = off ? 'Jsi offline — ukazuju, co jsem načetla naposledy.' : 'Server kaceybody neodpovídá — ukazuju, co jsem načetla naposledy.';
         return;
       }
-      $('galGrid').classList.add('is-empty');
-      fill($('galGrid'), el('div.galempty', [
+      grid.classList.add('is-empty');
+      fill(grid, el('div.galempty', [
         el('span.galempty__mark.galempty__mark--err', { 'aria-hidden': 'true' }),
         el('h3', off ? 'Jsi offline.' : 'Galerii se nepodařilo načíst.'),
         el('p', off ? 'Fotky jsou na kaceybody. Načtu je, až se připojíš.' : 'Server kaceybody neodpovídá. Zkusím to znovu, až se připojí.'),
@@ -148,7 +166,7 @@ function uploadTile(u) {
     el('span.gtile__title', u.state === 'error' ? u.error : u.name),
     el('span.gtile__meta', u.state === 'error'
       ? [u.retryable ? el('button.link', { type: 'button', onclick: function () { uploadOne(u.file, u); } }, 'Zkusit znovu') : null,
-         u.retryable ? el('span', ' · ') : null,
+         u.retryable ? el('span', ' · ') : null,
          el('button.link.link--muted', { type: 'button', onclick: function () { dropUpload(u.key); } }, 'Zahodit')]
       : 'ukládám na kaceybody')
   ]);
@@ -178,10 +196,11 @@ function hintText() {
 }
 
 function render() {
+  paintCounts();
+  changed();
   var grid = $('galGrid');
   if (!grid) return;
   renderTags();
-  paintCounts();
 
   var q = query.trim();
   $('galClear').hidden = !q && !tag;
@@ -201,7 +220,7 @@ function render() {
       el('p', 'Vyfoť něco, nahraj fotky, nebo pošli fotku do chatu a řekni „ulož mi tuto fotku“. Popis a štítky napíšu sama.'),
       el('div.row.center', [
         el('button.btn.btn--accent', { type: 'button', onclick: shoot }, 'Vyfotit'),
-        el('button.btn', { type: 'button', onclick: function () { $('galFile').click(); } }, 'Nahrát fotky')
+        el('button.btn', { type: 'button', onclick: pickFiles }, 'Nahrát fotky')
       ])
     ]));
     return;
@@ -214,6 +233,9 @@ function render() {
 }
 
 function paintCounts() {
+  // The count beside "Galerie" in the sidebar and in Víc (Kacey 1: navBadgeGallery, moreGalleryMeta).
+  if (K) K.nav.badge('gallery', total ? String(total) : '');
+  if (!$('galCount')) return;
   $('galCount').textContent = total ? fotek(total) : '';
   $('galStatCount').textContent = fotek(total);
   $('galStatMeta').textContent = total
@@ -223,10 +245,6 @@ function paintCounts() {
   $('galStatIndex').textContent = index
     ? 'Hledám podle významu — vektorový index na kaceybody, ' + index.vectors + ' ' + plural(index.vectors, 'vektor', 'vektory', 'vektorů') + '.'
     : 'Hledám podle významu, ne jen podle slov.';
-  var badge = $('navBadgeGallery');
-  if (badge) badge.textContent = total ? String(total) : '';
-  var more = $('moreGalleryMeta');
-  if (more) more.textContent = total ? fotek(total) : '';
 }
 
 /* ---- search --------------------------------------------------------------------- */
@@ -235,14 +253,14 @@ function setTag(t) { tag = t; load(); }
 
 function clearSearch() {
   query = ''; tag = '';
-  $('galQuery').value = '';
+  if ($('galQuery')) $('galQuery').value = '';
   load();
 }
 
 /** Open the gallery on a search — from the chat's "Ukázat v galerii". */
 export function showSearch(q, t) {
   query = q || ''; tag = t || '';
-  $('galQuery').value = query;
+  if ($('galQuery')) $('galQuery').value = query;
   go('gallery');
 }
 
@@ -289,7 +307,7 @@ async function uploadOne(file, again) {
   u.state = 'uploading'; u.error = ''; u.offline = false; u.retryable = false;
   if (!again) uploads.unshift(u);
   // Uploads show at the top of the unfiltered grid; a search would hide them.
-  if (query.trim() || tag) { query = ''; tag = ''; $('galQuery').value = ''; load(); } else render();
+  if (query.trim() || tag) { query = ''; tag = ''; if ($('galQuery')) $('galQuery').value = ''; load(); } else render();
 
   try {
     if (file.size > MAX_BYTES) throw new Error('moc velká (limit 25 MB)');
@@ -306,7 +324,7 @@ async function uploadOne(file, again) {
     };
     var r;
     try {
-      r = await fetch('/api/gallery', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      r = await api('photos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     } catch (e) {
       u.offline = true;
       throw new Error(navigator.onLine === false ? 'jsi offline. Uložím ji, až se připojíš' : 'server kaceybody neodpovídá');
@@ -326,7 +344,7 @@ async function uploadOne(file, again) {
   }
 }
 
-async function uploadFiles(list) {
+export async function uploadFiles(list) {
   var files = Array.prototype.slice.call(list || []);
   var ok = files.filter(function (f) { return TYPES.indexOf(f.type) !== -1; });
   if (ok.length < files.length) say('Uložím jen fotky (JPEG, PNG, WebP, GIF) — ' + (files.length - ok.length) + ' ' + plural(files.length - ok.length, 'soubor', 'soubory', 'souborů') + ' jsem vynechala.');
@@ -351,15 +369,18 @@ function upsert(p) {
   if (openId === p.id) paintSheet();
 }
 
+/** The file pickers: the plain one, or the phone's camera app. */
+export function pickFiles() { var f = $('galFile'); if (f) f.click(); }
+
 /* ---- the camera ------------------------------------------------------------------- */
 
 var stream = null;
 
 /* A phone has a better camera app than anything drawn here: hand it over.
    A computer gets its webcam in a sheet. */
-function shoot() {
+export function shoot() {
   var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-  if (coarse || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('galFileCamera').click(); return; }
+  if (coarse || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { var f = $('galFileCamera'); if (f) f.click(); return; }
   openCamera();
 }
 
@@ -367,6 +388,7 @@ function camState(text) { $('galCamState').textContent = text; }
 
 function openCamera() {
   var sheet = $('galCamera');
+  if (!sheet) return;
   sheet.hidden = false;
   showShot(false);
   camState('kamera se zapíná…');
@@ -413,6 +435,7 @@ function saveShot() {
 
 function closeCamera() {
   if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+  if (!$('galCamera')) return;
   $('galCamVideo').srcObject = null;
   $('galCamera').hidden = true;
 }
@@ -421,7 +444,8 @@ function closeCamera() {
 
 function byId(id) { return photos.filter(function (p) { return p.id === id; })[0]; }
 
-function openPhoto(id) {
+export function openPhoto(id) {
+  if (!$('galSheet')) return;
   openId = id;
   armedDelete = false;
   paintSheet();
@@ -430,7 +454,7 @@ function openPhoto(id) {
 }
 
 function closePhoto() {
-  $('galSheet').hidden = true;
+  if ($('galSheet')) $('galSheet').hidden = true;
   openId = null;
 }
 
@@ -468,7 +492,7 @@ function paintSheet() {
   }
 
   fill($('galViewTags'), p.tags.length ? p.tags.map(function (t) {
-    return el('button.chip.chip--filter', { type: 'button', title: 'Ukázat fotky se štítkem ' + t, onclick: function () { closePhoto(); query = ''; $('galQuery').value = ''; setTag(t); } }, t);
+    return el('button.chip.chip--filter', { type: 'button', title: 'Ukázat fotky se štítkem ' + t, onclick: function () { closePhoto(); query = ''; if ($('galQuery')) $('galQuery').value = ''; setTag(t); go('gallery'); } }, t);
   }) : el('span.muted-3', p.status === 'ready' ? 'žádné' : '—'));
 
   $('galViewFile').textContent = [p.name || '', p.width && p.height ? p.width + ' × ' + p.height : '', sizeLabel(p.bytes)].filter(Boolean).join(' · ') || '—';
@@ -494,7 +518,7 @@ function deletePhoto() {
   var p = byId(openId);
   if (!p) return;
   if (navigator.onLine === false) { say('Jsi offline — smazat půjde, až se připojíš.'); return; }
-  fetch('/api/gallery/' + encodeURIComponent(p.id), { method: 'DELETE' })
+  api('photos/' + encodeURIComponent(p.id), { method: 'DELETE' })
     // 404: already gone (deleted on another device) — the same outcome.
     .then(function (r) { if (!r.ok && r.status !== 404) throw new Error(); })
     .then(function () {
@@ -514,7 +538,7 @@ function removeLocal(id) {
 
 function retry(id) {
   if (navigator.onLine === false) { say('Jsi offline — popis zkusím znovu, až se připojíš.'); return; }
-  fetch('/api/gallery/' + encodeURIComponent(id) + '/retry', { method: 'POST' })
+  api('photos/' + encodeURIComponent(id) + '/retry', { method: 'POST' })
     .then(function (r) { return r.json(); })
     .then(function (j) { if (j.ok) upsert(j.photo); else say(j.error || 'Popsat znovu nejde.'); })
     .catch(function () { say('Server kaceybody neodpověděl — zkus to za chvíli.'); });
@@ -527,36 +551,37 @@ function askAbout() {
   fetch(p.url).then(function (r) { return r.blob(); }).then(function (blob) {
     var file = new File([blob], p.name || 'fotka.jpg', { type: blob.type || p.media_type });
     closePhoto();
-    return addFiles([file]).then(function () {
+    return composer.attach([file]).then(function () {
       go('main');
-      dom.input.focus();
+      composer.focus();
       say('Fotka je v chatu — zeptej se, na co chceš.');
     });
   }).catch(function () { say('Fotku se nepodařilo načíst.'); });
 }
 
-/* ---- the gallery in the chat ------------------------------------------------------------ */
+/* ---- the gallery in the chat (chatCard 'gallery') ------------------------------------------ */
 
+/* Kacey 1 appended an li.msg--gallery itself; the skeleton's chat-card sink
+   now puts this into the log. */
 function chatRow(children) {
-  dom.log.appendChild(el('li.msg.msg--assistant.msg--notice.msg--gallery', [el('p.msg__who', 'Kacey'), children]));
-  dom.logwrap.scrollTop = dom.logwrap.scrollHeight;
+  return el('div.gallery-chat', [el('p.msg__who', 'Kacey'), children]);
 }
 
-function openFromChat(p) {
+export function openFromChat(p) {
   go('gallery');
   if (!byId(p.id)) photos.unshift(p);
   openPhoto(p.id);
 }
 
 function chatSaved(p) {
-  chatRow(el('div.gchat', [
+  return chatRow(el('div.gchat', [
     el('button.gchat__thumb', { type: 'button', 'aria-label': 'Otevřít fotku', onclick: function () { openFromChat(p); } },
       el('img', { src: p.thumb_url, alt: '' })),
     el('div.gchat__body', [
       el('p.gchat__kicker', 'ULOŽENO DO GALERIE'),
       el('p.gchat__title', p.title),
       el('p.gchat__caption', p.caption),
-      el('div.chips', p.tags.slice(0, 6).map(function (t) { return el('span.chip', t); })),
+      el('div.chips', (p.tags || []).slice(0, 6).map(function (t) { return el('span.chip', t); })),
       el('button.btn.btn--sm.btn--outlineaccent.msg__act', { type: 'button', onclick: function () { openFromChat(p); } }, 'Otevřít v galerii')
     ])
   ]));
@@ -564,9 +589,9 @@ function chatSaved(p) {
 
 function chatHits(msg) {
   var list = (msg.photos || []).slice(0, 6);
-  if (!list.length) return;
+  if (!list.length) return null;
   var q = msg.query || '';
-  chatRow(el('div.gchat.gchat--hits', [
+  return chatRow(el('div.gchat.gchat--hits', [
     el('p.gchat__kicker', ('V galerii · ' + fotek(list.length) + (q ? ' k „' + q + '“' : '')).toUpperCase()),
     el('div.gchat__strip', list.map(function (p) {
       return el('button.gchat__hit', { type: 'button', title: p.title, onclick: function () { openFromChat(p); } }, [
@@ -578,77 +603,98 @@ function chatHits(msg) {
   ]));
 }
 
-function onFrame(msg) {
-  if (msg.event === 'saved_chat' && msg.photo) chatSaved(msg.photo);
-  else if (msg.event === 'hits') chatHits(msg);
-  else if (msg.photo) {
-    if (msg.event === 'removed' && openId === msg.photo.id) closePhoto();
-    // A search is ranked by the server; a change cannot be slotted in here.
-    if (query.trim() || tag) { clearTimeout(queryTimer); queryTimer = setTimeout(load, 400); return; }
-    if (msg.event === 'removed') removeLocal(msg.photo.id);
-    else upsert(msg.photo);
-  }
+/** The chat card for a `gallery` frame, or null (grid updates draw nothing in the chat). */
+export function renderChatCard(msg) {
+  if (!msg) return null;
+  if (msg.event === 'saved_chat' && msg.photo) return chatSaved(msg.photo);
+  if (msg.event === 'hits') return chatHits(msg);
+  return null;
+}
+
+/** A `gallery` frame: the grid follows what the server did. */
+export function onFrame(msg) {
+  if (!msg || msg.event === 'saved_chat' || msg.event === 'hits' || !msg.photo) return;
+  if (msg.event === 'removed' && openId === msg.photo.id) closePhoto();
+  // A search is ranked by the server; a change cannot be slotted in here.
+  if (query.trim() || tag) { clearTimeout(queryTimer); queryTimer = setTimeout(load, 400); return; }
+  if (msg.event === 'removed') removeLocal(msg.photo.id);
+  else upsert(msg.photo);
 }
 
 /* ---- wiring ------------------------------------------------------------------------------ */
 
-export function initGallery() {
-  if (!$('galGrid')) return;
+function onKey(ev) {
+  var cam = $('galCamera'), sheet = $('galSheet');
+  if (cam && !cam.hidden && ev.key === 'Escape') { ev.stopPropagation(); closeCamera(); return; }
+  if (!sheet || sheet.hidden) return;
+  if (ev.key === 'Escape') { ev.stopPropagation(); closePhoto(); }
+  else if (ev.key === 'ArrowLeft') step(-1);
+  else if (ev.key === 'ArrowRight') step(1);
+}
 
-  $('galQuery').addEventListener('input', function () {
-    query = $('galQuery').value;
-    clearTimeout(queryTimer);
-    queryTimer = setTimeout(load, 220);
-  });
-  $('galSearchForm').addEventListener('submit', function (ev) { ev.preventDefault(); clearTimeout(queryTimer); load(); $('galQuery').blur(); });
-  $('galClear').addEventListener('click', clearSearch);
+/** The view (view.html) and the sheets (sheets.html) are in the page. */
+export function initGallery(k) {
+  K = k;
+  var on = function (id, ev, fn) { var n = $(id); if (n) n.addEventListener(ev, fn); };
 
-  $('galShoot').addEventListener('click', shoot);
-  $('galUpload').addEventListener('click', function () { $('galFile').click(); });
-  ['galFile', 'galFileCamera'].forEach(function (id) {
-    $(id).addEventListener('change', function () { var f = $(id).files; uploadFiles(f).finally(function () { $(id).value = ''; }); });
-  });
+  if ($('galGrid')) {
+    on('galQuery', 'input', function () {
+      query = $('galQuery').value;
+      clearTimeout(queryTimer);
+      queryTimer = setTimeout(load, 220);
+    });
+    on('galSearchForm', 'submit', function (ev) { ev.preventDefault(); clearTimeout(queryTimer); load(); $('galQuery').blur(); });
+    on('galClear', 'click', clearSearch);
 
-  // Drag and drop onto the gallery card.
-  var card = $('galCard'), depth = 0;
-  card.addEventListener('dragenter', function (ev) {
-    if (!ev.dataTransfer || Array.prototype.indexOf.call(ev.dataTransfer.types, 'Files') < 0) return;
-    ev.preventDefault(); depth++; $('galDrop').hidden = false; card.classList.add('is-dropping');
-  });
-  card.addEventListener('dragover', function (ev) { if (!$('galDrop').hidden) ev.preventDefault(); });
-  card.addEventListener('dragleave', function () { if (--depth <= 0) { depth = 0; $('galDrop').hidden = true; card.classList.remove('is-dropping'); } });
-  card.addEventListener('drop', function (ev) {
-    ev.preventDefault(); depth = 0; $('galDrop').hidden = true; card.classList.remove('is-dropping');
-    uploadFiles(ev.dataTransfer.files);
-  });
+    on('galShoot', 'click', shoot);
+    on('galUpload', 'click', pickFiles);
+    ['galFile', 'galFileCamera'].forEach(function (id) {
+      on(id, 'change', function () { var f = $(id).files; uploadFiles(f).finally(function () { $(id).value = ''; }); });
+    });
+
+    // Drag and drop onto the gallery card.
+    var card = $('galCard'), depth = 0;
+    card.addEventListener('dragenter', function (ev) {
+      if (!ev.dataTransfer || Array.prototype.indexOf.call(ev.dataTransfer.types, 'Files') < 0) return;
+      ev.preventDefault(); depth++; $('galDrop').hidden = false; card.classList.add('is-dropping');
+    });
+    card.addEventListener('dragover', function (ev) { if (!$('galDrop').hidden) ev.preventDefault(); });
+    card.addEventListener('dragleave', function () { if (--depth <= 0) { depth = 0; $('galDrop').hidden = true; card.classList.remove('is-dropping'); } });
+    card.addEventListener('drop', function (ev) {
+      ev.preventDefault(); depth = 0; $('galDrop').hidden = true; card.classList.remove('is-dropping');
+      uploadFiles(ev.dataTransfer.files);
+    });
+  }
 
   // The photo sheet.
-  $('galViewClose').addEventListener('click', closePhoto);
-  $('galPrev').addEventListener('click', function () { step(-1); });
-  $('galNext').addEventListener('click', function () { step(1); });
-  $('galDelete').addEventListener('click', deletePhoto);
-  $('galAsk').addEventListener('click', askAbout);
-  $('galSheet').addEventListener('click', function (ev) { if (ev.target === $('galSheet')) closePhoto(); });
+  on('galViewClose', 'click', closePhoto);
+  on('galPrev', 'click', function () { step(-1); });
+  on('galNext', 'click', function () { step(1); });
+  on('galDelete', 'click', deletePhoto);
+  on('galAsk', 'click', askAbout);
+  on('galSheet', 'click', function (ev) { if (ev.target === $('galSheet')) closePhoto(); });
 
   // The camera sheet.
-  $('galCamClose').addEventListener('click', closeCamera);
-  $('galCamTake').addEventListener('click', takeShot);
-  $('galCamAgain').addEventListener('click', function () { showShot(false); camState('fotka se uloží na kaceybody'); });
-  $('galCamSave').addEventListener('click', saveShot);
-  $('galCamFile').addEventListener('click', function () { closeCamera(); $('galFile').click(); });
-  $('galCamera').addEventListener('click', function (ev) { if (ev.target === $('galCamera')) closeCamera(); });
+  on('galCamClose', 'click', closeCamera);
+  on('galCamTake', 'click', takeShot);
+  on('galCamAgain', 'click', function () { showShot(false); camState('fotka se uloží na kaceybody'); });
+  on('galCamSave', 'click', saveShot);
+  on('galCamFile', 'click', function () { closeCamera(); pickFiles(); });
+  on('galCamera', 'click', function (ev) { if (ev.target === $('galCamera')) closeCamera(); });
 
-  document.addEventListener('keydown', function (ev) {
-    if (!$('galCamera').hidden && ev.key === 'Escape') { ev.stopPropagation(); closeCamera(); return; }
-    if ($('galSheet').hidden) return;
-    if (ev.key === 'Escape') { ev.stopPropagation(); closePhoto(); }
-    else if (ev.key === 'ArrowLeft') step(-1);
-    else if (ev.key === 'ArrowRight') step(1);
-  }, true);
-
-  bus.on('gallery', onFrame);
+  document.addEventListener('keydown', onKey, true);
   window.addEventListener('online', reconnected);
-  onEnter('gallery', load);
   // The counts in the sidebar and in Víc, before anyone opens the gallery.
   if (currentView() !== 'gallery') load();
+}
+
+/** The plugin is going away on this page: let go of the camera and the listeners. */
+export function disposeGallery() {
+  closeCamera();
+  closePhoto();
+  clearTimeout(queryTimer);
+  document.removeEventListener('keydown', onKey, true);
+  window.removeEventListener('online', reconnected);
+  listeners = [];
+  K = null;
 }

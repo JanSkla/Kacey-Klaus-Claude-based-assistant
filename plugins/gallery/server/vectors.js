@@ -1,5 +1,5 @@
 /**
- * Kacey — vectors for searching by meaning.
+ * Galerie — vectors for searching by meaning (copied from Kacey 1 vectors.js).
  *
  * The gallery's search embeds what Kacey wrote about a photo (title, caption,
  * tags and the broader keywords she adds for exactly this purpose) and finds
@@ -13,16 +13,20 @@
  *    trigrams, Czech diacritics folded. It needs nothing installed and finds
  *    "chalupa" from "na chalupě" and "pes" from "psík"-ish typos; the meaning
  *    ("zvíře" for a dog) comes from the keywords the describer writes.
- *  - KACEY_EMBED_URL: an Ollama-compatible /api/embed, for a real model.
- *    Falls back to the built-in one when it does not answer.
+ *  - an Ollama-compatible /api/embed (the plugin setting embedUrl, else env
+ *    KACEY_EMBED_URL), for a real model. Falls back to the built-in one when
+ *    it does not answer.
  *
  * Each vector remembers its model, so switching embedders re-embeds lazily
  * instead of comparing vectors from two different spaces.
+ *
+ * Kacey 1 read EMBED_URL / EMBED_MODEL from config.js at import time; here
+ * createEmbedder(() => ({ url, model })) asks on every call, so a settings
+ * change applies without a restart. The pure helpers stay module exports.
  */
 
-import { EMBED_URL, EMBED_MODEL } from './config.js';
-
 export const LOCAL_MODEL = 'kacey-hash-512';
+export const DEFAULT_REMOTE_MODEL = 'nomic-embed-text';
 const DIMS = 512;
 
 /* Words that carry no meaning in a search ("fotka se psem na zahradě"). */
@@ -79,10 +83,10 @@ function normalize(vec) {
   return vec;
 }
 
-async function remoteEmbed(text) {
-  const r = await fetch(EMBED_URL.replace(/\/$/, '') + '/api/embed', {
+async function remoteEmbed(url, model, text) {
+  const r = await fetch(url.replace(/\/$/, '') + '/api/embed', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: EMBED_MODEL, input: text }),
+    body: JSON.stringify({ model, input: text }),
     signal: AbortSignal.timeout(15000),
   });
   if (!r.ok) throw new Error(`embed ${r.status}`);
@@ -90,16 +94,6 @@ async function remoteEmbed(text) {
   const v = j.embeddings?.[0] || j.embedding;
   if (!Array.isArray(v) || !v.length) throw new Error('embed: no vector');
   return normalize(Float32Array.from(v));
-}
-
-/** { vec, model } — the remote model when configured and answering, else the built-in one. */
-export async function embed(text) {
-  if (EMBED_URL) {
-    try { return { vec: await remoteEmbed(text), model: EMBED_MODEL }; } catch (err) {
-      console.warn('[vectors] embedding service did not answer, using the built-in one:', err.message);
-    }
-  }
-  return { vec: localEmbed(text), model: LOCAL_MODEL };
 }
 
 export function cosine(a, b) {
@@ -118,7 +112,33 @@ export function fromBlob(blob) {
   return new Float32Array(bytes.buffer);
 }
 
-/** What the search panel says about the index. */
-export function describeIndex() {
-  return EMBED_URL ? { model: EMBED_MODEL, remote: true } : { model: LOCAL_MODEL, remote: false };
+/**
+ * The embedder for one plugin instance.
+ *   config() -> { url, model }   read on every call (settings / env)
+ *   warn(...)                    diagnostics
+ * -> { embed(text) -> { vec, model }, describeIndex() -> { model, remote } }
+ */
+export function createEmbedder(config = () => ({}), warn = (...a) => console.warn('[gallery vectors]', ...a)) {
+  const cfg = () => {
+    const c = config() || {};
+    const url = String(c.url || '').trim();
+    return { url, model: String(c.model || '').trim() || DEFAULT_REMOTE_MODEL };
+  };
+  return {
+    /** { vec, model } — the remote model when configured and answering, else the built-in one. */
+    async embed(text) {
+      const { url, model } = cfg();
+      if (url) {
+        try { return { vec: await remoteEmbed(url, model, text), model }; } catch (err) {
+          warn('embedding service did not answer, using the built-in one:', err.message);
+        }
+      }
+      return { vec: localEmbed(text), model: LOCAL_MODEL };
+    },
+    /** What the search panel says about the index. */
+    describeIndex() {
+      const { url, model } = cfg();
+      return url ? { model, remote: true } : { model: LOCAL_MODEL, remote: false };
+    },
+  };
 }

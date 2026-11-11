@@ -1,0 +1,105 @@
+{
+  "id": "gallery",
+  "name": "Galerie",
+  "version": "1.0.0",
+  "description": "Fotky na kaceybody: vyfotit, nahrát, uložit z chatu. Kacey sama napíše název, popis a štítky; hledá se podle významu (vektorový index).",
+  "engines": {
+    "kacey": "^2.0.0"
+  },
+  "author": "Kacey",
+  "icon": "image",
+  "enabledByDefault": true,
+  "core": false,
+  "capabilities": [
+    "db",
+    "files",
+    "llm",
+    "secrets",
+    "net"
+  ],
+  "provides": [
+    "gallery.v1"
+  ],
+  "requires": [],
+  "enhances": [],
+  "tools": [
+    "app_gallery_save",
+    "app_gallery_search"
+  ],
+  "builtinTools": [],
+  "frames": [
+    "gallery"
+  ],
+  "clientFrames": [],
+  "events": {
+    "emits": [
+      "gallery.changed"
+    ],
+    "subscribes": []
+  },
+  "jobs": [],
+  "routes": [
+    "/api/gallery",
+    "/gallery-files"
+  ],
+  "appSections": [],
+  "settings": {
+    "embedUrl": {
+      "type": "string",
+      "default": "",
+      "scope": "synced",
+      "label": "Služba pro vektory (Ollama /api/embed)",
+      "description": "Prázdné = vestavěné hashované vektory (nic se neinstaluje), případně KACEY_EMBED_URL z prostředí. Např. http://127.0.0.1:11434."
+    },
+    "embedModel": {
+      "type": "string",
+      "default": "",
+      "scope": "synced",
+      "label": "Model pro vektory",
+      "description": "Prázdné = KACEY_EMBED_MODEL z prostředí, jinak nomic-embed-text."
+    }
+  },
+  "surfaces": {
+    "views": [
+      {
+        "id": "gallery",
+        "title": "Galerie",
+        "label": "galerie",
+        "nav": {
+          "order": 40,
+          "icon": "image"
+        },
+        "className": "view--wide"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "recent",
+        "title": "Nejnovější fotky",
+        "minSpan": 3,
+        "prefSpan": 4,
+        "rows": 2
+      }
+    ],
+    "headerChips": [],
+    "chatCards": [
+      "gallery"
+    ],
+    "overlays": [],
+    "takeovers": [],
+    "settingsGroups": []
+  },
+  "persona": "persona.md",
+  "hostServices": [],
+  "sideEffects": [
+    "llm",
+    "external"
+  ],
+  "devices": [
+    "phone",
+    "desktop",
+    "kiosk",
+    "bubble"
+  ],
+  "design": "pending"
+}
