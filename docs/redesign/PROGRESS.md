@@ -1,39 +1,39 @@
 # Kacey 2 — port progress
 
 Branch `claude/kacey-architecture-redesign-67bb78` (not pushed, not deployed).
-Paused on 2026-11-11: the weekly usage limit is at 99% (resets 2026-11-12 05:00 UTC).
+Paused on 2026-11-12 at the owner's 70% stop on the 5-hour usage window (85% after the voice port).
 
 ## Done
 - [x] Decisions, inventory, Skeleton API contract (`docs/redesign/`)
 - [x] Skeleton: plugin host, kacey.db, services/events/scheduler, per-plugin tool servers, persona composer
 - [x] Pluginy page (on/off, Inspect, .kpz import/export, Restart Kacey), layout mesh + edit mode + `layout_edit` tool
 - [x] Plugin `weather` (89c88af)
-- [x] Plugin `tasks` (a579170)
+- [x] Plugin `tasks` (a579170; same-millisecond id fix 5e0cec0)
 - [x] Plugin `routine` (ba35e62)
 - [x] Plugin `calendar` (6391dd5)
 - [x] Plugin `journal` (0236702)
-
-## To do, in this order (one agent per plugin, each ends in a commit)
 - [x] Plugin `gallery` (78c77ea)
 - [x] Plugin `whiteboards` (c704c4b)
 - [x] Plugin `stickies` (2ddd3d5)
-- [x] Plugin `storage` (see git log: "Kacey 2 — plugin storage")
-- [ ] timers
-- [ ] notifications
-- [ ] web-search
-- [ ] lights
-- [ ] music
-- [ ] voice
-- [ ] bedside-kiosk
-- [ ] night-and-morning (removes tasks-shim.js, routine-shim.js, weather.js shim, calendar shims)
+- [x] Plugin `storage` (673b0d5)
+- [x] Plugin `timers` (065f324)
+- [x] Plugin `notifications` (079cd34)
+- [x] Plugin `web-search` (75d729e)
+- [x] Plugin `lights` (02ba8f3)
+- [x] Plugin `music` (efc4f27)
+- [x] Plugin `bedside-kiosk` (cdd290f)
+- [x] Plugin `voice` (91ba2b8)
+
+## To do, in this order (one agent per step, each ends in a commit)
+- [ ] night-and-morning (removes tasks-shim.js, routine-shim.js, the weather.js shim, calendar/lights/music shims)
 - [ ] self-build (Kacey 1 whole-app flow as the core lane)
 - [ ] Core cleanup: Controller → settings, app-tools.js / appstate.js / db.js removal, persona/kacey.md, docs, KC 2.0.0
 - [ ] Self-build plugin lane (strict plugin coding agent, candidates side by side, accept)
 - [ ] Parity checklist against INVENTORY.md, browser check, real-host check on kaceybody
 
 ## Known gaps so far
-- No ported plugin has been checked on kaceybody; calendar and journal were not opened in a browser.
+- Nothing has run on kaceybody. Live microphone paths (dictation, wake word, barge-in), lightsd, nowplayingd and Moonlight were not exercised on a real device.
 - No real Google/TimeTree sync or write was run.
-- `npm test` passes (core run-all 39/39 plus the remaining Kacey 1 suites).
-- Untracked drafts from the aborted parallel run sit in `plugins/.staging/` (lights, music, web-search).
+- `npm test` passes in full (core run-all 59/59 plus the remaining Kacey 1 suites). The flaky tasktags test was a real bug: two tasks added in the same millisecond got the same id and the second was silently dropped (also in Kacey 1). Fixed in 5e0cec0.
+- Occasional native crashes (exit 0xC0000409) were seen once in the calendar and lights plugin tests on Windows; both pass on re-run.
 - Every new UI surface is tagged `[design: pending]`.
