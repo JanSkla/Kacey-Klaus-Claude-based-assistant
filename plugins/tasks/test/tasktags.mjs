@@ -151,11 +151,11 @@ await test('app_task_add stores the tag Kacey picked', async () => {
 
 await test('app_task_add with a tag that is not there falls back to the guess', async () => {
   await call('app_task_add', { label: 'Vynést odpad', tag: 'Domácnost' });
-  assert.equal(appstate.get().tasks.at(-1).tag, 'byt');
+  assert.equal(appstate.get().tasks.find((t) => t.label === 'Vynést odpad').tag, 'byt'); // by label: same-millisecond tasks have no fixed order
 });
 
 await test('app_task_update moves a task, clears its tag, and refuses an unknown one', async () => {
-  const id = appstate.get().tasks.at(-1).id;
+  const id = appstate.get().tasks.find((t) => t.label === 'Vynést odpad').id;
   assert.ok(!(await call('app_task_update', { id, tag: 'Rodina' })).isError);
   assert.equal(byId()[id].tag, 'rodina');
   assert.ok(!(await call('app_task_update', { id, tag: 'bez štítku' })).isError);
