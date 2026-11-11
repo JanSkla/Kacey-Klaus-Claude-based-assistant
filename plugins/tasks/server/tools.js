@@ -12,7 +12,7 @@
 import { z } from 'zod';
 
 import { MAX_ITEMS as LIST_MAX } from '../shared/tasklist.js';
-import { applyListOp, describeList, describeTask } from './store.js';
+import { applyListOp, describeList, describeTask, newTaskId } from './store.js';
 import { due, tasktags } from './corelib.js';
 
 const { normalizeDue, parseDue } = due;
@@ -62,7 +62,7 @@ export function defineTools(define, store, wrote = () => {}) {
       const picked = (tag && tagByName(tags, tag)) || tagById(tags, guessTag(text, tags));
       const before = store.read();
       const task = {
-        id: 't' + Date.now(),
+        id: newTaskId(before),
         label: text,
         meta: meta || 'přidala Kacey',
         done: false,

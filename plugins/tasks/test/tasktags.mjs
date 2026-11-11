@@ -220,5 +220,23 @@ await test('with every tag deleted, a new task goes without one', async () => {
   assert.match(text(read), /ŠTÍTKY: \(žádné/);
 });
 
+/* ---- ids ------------------------------------------------------------------ */
+
+await test('two tasks added in the same millisecond both stay', async () => {
+  const { newTaskId } = await import('../server/store.js');
+  const at = 1700000000000;
+  assert.equal(newTaskId([], at), 't1700000000000');
+  assert.equal(newTaskId([{ id: 't1700000000000' }], at), 't1700000000000_2');
+  assert.equal(newTaskId([{ id: 't1700000000000' }, { id: 't1700000000000_2' }], at), 't1700000000000_3');
+  const realNow = Date.now;
+  Date.now = () => at;                     // freeze the clock: both adds land in one millisecond
+  try {
+    await call('app_task_add', { label: 'První ve stejné chvíli' });
+    await call('app_task_add', { label: 'Druhý ve stejné chvíli' });
+  } finally { Date.now = realNow; }
+  const labels = appstate.get().tasks.map((t) => t.label);
+  assert.ok(labels.includes('První ve stejné chvíli') && labels.includes('Druhý ve stejné chvíli'), labels.join(' | '));
+});
+
 r.close();
 console.log(`tasktags: ${passed} passed${process.exitCode ? ', SOME FAILED' : ''}`);

@@ -89,6 +89,17 @@ export function describeTask(t, tags) {
 
 export { applyListOp };
 
+/* A fresh task id that is not in the list. 't' + Date.now() alone collides
+   when two tasks are added in the same millisecond (Kacey adding two in one
+   turn), and write() keeps only the first row with an id, so the second task
+   was silently lost while Kacey said "Přidáno". */
+export function newTaskId(list = [], at = Date.now()) {
+  const taken = new Set(list.map((t) => String(t && t.id)));
+  let id = 't' + at;
+  for (let n = 2; taken.has(id); n++) id = 't' + at + '_' + n;
+  return id;
+}
+
 export function createTaskStore({ db, kv, changed = () => {}, startHour = 4, now = () => new Date().toISOString() }) {
   const T = db.t('task');
   const S = db.t('suppress');
@@ -198,7 +209,7 @@ export function createTaskStore({ db, kv, changed = () => {}, startHour = 4, now
     if (!text) throw new Error('Prázdný úkol.');
     const list = read();
     const t = {
-      id: task.id ? String(task.id) : 't' + Date.now(),
+      id: task.id ? String(task.id) : newTaskId(list),
       label: text,
       meta: task.meta || '',
       done: !!task.done,
