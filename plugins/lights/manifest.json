@@ -1,0 +1,47 @@
+{
+  "id": "lights",
+  "name": "Světla",
+  "version": "1.0.0",
+  "description": "Světla v místnosti z lightsd: rámeček jeho stránky (/lights/), čip v hlavičce, blok Světlo, posluchač tlačítka Spát a svítání (služba lights.v1).",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "bulb",
+  "enabledByDefault": true,
+  "core": false,
+
+  "capabilities": ["kv", "schedule", "net", "host:lightsd"],
+  "provides": ["lights.v1"],
+  "requires": [],
+  "enhances": [],
+
+  "tools": [],
+  "builtinTools": [],
+  "frames": [],
+  "clientFrames": [],
+  "events": { "emits": ["lights.changed", "lights.status", "lights.settings"], "subscribes": [] },
+  "jobs": ["lightsd-poll"],
+  "routes": ["/lights", "/api/lights"],
+  "appSections": [],
+  "settings": {
+    "show": {
+      "type": "boolean",
+      "default": true,
+      "label": "Světla v místnosti",
+      "description": "lightsd :8080 · hlavní + u postele. Vypnuto: Kacey stránku lightsd nenačítá a čip v hlavičce schová.",
+      "scope": "synced"
+    }
+  },
+  "surfaces": {
+    "views": [{ "id": "lights", "title": "Světla", "label": "světla", "className": "view--full", "nav": { "order": 90, "icon": "bulb" } }],
+    "blocks": [{ "id": "room", "title": "Světlo", "minSpan": 2, "prefSpan": 3, "rows": 1 }],
+    "headerChips": [{ "id": "room", "order": 30 }],
+    "chatCards": [],
+    "overlays": [],
+    "takeovers": [],
+    "settingsGroups": [{ "id": "lights", "title": "Světla" }]
+  },
+  "hostServices": ["lightsd"],
+  "sideEffects": ["lights"],
+  "devices": ["phone", "desktop", "kiosk", "bubble"],
+  "design": "pending"
+}

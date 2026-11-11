@@ -124,12 +124,6 @@
         <a class="mini__link" id="miniLink" target="_blank" rel="noopener">Otevřít vizuál na celou obrazovku<span class="mini__hint">dvojklepnutí</span></a>
       </div>
     </span>
-    <!-- What the room light shows (lightsd, read only): opens the Lights view. ui/lightchip.js -->
-    <button type="button" class="lightchip" id="lightChip" data-go="lights" title="Světla — otevřít ovládání" hidden>
-      <svg class="lightchip__bulb" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-      <span class="lightchip__sw" id="lightChipSw" aria-hidden="true"></span>
-      <span id="lightChipLabel" class="desk-only">—</span><span id="lightChipShort" class="phone-only num">—</span>
-    </button>
     <!-- Lístečky (the bin and the note button): the stickies plugin's header chip. -->
     <!-- The screen lock (ui/screenlock.js): pressed, the bedside panel never
          goes dark by itself; released, the idle timeout runs again. -->
@@ -395,31 +389,6 @@
         <button type="button" class="btn btn--accent btn--fn" id="briefRegen">Vygenerovat znovu</button>
       </div>
     </section>
-  </div>
-</section>
-
-<!-- ================= LIGHTS =================
-     lightsd is its own app on the home server, on its own port. Kacey only
-     shows it and links to it, through /lights/ on this origin (frameproxy.js);
-     nothing here talks to the bulbs. -->
-<section class="view view--full" data-view="lights" hidden>
-  <div class="col">
-    <div class="viewbar">
-      <h2 class="card__title card__title--lg">Světla v místnosti</h2>
-      <span class="muted-3" id="lightsWhere">samostatná aplikace</span>
-      <a class="link push" id="lightsOpen" href="#" target="_blank" rel="noopener">Otevřít<span class="desk-only"> samostatně</span> ↗</a>
-    </div>
-    <iframe class="embed" id="lightsFrame" title="Světla v místnosti" hidden></iframe>
-    <div class="card card--pad embed__off" id="lightsDown" hidden>
-      <p class="strong">lightsd neodpovídá.</p>
-      <p class="muted" id="lightsDownNote">Světla běží jako samostatná aplikace na domácím serveru. Až poběží, zkus to znovu.</p>
-      <button type="button" class="btn btn--sm" id="lightsRetry">Zkusit znovu</button>
-    </div>
-    <div class="card card--pad embed__off" id="lightsOff" hidden>
-      <p class="strong">Světla jsou v Controlleru vypnutá.</p>
-      <p class="muted">Kacey je nenačítá, dokud je nezapneš v Zdrojích dat.</p>
-      <button type="button" class="btn btn--sm" data-go="controller">Otevřít Controller</button>
-    </div>
   </div>
 </section>
 
@@ -897,7 +866,6 @@
       <button type="button" class="morelist__row" data-go="brief" data-tab="brief">Ranní brief</button>
       <button type="button" class="morelist__row" data-go="morning" data-tab="morning">Ráno <span class="morelist__meta" id="moreMorningMeta">checklist</span></button>
       <button type="button" class="morelist__row" data-go="rules" data-tab="rules">Pravidla <span class="morelist__meta" id="moreRulesMeta"></span></button>
-      <button type="button" class="morelist__row" data-go="lights" data-tab="lights">Světla <span class="morelist__meta" id="moreLightsMeta"></span></button>
       <button type="button" class="morelist__row" data-go="controller" data-tab="controller">Controller</button>
       <button type="button" class="morelist__row" data-go="plugins" data-tab="plugins">Pluginy</button>
     </div>

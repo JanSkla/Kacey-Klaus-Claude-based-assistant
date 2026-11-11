@@ -27,6 +27,7 @@ import * as selfupdate from './selfupdate.js';
 import {
   startNight, stopNight, noteInteraction, backToSleep, noteSpeaking, noteVisibility, notePresence, nightState, INTERACTION_KINDS,
   startRun as startNight_run, push as pushNight, extendNight, nightLog, runSummary, settings as nightSettings,
+  bindLightsService, onLightsStatus,
 } from './night.js';
 import * as morning from './morning.js';
 import * as screen from './screen.js';
@@ -36,7 +37,6 @@ import { ruleOffers, draftRuleFromExamples } from './nightplan.js';
 import { BRIEF_AUDIO_DIR } from './dream.js';
 import * as monitor from './monitor.js';
 import * as stt from './stt.js';
-import { makeFrameProxy } from './frameproxy.js';
 import { turnClock } from './public/js/core/due.js';
 import { setDescribeSource } from './app-tools.js';
 import { createSkeleton } from './core/skeleton.js';
@@ -117,6 +117,10 @@ bindWeatherService(() => (skeleton.services.has('weather.v1') ? skeleton.service
 bindTasksService(() => (skeleton.services.has('tasks.v1') ? skeleton.services.use('tasks.v1') : null));
 // SHIM until night-and-morning cutover: appstate.get().routine, dream.js reach routine.v1 (plugins/routine).
 bindRoutineService(() => (skeleton.services.has('routine.v1') ? skeleton.services.use('routine.v1') : null));
+// SHIM until night-and-morning cutover: night.js and the night routes reach lightsd through lights.v1 (plugins/lights).
+const lightsService = () => (skeleton.services.has('lights.v1') ? skeleton.services.use('lights.v1') : null);
+bindLightsService(lightsService);
+skeleton.bus.on('lights.status', (p) => { if (p && p.status) onLightsStatus(p.status, !!p.first); });
 
 /* ---------------------------------------------------------------------------
  * The conversation history (the chat's "Historie konverzací").
@@ -474,7 +478,7 @@ app.post('/api/morning/idle', (_req, res) => {
 app.get('/api/night/cycle', (req, res) => {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '')) ? String(req.query.date) : targetDate(new Date());
   const rec = morning.morningState();
-  const seen = kvGet('lightsd.last', null) || {};
+  const seen = lightsService()?.lastSeen() || {};    // SHIM until night-and-morning cutover
   res.json({
     date,
     log: nightLog(date),
@@ -486,46 +490,15 @@ app.get('/api/night/cycle', (req, res) => {
   });
 });
 
-/* The sunrise's −15 / +15 in the Brief view: move lightsd's "morning" routine
-   on every lamp. lightsd stays ignorant of Kacey — this is an ordinary client
-   of its schedule API, the same call its own page makes. */
+/* The sunrise's −15 / +15 in the Brief view (Kacey 1 URL, the night routine's).
+   SHIM until night-and-morning cutover: the lights plugin's lights.v1 does it. */
 app.post('/api/night/sunrise', express.json({ limit: '1kb' }), async (req, res) => {
-  const minutes = Math.round(Number(req.body?.minutes));
-  if (!Number.isFinite(minutes) || !minutes || Math.abs(minutes) > 180) return res.status(400).json({ error: 'minutes: ±1…180' });
+  const lights = lightsService();
+  if (!lights) return res.status(503).json({ error: 'plugin Světla je vypnutý' });
   try {
-    const list = await fetch(`${LIGHTSD_URL}/api/lights`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json());
-    let moved = 0;
-    for (const l of list.lights || []) {
-      const r = await fetch(`${LIGHTSD_URL}/api/lights/${encodeURIComponent(l.id)}/schedule/shift`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ group: 'morning', minutes }), signal: AbortSignal.timeout(5000),
-      });
-      if (r.ok) moved++;
-    }
-    if (!moved) return res.status(409).json({ error: 'žádná lampa nemá ranní rutinu (skupinu "morning")' });
-    const status = await fetch(`${LIGHTSD_URL}/api/status`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).catch(() => ({}));
-    log(`sunrise moved ${minutes > 0 ? '+' : ''}${minutes} min on ${moved} lamp(s)`);
-    res.json({ ok: true, moved, wake_at: status.wake_at || null, morning_peak_at: status.morning_peak_at || null });
+    res.json(await lights.shiftSunrise(req.body?.minutes));
   } catch (err) {
-    res.status(502).json({ error: `lightsd neodpovídá (${err.message})` });
-  }
-});
-
-/* The header's lights chip: what the room light shows right now, read from
-   lightsd's status. Read only — the chip opens the Lights view to change it. */
-app.get('/api/lights/state', async (_req, res) => {
-  try {
-    const status = await fetch(`${LIGHTSD_URL}/api/status`, { signal: AbortSignal.timeout(3000) }).then((r) => r.json());
-    const lamp = (status.lights || [])[0];
-    const out = lamp && lamp.output;
-    if (!out) return res.json({ ok: true, on: false, known: false });
-    const color = out.color || {};
-    res.json({
-      ok: true, known: true, on: !!out.on, name: lamp.name || lamp.id,
-      brightness: Math.round(Number(color.brightness) || 0), mode: color.mode || null, css: color.css || null,
-    });
-  } catch (err) {
-    res.status(502).json({ ok: false, error: `lightsd neodpovídá (${err.message})` });
+    res.status(err.status || 502).json({ error: err.status ? err.message : `lightsd neodpovídá (${err.message})` });
   }
 });
 
@@ -891,23 +864,7 @@ app.post('/share-target', (_req, res) => res.redirect(303, '/#main'));
 /* The branch's preview, framed in the comparison on this origin (selfupdate.js). */
 if (SELFUPDATE) app.use('/preview', selfupdate.previewHttp);
 
-/* lightsd, framed in the Lights view and opened on its own at /lights/ — on
-   this origin, so a phone or a laptop on the https address reaches it too
-   (frameproxy.js). lightsd itself is only ever reached at LIGHTSD_URL. */
-const lightsProxy = makeFrameProxy({
-  prefix: '/lights', target: () => LIGHTSD_URL,
-  waiting: '<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark">' +
-    '<body style="margin:0;display:grid;place-items:center;height:100vh;background:#161616;color:#9a9a9a;font:14px Consolas,monospace">' +
-    'lightsd neodpovídá.</body>',
-});
-// Express matches /lights and /lights/ alike; only the bare one is redirected.
-app.use('/lights', (req, res) => {
-  if (req.originalUrl === '/lights' || req.originalUrl.startsWith('/lights?')) {
-    res.redirect(302, '/lights/' + req.originalUrl.slice('/lights'.length));
-    return;
-  }
-  lightsProxy.http(req, res);
-});
+/* /lights/ (lightsd framed on this origin) is the lights plugin's route (plugins/lights). */
 
 app.use(express.static(PUBLIC_DIR));
 app.get('/', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
@@ -972,7 +929,8 @@ function onUpgrade(req, socket, head) {
   let pathname = '';
   try { pathname = new URL(req.url, 'http://localhost').pathname; } catch { /* malformed */ }
   if (SELFUPDATE && pathname.startsWith('/preview/')) { selfupdate.previewUpgrade(req, socket, head); return; }
-  if (pathname.startsWith('/lights/')) { lightsProxy.upgrade(req, socket, head); return; }
+  // SHIM until the skeleton routes WebSocket upgrades: the lights plugin's frame proxy.
+  if (pathname.startsWith('/lights/')) { const l = lightsService(); if (l) l.proxyUpgrade(req, socket, head); else socket.destroy(); return; }
   if (pathname !== '/ws') { socket.destroy(); return; }
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
 }

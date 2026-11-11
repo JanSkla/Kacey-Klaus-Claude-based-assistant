@@ -1,0 +1,50 @@
+/* =======================================================================
+   lights plugin — moved from public/styles.css (KC 1.0.23). Tokens only.
+   The generic `.viewbar` / `.embed` / `.embed__off` (DESIGN.md §3) stay in
+   styles.css; what is here belongs to the lights feature alone.
+   ======================================================================= */
+
+/* The room light (lightsd, read only — client/chip.js): opens the Lights view. */
+.lightchip {
+  display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px;
+  font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer;
+  background: var(--l2); border: 1px solid var(--line2); color: var(--ink3);
+}
+.lightchip[hidden] { display: none; }
+.lightchip:hover { background: var(--l3); }
+.lightchip.is-on { color: var(--ink); }
+.lightchip__bulb { flex: none; }
+.lightchip.is-on .lightchip__bulb { color: var(--acc); }
+/* The lamp's own colour, round like a status dot. */
+.lightchip__sw { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 1px solid var(--ink3); }
+.lightchip.is-on .lightchip__sw { border-color: transparent; }
+.lightchip[aria-current="page"] { background: var(--acc-dim); border-color: var(--acc); }
+
+/* The Světlo block: the same facts as the chip, glanceable in a layout cell. */
+.p-lights-room { display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; text-align: left; cursor: pointer; font: inherit; color: var(--ink2); }
+.p-lights-room:hover { background: var(--l2); }
+.p-lights-room .lightchip__bulb { color: var(--ink3); }
+.p-lights-room.is-on .lightchip__bulb { color: var(--acc); }
+.p-lights-room.is-on .lightchip__sw { border-color: transparent; }
+.p-lights-room__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.p-lights-room__text .strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-lights-room.is-down .strong { color: var(--ink3); }
+
+@media (max-width: 760px) {
+  /* =====================================================================
+     LIGHTS — one line of where it lives, then the app itself
+     ===================================================================== */
+  .view[data-view="lights"] .viewbar { gap: 8px; }
+  .view[data-view="lights"] .viewbar .card__title { display: none; }
+  .view[data-view="lights"] .viewbar .muted-3 { font-size: 12px; }
+  .view[data-view="lights"] .viewbar .link { min-height: 44px; }
+  .view[data-view="lights"] .embed { flex: 1 0 auto; min-height: 80vh; }
+
+  /* header: the lights chip at the right (Kacey Phone residuals 2026-10-08) */
+  .lightchip { height: auto; min-height: 44px; margin-right: -8px; padding: 0 10px; gap: 6px; }
+  .lightchip__bulb { width: 20px; height: 20px; }
+  .lightchip__sw { display: none; }
+  .lightchip.is-on { background: var(--acc-dim); border-color: var(--acc); color: var(--ink); }
+  .lightchip.is-on .lightchip__bulb { color: currentColor; }
+  .lightchip:not(.is-on) { background: var(--l2); border-color: var(--line2); color: var(--ink3); }
+}

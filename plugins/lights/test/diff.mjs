@@ -1,9 +1,9 @@
 // lightsd statuses -> sleep events: diffLightsd() in lightsd.js.
-// The table it implements is docs/DREAM.md §5. Run: node test/lightsd-diff.mjs
+// The table it implements is docs/DREAM.md §5. Run: node plugins/lights/test/diff.mjs
 
 import assert from 'node:assert/strict';
 
-import { diffLightsd } from '../lightsd.js';
+import { diffLightsd } from '../server/diff.js';
 
 let passed = 0;
 function test(name, fn) {

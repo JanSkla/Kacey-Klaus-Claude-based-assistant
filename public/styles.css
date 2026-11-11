@@ -126,21 +126,6 @@ select:focus-visible, textarea:focus-visible {
 .top__end { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .top__view { font-size: 13px; color: var(--ink3); }
 
-/* The room light (lightsd, read only — ui/sidenav.js): opens the Lights view. */
-.lightchip {
-  display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px;
-  font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer;
-  background: var(--l2); border: 1px solid var(--line2); color: var(--ink3);
-}
-.lightchip[hidden] { display: none; }
-.lightchip:hover { background: var(--l3); }
-.lightchip.is-on { color: var(--ink); }
-.lightchip__bulb { flex: none; }
-.lightchip.is-on .lightchip__bulb { color: var(--acc); }
-/* The lamp's own colour, round like a status dot. */
-.lightchip__sw { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 1px solid var(--ink3); }
-.lightchip.is-on .lightchip__sw { border-color: transparent; }
-.lightchip[aria-current="page"] { background: var(--acc-dim); border-color: var(--acc); }
 /* An icon-only header button, 34px square: the Controller gear. */
 /* "bez hlasu" / "KC neposlouchá": a voice that is off, one click from on. */
 .topchip {
@@ -697,7 +682,7 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 .brief__hint { margin: 0; padding: 10px 16px 14px; font-size: 13px; color: var(--ink3); }
 
 /* =======================================================================
-   LIGHTS — a frame around lightsd, which is its own app
+   VIEWBAR + EMBED — a framed app (the lights plugin's view uses them)
    ======================================================================= */
 
 .viewbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; flex: 0 0 auto; }
@@ -1424,13 +1409,7 @@ html.is-nightwake body > :not(.nightview) { visibility: hidden; }
   .view[data-view="brief"] .card__foot--block .row .btn { width: 52px; }
   .injected { min-height: 44px; }
 
-  /* =====================================================================
-     LIGHTS — one line of where it lives, then the app itself
-     ===================================================================== */
-  .view[data-view="lights"] .viewbar { gap: 8px; }
-  .view[data-view="lights"] .viewbar .card__title { display: none; }
-  .view[data-view="lights"] .viewbar .muted-3 { font-size: 12px; }
-  .view[data-view="lights"] .viewbar .link { min-height: 44px; }
+  /* framed apps (the lights plugin's view) */
   .embed { flex: 1 0 auto; min-height: 80vh; }
 
   /* =====================================================================
@@ -1716,14 +1695,8 @@ html.is-nightwake body > :not(.nightview) { visibility: hidden; }
 
 /* ==== Kacey Phone residuals (2026-10-08) ============================================== */
 @media (max-width: 760px) {
-  /* header: the lights chip at the right */
+  /* header: the plugin chips at the right */
   .top__end { margin-left: auto; gap: 0; }
-  .lightchip { height: auto; min-height: 44px; margin-right: -8px; padding: 0 10px; gap: 6px; }
-  .lightchip__bulb { width: 20px; height: 20px; }
-  .lightchip__sw { display: none; }
-  .lightchip.is-on { background: var(--acc-dim); border-color: var(--acc); color: var(--ink); }
-  .lightchip.is-on .lightchip__bulb { color: currentColor; }
-  .lightchip:not(.is-on) { background: var(--l2); border-color: var(--line2); color: var(--ink3); }
 
   /* tab bar */
   .tab { color: var(--ink3); font-size: 12px; }

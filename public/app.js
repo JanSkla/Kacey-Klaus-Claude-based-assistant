@@ -36,7 +36,6 @@
        (gallery: the photos are plugins/gallery; whiteboards: plugins/whiteboards)
        brief.js       the spoken daily brief
        controller.js  sources, memory sections, tool permissions
-       lights.js      frames lightsd, the separate lights app
 
      voice/  the microphone and the speakers, and who may hold them
        sentences.js   sentence boundaries — pure, no DOM, no state
@@ -96,7 +95,6 @@ import { initShare } from './js/ui/share.js';
 import { initMain } from './js/views/main.js';
 import { initBrief } from './js/views/brief.js';
 import { initController } from './js/views/controller.js';
-import { initLights } from './js/views/lights.js';
 import { installDebugSurface } from './js/debug.js';
 import { initActivity, followSpeaking } from './js/net/activity.js';
 import { initVoicecast, followListening } from './js/voice/voicecast.js';
@@ -177,7 +175,6 @@ initTheme();           // restores the hue, wires the presets, paints once
 provideService('night.v1', { get night() { return night; }, editRule: editRule, ruleOrigin: ruleOrigin });
 initBrief();
 initController(restartSession);
-initLights();
 initMain();
 initMorning();
 initNightView();

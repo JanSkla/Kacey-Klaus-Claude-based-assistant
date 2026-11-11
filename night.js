@@ -16,9 +16,8 @@
  */
 
 import { kvGet, kvSet } from './db.js';
-import { LIGHTSD_URL, NIGHT_DEFAULTS, NIGHT_TICK_MS, DREAM_STUCK_HOURS } from './config.js';
+import { NIGHT_DEFAULTS, NIGHT_TICK_MS, DREAM_STUCK_HOURS } from './config.js';
 import { sleepStep, normalizeSleep, targetDate, fallbackDue, catchupDue } from './sleep.js';
-import { diffLightsd, makeLightsdClient } from './lightsd.js';
 import * as screen from './screen.js';
 import * as nightstore from './nightstore.js';
 import { runNight } from './dream.js';
@@ -34,7 +33,13 @@ export const INTERACTION_KINDS = ['pointer', 'key', 'touch', 'wake', 'message'];
 const RETRY_AFTER_MS = 10 * 60000;
 
 let sleep = null;
-let lightsd = null;
+/* SHIM until night-and-morning cutover: lightsd is the lights plugin's (plugins/lights).
+   Its listener's statuses arrive through onLightsStatus (server.js subscribes to
+   the local event lights.status); lights.v1 gives the diff, the listener state
+   and the last sunrise clock (Kacey 1 kv lightsd.last, now the plugin's kv). */
+let lightsService = () => null;
+export function bindLightsService(get) { if (typeof get === 'function') lightsService = get; }
+function lights() { try { return lightsService(); } catch { return null; } }
 let lightsdPrev = null;        // the previous lightsd status on the current connection
 let tickTimer = null;
 let broadcast = () => {};
@@ -93,21 +98,12 @@ function apply(event, now = new Date()) {
 }
 
 /* Called on every status from lightsd: turn the difference into events. */
-function onLightsdStatus(status, first) {
-  const events = diffLightsd(first ? null : lightsdPrev, status, { now: new Date(), sleep });
+export function onLightsStatus(status, first) {
+  const l = lights();
+  if (!l) return;
+  const events = l.diff(first ? null : lightsdPrev, status, { now: new Date(), sleep });
   lightsdPrev = status;
-  rememberLightsd(status);
   for (const ev of events) apply(ev);
-}
-
-/* The last clock times lightsd published, kept for the morning (§12), which
-   must still know when the sunrise peaks if lightsd is down that night. */
-let lastSeen = null;
-function rememberLightsd(status) {
-  const seen = { wake_at: status.wake_at ?? null, morning_peak_at: status.morning_peak_at ?? null };
-  if (lastSeen && lastSeen.wake_at === seen.wake_at && lastSeen.morning_peak_at === seen.morning_peak_at) return;
-  lastSeen = seen;
-  kvSet('lightsd.last', { ...seen, at: new Date().toISOString() });
 }
 
 /* ---- the run ------------------------------------------------------------- */
@@ -197,7 +193,7 @@ function tick() {
 /* A missed night, caught up at boot — only while its morning is still ahead. */
 function catchUp(now = new Date()) {
   const target = targetDate(now);
-  const peak = (kvGet('lightsd.last', null) || {}).morning_peak_at;
+  const peak = (lights()?.lastSeen() || {}).morning_peak_at;
   if (!catchupDue(now, { peak, fallback: settings().fallback })) return;
   if (!nightstore.canAutoStart(target)) return;
   log(`catching up the night run for ${target}`);
@@ -293,7 +289,7 @@ export function nightState() {
   return {
     sleep,
     screen: screen.status(),
-    lightsd: lightsd ? lightsd.status() : { mode: 'down' },
+    lightsd: lights() ? lights().status() : { mode: 'down' },
     run: {
       last: runSummary(last),
       running: inFlight ? inFlight.date : null,
@@ -321,13 +317,11 @@ export function startNight(options = {}) {
      pass, so what was rejected does not come back. */
   deps = { decisions: () => decisionsForModel(nightstore.recentDecisions(30)), ...deps, ...options };
   sleep = normalizeSleep(kvGet('night.sleep', null), new Date());
-  log(`starting: ${describe(sleep)}; lightsd at ${LIGHTSD_URL}`);
+  log(`starting: ${describe(sleep)}; lightsd via the lights plugin`);
 
   const reset = nightstore.resetStuckRuns(DREAM_STUCK_HOURS);
   if (reset.length) log(`reset stuck run(s): ${reset.join(', ')}`);
 
-  lightsd = makeLightsdClient({ url: LIGHTSD_URL, onStatus: onLightsdStatus, log });
-  lightsd.start();
   screen.startScreen({ getIdleMinutes: () => settings().screen_idle_min });
 
   tick();
@@ -341,6 +335,5 @@ export function extendNight(more) { deps = { ...deps, ...more }; }
 export function stopNight() {
   clearInterval(tickTimer);
   tickTimer = null;
-  lightsd?.stop();
   screen.stopScreen();
 }
