@@ -22,7 +22,7 @@
  *     starts with `resume: <sessionId>` — same conversation, new tools.
  *
  * Everything that used to be a module global in server.js (chats, PREVIEW,
- * the tool switches, the whiteboard note) is an option, so this module imports
+ * the tool switches) is an option, so this module imports
  * nothing with side effects and the tests drive it with a fake query().
  */
 
@@ -190,8 +190,8 @@ export function mergeLlmOptions({
  * the user actually said. The date rides along too: the persona's {{TODAY}} is
  * from when the session opened, and a phone keeps one open for days.
  *
- * `extras` are the extra sentences: the whiteboard note (Kacey 1 boardNote)
- * and the plugins' ctx.turn.context lines.
+ * `extras` are the extra sentences: the plugins' ctx.turn.context lines (the
+ * open whiteboard is the whiteboards plugin's, replacing Kacey 1 boardNote).
  */
 export function buildNudge({ now = new Date(), dayStartHour = LOGICAL_DAY_START_HOUR, extras = [] } = {}) {
   const tail = extras.map((s) => String(s || '').trim()).filter(Boolean).map((s) => ' ' + s).join('');
@@ -229,14 +229,11 @@ export class KaceySession {
    * `legacyServer`  { name, make(turnGetters), toolNames } — the Kacey 1
    *                 kacey-app server (app-tools.js makeAppServer,
    *                 APP_SERVER_NAME, APP_TOOL_NAMES) while its tools are being
-   *                 ported. turnGetters = { sessionId, images, board, uiContext, send }.
+   *                 ported. turnGetters = { sessionId, images, uiContext, send }.
    * `chats`         the history list ({ touch(id, text) }) or null.
    * `log`           log function.  `PREVIEW`  a kaceyFeature preview process.
    * `toolAllowed`   (fullName) => boolean — the Controller tool switches
    *                 (appstate.toolAllowed). Default: everything allowed.
-   * `boardNote`     (pageBoard) => string — the open-whiteboard sentence of
-   *                 the turn note, until the whiteboard plugin moves it to a
-   *                 ctx.turn.context hook.
    * `webTracking`   boolean | () => boolean — whether this session sends the
    *                 `web` source frames itself (web.js). Turn it off once the
    *                 web plugin sends them from its onToolResult observer.
@@ -253,7 +250,6 @@ export class KaceySession {
     log = defaultLog,
     PREVIEW = false,
     toolAllowed = () => true,
-    boardNote = null,
     webTracking = true,
     query = sdkQuery,
     model = MODEL,
@@ -274,7 +270,6 @@ export class KaceySession {
     this.log = log;
     this.PREVIEW = PREVIEW;
     this.toolAllowed = toolAllowed;
-    this.boardNoteFn = boardNote;
     this.webTracking = webTracking;
     this.queryFn = query;
     this.model = model;
@@ -341,11 +336,6 @@ export class KaceySession {
     // points at, even a turn or two after the photo came (app_gallery_save).
     this.lastImages = [];
 
-    // The whiteboard the page has open as this turn was sent — what "tady",
-    // "na plochu" and "tohle" point at (app_whiteboard_*): { id, view, selected }.
-    // server.js sets it from user_message.board.
-    this.pageBoard = null;
-
     // user_message.context of the latest turn: { <pluginId>: data }.
     this.uiContext = {};
   }
@@ -367,18 +357,8 @@ export class KaceySession {
       sessionId: () => this.sessionId,
       images: () => this.lastImages,
       uiContext: () => this.uiContext,
-      board: () => this.pageBoard,
       send: (frame) => this.send(frame),
     };
-  }
-
-  /* The open whiteboard on the owner's screen, so "dej to sem" needs no question. */
-  boardNote() {
-    if (typeof this.boardNoteFn !== 'function') return '';
-    try { return this.boardNoteFn(this.pageBoard) || ''; } catch (err) {
-      this.log(`board note failed: ${err?.message || err}`);
-      return '';
-    }
   }
 
   /* The plugins' ctx.turn.context lines for this turn. */
@@ -404,7 +384,7 @@ export class KaceySession {
     const nudge = buildNudge({
       now: new Date(),
       dayStartHour: this.dayStartHour,
-      extras: [this.boardNote(), this.turnContextLines(info)],
+      extras: [this.turnContextLines(info)],
     });
 
     const content = list.length

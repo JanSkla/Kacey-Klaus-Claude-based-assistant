@@ -226,12 +226,9 @@ export function onServer(msg) {
        for this chat) is the gallery plugin's frame: the default branch hands it
        to the plugin layer (k.on + its chat card). */
 
-    case 'whiteboard':
-      /* A board made, changed, renamed or deleted (by Kacey or another page),
-         or Kacey asking this page to open one (whiteboard.js on the server,
-         views/whiteboard.js and views/boards.js here). */
-      bus.emit('whiteboard', msg);
-      break;
+    /* 'whiteboard' (a board made, changed, renamed or deleted, Kacey's edit for
+       this chat, or Kacey asking this page to open one) is the whiteboards
+       plugin's frame: the default branch hands it to the plugin layer. */
 
     case 'stickies':
       /* A sticky note made, changed or deleted by Kacey or another page
@@ -414,7 +411,7 @@ export function submit(text) {
   dom.input.value = '';
   dom.input.classList.remove('is-interim');
 
-  var ok = transport.send({ type: 'user_message', text: msg, images: images, board: state.pageBoard || undefined, context: turnContext() });
+  var ok = transport.send({ type: 'user_message', text: msg, images: images, context: turnContext() });
   if (!ok) showAlert(t().errOfflineSend);
   else { clearAttachments(); syncOrb(); }
 }

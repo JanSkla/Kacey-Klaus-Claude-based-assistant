@@ -391,8 +391,8 @@ export const BRIEF_AUDIO_DIR = process.env.KACEY_BRIEF_AUDIO_DIR || path.join(HE
 /* The photo gallery's folder (KACEY_GALLERY_DIR) and its embedding service
    (KACEY_EMBED_URL / KACEY_EMBED_MODEL) are read by the gallery plugin
    (plugins/gallery, ctx.env / its settings). */
-/* Images and documents dropped on a whiteboard (whiteboard.js). */
-export const WHITEBOARD_DIR = process.env.KACEY_WHITEBOARD_DIR || path.join(HERE, 'data', 'whiteboard');
+/* The whiteboards' dropped files (KACEY_WHITEBOARD_DIR, else data/whiteboard) are
+   read by the whiteboards plugin (plugins/whiteboards, ctx.env). */
 /* Úložiště (storage.js): any file, uploaded from any device, kept until it is
    deleted. The files sit here under their own ids; names live in the database. */
 export const STORAGE_DIR = process.env.KACEY_STORAGE_DIR || path.join(HERE, 'data', 'storage');

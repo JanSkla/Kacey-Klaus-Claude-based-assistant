@@ -15,7 +15,7 @@ Paused on 2026-11-09 at the owner's 70% stop on the 5-hour usage window.
 
 ## To do, in this order (one agent per plugin, each ends in a commit)
 - [x] Plugin `gallery`
-- [ ] whiteboards
+- [x] whiteboards
 - [ ] stickies
 - [ ] storage (also fixes the Windows EPERM in its test)
 - [ ] timers
@@ -35,5 +35,5 @@ Paused on 2026-11-09 at the owner's 70% stop on the 5-hour usage window.
 - No ported plugin has been checked on kaceybody; calendar and journal were not opened in a browser.
 - No real Google/TimeTree sync or write was run.
 - `test/storage.mjs` fails on Windows at cleanup (EPERM), which stops the chained `npm test`; `npm run test:core` passes 29/29.
-- Untracked drafts from the aborted parallel run sit in `plugins/.staging/` (lights, music, storage, web-search, whiteboards).
+- Untracked drafts from the aborted parallel run sit in `plugins/.staging/` (lights, music, storage, web-search).
 - Every new UI surface is tagged `[design: pending]`.

@@ -23,13 +23,14 @@ import { clear as clearToast } from './toast.js';
 import { closeSheet } from './psheet.js';
 
 /* tasks, task and focus are the tasks plugin's (plugins/tasks), gallery the gallery
-   plugin's (plugins/gallery): registered at load. */
-var VIEWS = ['main', 'boards', 'board', 'storage', 'brief', 'timer', 'lights', 'controller',
+   plugin's (plugins/gallery), boards and board the whiteboards plugin's
+   (plugins/whiteboards): registered at load. */
+var VIEWS = ['main', 'storage', 'brief', 'timer', 'lights', 'controller',
   'morning', 'proposals', 'rules', 'upgrade'];
 
 var LABELS = {
   main: 'main',
-  boards: 'whiteboardy', board: 'whiteboard', storage: 'úložiště',
+  storage: 'úložiště',
   brief: 'ranní brief', timer: 'časovače', lights: 'světla',
   controller: 'controller',
   morning: 'ráno', proposals: 'návrhy', rules: 'pravidla', upgrade: 'porovnání verzí'
@@ -39,7 +40,7 @@ var LABELS = {
    right; a phone has room for one word, so it is the view's name. */
 var TITLES = {
   main: 'Kacey',
-  boards: 'Whiteboardy', board: 'Whiteboard', storage: 'Úložiště',
+  storage: 'Úložiště',
   brief: 'Ranní brief', timer: 'Časovače', lights: 'Světla',
   controller: 'Controller',
   morning: 'Ráno', proposals: 'Návrhy', rules: 'Pravidla', upgrade: 'Porovnání'

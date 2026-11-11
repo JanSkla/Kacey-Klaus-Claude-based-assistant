@@ -1,32 +1,51 @@
-// Whiteboards — public/js/core/board.js (the document, colours, geometry),
-// whiteboard.js (boards in the database, files, the board in words, Kacey's
-// operations) and Kacey's app_whiteboard_read / _edit / _manage.
-// Throwaway database and folder.
-// Run: node test/whiteboard.mjs
+// Whiteboards — shared/board.js (the document, colours, geometry),
+// server/boards.js (boards in the database, files, the board in words,
+// Kacey's operations) and server/tools.js (app_whiteboard_read / _edit /
+// _manage, the open board from the turn context). Kacey 1: test/whiteboard.mjs.
+// Throwaway database (node:sqlite, the plugin's table) and folder.
+// Run: node plugins/whiteboards/test/whiteboard.mjs
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readdirSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, readdirSync, existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
 
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 const dir = mkdtempSync(path.join(os.tmpdir(), 'kacey-whiteboard-'));
-process.env.KLAUS_DB = path.join(dir, 'test.db');
-process.env.KACEY_WHITEBOARD_DIR = path.join(dir, 'files');
-// Never let the one-time JSON import find (and rename!) a real app-state.json.
-process.env.KACEY_STATE_PATH = path.join(dir, 'no-such-file.json');
+const filesDir = path.join(dir, 'files');
 
-const board = await import('../public/js/core/board.js');
-const wbd = await import('../whiteboard.js');
-const db = await import('../db.js');
-const { makeWhiteboardTools } = await import('../app-tools.js');
+const board = await import('../shared/board.js');
+const { createBoards } = await import('../server/boards.js');
+const { toolDefs, boardNote, pageBoardOf } = await import('../server/tools.js');
+
+/* ctx.db as the plugin sees it: t() names, get/all/run/prepare. */
+const sqlite = new DatabaseSync(path.join(dir, 'kacey.db'));
+const db = {
+  t: (n) => `p_whiteboards_${n}`,
+  get: (sql, ...p) => sqlite.prepare(sql).get(...p),
+  all: (sql, ...p) => sqlite.prepare(sql).all(...p),
+  run: (sql, ...p) => sqlite.prepare(sql).run(...p),
+  prepare: (sql) => sqlite.prepare(sql),
+  close: () => sqlite.close(),
+};
+sqlite.exec(readFileSync(path.join(HERE, '..', 'migrations', '001_init.sql'), 'utf8').replace(/\{\{t:(\w+)\}\}/g, (_, n) => db.t(n)));
+
+const events = [];
+const wbd = createBoards({ db, filesDir, emit: (ev) => events.push(ev) });
+
+/* Kacey 1's makeWhiteboardTools({ board, send }) on the plugin's defs: the open
+   board travels as the turn's uiContext.whiteboards. */
+function makeWhiteboardTools({ board: open = () => null, send } = {}) {
+  return toolDefs(wbd).map((d) => ({ ...d, handler: (args) => d.handler(args, { uiContext: { whiteboards: open() || undefined }, send }) }));
+}
 
 let passed = 0;
 async function test(name, fn) {
   try { await fn(); passed++; } catch (err) { console.error(`FAIL ${name}\n  ${err.stack}`); process.exitCode = 1; }
 }
 
-const events = [];
-wbd.onEvent((ev) => events.push(ev));
 const text = (out) => out.content.map((c) => c.text).join('\n');
 const item = (b, pred) => b.doc.items.find(pred);
 
@@ -176,13 +195,13 @@ await test('a dropped text file is kept with its beginning, so Kacey can read it
   assert.match(f.url, /^\/whiteboard-files\/w[a-z0-9]+\.txt$/);
   assert.equal(f.bytes, Buffer.byteLength('mléko\nchleba'));
   assert.equal(f.excerpt, 'mléko\nchleba');
-  assert.ok(existsSync(path.join(process.env.KACEY_WHITEBOARD_DIR, path.basename(f.url))));
+  assert.ok(existsSync(path.join(filesDir, path.basename(f.url))));
   const pdf = wbd.saveFile({ name: '../../zpráva.pdf', type: 'application/pdf', data: Buffer.from('%PDF-1.7').toString('base64') });
   assert.equal(pdf.excerpt, undefined);
   assert.equal(pdf.name, '.._.._zpráva.pdf', 'no path in the name');
   assert.throws(() => wbd.saveFile({ name: 'x', data: 'not base64!' }), /celý/);
   assert.throws(() => wbd.saveFile({ name: 'x', data: '' }), /celý|prázdný/);
-  assert.equal(readdirSync(process.env.KACEY_WHITEBOARD_DIR).length, 2);
+  assert.equal(readdirSync(filesDir).length, 2);
 });
 
 /* ---- Kacey's operations --------------------------------------------------------------- */
@@ -374,6 +393,17 @@ await test('manage: list, create and duplicate open the board, rename, delete', 
 
 await test('the preview samples are only made into an empty database', () => {
   assert.equal(wbd.seedSamples(), 0);
+});
+
+await test('the open board: cleaned from the page, and the sentence of the turn note', () => {
+  assert.equal(pageBoardOf({ id: 'not-a-board' }), null);
+  assert.equal(pageBoardOf(null), null);
+  const p = pageBoardOf({ id: sorted.id, view: { x: 1, y: 2, w: 3, h: 4, z: 1 }, selected: ['a', 5, 'b'], extra: 'x' });
+  assert.deepEqual(p, { id: sorted.id, view: { x: 1, y: 2, w: 3, h: 4, z: 1 }, selected: ['a', 'b'] });
+  assert.equal(pageBoardOf({ id: sorted.id, view: { x: 'a' } }).view, null);
+  assert.match(boardNote(wbd, p), new RegExp(`otevřený whiteboard „Třídění“ \\(${sorted.id}, \\d+ objektů\\), vybráno 2 — „tady“`));
+  assert.equal(boardNote(wbd, null), '');
+  assert.equal(boardNote(wbd, { id: 'bnope1' }), '');
 });
 
 db.close();

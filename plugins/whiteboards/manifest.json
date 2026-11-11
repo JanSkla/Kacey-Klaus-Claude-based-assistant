@@ -1,0 +1,95 @@
+{
+  "id": "whiteboards",
+  "name": "Whiteboardy",
+  "version": "1.0.0",
+  "description": "Pojmenované volné plochy na třídění myšlenek: karty s textem, barevné obdélníky, obrázky, dokumenty a šipky. Kacey je čte a upravuje z chatu.",
+  "engines": {
+    "kacey": "^2.0.0"
+  },
+  "author": "Kacey",
+  "icon": "board",
+  "enabledByDefault": true,
+  "core": false,
+  "capabilities": [
+    "db",
+    "files",
+    "secrets"
+  ],
+  "provides": [
+    "whiteboards.v1"
+  ],
+  "requires": [],
+  "enhances": [
+    "gallery.v1"
+  ],
+  "tools": [
+    "app_whiteboard_read",
+    "app_whiteboard_edit",
+    "app_whiteboard_manage"
+  ],
+  "builtinTools": [],
+  "frames": [
+    "whiteboard"
+  ],
+  "clientFrames": [],
+  "events": {
+    "emits": [
+      "whiteboards.changed"
+    ],
+    "subscribes": []
+  },
+  "jobs": [],
+  "routes": [
+    "/api/whiteboards",
+    "/api/whiteboard-files",
+    "/whiteboard-files"
+  ],
+  "appSections": [],
+  "settings": {},
+  "surfaces": {
+    "views": [
+      {
+        "id": "boards",
+        "title": "Whiteboardy",
+        "label": "whiteboardy",
+        "nav": {
+          "order": 45,
+          "icon": "board"
+        },
+        "className": "view--wide"
+      },
+      {
+        "id": "board",
+        "title": "Whiteboard",
+        "label": "whiteboard",
+        "className": "view--board"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "recent",
+        "title": "Whiteboardy",
+        "minSpan": 3,
+        "prefSpan": 4,
+        "rows": 2
+      }
+    ],
+    "headerChips": [],
+    "chatCards": [
+      "whiteboard"
+    ],
+    "overlays": [],
+    "takeovers": [],
+    "settingsGroups": []
+  },
+  "persona": "persona.md",
+  "hostServices": [],
+  "sideEffects": [],
+  "devices": [
+    "phone",
+    "desktop",
+    "kiosk",
+    "bubble"
+  ],
+  "design": "pending"
+}

@@ -10,7 +10,7 @@
    The corner button names the board and opens everything else: rename,
    duplicate, all boards, and the sidebar's own navigation. The tools sit at
    the bottom; Kacey's line at the bottom right sends a chat turn that knows
-   this board is on screen (state.pageBoard), so "dej to sem" needs no
+   this board is on screen (the turn context), so "dej to sem" needs no
    question. Her edits arrive as `whiteboard` frames, flash where they landed
    and can be put back from the toast or with Ctrl+Z.
 
@@ -19,17 +19,24 @@
    device (localStorage), not in the board.
    ========================================================================= */
 
-import { $ } from '../core/dom.js';
-import { el, fill } from '../core/el.js';
-import * as bus from '../core/bus.js';
-import { state } from '../core/state.js';
+import { $, el, fill, bus, go, currentView, say, submit, isOnline, orbState } from '/js/sdk/kit.js';
 import {
   GRID, COLORS, SIZES, DEFAULT_COLOR, newId, colorOf, snap, bbox, holds, linkEnds, edgePoint, centre,
-} from '../core/board.js';
-import { go, onEnter, onLeave, currentView } from '../ui/router.js';
-import { say } from '../ui/toast.js';
-import { submit, isOnline } from '../net/protocol.js';
-import { orbState } from '../ui/orb.js';
+} from '../shared/board.js';
+
+/* Kacey 2 (plugin whiteboards): where the page talks to the server, and the
+   board on screen as this page's turn context (k.turnContext in index.js;
+   Kacey 1 kept it in state.pageBoard and sent it as user_message.board). */
+var API = '/p/whiteboards/';
+var pageBoard = null;
+/** What Kacey hears with the next turn: { id, view, selected } or null. */
+export function turnContextData() { return pageBoard; }
+var alive = function () { return true; };
+var disposers = [];
+function listen(target, type, fn, opts) {
+  target.addEventListener(type, fn, opts);
+  disposers.push(function () { target.removeEventListener(type, fn, opts); });
+}
 
 var LS_BOARD = 'kacey.board.current';
 var LS_VIEW = 'kacey.board.view.';
@@ -209,7 +216,7 @@ function viewCentre() { return toWorld({ x: W() / 2, y: H() / 2 }); }
 
 /* What Kacey hears with the next turn: this board, what is on screen, what is picked. */
 function notePage() {
-  state.pageBoard = board && currentView() === 'board'
+  pageBoard = board && currentView() === 'board'
     ? { id: board.id, view: { x: Math.round(view.x), y: Math.round(view.y), w: Math.round(W() / view.z), h: Math.round(H() / view.z), z: Math.round(view.z * 100) / 100 }, selected: sel.slice(0, 50) }
     : null;
 }
@@ -906,7 +913,7 @@ function readBase64(file) {
 
 function upload(file) {
   return readBase64(file).then(function (data) {
-    return fetch('/api/whiteboard-files', {
+    return fetch(API + 'files', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: file.name, type: file.type, data: data })
     });
@@ -981,7 +988,7 @@ function flushSave(ev) {
   dirty = false; saving = true;
   var id = board.id;
   var body = JSON.stringify({ doc: payload(), rev: board.rev, origin: ORIGIN });
-  fetch('/api/whiteboards/' + encodeURIComponent(id), {
+  fetch(API + 'boards/' + encodeURIComponent(id), {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: body,
     // Closing the tab: the browser carries a small enough board out after the page is gone.
     keepalive: !!(ev && ev.type === 'pagehide') && body.length < 60000
@@ -1046,7 +1053,7 @@ export function openBoard(id) {
   finishEdit(true);
   var seq = ++loadSeq;
   loading('Načítám whiteboard…');
-  return fetch('/api/whiteboards/' + encodeURIComponent(id), { cache: 'no-store' })
+  return fetch(API + 'boards/' + encodeURIComponent(id), { cache: 'no-store' })
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (seq !== loadSeq) return false;
@@ -1086,14 +1093,14 @@ export function openBoard(id) {
 }
 
 /* Entering the screen with no board in hand: the last one, else the newest, else the gallery. */
-function enter() {
+export function enter() {
   notePage();
   if (board) { render(); applyView(); return; }
   var last = null;
   try { last = localStorage.getItem(LS_BOARD); } catch (e) { /* none */ }
   if (last) { openBoard(last); return; }
   loading('Načítám whiteboard…');
-  fetch('/api/whiteboards', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+  fetch(API + 'boards', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     var first = j.ok && j.boards && j.boards[0];
     if (first) openBoard(first.id);
     else { loading(''); go('boards'); }
@@ -1130,7 +1137,8 @@ function applyRemote(msg) {
   });
 }
 
-function onFrame(msg) {
+export function onFrame(msg) {
+  if (!wb || !msg) return;
   if (msg.event === 'open' && msg.id) { openBoard(msg.id); return; }
   // Kacey opens a board and draws on it at once: the drawing may land while the board is still loading.
   if (msg.event === 'changed' && msg.board && msg.origin !== ORIGIN) recent[msg.board.id] = msg;
@@ -1147,7 +1155,7 @@ function onFrame(msg) {
     var name = board.name;
     board = null; doc = { items: [], links: [] };
     try { localStorage.removeItem(LS_BOARD); } catch (e) { /* none */ }
-    state.pageBoard = null;
+    pageBoard = null;
     if (currentView() === 'board') { say('Whiteboard „' + name + '“ je smazaný.'); go('boards'); }
   }
 }
@@ -1187,7 +1195,7 @@ function rename() {
   var name = input.value.replace(/\s+/g, ' ').trim();
   if (!board || !name || name === board.name) { if (board) input.value = board.name; return; }
   var id = board.id;
-  fetch('/api/whiteboards/' + encodeURIComponent(id), {
+  fetch(API + 'boards/' + encodeURIComponent(id), {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name })
   }).then(function (r) { return r.json(); }).then(function (j) {
     if (!j.ok) throw new Error(j.error);
@@ -1202,7 +1210,7 @@ function rename() {
 /* From the board itself the copy opens (with a way back); from the gallery it stays a tile. */
 export function duplicateBoard(id, open) {
   flushSave();
-  return fetch('/api/whiteboards/' + encodeURIComponent(id) + '/duplicate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+  return fetch(API + 'boards/' + encodeURIComponent(id) + '/duplicate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (!j.ok) throw new Error(j.error);
@@ -1220,7 +1228,7 @@ export function duplicateBoard(id, open) {
 
 export function newBoard() {
   flushSave();
-  return fetch('/api/whiteboards', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Nový whiteboard' }) })
+  return fetch(API + 'boards', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Nový whiteboard' }) })
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (!j.ok) throw new Error(j.error);
@@ -1275,7 +1283,7 @@ function initAsk() {
     if (open) $('wbAskInput').focus();
   });
   bus.on('orb', function () {
-    if (currentView() !== 'board') return;
+    if (!alive() || currentView() !== 'board') return;
     var s = orbState();
     if (s === 'thinking' && !awaiting) { awaiting = true; showReply('Přemýšlím…'); }
     if (awaiting && s === 'idle') { awaiting = false; var r = lastReply(); if (r) showReply(r); }
@@ -1318,7 +1326,9 @@ function onKey(ev) {
 
 /* ---- wiring ----------------------------------------------------------------------------------------- */
 
-export function initWhiteboard() {
+/** Wire the board screen (its markup is the plugin's view.html, already in place). k: the plugin's client ctx. */
+export function initWhiteboard(k) {
+  if (k && typeof k.alive === 'function') alive = k.alive;
   wb = $('wb');
   if (!wb) return;
   world = $('wbWorld');
@@ -1373,7 +1383,7 @@ export function initWhiteboard() {
     ev.preventDefault();
     addFiles(ev.dataTransfer.files, toWorld(local(ev)));
   });
-  document.addEventListener('paste', function (ev) {
+  listen(document, 'paste', function (ev) {
     if (currentView() !== 'board' || typing(ev.target) || !board) return;
     var cd = ev.clipboardData;
     if (!cd) return;
@@ -1381,7 +1391,7 @@ export function initWhiteboard() {
     var text = cd.getData('text/plain');
     if (text && text.trim()) { ev.preventDefault(); addText(text.trim(), viewCentre()); }
   });
-  document.addEventListener('keydown', onKey);
+  listen(document, 'keydown', onKey);
 
   document.querySelectorAll('.wbtool[data-tool]').forEach(function (b) {
     b.addEventListener('click', function () { setTool(b.getAttribute('data-tool')); });
@@ -1397,7 +1407,7 @@ export function initWhiteboard() {
   $('wbZoom').addEventListener('click', function () { fit(); });
 
   $('wbNavBtn').addEventListener('click', function () { openMenu($('wbMenu').hidden); });
-  document.addEventListener('pointerdown', function (ev) {
+  listen(document, 'pointerdown', function (ev) {
     if (!$('wbMenu').hidden && !(ev.target.closest && ev.target.closest('#wbNav'))) openMenu(false);
   });
   $('wbMenu').addEventListener('click', function (ev) { if (ev.target.closest('[data-go]')) openMenu(false); });
@@ -1410,10 +1420,10 @@ export function initWhiteboard() {
   $('wbNew').addEventListener('click', function () { openMenu(false); newBoard(); });
 
   initAsk();
-  bus.on('whiteboard', onFrame);
-  window.addEventListener('resize', function () { if (currentView() === 'board') applyView(); });
+  listen(window, 'resize', function () { if (currentView() === 'board') applyView(); });
   // Back online: what waited is saved, and a board that could not load tries again.
   bus.on('conn', function (st) {
+    if (!alive()) return;
     if (st === 'online') {
       if (dirty && !saving) { clearTimeout(retryTimer); flushSave(); }
       if (currentView() === 'board' && !board && !$('wbLoading').hidden) enter();
@@ -1421,14 +1431,26 @@ export function initWhiteboard() {
     if (board && !saving && !dirty && !saveFailed) paintSave('ok');
     paintMeta();
   });
-  window.addEventListener('pagehide', flushSave);
+  listen(window, 'pagehide', flushSave);
 
   setTool('select');
-  onEnter('board', enter);
-  onLeave('board', function () {
-    finishEdit(true);
-    flushSave();
-    openMenu(false);
-    state.pageBoard = null;
-  });
+}
+
+/** Leaving the board screen: save, and stop telling Kacey it is on screen. */
+export function leave() {
+  if (!wb) return;
+  finishEdit(true);
+  flushSave();
+  openMenu(false);
+  pageBoard = null;
+}
+
+/** The plugin goes away on this page: what waits is saved, the document listeners go. */
+export function disposeWhiteboard() {
+  if (wb) { try { flushSave(); } catch (e) { /* offline */ } }
+  clearTimeout(saveTimer); clearTimeout(viewTimer); clearTimeout(retryTimer);
+  disposers.splice(0).forEach(function (off) { try { off(); } catch (e) { /* gone */ } });
+  wb = null;
+  board = null;
+  pageBoard = null;
 }

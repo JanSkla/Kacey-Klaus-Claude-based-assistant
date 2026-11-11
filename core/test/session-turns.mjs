@@ -85,7 +85,7 @@ function session(opts = {}) {
   const s = new S.KaceySession(ws, {
     skeleton: sk, persona: opts.persona ?? 'Jádro.\n\n{{PLUGINS}}\n\nKonec.',
     legacyServer: legacyServer(made), chats, log: () => {}, query,
-    toolAllowed: opts.toolAllowed || (() => true), boardNote: opts.boardNote || null,
+    toolAllowed: opts.toolAllowed || (() => true),
     coreMcpServers: { 'klaus-memory': { fake: 'memory' } },
     ...opts.extra,
   });
@@ -154,7 +154,7 @@ await test('start: merged options, composed persona, legacy getters', async () =
   assert.equal(o.resume, undefined);
   assert.equal(o.systemPrompt, 'Jádro.\n\n### Úkoly\nFragment úkolů.\n\nKonec.');
   assert.equal(made.length, 1);
-  assert.equal(typeof made[0].board, 'function');
+  assert.equal(typeof made[0].uiContext, 'function');
   assert.equal(s.sessionId, 'sess-1');
   s.dispose();
 });
@@ -200,11 +200,10 @@ await test('a turn: thinking, deltas, tool frames, observers, web frame, done', 
   s.dispose();
 });
 
-await test('the turn note: clock, board note, plugin context lines; images as blocks', async () => {
-  const { s, query } = session({ boardNote: (b) => (b ? ` Pán má otevřený whiteboard ${b.id}.` : '') });
+await test('the turn note: clock, plugin context lines; images as blocks', async () => {
+  const { s, query } = session();
   s.start();
   await settle();
-  s.pageBoard = { id: 'babcd1', view: null, selected: [] };
   s.onUserMessage('Co tady je?', [{ media_type: 'image/png', data: 'AAAA' }], { whiteboard: { id: 'babcd1' } });
   await settle();
   const msg = query.calls[0].prompts[0];
@@ -214,7 +213,7 @@ await test('the turn note: clock, board note, plugin context lines; images as bl
   const text = content[1].text;
   assert.ok(text.startsWith('Co tady je?' + S.NUDGE_START));
   assert.match(text, /Teď je .*\(\d{4}-\d{2}-\d{2}\), \d\d:\d\d\./);
-  assert.match(text, /Pán má otevřený whiteboard babcd1\. Plugin vidí whiteboard\.\]$/);
+  assert.match(text, /\. Plugin vidí whiteboard\.\]$/);
   assert.deepEqual(s.lastImages, [{ media_type: 'image/png', data: 'AAAA' }]);
   s.dispose();
 });

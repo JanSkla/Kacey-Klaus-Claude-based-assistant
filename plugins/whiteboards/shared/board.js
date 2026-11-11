@@ -1,7 +1,7 @@
 /* =========================================================================
-   A whiteboard, as data — shared by the page (views/whiteboard.js) and the
-   server (whiteboard.js, Kacey's tools), so both agree on what a board may
-   hold and how big a new thing is.
+   A whiteboard, as data — shared by the plugin's page (client/whiteboard.js)
+   and its server (server/boards.js, Kacey's tools), so both agree on what a
+   board may hold and how big a new thing is. (Kacey 1: public/js/core/board.js.)
 
    A board's document: { items, links, view }.
      item  { id, kind: text | rect | image | doc, x, y, w, h, color, text,

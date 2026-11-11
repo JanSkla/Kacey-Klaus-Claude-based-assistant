@@ -1,0 +1,31 @@
+<!-- Whiteboardy — the gallery of named boards (client/boards.js). Kacey 1: public/index.html data-view="boards". -->
+  <section class="card boardscard">
+    <div class="card__head">
+      <h2 class="card__title card__title--lg">Whiteboardy</h2>
+      <span class="muted-3 num" id="boardsCount">—</span>
+    </div>
+    <div class="card__sub boardsfind">
+      <input class="input" id="boardsFind" type="search" autocomplete="off" enterkeyhint="search"
+             placeholder="Najít whiteboard podle jména…" aria-label="Najít whiteboard" />
+    </div>
+    <div class="card__body card__body--scroll boards" id="boardsGrid"></div>
+  </section>
+
+  <div class="col col--rail">
+    <section class="card boardsacts">
+      <h2 class="card__title card__title--bar">Akce</h2>
+      <div class="fnlist">
+        <button type="button" class="btn btn--accent btn--fn" id="boardsNew">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Nový whiteboard
+        </button>
+      </div>
+    </section>
+    <section class="card card--pad boardstats">
+      <p class="label">WHITEBOARDY</p>
+      <p class="big num" id="boardsStatCount">—</p>
+      <p class="muted" id="boardsStatMeta">—</p>
+      <p class="label">S KACEY</p>
+      <p class="muted-3 boardstats__say">„Pomoz mi ujasnit si všechny povinnosti.“<br />„Rozhoď mi nápady na víkend na plochu.“<br />„Co na tomhle whiteboardu na čem závisí?“</p>
+    </section>
+  </div>

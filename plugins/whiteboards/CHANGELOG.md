@@ -1,0 +1,20 @@
+# whiteboards — changelog
+
+## 1.0.0 — 2026-11-11
+
+Ported from Kacey 1 (KC 1.0.23): the full-window board editor (pan/zoom dot
+grid, text cards with kickers, coloured rectangles as areas, gallery images,
+dropped documents, arrows to objects or to empty space, marquee select,
+move/resize, undo/redo, paste, revision-conflict handling, offline save retry,
+Kacey's line at the bottom), the Whiteboardy gallery (tiles with a mini
+drawing, rename in place, duplicate, two-tap delete with Vrátit), the chat card
+of Kacey's board edit, Kacey's `app_whiteboard_read`, `app_whiteboard_edit`,
+`app_whiteboard_manage`, and the preview samples.
+Kacey 1 paths keep working: `/api/whiteboards…`, `/api/whiteboard-files`,
+`/whiteboard-files/<file>`.
+New: routes under `/p/whiteboards/` (`boards…`, `files`, `files/<file>`),
+service `whiteboards.v1` (server and client), local event
+`whiteboards.changed`, block **Whiteboardy** (`whiteboards.recent`). The open
+board reaches Kacey through the plugin's turn context instead of the core's
+`boardNote`. Rows imported from klaus.db (`kacey_whiteboard`) by
+`migrations/002_legacy.js`; the files stay in Kacey 1's folder.

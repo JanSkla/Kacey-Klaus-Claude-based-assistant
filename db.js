@@ -164,20 +164,8 @@ CREATE INDEX IF NOT EXISTS kacey_notification_key_idx ON kacey_notification (and
 /* kacey_photo (the photo gallery) is the gallery plugin's now: p_gallery_photo in
    kacey.db (plugins/gallery/migrations); its rows are imported from here once. */
 
-/* Whiteboards (whiteboard.js): one row per named board, the whole document as
-   JSON (public/js/core/board.js). Files dropped on a board sit in
-   WHITEBOARD_DIR. A deleted board keeps its row for a week, so it can be put
-   back. */
-CREATE TABLE IF NOT EXISTS kacey_whiteboard (
-  board_id     TEXT PRIMARY KEY,
-  name         TEXT NOT NULL,
-  doc          TEXT NOT NULL DEFAULT '{}',
-  rev          INTEGER NOT NULL DEFAULT 1,
-  deleted_at   TEXT,
-  created_at   TEXT NOT NULL,
-  updated_at   TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS kacey_whiteboard_updated_idx ON kacey_whiteboard (updated_at);
+/* kacey_whiteboard (whiteboards) is the whiteboards plugin's now: p_whiteboards_board in
+   kacey.db (plugins/whiteboards/migrations); its rows are imported from here once. */
 
 /* Lístečky (stickies.js): sticky notes over every page of the desktop. Place
    and size in px from the window's top left; x/y NULL until the note is first

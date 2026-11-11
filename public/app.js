@@ -34,9 +34,7 @@
      views/  one module per screen, all of them reading the same store
        main.js        the rail beside the chat
        (tasks: the list, focus mode and the runner are plugins/tasks)
-       (gallery: the photos are plugins/gallery)
-       whiteboard.js  one board full screen: cards, areas, images, documents, arrows
-       boards.js      the named boards, and Kacey's board edits in the chat
+       (gallery: the photos are plugins/gallery; whiteboards: plugins/whiteboards)
        brief.js       the spoken daily brief
        timers.js      timers and their presets
        controller.js  sources, memory sections, tool permissions
@@ -98,8 +96,6 @@ import { initSheets } from './js/ui/psheet.js';
 import { initAttachments } from './js/ui/attachments.js';
 import { initShare } from './js/ui/share.js';
 import { initMain } from './js/views/main.js';
-import { initWhiteboard } from './js/views/whiteboard.js';
-import { initBoards } from './js/views/boards.js';
 import { initStorage } from './js/views/storage.js';
 import { initBrief } from './js/views/brief.js';
 import { initTimers } from './js/views/timers.js';
@@ -184,8 +180,6 @@ initTheme();           // restores the hue, wires the presets, paints once
 /* SHIM until night-and-morning cutover: what the tasks plugin's
    "why" panel needs from features that are not plugins yet. */
 provideService('night.v1', { get night() { return night; }, editRule: editRule, ruleOrigin: ruleOrigin });
-initWhiteboard();
-initBoards();
 initStorage();
 initBrief();
 initTimers();

@@ -11,15 +11,20 @@
    from a conversation, a card under her words says which, and opens it.
    ========================================================================= */
 
-import { $ } from '../core/dom.js';
-import * as dom from '../core/dom.js';
-import { el, fill } from '../core/el.js';
-import * as bus from '../core/bus.js';
-import { colorOf, bbox, fold, linkEnds } from '../core/board.js';
-import { onEnter } from '../ui/router.js';
-import { say } from '../ui/toast.js';
-import { isOnline } from '../net/protocol.js';
+import { $, el, fill, bus, say, isOnline } from '/js/sdk/kit.js';
+import { colorOf, bbox, fold, linkEnds } from '../shared/board.js';
 import { openBoard, duplicateBoard, newBoard, currentBoardId } from './whiteboard.js';
+
+/* Kacey 2 (plugin whiteboards): the plugin's own routes, the nav badge through
+   k.nav.badge, and listeners for the layout block (onListChange). */
+var API = '/p/whiteboards/boards';
+var kctx = null;
+var listeners = [];
+/** fn() after every change of the list (the block redraws). */
+export function onListChange(fn) { listeners.push(fn); }
+/** { boards, loaded, failed } — what the gallery knows now. */
+export function snapshot() { return { boards: boards.slice(), loaded: loaded, failed: failed }; }
+export { objektu, whiteboardu, when };
 
 var NS = 'http://www.w3.org/2000/svg';
 var boards = [];
@@ -83,7 +88,7 @@ export function boardDrawing(preview) {
 /* ---- loading -------------------------------------------------------------------- */
 
 function load() {
-  return fetch('/api/whiteboards', { cache: 'no-store' })
+  return fetch(API, { cache: 'no-store' })
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (!j.ok) throw new Error(j.error);
@@ -108,10 +113,8 @@ function paintCounts() {
   $('boardsStatCount').textContent = loaded ? String(n) : '—';
   var items = boards.reduce(function (s, b) { return s + b.counts.items; }, 0);
   $('boardsStatMeta').textContent = loaded ? (n ? objektu(items) + ' · naposledy ' + when(boards[0].updated_at) : 'zatím žádný') : '—';
-  var badge = $('navBadgeBoards');
-  if (badge) badge.textContent = n ? String(n) : '';
-  var more = $('moreBoardsMeta');
-  if (more) more.textContent = n ? whiteboardu(n) : '';
+  if (kctx && kctx.alive()) kctx.nav.badge('boards', loaded && n ? String(n) : '');
+  listeners.forEach(function (fn) { try { fn(); } catch (e) { console.error('[plugin whiteboards] list listener', e); } });
 }
 
 function arm(id) {
@@ -123,7 +126,7 @@ function arm(id) {
 
 function remove(b) {
   armed = null;
-  fetch('/api/whiteboards/' + encodeURIComponent(b.id), { method: 'DELETE' })
+  fetch(API + '/' + encodeURIComponent(b.id), { method: 'DELETE' })
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (!j.ok) throw new Error(j.error);
@@ -132,7 +135,7 @@ function remove(b) {
       say('Whiteboard „' + b.name + '“ smazán.', {
         label: 'Vrátit',
         run: function () {
-          fetch('/api/whiteboards/' + encodeURIComponent(b.id) + '/restore', { method: 'POST' })
+          fetch(API + '/' + encodeURIComponent(b.id) + '/restore', { method: 'POST' })
             .then(function (r) { return r.json(); })
             .then(function (k) { if (!k.ok) throw new Error(k.error); load(); say('Whiteboard „' + k.board.name + '“ je zpátky.'); })
             .catch(function () { say('Vrátit se nepovedlo.'); });
@@ -146,7 +149,7 @@ function saveName(b, input) {
   var name = input.value.replace(/\s+/g, ' ').trim();
   renaming = null;
   if (!name || name === b.name) { render(); return; }
-  fetch('/api/whiteboards/' + encodeURIComponent(b.id), {
+  fetch(API + '/' + encodeURIComponent(b.id), {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name })
   }).then(function (r) { return r.json(); }).then(function (j) {
     if (!j.ok) throw new Error(j.error);
@@ -229,14 +232,14 @@ function render() {
 
 function chatEdited(msg) {
   var b = msg.board;
-  if (!b || !dom.log) return;
+  if (!b) return null;
   var c = msg.counts || {};
   var parts = [];
   if (c.added) parts.push('přidala ' + objektu(c.added));
   if (c.changed) parts.push('upravila ' + c.changed);
   if (c.removed) parts.push('smazala ' + c.removed);
   var open = function () { openBoard(b.id); };
-  dom.log.appendChild(el('li.msg.msg--assistant.msg--notice.msg--gallery', [
+  return el('div.wbchat', [
     el('p.msg__who', 'Kacey'),
     el('div.gchat.gchat--board', [
       el('button.gchat__thumb.wbtile__frame', { type: 'button', 'aria-label': 'Otevřít whiteboard', onclick: open }, boardDrawing(b.preview)),
@@ -247,12 +250,16 @@ function chatEdited(msg) {
         el('button.btn.btn--sm.btn--outlineaccent.msg__act', { type: 'button', onclick: open }, 'Otevřít whiteboard')
       ])
     ])
-  ]));
-  dom.logwrap.scrollTop = dom.logwrap.scrollHeight;
+  ]);
 }
 
-function onFrame(msg) {
-  if (msg.event === 'edited_chat') { chatEdited(msg); return; }
+/** The chat card of a `whiteboard` frame: Kacey's edit of a board (edited_chat), else nothing. */
+export function renderChatCard(msg) {
+  return msg && msg.event === 'edited_chat' ? chatEdited(msg) : null;
+}
+
+export function onFrame(msg) {
+  if (!msg || msg.event === 'edited_chat' || msg.event === 'open') return;
   var s = msg.summary || (msg.event !== 'changed' ? msg.board : null);
   if (!s || !loaded) return;
   if (msg.event === 'removed') boards = boards.filter(function (b) { return b.id !== s.id; });
@@ -262,17 +269,22 @@ function onFrame(msg) {
 
 /* ---- wiring ---------------------------------------------------------------------- */
 
-export function initBoards() {
+/** Fetch the list again (entering the gallery). */
+export { load };
+
+export function initBoards(k) {
+  kctx = k || null;
   if (!$('boardsGrid')) return;
   $('boardsNew').addEventListener('click', newBoard);
   $('boardsFind').addEventListener('input', function () { find = $('boardsFind').value; render(); });
-  bus.on('whiteboard', onFrame);
   // Changes made while the page was away arrive with nobody to frame them: read the list again.
   var away = false;
   bus.on('conn', function (st) {
+    if (kctx && !kctx.alive()) return;
     if (st === 'offline') away = true;
     else if (st === 'online' && (away || failed)) { away = false; load(); }
   });
-  onEnter('boards', load);
   load();
 }
+
+export function disposeBoards() { listeners = []; kctx = null; clearTimeout(armTimer); }

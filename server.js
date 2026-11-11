@@ -36,14 +36,13 @@ import { ruleOffers, draftRuleFromExamples } from './nightplan.js';
 import { BRIEF_AUDIO_DIR, makeSdkRunner } from './dream.js';
 import * as notifications from './notifications.js';
 import * as monitor from './monitor.js';
-import * as whiteboard from './whiteboard.js';
 import * as stickies from './stickies.js';
 import * as storage from './storage.js';
 import * as stt from './stt.js';
 import { makeFrameProxy } from './frameproxy.js';
 import { webTracker, webOfTranscript, isTurnStart } from './web.js';
 import { turnClock } from './public/js/core/due.js';
-import { setDescribeSource, bindGalleryService } from './app-tools.js';   // bindGalleryService: SHIM until whiteboards cutover
+import { setDescribeSource } from './app-tools.js';
 import { createSkeleton } from './core/skeleton.js';
 import { bindWeatherService } from './weather.js';   // SHIM until night-and-morning cutover
 import { bindTasksService } from './tasks-shim.js';  // SHIM until night-and-morning cutover
@@ -59,7 +58,7 @@ import {
   MCP_SERVERS, MEMORY_TOOLS, ALLOWED_TOOLS, CHAT_DISALLOWED_TOOLS, WEB_TOOLS,
   FALLBACK_PERSONA, OWNER_PROFILE, TURN_CONTEXT,
   XTTS_URL, STT_URL, VOICES, DEFAULT_VOICE, TTS_DOTS, NOWPLAYING_URL, DUCK_PERCENT,
-  LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, SELFUPDATE, WHITEBOARD_DIR,
+  LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, SELFUPDATE,
 } from './config.js';
 
 // ---------------------------------------------------------------------------
@@ -120,8 +119,6 @@ bindWeatherService(() => (skeleton.services.has('weather.v1') ? skeleton.service
 bindTasksService(() => (skeleton.services.has('tasks.v1') ? skeleton.services.use('tasks.v1') : null));
 // SHIM until night-and-morning cutover: appstate.get().routine, dream.js reach routine.v1 (plugins/routine).
 bindRoutineService(() => (skeleton.services.has('routine.v1') ? skeleton.services.use('routine.v1') : null));
-// SHIM until whiteboards cutover: app_whiteboard_edit's image items look the photo up in gallery.v1 (plugins/gallery).
-bindGalleryService(() => (skeleton.services.has('gallery.v1') ? skeleton.services.use('gallery.v1') : null));
 
 /* ---------------------------------------------------------------------------
  * The conversation history (the chat's "Historie konverzací").
@@ -643,90 +640,9 @@ app.post('/api/notifications/summary', express.json({ limit: '1kb' }), async (re
 /* The photo gallery (/api/gallery…, /gallery-files/…) is the gallery plugin's
    (plugins/gallery, manifest.routes): the plugin host serves those paths. */
 
-/* ---------------------------------------------------------------------------
- * Whiteboards (whiteboard.js). The Whiteboard screen saves the whole document
- * here, debounced, with the revision it started from; Kacey's tools write
- * through the same module. Every change goes out as a `whiteboard` frame.
- * ------------------------------------------------------------------------- */
-
-whiteboard.onEvent((ev) => broadcast({ type: 'whiteboard', ...ev }));
-
-/* What the page says it has open, cleaned: the id, the part of the board on
-   screen, what is selected. Anything else is dropped. */
-function pageBoardOf(v) {
-  if (!v || typeof v !== 'object' || typeof v.id !== 'string' || !/^b[a-z0-9]{4,40}$/.test(v.id)) return null;
-  const view = v.view && typeof v.view === 'object' && ['x', 'y', 'w', 'h', 'z'].every((k) => Number.isFinite(v.view[k]))
-    ? { x: v.view.x, y: v.view.y, w: v.view.w, h: v.view.h, z: v.view.z } : null;
-  const selected = Array.isArray(v.selected) ? v.selected.filter((s) => typeof s === 'string').slice(0, 50).map((s) => s.slice(0, 40)) : [];
-  return { id: v.id, view, selected };
-}
-
-/* The board on the owner's screen, so "dej to sem" needs no question — a
-   sentence of the per-turn note (KaceySession boardNote). */
-function boardNote(pageBoard) {
-  const id = pageBoard?.id;
-  const b = id ? whiteboard.get(id) : null;
-  if (!b) return '';
-  return `Pán má na obrazovce otevřený whiteboard „${b.name}“ (${b.id}, ${b.doc.items.length} objektů)` +
-    (pageBoard.selected?.length ? `, vybráno ${pageBoard.selected.length}` : '') +
-    ' — „tady“, „na plochu“ a „tohle“ myslí ten; přečti ho přes app_whiteboard_read.';
-}
-
-const boardError = (res, err, status = 400) => res.status(status).json({ ok: false, error: err?.message || 'Whiteboard se nepodařilo uložit.' });
-
-app.get('/api/whiteboards', (req, res) => {
-  try { res.json({ ok: true, boards: whiteboard.list() }); } catch (err) { log(`whiteboards list failed: ${err?.message || err}`); boardError(res, { message: 'Whiteboardy se nepodařilo načíst.' }, 500); }
-});
-
-app.post('/api/whiteboards', express.json({ limit: '4mb' }), (req, res) => {
-  const b = req.body || {};
-  try { res.json({ ok: true, board: whiteboard.create({ name: b.name, doc: b.doc }) }); } catch (err) { boardError(res, err); }
-});
-
-app.get('/api/whiteboards/:id', (req, res) => {
-  const b = whiteboard.get(req.params.id);
-  if (b) res.json({ ok: true, board: b });
-  else res.status(404).json({ ok: false, error: 'Takový whiteboard není — možná je smazaný.' });
-});
-
-app.put('/api/whiteboards/:id', express.json({ limit: '4mb' }), (req, res) => {
-  const b = req.body || {};
-  try {
-    res.json({ ok: true, board: whiteboard.save(req.params.id, b.doc, { rev: b.rev, by: 'page', origin: String(b.origin || '').slice(0, 40) }) });
-  } catch (err) {
-    if (err instanceof whiteboard.Conflict) res.status(409).json({ ok: false, conflict: true, board: err.board, error: err.message });
-    else boardError(res, err, 404);
-  }
-});
-
-app.patch('/api/whiteboards/:id', express.json({ limit: '4kb' }), (req, res) => {
-  try { res.json({ ok: true, board: whiteboard.summary(whiteboard.rename(req.params.id, req.body?.name)) }); } catch (err) { boardError(res, err); }
-});
-
-app.post('/api/whiteboards/:id/duplicate', express.json({ limit: '4kb' }), (req, res) => {
-  try { res.json({ ok: true, board: whiteboard.duplicate(req.params.id, req.body?.name) }); } catch (err) { boardError(res, err, 404); }
-});
-
-app.delete('/api/whiteboards/:id', (req, res) => {
-  if (whiteboard.remove(req.params.id)) res.json({ ok: true });
-  else res.status(404).json({ ok: false, error: 'Takový whiteboard není — možná už je smazaný.' });
-});
-
-app.post('/api/whiteboards/:id/restore', (req, res) => {
-  try { res.json({ ok: true, board: whiteboard.restore(req.params.id) }); } catch (err) { boardError(res, err, 404); }
-});
-
-app.post('/api/whiteboard-files', express.json({ limit: '40mb' }), (req, res) => {
-  const b = req.body || {};
-  try { res.json({ ok: true, file: whiteboard.saveFile({ name: b.name, type: b.type, data: b.data }) }); } catch (err) { boardError(res, err); }
-});
-
-/* Anything may be dropped on a board, so nothing served from here may run on
-   Kacey's origin: an SVG or an HTML file opened in a tab is sandboxed. */
-app.use('/whiteboard-files', express.static(WHITEBOARD_DIR, {
-  maxAge: '30d', immutable: true, fallthrough: false,
-  setHeaders: (res) => { res.setHeader('Content-Security-Policy', 'sandbox'); res.setHeader('X-Content-Type-Options', 'nosniff'); },
-}));
+/* Whiteboards (/api/whiteboards…, /api/whiteboard-files, /whiteboard-files/…) are the
+   whiteboards plugin's (plugins/whiteboards, manifest.routes); the open board reaches Kacey
+   through its turn context (k.turnContext → ctx.turn.context). */
 
 /* ---------------------------------------------------------------------------
  * Úložiště (storage.js): any file up from one device, down on another. The
@@ -1316,7 +1232,6 @@ wss.on('connection', (ws, req) => {
     log,
     PREVIEW,
     toolAllowed: (name) => appstate.toolAllowed(name),
-    boardNote,
     coreMcpServers: coreServers(MCP_SERVERS, {
       skeleton,
       broadcast: (frame) => broadcast(frame),
@@ -1384,7 +1299,6 @@ wss.on('connection', (ws, req) => {
       }
       noteInteraction('message');
       if (!PREVIEW && !embed) presence.note('message');
-      session.pageBoard = pageBoardOf(frame.board);
       // frame.context: the browser's k.turnContext() data, { <pluginId>: data }.
       session.onUserMessage(text || 'Podívej se na tohle.', images, frame.context);
     } else if (frame?.type === 'interrupt') {
@@ -1478,8 +1392,7 @@ server.listen(PORT, HOST, () => {
     log('PREVIEW of a kaceyFeature branch — no night routine, no screen, no music');
     // The calendar's preview sync and sample invitations: the calendar plugin (config.PREVIEW).
     // An empty gallery's sample photos: the gallery plugin (config.PREVIEW).
-    // And two whiteboards, so the gallery and a full board have something to show.
-    try { const n = whiteboard.seedSamples(); if (n) log(`whiteboard: ${n} sample boards for the preview`); } catch (err) { log(`whiteboard samples not made: ${err.message}`); }
+    // Two sample whiteboards: the whiteboards plugin (config.PREVIEW).
     // And a sticky note, so the layer over every page shows.
     try { if (stickies.seedSample()) log('stickies: a sample note for the preview'); } catch (err) { log(`sticky sample not made: ${err.message}`); }
     // And a few files in the Úložiště.
