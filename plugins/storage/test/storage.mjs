@@ -1,36 +1,49 @@
-// Úložiště — storage.js (uploads streamed to disk, a cut or short upload
-// leaving nothing behind, delete + Vrátit within the day, the purge, the
-// events the other device hears), core/filekind.js (which files the náhled
-// shows and as what, and that a "PDF" which is not one is not served
-// unsandboxed), and Kacey's app_storage. Throwaway database and folder.
-// Run: node test/storage.mjs
+// Úložiště — the storage plugin's store (server/store.js; Kacey 1 storage.js):
+// uploads streamed to disk, a cut or short upload leaving nothing behind,
+// delete + Vrátit within the day, the purge, the events the other device
+// hears; shared/filekind.js (which files the náhled shows and as what, and
+// that a "PDF" which is not one is not served unsandboxed); Kacey's
+// app_storage (server/tools.js). On a throwaway node:sqlite database with the
+// plugin's schema (migrations/001_init.sql) behind a ctx.db-like handle and a
+// throwaway folder. Through the real PluginHost: test/plugin.mjs.
+// Run: node plugins/storage/test/storage.mjs
 
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
 
+import { createStore, MAX_FILE_BYTES, cleanName } from '../server/store.js';
+import { makeHandler } from '../server/tools.js';
+import { viewOf } from '../shared/filekind.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 const dir = mkdtempSync(path.join(os.tmpdir(), 'kacey-storage-'));
-process.env.KLAUS_DB = path.join(dir, 'test.db');
-process.env.KACEY_STATE_PATH = path.join(dir, 'no-such-file.json');
-process.env.KACEY_STORAGE_DIR = path.join(dir, 'files');
+const FILES = path.join(dir, 'files');
 
-const db = await import('../db.js');
-const storage = await import('../storage.js');
-const { viewOf } = await import('../public/js/core/filekind.js');
-const { APP_TOOL_NAMES, makeStorageTools } = await import('../app-tools.js');
+const raw = new DatabaseSync(':memory:');
+raw.exec(readFileSync(path.join(HERE, '..', 'migrations', '001_init.sql'), 'utf8').replace(/\{\{t:(\w+)\}\}/g, 'p_storage_$1'));
+const db = {
+  t: (n) => 'p_storage_' + n,
+  prepare: (sql) => raw.prepare(sql),
+  get: (sql, ...p) => raw.prepare(sql).get(...p),
+  all: (sql, ...p) => raw.prepare(sql).all(...p),
+  run: (sql, ...p) => raw.prepare(sql).run(...p),
+};
 
 let passed = 0;
 async function test(name, fn) {
-  try { await fn(); passed++; } catch (err) { console.error(`FAIL ${name}\n  ${err.stack}`); process.exitCode = 1; }
+  try { await fn(); passed++; } catch (err) { console.error(`FAIL ${name}
+  ${err.stack}`); process.exitCode = 1; }
 }
 
 const events = [];
-storage.onEvent((ev) => events.push(ev));
-const FILES = process.env.KACEY_STORAGE_DIR;
+const storage = { ...createStore({ db, dir: FILES, emit: (ev) => events.push(ev) }), MAX_FILE_BYTES, cleanName };
 const put = (name, body, opts = {}) => storage.receive(Object.assign(Readable.from([Buffer.from(body)]), { complete: true }), { name, device: 'desktop', ...opts });
-const clear = () => { db.open().exec('DELETE FROM kacey_file'); events.length = 0; };
+const clear = () => { raw.exec('DELETE FROM p_storage_file'); events.length = 0; };
 const leftovers = () => readdirSync(FILES).filter((n) => n.endsWith('.part'));
 const text = (out) => out.content.map((c) => c.text).join('\n');
 
@@ -161,14 +174,14 @@ await test('a day after the delete the file goes for good, and so does a stale .
   const f = await put('stará záloha.zip', 'PK');
   storage.remove([f.id]);
   const twoDays = new Date(Date.now() - 48 * 3600 * 1000);
-  db.open().prepare('UPDATE kacey_file SET deleted_at = ? WHERE file_id = ?').run(twoDays.toISOString(), f.id);
+  db.run('UPDATE p_storage_file SET deleted_at = ? WHERE file_id = ?', twoDays.toISOString(), f.id);
   const stale = path.join(FILES, 'fstale.part');
   const fresh = path.join(FILES, 'ffresh.part');
   writeFileSync(stale, 'x'); writeFileSync(fresh, 'x');
   utimesSync(stale, twoDays, twoDays);
   storage.list();
   assert.ok(!existsSync(storage.pathOf(f.id)));
-  assert.equal(db.open().prepare('SELECT COUNT(*) AS n FROM kacey_file').get().n, 0);
+  assert.equal(db.get('SELECT COUNT(*) AS n FROM p_storage_file').n, 0);
   assert.throws(() => storage.restore([f.id]), /vrátit nejde/);
   assert.ok(!existsSync(stale), 'an upload a stopped server left');
   assert.ok(existsSync(fresh), 'one that may still be going up stays');
@@ -215,13 +228,9 @@ await test('find: by id, exact name, or every word of the name without diacritic
 
 const sent = [];
 const PNG = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64');
-const [tool] = makeStorageTools({ images: () => [{ media_type: 'image/png', data: PNG }], send: (m) => sent.push(m) });
-const call = (args) => tool.handler(args, {});
-
-await test('app_storage is allowed by name', () => {
-  assert.equal(tool.name, 'app_storage');
-  assert.ok(APP_TOOL_NAMES.some((n) => n.endsWith('__app_storage')));
-});
+const handler = makeHandler(storage);
+// The skeleton's turn (core/plugins/llm.js resolveTurn): the chat's images and send().
+const call = (args) => handler(args, { images: [{ media_type: 'image/png', data: PNG }], send: (m) => sent.push(m) });
 
 await test('app_storage list: empty, everything, by words, nothing by those words', async () => {
   clear();
@@ -257,8 +266,7 @@ await test('app_storage save_image: the chat photo as a file; none in the chat i
   assert.equal(f.name, 'Účtenka.png');
   assert.equal(f.type, 'image/png');
   assert.deepEqual(readFileSync(storage.pathOf(f.id)), Buffer.from(PNG, 'base64'));
-  const [bare] = makeStorageTools({ images: () => [] });
-  const none = await bare.handler({ action: 'save_image' }, {});
+  const none = await handler({ action: 'save_image' }, { images: () => [] });
   assert.ok(none.isError);
   assert.match(text(none), /fotku nemám/);
 });
@@ -294,12 +302,12 @@ await test('app_storage open: the screen, or one file in it, on her own page', a
 /* ---- the preview ------------------------------------------------------------------ */
 
 await test('seedSamples: five files into a table that never had one, never again', () => {
-  db.open().exec('DELETE FROM kacey_file');
+  raw.exec('DELETE FROM p_storage_file');
   assert.equal(storage.seedSamples(), 5);
   assert.equal(storage.list().files.length, 5);
   assert.equal(storage.seedSamples(), 0);
 });
 
-db.close();
+raw.close();   // before the folder goes (Windows EPERM)
 rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-console.log(`storage: ${passed} passed`);
+console.log(`storage: ${passed} passed${process.exitCode ? ', SOME FAILED' : ''}`);

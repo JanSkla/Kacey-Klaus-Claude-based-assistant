@@ -382,7 +382,7 @@ sidebar's Další group and the phone's Víc sheet — carry a `[data-nav-badge]
 `/js/sdk/kit.js` re-exports the core client modules a plugin may use: `el`, `$`,
 `$$`, `t`, `state`, `store` (legacy sections), `bus`, `toast`, `psheet`, `router`
 helpers, `due`, `tasktags`, `checklist`, `routine-day`, `routine-cats`,
-`filekind`, `clock`, voice helpers, `protocol.askAside`. Plugin clients import
+`clock`, voice helpers, `protocol.askAside`. Plugin clients import
 **only** from `/js/sdk/kit.js`, their own `client/` and `shared/` folders.
 Pure helpers used by ≥ 2 plugins stay in `public/js/core/` and are re-exported by
 the kit.
@@ -393,6 +393,12 @@ whiteboards plugin used it). `core/session.js` lost its `boardNote` option, `pag
 and the `board` turn getter: the open board is the plugin's `k.turnContext` →
 `turn.uiContext.whiteboards` and its `ctx.turn.context` line; the browser no longer sends
 `user_message.board`.
+
+**v2.0 change (plugin storage):** `filekind` is no longer re-exported by the kit —
+`public/js/core/filekind.js` moved to `plugins/storage/shared/filekind.js` (only the
+storage plugin used it). The storage plugin reads its Kacey 1 bytes folder from
+`ctx.config.STORAGE_DIR` (server.js passes config.js `STORAGE_DIR`, env
+`KACEY_STORAGE_DIR`); without it, `ctx.files`.
 
 ### 5.3 Surfaces
 | Surface | Where | Notes |

@@ -641,22 +641,23 @@ Kacey change (an `app_changed` frame) redraws an open window.
 
 ### Úložiště
 
-[storage.js](storage.js) moves files between the owner's devices. The bytes
-sit in `STORAGE_DIR` (config.js, `data/storage`) under the file's id, with no
+The storage plugin ([plugins/storage](plugins/storage/README.md); Kacey 1's
+storage.js) moves files between the owner's devices. The bytes
+sit in `STORAGE_DIR` (config.js, `data/storage`, passed as `ctx.config.STORAGE_DIR`) under the file's id, with no
 extension, so nothing there is ever served as what its name says; the name,
-type, size and the device it came from are a `kacey_file` row. Files never
+type, size and the device it came from are a `p_storage_file` row. Files never
 expire. An upload is the raw request body (`POST /api/storage`, the name and
 type in `X-File-*` headers), streamed to a `.part` and renamed only when every
 byte came, so a cut connection leaves nothing in the list; 4 GB a file, and
 the listeners' `requestTimeout` is off so a long upload is not cut. A
 download is always an attachment, sandboxed; `/view` serves only the kinds
-[public/js/core/filekind.js](public/js/core/filekind.js) lists (shared with
+[shared/filekind.js](plugins/storage/shared/filekind.js) lists (shared with
 the page), under the type the extension gives, text always plain, and a PDF
 unsandboxed only when it starts with `%PDF-`. A delete keeps the row and
-bytes a day for Vrátit; `list()` purges older ones and stale `.part`s. Every
+bytes a day for Vrátit; `list()` (and a daily 04:10 job) purges older ones and stale `.part`s. Every
 change goes out as a `storage` frame (`added` / `removed` / `restored`, with
 the page's `origin`, so it ignores its own echo); the page
-([views/storage.js](public/js/views/storage.js)) uploads one file at a time
+([client/view.js](plugins/storage/client/view.js)) uploads one file at a time
 with real progress and reloads after reconnecting. Kacey's `app_storage`
 lists, writes a text or a chat photo as a file (`device: kacey`), deletes,
 restores, and opens the screen (an `open` frame to her own chat's page).

@@ -36,7 +36,6 @@ import { ruleOffers, draftRuleFromExamples } from './nightplan.js';
 import { BRIEF_AUDIO_DIR, makeSdkRunner } from './dream.js';
 import * as notifications from './notifications.js';
 import * as monitor from './monitor.js';
-import * as storage from './storage.js';
 import * as stt from './stt.js';
 import { makeFrameProxy } from './frameproxy.js';
 import { webTracker, webOfTranscript, isTurnStart } from './web.js';
@@ -57,7 +56,7 @@ import {
   MCP_SERVERS, MEMORY_TOOLS, ALLOWED_TOOLS, CHAT_DISALLOWED_TOOLS, WEB_TOOLS,
   FALLBACK_PERSONA, OWNER_PROFILE, TURN_CONTEXT,
   XTTS_URL, STT_URL, VOICES, DEFAULT_VOICE, TTS_DOTS, NOWPLAYING_URL, DUCK_PERCENT,
-  LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, SELFUPDATE,
+  LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, SELFUPDATE, STORAGE_DIR,
 } from './config.js';
 
 // ---------------------------------------------------------------------------
@@ -104,6 +103,8 @@ const skeleton = await createSkeleton({
     // The calendar plugin runs klaus_memory's Python for writes and the sync.
     PYTHON_BIN, KLAUS_MEMORY_PYTHONPATH, KLAUS_CALENDARS, KLAUS_ENV_FILE,
     LIGHTSD_URL, NOWPLAYING_URL, XTTS_URL, STT_URL,
+    // The storage plugin keeps serving Kacey 1's folder (KACEY_STORAGE_DIR, else data/storage).
+    STORAGE_DIR,
     ...(process.env.KACEY_DB ? { KACEY_DB: process.env.KACEY_DB } : {}),
     shutdown: () => shutdown(1),
     services: platform,
@@ -643,74 +644,9 @@ app.post('/api/notifications/summary', express.json({ limit: '1kb' }), async (re
    whiteboards plugin's (plugins/whiteboards, manifest.routes); the open board reaches Kacey
    through its turn context (k.turnContext → ctx.turn.context). */
 
-/* ---------------------------------------------------------------------------
- * Úložiště (storage.js): any file up from one device, down on another. The
- * upload is the raw body (the page sends the File itself, so it streams to
- * disk); the name and the real type come in headers, because the body is
- * always sent as octet-stream. Every change goes out as a `storage` frame.
- * ------------------------------------------------------------------------- */
-
-storage.onEvent((ev) => broadcast({ type: 'storage', ...ev }));
-
-const storageError = (res, err, status = 400) => res.status(status).json({ ok: false, error: err?.message || 'Úložiště teď neodpovídá.' });
-const headerText = (v) => { try { return decodeURIComponent(String(v || '')); } catch { return String(v || ''); } };
-
-app.get('/api/storage', (req, res) => {
-  try { res.json({ ok: true, ...storage.list() }); } catch (err) { log(`storage list failed: ${err?.message || err}`); storageError(res, { message: 'Úložiště se nepodařilo načíst.' }, 500); }
-});
-
-app.post('/api/storage', async (req, res) => {
-  const expected = req.headers['content-length'] != null ? Number(req.headers['content-length']) : null;
-  try {
-    const file = await storage.receive(req, {
-      name: headerText(req.headers['x-file-name']), type: headerText(req.headers['x-file-type']),
-      device: String(req.headers['x-device'] || ''), expected: Number.isFinite(expected) ? expected : null,
-      origin: String(req.headers['x-origin'] || '').slice(0, 40),
-    });
-    res.json({ ok: true, file });
-  } catch (err) {
-    if (!res.headersSent) storageError(res, err, /4 GB/.test(err.message) ? 413 : 400);
-  }
-});
-
-app.post('/api/storage/delete', express.json({ limit: '64kb' }), (req, res) => {
-  const gone = storage.remove(req.body?.ids, { origin: String(req.body?.origin || '').slice(0, 40) });
-  if (gone.length) res.json({ ok: true, files: gone });
-  else storageError(res, { message: 'Takový soubor není — možná už je smazaný.' }, 404);
-});
-
-app.post('/api/storage/restore', express.json({ limit: '64kb' }), (req, res) => {
-  try { res.json({ ok: true, files: storage.restore(req.body?.ids, { origin: String(req.body?.origin || '').slice(0, 40) }) }); } catch (err) { storageError(res, err, 404); }
-});
-
-/* Always a download, never shown on Kacey's origin: whatever the file is, it
-   is saved under its own name, sandboxed if a browser opens it anyway. */
-app.get('/api/storage/:id/download', (req, res) => {
-  const f = storage.get(req.params.id);
-  if (!f) { res.status(404).type('text/plain; charset=utf-8').send('Takový soubor v úložišti není — možná je smazaný.'); return; }
-  res.setHeader('Content-Security-Policy', 'sandbox');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.download(storage.pathOf(f.id), f.name, { headers: { 'Content-Type': f.type || 'application/octet-stream', 'Cache-Control': 'no-store' } }, (err) => {
-    if (err && !res.headersSent) res.status(404).type('text/plain; charset=utf-8').send('Soubor na disku chybí.');
-  });
-});
-
-/* The náhled: a file the page can show (public/js/core/filekind.js), inline,
-   under the type its extension gives — text always as plain text. Sandboxed
-   like the download, except a PDF (checked to be one), which a browser will
-   not draw sandboxed. Ranges work, so a video seeks and a long text comes in
-   its first megabyte. */
-app.get('/api/storage/:id/view', (req, res) => {
-  const v = storage.viewable(req.params.id);
-  if (!v) { res.status(404).type('text/plain; charset=utf-8').send('Tenhle soubor se zobrazit nedá — stáhni si ho.'); return; }
-  if (v.kind !== 'pdf') res.setHeader('Content-Security-Policy', 'sandbox');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.sendFile(path.resolve(storage.pathOf(v.file.id)), {
-    headers: { 'Content-Type': v.type, 'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(v.file.name)}`, 'Cache-Control': 'no-store' },
-  }, (err) => {
-    if (err && !res.headersSent) res.status(404).type('text/plain; charset=utf-8').send('Soubor na disku chybí.');
-  });
-});
+/* Úložiště (/api/storage…: list, the raw streamed upload, delete / restore, download,
+   the náhled) is the storage plugin's (plugins/storage, manifest.routes). Its bytes stay
+   in Kacey 1's STORAGE_DIR (config.js), passed to the skeleton config below. */
 
 /* Lístečky (/api/stickies…) are the stickies plugin's (plugins/stickies). */
 
@@ -1343,8 +1279,7 @@ server.listen(PORT, HOST, () => {
     // An empty gallery's sample photos: the gallery plugin (config.PREVIEW).
     // Two sample whiteboards: the whiteboards plugin (config.PREVIEW).
     // A sample sticky note: the stickies plugin (config.PREVIEW).
-    // And a few files in the Úložiště.
-    try { const n = storage.seedSamples(); if (n) log(`storage: ${n} sample files for the preview`); } catch (err) { log(`storage samples not made: ${err.message}`); }
+    // A few files in the Úložiště: the storage plugin (config.PREVIEW).
     return;
   }
   if (SELFUPDATE) {

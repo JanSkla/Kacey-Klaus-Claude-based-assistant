@@ -234,11 +234,9 @@ export function onServer(msg) {
        page) is the stickies plugin's frame: the default branch hands it to
        the plugin layer. */
 
-    case 'storage':
-      /* A file uploaded, deleted or put back in the Úložiště — usually from
-         the other device (storage.js on the server, views/storage.js here). */
-      bus.emit('storage', msg);
-      break;
+    /* 'storage' (a file uploaded, deleted or put back in the Úložiště, or Kacey
+       asking this page to open it) is the storage plugin's frame: the default
+       branch hands it to the plugin layer. */
 
     case 'stt':
       /* Přepis řeči switched to the other Whisper — from another page or by

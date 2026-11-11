@@ -1,8 +1,8 @@
 /* =========================================================================
    Which files in Úložiště can be opened and shown, and as what.
 
-   Shared by the page (views/storage.js decides which names open the náhled)
-   and the server (storage.js' /view route serves only these, under the type
+   Shared by the page (client/view.js decides which names open the náhled)
+   and the server (server/store.js and the /view route serves only these, under the type
    given here — never the type the uploading browser claimed). Going by the
    extension alone; a file that is not what its name says simply fails to
    show, and the náhled offers Stáhnout instead.

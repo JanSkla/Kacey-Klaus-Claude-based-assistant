@@ -170,19 +170,8 @@ CREATE INDEX IF NOT EXISTS kacey_notification_key_idx ON kacey_notification (and
 /* kacey_sticky (stickies) is the stickies plugin's now: p_stickies_sticky in
    kacey.db (plugins/stickies/migrations); its rows are imported from here once. */
 
-/* Úložiště (storage.js): files moved between the owner's devices. The bytes
-   sit in STORAGE_DIR under file_id; this row is the name it came with. A
-   deleted file keeps its row and bytes for a day, so Vrátit can put it back. */
-CREATE TABLE IF NOT EXISTS kacey_file (
-  file_id      TEXT PRIMARY KEY,
-  name         TEXT NOT NULL,
-  media_type   TEXT NOT NULL DEFAULT '',
-  bytes        INTEGER NOT NULL DEFAULT 0,
-  device       TEXT NOT NULL DEFAULT 'desktop' CHECK (device IN ('desktop','phone','kacey')),
-  deleted_at   TEXT,
-  created_at   TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS kacey_file_created_idx ON kacey_file (created_at);
+/* kacey_file (Úložiště) is the storage plugin's now: p_storage_file in kacey.db
+   (plugins/storage/migrations); its rows are imported from here once. */
 `;
 
 export function now() { return new Date().toISOString(); }

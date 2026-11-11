@@ -1,0 +1,45 @@
+{
+  "id": "storage",
+  "name": "Úložiště",
+  "version": "1.0.0",
+  "description": "Soubory mezi počítačem a telefonem: nahrát (až 4 GB, streamem), stáhnout, náhled obrázků, videa, zvuku, PDF a textu, smazat s Vrátit (do dne). Kacey vypíše, uloží text nebo fotku z chatu, smaže, vrátí a otevře.",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "tray",
+  "enabledByDefault": true,
+  "core": false,
+
+  "capabilities": ["db", "files", "schedule"],
+  "provides": ["storage.v1"],
+  "requires": [],
+  "enhances": [],
+
+  "tools": ["app_storage"],
+  "builtinTools": [],
+  "frames": ["storage"],
+  "clientFrames": [],
+  "events": { "emits": ["storage.changed"], "subscribes": [] },
+  "jobs": ["purge"],
+  "routes": ["/api/storage"],
+  "appSections": [],
+  "settings": {
+    "sort": {
+      "type": "enum", "options": ["new", "name", "size"], "default": "new", "scope": "device",
+      "label": "Řazení seznamu", "description": "Nejnovější · Název · Velikost — pro každé zařízení zvlášť (Kacey 1: localStorage kacey.storage.sort)."
+    }
+  },
+  "surfaces": {
+    "views": [{ "id": "storage", "title": "Úložiště", "label": "úložiště", "nav": { "order": 62, "icon": "tray" } }],
+    "blocks": [{ "id": "recent", "title": "Úložiště", "minSpan": 3, "prefSpan": 4, "rows": 3 }],
+    "headerChips": [],
+    "chatCards": [],
+    "overlays": [],
+    "takeovers": [],
+    "settingsGroups": []
+  },
+  "persona": "persona.md",
+  "hostServices": [],
+  "sideEffects": [],
+  "devices": ["phone", "desktop", "kiosk", "bubble"],
+  "design": "pending"
+}

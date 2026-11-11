@@ -1,0 +1,10 @@
+# storage — changelog
+
+## 1.0.0 — 2026-11-11
+- Ported from Kacey 1 (KC 1.0.23): storage.js, server.js `/api/storage*`, app-tools.js
+  `app_storage`, db.js `kacey_file`, public/js/views/storage.js, public/js/core/filekind.js
+  (now `shared/filekind.js`), the storage section, `#stView` sheet and styles, persona
+  "Úložiště". Behaviour, texts, routes and the tool unchanged.
+- New: block `storage.recent` (the newest files) for the layout mesh; service `storage.v1`;
+  local event `storage.changed`; daily purge job at 04:10; `health()` reports rows whose
+  bytes are missing on disk.

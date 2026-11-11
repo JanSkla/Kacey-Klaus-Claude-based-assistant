@@ -393,8 +393,8 @@ export const BRIEF_AUDIO_DIR = process.env.KACEY_BRIEF_AUDIO_DIR || path.join(HE
    (plugins/gallery, ctx.env / its settings). */
 /* The whiteboards' dropped files (KACEY_WHITEBOARD_DIR, else data/whiteboard) are
    read by the whiteboards plugin (plugins/whiteboards, ctx.env). */
-/* Úložiště (storage.js): any file, uploaded from any device, kept until it is
-   deleted. The files sit here under their own ids; names live in the database. */
+/* Úložiště: the storage plugin (plugins/storage) keeps its files here under their own
+   ids (server.js passes it as config.STORAGE_DIR; names live in p_storage_file). */
 export const STORAGE_DIR = process.env.KACEY_STORAGE_DIR || path.join(HERE, 'data', 'storage');
 /* The morning checklist (docs/DREAM.md §12): FIXED, the same every day — its
    value is that it is a habit, not a plan. Keys are stable (they are what the

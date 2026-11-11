@@ -9,7 +9,8 @@
 
    Pure helpers used by two or more plugins live in public/js/core/ and are
    re-exported below as namespaces (due, tasktags, checklist, routineDay,
-   routineCats, filekind, clock). (board moved into plugins/whiteboards/shared.)
+   routineCats, clock). (board moved into plugins/whiteboards/shared; filekind into
+   plugins/storage/shared.)
    ========================================================================= */
 
 import { el, append, fill, hhmm, mmss } from '../core/el.js';
@@ -26,7 +27,6 @@ import * as tasktags from '../core/tasktags.js';
 import * as checklist from '../core/checklist.js';
 import * as routineDay from '../core/routine-day.js';
 import * as routineCats from '../core/routine-cats.js';
-import * as filekind from '../core/filekind.js';
 import * as clock from '../core/clock.js';
 import * as voicevolume from '../core/voicevolume.js';
 import { askAside, isOnline, serverHas, submit } from '../net/protocol.js';
@@ -78,7 +78,7 @@ export {
   say, clearToast,
   openSheet, closeSheet, isPhone,
   go, onEnter, onLeave, onRoute, currentView,
-  due, tasktags, checklist, routineDay, routineCats, filekind, clock, voicevolume,
+  due, tasktags, checklist, routineDay, routineCats, clock, voicevolume,
   askAside, isOnline, serverHas,
   submit, orbState,
   voice, openModal, confirmSheet as confirm, collectTurnContext
@@ -92,7 +92,7 @@ export var kit = {
   psheet: psheet, openModal: openModal, confirm: confirmSheet,
   router: router, go: go, onEnter: onEnter, onLeave: onLeave, onRoute: onRoute, currentView: currentView,
   due: due, tasktags: tasktags, checklist: checklist, routineDay: routineDay, routineCats: routineCats,
-  filekind: filekind, clock: clock, voicevolume: voicevolume,
+  clock: clock, voicevolume: voicevolume,
   voice: voice,
   askAside: askAside, isOnline: isOnline, serverHas: serverHas,
   /* v2.0 additions: send a chat turn as the owner (the tasks dock), and the orb's state ('idle', 'thinking', …). */

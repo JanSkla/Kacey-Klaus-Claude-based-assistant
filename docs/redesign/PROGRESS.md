@@ -17,7 +17,7 @@ Paused on 2026-11-11: the weekly usage limit is at 99% (resets 2026-11-12 05:00 
 - [x] Plugin `gallery` (78c77ea)
 - [x] Plugin `whiteboards` (c704c4b)
 - [x] Plugin `stickies` (2ddd3d5)
-- [ ] storage
+- [x] Plugin `storage` (see git log: "Kacey 2 — plugin storage")
 - [ ] timers
 - [ ] notifications
 - [ ] web-search
@@ -34,6 +34,6 @@ Paused on 2026-11-11: the weekly usage limit is at 99% (resets 2026-11-12 05:00 
 ## Known gaps so far
 - No ported plugin has been checked on kaceybody; calendar and journal were not opened in a browser.
 - No real Google/TimeTree sync or write was run.
-- `npm test` passes (core run-all 37/37 plus the remaining Kacey 1 suites); the storage test EPERM was fixed during the stickies port.
-- Untracked drafts from the aborted parallel run sit in `plugins/.staging/` (lights, music, storage, web-search).
+- `npm test` passes (core run-all 39/39 plus the remaining Kacey 1 suites).
+- Untracked drafts from the aborted parallel run sit in `plugins/.staging/` (lights, music, web-search).
 - Every new UI surface is tagged `[design: pending]`.
