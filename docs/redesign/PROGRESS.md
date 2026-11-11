@@ -1,7 +1,7 @@
 # Kacey 2 — port progress
 
 Branch `claude/kacey-architecture-redesign-67bb78` (not pushed, not deployed).
-Paused on 2026-11-09 at the owner's 70% stop on the 5-hour usage window.
+Paused on 2026-11-11: the weekly usage limit is at 99% (resets 2026-11-12 05:00 UTC).
 
 ## Done
 - [x] Decisions, inventory, Skeleton API contract (`docs/redesign/`)
@@ -14,10 +14,10 @@ Paused on 2026-11-09 at the owner's 70% stop on the 5-hour usage window.
 - [x] Plugin `journal` (0236702)
 
 ## To do, in this order (one agent per plugin, each ends in a commit)
-- [x] Plugin `gallery`
-- [x] whiteboards
-- [ ] stickies
-- [ ] storage (also fixes the Windows EPERM in its test)
+- [x] Plugin `gallery` (78c77ea)
+- [x] Plugin `whiteboards` (c704c4b)
+- [x] Plugin `stickies` (2ddd3d5)
+- [ ] storage
 - [ ] timers
 - [ ] notifications
 - [ ] web-search
@@ -34,6 +34,6 @@ Paused on 2026-11-09 at the owner's 70% stop on the 5-hour usage window.
 ## Known gaps so far
 - No ported plugin has been checked on kaceybody; calendar and journal were not opened in a browser.
 - No real Google/TimeTree sync or write was run.
-- `test/storage.mjs` fails on Windows at cleanup (EPERM), which stops the chained `npm test`; `npm run test:core` passes 29/29.
+- `npm test` passes (core run-all 37/37 plus the remaining Kacey 1 suites); the storage test EPERM was fixed during the stickies port.
 - Untracked drafts from the aborted parallel run sit in `plugins/.staging/` (lights, music, storage, web-search).
 - Every new UI surface is tagged `[design: pending]`.
