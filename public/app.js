@@ -98,7 +98,6 @@ import { initController } from './js/views/controller.js';
 import { installDebugSurface } from './js/debug.js';
 import { initActivity, followSpeaking } from './js/net/activity.js';
 import { initVoicecast, followListening } from './js/voice/voicecast.js';
-import { initMiniPlayer } from './js/views/miniplayer.js';
 import { initMorning } from './js/views/morning.js';
 import { initNightView } from './js/views/nightview.js';
 import { initProposals } from './js/views/proposals.js';
@@ -183,7 +182,6 @@ initRules();
 initSidenav();
 initScreenLock();     // the header's screen lock (its state comes from the server)
 if (!EMBED) { initActivity(); initVoicecast(); }
-initMiniPlayer();
 initSheets();
 initUpgrade();
 initHistory();

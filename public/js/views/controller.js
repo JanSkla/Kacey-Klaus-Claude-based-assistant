@@ -33,8 +33,7 @@ var SOURCES = [
   { key: 'mail', name: 'Pošta', meta: 'v plánu · souhrny jen ke čtení', planned: true },
   { key: 'health', name: 'Zdraví — spánek, běhy', meta: 'export z hodinek · v plánu', planned: true },
   // Světla v místnosti: the lights plugin's setting `show` (Pluginy → Světla).
-  // Off hides the header's mini player (views/miniplayer.js); nowplayingd itself runs on.
-  { key: 'music', name: 'Hudba — Spotify', meta: 'nowplayingd :8081 · barvy obalu do světel' }
+  // Hudba — Spotify: the music plugin's setting `showPlayer` (Pluginy → Hudba).
 ];
 
 /* "osobní" → its switch key "cal_osobni", the same mapping the night run uses (nightstore.js). */

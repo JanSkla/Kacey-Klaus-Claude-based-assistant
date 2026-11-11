@@ -20,7 +20,7 @@ import path from 'node:path';
 
 import * as appstate from './appstate.js';
 import * as nightstore from './nightstore.js';
-import { nextItem, createVoiceBridge, createDucker } from './voicebridge.js';
+import { nextItem, createVoiceBridge } from './voicebridge.js';
 import { RuleSchema, explainIssues } from './rules.js';
 import { makeAppServer, APP_SERVER_NAME, APP_TOOL_NAMES, setWriteListener, setUpgradeHandler } from './app-tools.js';
 import * as selfupdate from './selfupdate.js';
@@ -53,7 +53,7 @@ import {
   PYTHON_BIN, KLAUS_MEMORY_PYTHONPATH, KLAUS_DB, KLAUS_CALENDARS, KLAUS_ENV_FILE,
   MCP_SERVERS, MEMORY_TOOLS, ALLOWED_TOOLS, CHAT_DISALLOWED_TOOLS,
   FALLBACK_PERSONA, OWNER_PROFILE, TURN_CONTEXT,
-  XTTS_URL, STT_URL, VOICES, DEFAULT_VOICE, TTS_DOTS, NOWPLAYING_URL, DUCK_PERCENT,
+  XTTS_URL, STT_URL, VOICES, DEFAULT_VOICE, TTS_DOTS, NOWPLAYING_URL,
   LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, SELFUPDATE, STORAGE_DIR,
 } from './config.js';
 
@@ -575,8 +575,8 @@ function voiceCors(req, res, next) {
 }
 
 const voice = createVoiceBridge({ send: (session, frame) => session.send(frame) });
-const ducker = createDucker({ url: NOWPLAYING_URL, level: DUCK_PERCENT, log });
-voice.subscribe((s) => ducker.update({ listening: s.listening }));
+/* Ducking the music while Kacey listens: the music plugin (plugins/music,
+   music.v1), through ctx.voice.subscribe and the core event voice.speaking. */
 
 /** The next timed event or task, for the widget's "DALŠÍ" row (/api/next,
     frozen): the calendar plugin's calendar.v1 and the tasks plugin's tasks.v1;
@@ -619,7 +619,7 @@ const presence = (() => {
   };
 })();
 
-app.use(['/api/voice', '/api/next', '/api/wake', '/api/presence', '/api/screen/lock', '/api/screen/keep', '/api/screen/vinyl'], voiceCors);
+app.use(['/api/voice', '/api/next', '/api/wake', '/api/presence', '/api/screen/lock', '/api/screen/keep'], voiceCors);
 
 /* The lock: the square button in Kacey's header holds the bedside screen on —
    no idle timeout until it is pressed again (screen.js). Every open page
@@ -643,17 +643,8 @@ app.post('/api/screen/keep', express.json({ limit: '1kb' }), (req, res) => {
   res.json({ keep: screen.setLock(on, 'visual') });
 });
 
-/* The vinyl on the whole screen (the kiosk's .visualover): nobody taps a
-   record playing, so the page says it is up — every VINYL_HOLD_MS while it
-   is — and the screen stays lit without the lock. A page that goes away stops
-   holding by itself when the hold expires. */
-const VINYL_HOLD_MS = 90000;
-app.post('/api/screen/vinyl', express.json({ limit: '1kb' }), (req, res) => {
-  const on = req.body && req.body.on;
-  if (typeof on !== 'boolean') return res.status(400).json({ error: 'on musí být true nebo false' });
-  screen.hold('vinyl', on, { ttlMs: VINYL_HOLD_MS });
-  res.status(204).end();
-});
+/* POST /api/screen/vinyl (the vinyl on the whole screen holds the panel lit)
+   is the music plugin's route (plugins/music). */
 
 /* The mouse over the music visual: the same as over the kiosk page — wakes a
    dark screen and keeps a lit one lit (screen.js). A signal, not a request. */
@@ -1058,7 +1049,8 @@ wss.on('connection', (ws, req) => {
       presence.note('presence');
     } else if (frame?.type === 'speaking') {
       noteSpeaking(frame.on === true);
-      ducker.update({ speaking: frame.on === true });
+      // SHIM until voice cutover: the music plugin ducks on this core event.
+      try { skeleton.bus.emit('voice.speaking', { on: frame.on === true }, { local: true }); } catch { /* bus gone */ }
     } else if (frame?.type === 'voice_page') {
       voice.page(session, { kiosk: frame.kiosk === true, available: frame.available === true });
     } else if (frame?.type === 'listening') {

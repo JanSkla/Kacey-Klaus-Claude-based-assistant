@@ -15,8 +15,7 @@
  * Only a kiosk page (`?kiosk=1`) is woken. A phone with Kacey open must not
  * start recording because someone tapped a button on the bedside screen.
  *
- * Also here: nextItem(), the one line of "what's next" the widget shows, and
- * createDucker(), which turns the music down while Kacey listens.
+ * Also here: nextItem(), the one line of "what's next" the widget shows.
  *
  * nextItem() and the bridge are pure (no I/O); test/voicebridge.mjs covers them.
  */
@@ -149,75 +148,4 @@ export function createVoiceBridge({ send }) {
   };
 }
 
-/* ---- ducking ------------------------------------------------------------------ */
-
-/**
- * Music down to `level` % while Kacey listens, and back afterwards.
- *
- * It lives here rather than in nowplayingd because this is where "she started
- * listening" is known; nowplayingd only gets `POST /api/volume`.
- *
- * The music stays down through her answer too (`speaking`): turning it up
- * between the question and the reply, only to have her talk over it, is worse
- * than leaving it low. It comes back `holdMs` after both have ended. If
- * someone changed the volume by hand meanwhile, that is left alone.
- */
-export function createDucker({ url, level = 20, holdMs = 8000, fetchImpl = fetch, log = () => {},
-  setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
-  let saved = null;                 // the volume before we ducked, or null
-  let listening = false;
-  let speaking = false;
-  let timer = null;
-  let chain = Promise.resolve();    // one volume change at a time
-
-  const call = async (path, body) => {
-    const res = await fetchImpl(`${url}${path}`, body === undefined ? { signal: AbortSignal.timeout(4000) } : {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(4000),
-    });
-    if (!res.ok) throw new Error(`nowplayingd ${path} ${res.status}`);
-    return res.json();
-  };
-
-  async function duck() {
-    if (saved !== null) return;
-    const now = await call('/api/now');
-    if (!now?.playing || typeof now.volume_percent !== 'number' || now.volume_percent <= level) return;
-    await call('/api/volume', { percent: level });
-    saved = now.volume_percent;
-    log(`music ducked ${saved}% → ${level}%`);
-  }
-
-  async function restore() {
-    if (saved === null) return;
-    const back = saved;
-    saved = null;
-    const now = await call('/api/now');
-    if (now?.volume_percent !== level) return;       // someone set it by hand
-    await call('/api/volume', { percent: back });
-    log(`music back to ${back}%`);
-  }
-
-  const queue = (fn) => {
-    chain = chain.then(fn).catch((err) => log(`ducking: ${err.message}`));
-    return chain;
-  };
-
-  return {
-    update(next) {
-      const wasListening = listening;
-      if (typeof next.listening === 'boolean') listening = next.listening;
-      if (typeof next.speaking === 'boolean') speaking = next.speaking;
-      if (listening || speaking) {
-        if (timer) { clearTimer(timer); timer = null; }
-        if (listening && !wasListening) return queue(duck);
-        return chain;
-      }
-      if (!timer) {
-        timer = setTimer(() => { timer = null; queue(restore); }, holdMs);
-      }
-      return chain;
-    },
-    get ducked() { return saved !== null; },
-  };
-}
+/* Ducking the music (createDucker) moved to the music plugin: plugins/music/server/ducker.js. */

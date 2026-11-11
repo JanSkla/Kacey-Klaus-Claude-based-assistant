@@ -1,0 +1,50 @@
+{
+  "id": "music",
+  "name": "Hudba",
+  "version": "1.0.0",
+  "description": "Co hraje na kaceybody (nowplayingd): přehrávač v hlavičce, vinyl přes celou obrazovku a ztlumení hudby, když Kacey poslouchá nebo mluví.",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "music",
+  "enabledByDefault": true,
+  "core": false,
+
+  "capabilities": ["device.screen", "net", "host:nowplayingd"],
+  "provides": ["music.v1"],
+  "requires": [],
+  "enhances": [],
+
+  "tools": [],
+  "builtinTools": [],
+  "frames": ["music.status"],
+  "clientFrames": [],
+  "events": { "emits": ["music.changed", "music.ducked"], "subscribes": ["voice.speaking"] },
+  "jobs": [],
+  "routes": ["/api/screen/vinyl"],
+  "appSections": [],
+  "settings": {
+    "showPlayer": {
+      "type": "boolean", "default": true, "scope": "synced",
+      "label": "Hudba — Spotify",
+      "description": "nowplayingd :8081 · barvy obalu do světel. Vypnuto: žádný přehrávač v hlavičce a žádné spojení s nowplayingd (hudba hraje dál)."
+    },
+    "duckPercent": {
+      "type": "integer", "default": 20, "min": 0, "max": 100, "scope": "synced",
+      "label": "Hlasitost hudby, když Kacey poslouchá",
+      "description": "Na kolik procent se hudba ztlumí, když Kacey poslouchá a odpovídá (KACEY_DUCK_PERCENT)."
+    }
+  },
+  "surfaces": {
+    "views": [],
+    "blocks": [{ "id": "now", "title": "Hraje", "minSpan": 3, "prefSpan": 4, "rows": 2 }],
+    "headerChips": [{ "id": "mini", "title": "Přehrávač", "order": 10 }],
+    "chatCards": [],
+    "overlays": [],
+    "takeovers": [{ "id": "vinyl", "title": "Vinyl", "priority": 10, "roles": ["kiosk"] }],
+    "settingsGroups": [{ "id": "music", "title": "Hudba" }]
+  },
+  "hostServices": ["nowplayingd"],
+  "sideEffects": ["external", "screen"],
+  "devices": ["phone", "desktop", "kiosk", "bubble"],
+  "design": "pending"
+}

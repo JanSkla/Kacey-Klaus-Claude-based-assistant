@@ -176,8 +176,8 @@ All environment variables, all with working defaults — see `.env.example`.
 | `KACEY_DREAM_EFFORT`      | = `KACEY_EFFORT`                       | The night run's reasoning pass and brief only |
 | `KACEY_STT_URL`           | `http://127.0.0.1:8791`                | Whisper sidecar (`voicelab/stt_server.py`) for browsers without Web Speech recognition |
 | `KACEY_BRIEF_AUDIO_DIR`   | `./data/brief-audio`                   | The morning brief rendered to audio at night, one WAV per line |
-| `KACEY_NOWPLAYING_URL`    | `http://127.0.0.1:8081`                | nowplayingd (the music visual): ducking goes through its `/api/volume` |
-| `KACEY_DUCK_PERCENT`      | `20`                                   | Music volume while Kacey listens (and through her answer) |
+| `KACEY_NOWPLAYING_URL`    | `http://127.0.0.1:8081`                | nowplayingd (the music visual; host service of the music plugin): ducking goes through its `/api/volume` |
+| `KACEY_DUCK_PERCENT`      | `20`                                   | Music volume while Kacey listens — imported once into the music plugin's setting `duckPercent` |
 | `KACEY_NOTIFY_KEEP_DAYS`  | `30`                                   | How long the phone's relayed notifications are kept ([notifications.js](notifications.js)) |
 | `KACEY_PERSONA_PATH`      | `./persona/kacey.md`                   | Missing file → built-in default + warning |
 | `PYTHON_BIN`              | `python`                               | Launches the MCP server                   |
@@ -348,7 +348,7 @@ HTTP:
 - `POST /api/stt?lang=cs` (WAV body) → `{ text }`, via the Whisper sidecar · `GET /api/stt/health`
 - `GET /api/brief/audio/:date/:n` → line `n` of the morning brief, rendered at night
 - `GET /api/screen/lock` → `{ lock }` · `POST /api/screen/lock { on }` → hold the bedside screen on with no idle timeout (the header's lock button), or release it. `/api/screen/keep` is the same lock under its old name, for nowplayingd's corner widget
-- `POST /api/screen/vinyl { on }` → the vinyl visual is on the whole screen: the panel stays lit while it is up. Said again every 30 s; the hold expires 90 s after the last one, so a page that goes away stops holding
+- `POST /api/screen/vinyl { on }` (plugins/music) → the vinyl visual is on the whole screen: the panel stays lit while it is up. Said again every 30 s; the hold expires 90 s after the last one, so a page that goes away stops holding
 - `GET /api/next` → the next timed event or task (`label` e.g. `zítra 07:30 · Běh`) · `GET /api/voice` → `{ available, listening, transcript, next }` · `GET /api/voice/events` → the same as a server-sent event stream · `POST /api/wake` → asks the kiosk page to listen (409 when none can) · `POST /api/voice/stop`. For nowplayingd's corner widget ([voicebridge.js](voicebridge.js)); these few answer CORS for loopback, `kaceybody` and the tailnet
 - `GET /api/night/cycle` → the night's timeline · `POST /api/night/sunrise { minutes }` → moves lightsd's "morning" routine
 - `POST /api/notify { device?, items: [{ key, package, app, channel, category, posted_at, title, text, sub_text, conversation, sender, group, message, secret }], removed: [{ key, reason, at }] }`
