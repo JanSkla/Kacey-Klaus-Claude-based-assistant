@@ -1,0 +1,121 @@
+/* =========================================================================
+   voice — the plugin's styles (Kacey 1: public/styles.css, moved verbatim).
+   The Controller's Hlas rows (Hlasitost Kacey, Poslouchat „KC“, Přepis řeči,
+   the voice select, the wake monitor) and the voiceprint sheet (#vwPanel).
+   Shared primitives (.srow, .seg, .vol, .sheet, .switch, .bar, .readout) stay
+   in the shell's styles.css.
+   ========================================================================= */
+
+/* Přepis řeči: Whisper small / Parakeet / large v3 / turbo (ui/stt-picker.js) — an .srow
+   with a four-option .seg where the switch would be; the state says how it is going. */
+.sttpick__seg { flex: 0 0 auto; }
+.sttpick__seg .seg__opt { white-space: nowrap; }
+.sttpick__seg .seg__opt:disabled { cursor: wait; opacity: .45; }
+.sttpick__seg .seg__opt[aria-pressed="true"]:disabled { opacity: 1; background: var(--acc-dim); border-color: var(--acc); color: var(--acc); }
+.sttpick[data-st="ok"] .sttpick__state { color: var(--ok); }
+.sttpick[data-st="busy"] .sttpick__state { color: var(--acc); animation: pulseDot 1.4s infinite; }
+.sttpick[data-st="err"] .sttpick__state { color: var(--err); }
+
+/* Hlasitost Kacey (views/ttsvolume.js): − slider + and the number where the switch would be.
+   Muted, the fill goes --ink3; at 0 % the number reads "ticho". A change Kacey made flashes the row. */
+.ttsvol__ctl { display: flex; align-items: center; gap: 6px; flex: 0 1 300px; min-width: 0; }
+.ttsvol__range { flex: 1 1 auto; min-width: 80px; }
+.ttsvol__step { width: 32px; height: 32px; padding: 0; }
+.ttsvol__num { min-width: 52px; text-align: right; font-size: 15px; }
+.ttsvol__try { flex: none; }
+.ttsvol.is-muted .vol::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--ink3) var(--v), var(--l3) var(--v)); }
+.ttsvol.is-muted .vol::-moz-range-progress { background: var(--ink3); }
+.ttsvol.is-muted .ttsvol__num, .ttsvol.is-silent .ttsvol__num { color: var(--ink3); }
+/* Offline / server down: the meta line gets a --warn edge, like .runwin__off; the slider keeps working. */
+.ttsvol.is-off .srow__text em { padding-left: 8px; border-left: 2px solid var(--warn); }
+.ttsvol.is-new { animation: ttsvolNew 2.4s ease-out; }
+@keyframes ttsvolNew { 0%, 30% { box-shadow: inset 3px 0 0 var(--acc); background: var(--acc-dim); } 100% { box-shadow: inset 3px 0 0 transparent; } }
+
+/* ---- voiceprint -------------------------------------------------------- */
+
+.vw__lede { margin: 0; padding: 16px 20px; font-size: 14px; line-height: 1.65; color: var(--ink2); text-wrap: pretty; max-width: 66ch; }
+.vw__modes { display: flex; gap: 8px; padding: 0 20px; }
+.vw__mode {
+  flex: 1 1 0; min-width: 0; font: inherit; font-size: 14px; font-weight: 600; letter-spacing: .04em;
+  padding: 13px 10px; cursor: pointer; border: 1px solid var(--line2); background: var(--l2); color: var(--ink2);
+}
+.vw__mode[aria-pressed="true"] { border-color: var(--acc); background: var(--acc); color: var(--on-acc); }
+.vw__rec { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 20px 6px; }
+.vw__recNote { font-size: 14px; color: var(--ink2); }
+.vw__level { flex: 1 1 60px; height: 6px; background: linear-gradient(to right, var(--acc) calc(var(--lvl, 0) * 100%), var(--l3) 0); }
+.vw__list { list-style: none; margin: 0; padding: 10px 20px; display: flex; flex-direction: column; gap: 6px; }
+.vw__item { display: flex; align-items: center; gap: 14px; padding: 11px 14px; background: var(--l2); border: 1px solid var(--line); }
+.vw__item[data-playing] { border-color: var(--acc); }
+.vw__play { flex: 0 0 auto; width: 32px; height: 32px; display: grid; place-items: center; font: inherit; font-size: 13px; cursor: pointer; background: var(--l3); border: 1px solid var(--line2); color: var(--ink); }
+.vw__item[data-playing] .vw__play { background: var(--acc); border-color: var(--acc); color: var(--on-acc); }
+.vw__itemName { font-size: 14px; color: var(--ink3); }
+.vw__itemLen { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vw__itemLive { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ink3); }
+.vw__itemLive[data-match="true"] { color: var(--ok); }
+.vw__itemLive[data-match="false"] { color: var(--err); }
+.vw__itemFit { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ink2); }
+.vw__itemFit[data-outlier] { color: var(--err); }
+.vw__del { flex: 0 0 auto; width: 28px; height: 28px; background: none; border: 1px solid var(--line2); color: var(--ink3); font-size: 14px; cursor: pointer; }
+.vw__del:hover { color: var(--err); border-color: var(--err); }
+.vw__empty { padding: 12px 0; font-size: 14px; color: var(--ink3); }
+.vw__spread { margin: 0; padding: 0 20px; font-size: 13px; color: var(--ink2); }
+.vw__test { padding: 12px 20px 0; }
+.vw__bar { position: relative; height: 8px; background: var(--l3); }
+.vw__fill { display: block; height: 100%; width: 0; background: var(--ink3); }
+.vw__fill[data-hit="true"] { background: var(--ok); }
+.vw__thrMark { position: absolute; top: -2px; bottom: -2px; left: 50%; width: 2px; background: var(--ink2); }
+.vw__score { margin: 8px 0 0; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink2); }
+.vw__score[data-hit] { color: var(--ok); }
+.vw__sens { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 20px; font-size: 13px; letter-spacing: .06em; color: var(--ink2); }
+.vw__sens input { flex: 1 1 160px; min-width: 0; accent-color: var(--acc); }
+.vw__foot { padding: 0 20px 8px; }
+
+/* The Controller's wake word test monitor (voice/wake-monitor.js). */
+.wakemon { margin-top: 14px; padding: 12px 14px; display: grid; gap: 8px; background: var(--l2); border: 1px solid var(--line); }
+.wakemon[data-hit] { border-color: var(--ok); }
+.wakemon__head { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; letter-spacing: .06em; color: var(--ink3); }
+.wakemon__engine { font-size: 13px; letter-spacing: 0; color: var(--ink2); text-align: right; }
+.wakemon__level .bar__fill { transition: none; }
+.wakemon__note { margin: 0; font-size: 12px; color: var(--ink3); }
+.wakemon__log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 200px; overflow-y: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
+.wakemon__row { display: flex; gap: 10px; color: var(--ink2); }
+.wakemon__row time { flex: none; color: var(--ink3); }
+.wakemon__row[data-kind="hit"] { color: var(--ok); font-weight: 600; }
+.wakemon__row[data-kind="quiet"] { color: var(--ink3); }
+.wakemon__empty { color: var(--ink3); font-size: 13px; }
+
+.vw__asrnote { margin: 8px 0 0; font-size: 14px; line-height: 1.6; color: var(--ink2); }
+
+@media (max-width: 760px) {
+  /* Přepis řeči: the four options drop under the text, full width for the thumb. */
+  .sttpick { flex-wrap: wrap; }
+  .sttpick__seg { display: flex; flex: 1 1 100%; }
+  .sttpick__seg .seg__opt { flex: 1 1 0; min-height: 44px; }
+  /* Hlasitost Kacey: the slider drops under the text, full width, 44px steps and hit area. */
+  .ttsvol { flex-wrap: wrap; }
+  .ttsvol__ctl { flex: 1 1 100%; order: 3; gap: 8px; }
+  .ttsvol__step { width: 44px; height: 44px; background: var(--l2); font-size: 18px; }
+  .ttsvol__range { height: 44px; }
+  .ttsvol__try { min-height: 44px; }
+
+  /* voiceprint */
+  .vw__modes { padding: 0 16px; }
+  .vw__mode { min-height: 48px; }
+  .vw__rec, .vw__list, .vw__spread, .vw__test, .vw__sens, .vw__foot { padding-left: 16px; padding-right: 16px; }
+  .vw__play { width: 40px; height: 40px; }
+  .vw__del { width: 40px; height: 40px; }
+  .vw__sens input { height: 32px; }
+
+  /* voiceprint */
+  .vw__lede { padding: 12px 16px 0; line-height: 1.6; }
+  .vw__modes { gap: 6px; }
+  .vw__rec { gap: 10px; }
+  #vwRec { min-height: 48px; padding: 0 18px; font-size: 14px; }
+  .vw__sens { display: grid; grid-template-columns: auto 1fr; gap: 4px 6px; letter-spacing: 0; }
+  .vw__sens input { grid-column: 1 / -1; width: 100%; }
+  .vw__sens output::before { content: "· "; }
+  #vwClear { width: 100%; min-height: 44px; font-size: 14px; background: var(--l2); color: var(--ink2); border-color: var(--line2); }
+  #vwPanel .sheet__note { padding: 0 16px 16px; font-size: 12px; line-height: 1.6; }
+  .vw__asrnote { margin: 0; padding: 0 16px; }
+
+}

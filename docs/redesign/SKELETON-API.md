@@ -403,6 +403,32 @@ sidebar's Další group and the phone's Víc sheet — carry a `[data-nav-badge]
 chime (Kacey 1 voice/chime.js `playWakeChime`; silent while muted) — a finished
 timer's sound (test `core/test/kit-voice-chime.mjs`).
 
+**v2.0 additions (plugin voice):** the microphone is the voice plugin's; the shell
+reaches it through `public/js/core/voicehooks.js` (pure, no imports):
+- kit `voiceInput` — `register(api) -> unregister` makes a plugin the owner of
+  dictation; the shell calls `available() blocked() start() stop(hard) toggle()
+  resumeLoop() clearBaseText() noteSpoken(text) clearSpoken() restart()` (the
+  composer's mic button, Escape, a hidden tab / pagehide, the reconnect, the language
+  switch, core TTS's barge-in notes and hands-free resume, voicecast's "Mluv", the
+  night view, `kit.dictation`). Without a provider every call is a no-op and
+  `available()` is false; `app.js` hides the composer's `.miczone` (`voiceInput.onChange`).
+- `kit.dictation.sink()` — the sink itself (it is kept in core, so the journal may
+  set it before the voice plugin registers).
+- kit `inputFilter(fn(text) -> true = handled)` — `protocol.js submit()` runs the
+  filters before the transport and the log (the voice plugin's spoken commands
+  "ticho" / "počkej" / "to je vše"; Kacey 1 read `window.KaceyClosing` there).
+- kit `orb { state, sync, setMicLevel }`, `chatLog { showAlert, flashHint,
+  endAssistant }`, `sendInterrupt()`, `noteInteraction(kind)`, `castTranscript(text)`.
+- `kit.voice` gains `feed`, `flush`, `hasSynth`, `mediaVolumeWorks`,
+  `useVolume(percent|null)` (core TTS: `useSpeechVolume`, the stored Hlasitost Kacey
+  both engines use; the default 100 without the plugin), `closeChime`, `uiAudio`,
+  `WAKE_CHIME_MS`.
+- Core keeps TTS playback, sentences, the chimes, the orb, mute and language, the
+  voice bridge (voicecast). `ctx.stt` is a thin stateless adapter (`core/stt.js`:
+  `health()`, `transcribe()`); the model choice and `/api/stt*` are the plugin's.
+  `ctx.config.DEFAULT_VOICE` is passed by server.js.
+- Test: `core/test/voice-input.mjs`.
+
 `/js/sdk/kit.js` re-exports the core client modules a plugin may use: `el`, `$`,
 `$$`, `t`, `state`, `store` (legacy sections), `bus`, `toast`, `psheet`, `router`
 helpers, `due`, `tasktags`, `checklist`, `routine-day`, `routine-cats`,

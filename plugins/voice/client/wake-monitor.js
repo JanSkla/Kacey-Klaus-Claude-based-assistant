@@ -10,8 +10,7 @@
    here; this module only draws.
    ========================================================================= */
 
-import { $ } from '../core/dom.js';
-import { currentView } from '../ui/router.js';
+import { $, currentView } from './shell.js';
 
 var MAX_ROWS = 14;
 var flashTimer = 0;

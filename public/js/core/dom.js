@@ -19,8 +19,8 @@ export var hintEl = $('hint'), alertEl = $('alert'), announcer = $('announcer');
 export var form = $('composer'), input = $('input'), sendBtn = $('send'), stopBtn = $('stop');
 export var micBtn = $('mic'), micNote = $('micNote');
 export var muteBtn = $('mute'), langSel = $('lang'), langLabel = $('langLabel');
-export var voiceSel = $('voice');
-export var wakeBtn = $('wake');
+/* The voice select (#voice) and the wake switch (#wake) are the voice plugin's
+   now (plugins/voice, its Controller rows) — not in the page at boot. */
 export var inputLabel = $('inputLabel'), mockBadge = $('mockBadge');
 
 /* Motion preference is read like an element: one live object everything shares,

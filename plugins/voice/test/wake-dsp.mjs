@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 // Defaults to the shipped module; pass a path to test a different copy.
 const DEFAULT_SRC = process.argv[2] ||
-  path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'wake-voice.js');
+  path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'client', 'wake-voice.js');
 
 const SR = 16000;
 

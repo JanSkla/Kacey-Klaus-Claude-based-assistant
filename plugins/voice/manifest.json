@@ -1,0 +1,40 @@
+{
+  "id": "voice",
+  "name": "Hlas",
+  "version": "1.0.0",
+  "description": "Hlasové ovládání: diktování (Whisper/Parakeet na kaceybody nebo prohlížeč), hands-free rozhovor, budicí slovo „KC“ (hlasový podpis i přepis) s testem, skočení do řeči („ticho“, „počkej“), mluvené povely, výběr hlasu a modelu přepisu, Hlasitost Kacey.",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "mic",
+  "enabledByDefault": true,
+  "core": false,
+
+  "capabilities": ["kv", "audio.mic", "audio.speak", "net"],
+  "provides": ["voice.v1"],
+  "requires": [],
+  "enhances": [],
+
+  "tools": ["app_stt", "app_voice_volume"],
+  "builtinTools": [],
+  "frames": ["stt", "voice_volume"],
+  "clientFrames": [],
+  "events": { "emits": [], "subscribes": [] },
+  "jobs": [],
+  "routes": ["/api/voices", "/api/voice/volume", "/api/stt"],
+  "appSections": [],
+  "settings": {},
+  "surfaces": {
+    "views": [],
+    "blocks": [{ "id": "controls", "title": "Hlas", "minSpan": 3, "prefSpan": 4, "rows": 4 }],
+    "headerChips": [{ "id": "wakeoff", "order": 5 }],
+    "chatCards": [],
+    "overlays": [],
+    "takeovers": [],
+    "settingsGroups": [{ "id": "voice", "title": "Hlas" }]
+  },
+  "persona": "persona.md",
+  "hostServices": ["stt", "xtts"],
+  "sideEffects": ["external"],
+  "devices": ["phone", "desktop", "kiosk", "bubble"],
+  "design": "pending"
+}

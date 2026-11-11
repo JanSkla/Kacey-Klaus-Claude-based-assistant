@@ -18,10 +18,9 @@
            to small; "nenačetl se": nothing runs)
    ========================================================================= */
 
-import { onSttStatus, onSttSwitch, setSttModel, sttStatus, STT_MODELS } from '../voice/server-stt.js';
-import { SR } from '../voice/recognition.js';
-import { flashHint, showAlert } from './log.js';
-import { say } from './toast.js';
+import { onSttStatus, onSttSwitch, setSttModel, sttStatus, STT_MODELS } from './server-stt.js';
+import { SR } from './recognition.js';
+import { flashHint, showAlert, say } from './shell.js';
 
 var NAMES = { small: 'small', parakeet: 'Parakeet', 'large-v3': 'large v3', turbo: 'turbo' };
 var box, stateEl, metaEl, opts;
@@ -104,9 +103,12 @@ function onSwitch(msg) {
   flashHint('Kacey přepíná přepis na ' + full(msg.choice) + ' — načtení trvá asi minutu.', true, 6000);
 }
 
+var inited = false;
 export function initSttPicker() {
+  if (inited) return;
   box = document.getElementById('sttPick');
   if (!box) return;
+  inited = true;
   stateEl = document.getElementById('sttPickState');
   metaEl = document.getElementById('sttPickMeta');
   opts = Array.prototype.slice.call(box.querySelectorAll('[data-stt-model]'));

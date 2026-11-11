@@ -9,7 +9,8 @@
  * language itself). It holds one at a time and needs up to a minute to load
  * another, and meanwhile it cannot transcribe.
  *
- * The owner's choice lives here, in kacey_kv `stt.model` — the Controller's
+ * The owner's choice lives here, in the voice plugin's kv `stt.model` (Kacey 1:
+ * kacey_kv, imported by migrations/001_legacy.js) — the Controller's
  * Přepis řeči row and Kacey's app_stt both switch through setModel(). The
  * sidecar keeps its own copy (stt_state.json) only so it comes up with the
  * right model without Kacey; when the two disagree (a reinstalled sidecar, a
@@ -26,15 +27,17 @@
  * The last transcription — model, how long it took, how long the audio was —
  * is `stt.last`, so every device shows "věta za 2,4 s", not only the one that
  * spoke. Every switch is reported through onEvent(); server.js broadcasts it
- * as an `stt` frame.
+ * as an `stt` frame (plugins/voice/server/index.js).
  *
  * A preview of a branch shares the running app's sidecar: there switching is
  * only pretended (a few seconds of "loading"), so a draft never changes the
  * model the live app dictates with.
  */
 
-import { kvGet, kvSet, now } from './db.js';
-import { STT_URL, PREVIEW } from './config.js';
+/* Kacey 2: no imports of the legacy root — the plugin configures the store
+   (ctx.kv), the sidecar URL (ctx.hostServices.url('stt')) and the preview flag. */
+const memoryKv = new Map();
+const now = () => new Date().toISOString();
 
 export const MODELS = ['small', 'parakeet', 'large-v3', 'turbo'];
 export const NAMES = { small: 'small', parakeet: 'Parakeet', 'large-v3': 'large v3', turbo: 'turbo' };
@@ -44,9 +47,14 @@ export const DEFAULT = 'small';
 const RECONCILE_MS = 5 * 60 * 1000;
 const PREVIEW_LOAD_MS = 6000;
 
-let opts = { url: STT_URL, preview: PREVIEW, fetch: (...a) => fetch(...a) };
-/** Tests point it at a stand-in sidecar. */
+let opts = {
+  url: 'http://127.0.0.1:8791', preview: false, fetch: (...a) => fetch(...a),
+  kv: { get: (k, f) => (memoryKv.has(k) ? memoryKv.get(k) : f), set: (k, v) => memoryKv.set(k, v) },
+};
+/** The plugin (and the tests) set { url, preview, fetch, kv: { get, set } }. */
 export function configure(next) { opts = { ...opts, ...next }; }
+const kvGet = (key, fallback) => opts.kv.get(key, fallback);
+const kvSet = (key, value) => opts.kv.set(key, value);
 
 let listener = () => {};
 export function onEvent(fn) { listener = typeof fn === 'function' ? fn : () => {}; }

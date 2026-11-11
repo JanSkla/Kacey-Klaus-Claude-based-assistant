@@ -10,15 +10,11 @@
    dictation wins — it stops the barge-in listener before taking the device.
    ========================================================================= */
 
-import { state } from '../core/state.js';
-import { t } from '../core/i18n.js';
-import * as dom from '../core/dom.js';
-import { syncOrb, setMicLevel } from '../ui/orb.js';
-import { showAlert, flashHint } from '../ui/log.js';
-import { cancelSpeech, primeTTS } from './tts.js';
+import {
+  state, t, dom, syncOrb, setMicLevel, showAlert, flashHint, cancelSpeech, primeTTS,
+  submit, castTranscript, dictationSink
+} from './shell.js';
 import { stopBarge } from './barge.js';
-import { submit } from '../net/protocol.js';
-import { castTranscript } from './voicecast.js';
 import { ServerRecognition, serverSttKnown, onSttStatus, refreshSttStatus, micReachable } from './server-stt.js';
 
 /* Whether the browser has the API at all — read by the wake word, the barge-in
@@ -44,7 +40,8 @@ function engine() {
 }
 /* The mic follows Whisper's state: usable on a page that had no engine at load
    once Whisper is ready, and re-labelled when it goes away. */
-onSttStatus(function () {
+export function followSttStatus() {
+ onSttStatus(function () {
   if (!dom.micBtn || recBlocked || !micReachable()) return;
   if (engine()) {
     if (dom.micBtn.hasAttribute('data-unavailable')) {
@@ -53,8 +50,9 @@ onSttStatus(function () {
     }
     if (!state.listening) dom.micNote.textContent = t().micHint;
   }
-});
-refreshSttStatus();
+ });
+ refreshSttStatus();
+}
 
 var rec = null;
 var recBlocked = false;    // permission denied / hardware missing -> stop offering it
@@ -73,12 +71,9 @@ export function clearBaseText() { baseText = ''; }
    By default a finished utterance is submitted to Kacey. The journal takes the
    microphone for a different purpose — the words are the journal entry, not a
    request — so it registers a sink and gets the text instead. One sink at a
-   time, and clearing it puts the composer back in charge. */
-
-var sink = null;
-
-export function setDictationSink(fn) { sink = typeof fn === 'function' ? fn : null; }
-export function dictationSink() { return sink; }
+   time, and clearing it puts the composer back in charge. Kacey 2: the sink
+   is kept in core (kit.dictation.setSink), so the journal may set it before
+   this plugin has loaded; it is read per result here. */
 
 function buildRecognition() {
   var Engine = engine();
@@ -118,6 +113,7 @@ function buildRecognition() {
       if (ev.results[i].isFinal) finalText += alt.transcript;
       else interim += alt.transcript;
     }
+    var sink = dictationSink();
     if (sink) {
       // The journal wants continuous dictation, so it keeps the mic: no
       // submit, no hands-free loop, and the composer is left alone.
@@ -329,4 +325,12 @@ export function maybeResumeVoiceLoop() {
   if (state.listening || !recognitionAvailable()) return;
   state.resumeVoiceLoop = false;
   startRecognition();
+}
+
+/* The language changed (core, the Controller's select): a running recogniser
+   restarts in the new one. */
+export function restartRecognition() {
+  if (!state.listening) return;
+  stopRecognition(true);
+  setTimeout(function () { if (state.micDesired) startRecognition(); }, 260);
 }

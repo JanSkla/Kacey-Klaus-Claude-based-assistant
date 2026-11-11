@@ -12,7 +12,11 @@ import { t } from '../core/i18n.js';
 import * as dom from '../core/dom.js';
 import { flashHint } from './log.js';
 import { hasSynth } from '../voice/tts.js';
-import { recognitionAvailable, micBlocked } from '../voice/recognition.js';
+import { voiceInput } from '../core/voicehooks.js';
+
+/* Dictation is the voice plugin's (plugins/voice); without it the mic zone is hidden. */
+function recognitionAvailable() { return voiceInput.available(); }
+function micBlocked() { return voiceInput.blocked(); }
 import { readyInfo } from '../net/protocol.js';
 
 export function applyLangToUI() {
@@ -59,7 +63,9 @@ export function applyMuteToUI() {
   if (stateEl) {
     stateEl.textContent = state.muted ? 'vypnuto' : 'zapnuto';
     stateEl.classList.toggle('is-acc', !state.muted);
-    var voice = dom.voiceSel && dom.voiceSel.selectedOptions && dom.voiceSel.selectedOptions[0];
+    /* The voice select is the voice plugin's (#voice in its Controller rows). */
+    var sel = document.getElementById('voice');
+    var voice = sel && sel.selectedOptions && sel.selectedOptions[0];
     document.getElementById('ttsMeta').textContent = state.muted ? 'Kacey jen píše — nic nečte nahlas'
       : 'odpovědi zní z reproduktorů' + (voice ? ' · ' + voice.textContent : '');
   }

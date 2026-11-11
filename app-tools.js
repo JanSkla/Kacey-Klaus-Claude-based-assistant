@@ -27,10 +27,8 @@ import { LOGICAL_DAY_START_HOUR } from './config.js';
 import { DAY_START_HOUR } from './public/js/core/due.js';
 import { CATEGORY_KEYS } from './public/js/core/routine-cats.js';
 import { MAX_ITEMS, newKey } from './public/js/core/checklist.js';
-import { VOICE_STEP, clampVolume, stepVolume } from './public/js/core/voicevolume.js';
 import { logicalDateOf } from './rules.js';
 import * as nightstore from './nightstore.js';
-import * as stt from './stt.js';
 import {
   RuleSchema, explainIssues, describeRule, describeTrigger, describeTiming, describeItem,
 } from './rules.js';
@@ -109,80 +107,8 @@ const appRead = tool(
 
 /* Lístečky (app_sticky) are the stickies plugin's (plugins/stickies). */
 
-/* Přepis řeči: which model writes the owner's dictation down (stt.js). A
-   switch takes about a minute; the pages hear it as an `stt` frame. */
-const speechToText = tool(
-  'app_stt',
-  'Přepis pánova diktování — Whisper small (asi 5 s na větu, méně přesný; výchozí), Parakeet (pod sekundu na krátkou ' +
-    'větu a přesnější než small, ale jazyk si určuje sám — občas větu napíše slovensky nebo polsky), Whisper large v3 ' +
-    '(nejpřesnější) nebo turbo (skoro stejně přesný) — oba velké tady trvají asi půl minuty na větu. Běží na tomhle počítači. status = co teď běží a jak rychle, switch = přepni model ' +
-    '(načtení trvá asi minutu, do té doby přepisuje prohlížeč). Jen když o to pán řekne nebo si stěžuje na mikrofon.',
-  {
-    action: z.enum(['status', 'switch']),
-    model: z.enum(stt.MODELS).optional().describe('switch: "small", "parakeet", "large-v3" nebo "turbo".'),
-  },
-  async ({ action, model }) => {
-    try {
-      const h = await stt.health();
-      if (action === 'status') return ok(stt.describe(h));
-      if (!model) return fail('Na který model? (model: "small", "parakeet", "large-v3" nebo "turbo")');
-      if (h.unreachable) return fail('Přepis řeči na kaceybody neběží, přepnout teď nejde — pán ho spustí: systemctl --user restart stt.');
-      if (h.loading && h.choice === model) return ok(`${stt.label(model)} se právě načítá — do minuty bude.`);
-      if (h.ok && h.model === model && h.choice === model && !h.error) {
-        return ok(`Přepis už běží na ${stt.label(model)} — nic jsem neměnila.`);
-      }
-      await stt.setModel(model, { by: 'kacey' });
-      return ok(`Přepínám přepis řeči na ${stt.label(model)} — načtení trvá asi minutu, do té doby přepisuje prohlížeč. ` +
-        'Pánovi se to ukáže v Controlleru (Hlas → Přepis řeči).');
-    } catch (err) { return fail(err.message); }
-  },
-);
-
-/* Hlasitost Kacey: how loud her own voice is on the owner's devices,
-   settings.ttsVolume 0–100 (Controller → Hlas). The pages hear it as an
-   `app_changed` settings frame and say where it landed, with one-click undo.
-   Written through appstate.setVoiceVolume — a settings save would keep the old one. */
-function volumeWords(v) { return v === 0 ? 'ticho (0 %)' : `${v} %`; }
-
-const voiceVolume = tool(
-  'app_voice_volume',
-  'Hlasitost tvého vlastního hlasu (čtení odpovědí nahlas) na pánových zařízeních, 0–100 %. Hudbu to nemění. ' +
-    'status = jak nahlas teď mluvíš; set = nastav přesně (percent); louder / quieter = o kus hlasitěji / tišeji ' +
-    `(o ${VOICE_STEP} %, nebo o by). Jen když o to pán řekne („mluv tišeji“, „dej hlasitost na 40“). ` +
-    'Změna platí od další věty; pán ji vidí v Controlleru (Hlas → Hlasitost Kacey).',
-  {
-    action: z.enum(['status', 'set', 'louder', 'quieter']),
-    percent: z.number().min(0).max(100).optional().describe('set: nová hlasitost v procentech, 0–100.'),
-    by: z.number().min(1).max(100).optional().describe(`louder / quieter: o kolik procent (výchozí ${VOICE_STEP}).`),
-  },
-  async ({ action, percent, by }) => {
-    try {
-      const was = appstate.voiceVolume();
-      const now = was.percent;
-      if (action === 'status') {
-        return ok(`Mluvíš na ${volumeWords(now)}` + (was.by === 'kacey' ? ' — naposledy jsi ji nastavila ty.' : '.'));
-      }
-      let next;
-      if (action === 'set') {
-        if (typeof percent !== 'number') return fail('Na kolik procent? (percent: 0–100)');
-        next = clampVolume(percent);
-      } else {
-        next = stepVolume(now, action, by);
-      }
-      if (next === now) {
-        return ok(now === 100 && action === 'louder' ? 'Už mluvíš naplno (100 %) — víc přidá jen reproduktor.'
-          : now === 0 && action === 'quieter' ? 'Už jsi úplně potichu (0 %).'
-          : `Hlasitost už je ${volumeWords(now)} — nic jsem neměnila.`);
-      }
-      // The undo is the settings as they were: the pages offer "Vrátit na <was>".
-      const before = appstate.get().settings;
-      appstate.setVoiceVolume(next, { by: 'kacey' });
-      onWrite('settings', before);
-      return ok(`Hlasitost tvého hlasu: ${volumeWords(now)} → ${volumeWords(next)}. Platí od další věty.` +
-        (next === 0 ? ' Pán tě teď neuslyší — odpovídej i tak, čte to.' : ''));
-    } catch (err) { return fail(err.message); }
-  },
-);
+/* Přepis řeči (app_stt) and Hlasitost Kacey (app_voice_volume) are the voice
+   plugin's (plugins/voice, MCP server „voice“). */
 
 /* ---- the night routine's rules --------------------------------------------
    docs/DREAM.md §8. A rule turns a standing pattern ("whenever I have gym,
@@ -438,7 +364,7 @@ function makeUpgradeRequest(ctx) {
 export const APP_TOOLS = [
   appRead,
   rulesList, rulesetUpsert, ruleUpsert, ruleDelete, rulePreview,
-  morningAdd, speechToText, voiceVolume,
+  morningAdd,
 ];
 
 /** Fully-qualified names, for the allow-list in server.js. */
@@ -446,8 +372,6 @@ export const APP_TOOL_NAMES = [
   'app_read',
   'rules_list', 'ruleset_upsert', 'rule_upsert', 'rule_delete', 'rule_preview',
   'app_morning_add', 'app_upgrade_request',
-  'app_stt',
-  'app_voice_volume',
 ].map((n) => `mcp__${APP_SERVER_NAME}__${n}`);
 
 /** `ctx.sessionId()` names the chat that asks for an improvement (the history marks it). */
@@ -468,8 +392,7 @@ export function makeAppServer(ctx = {}) {
       'Fotky v Galerii má server „gallery“ (app_gallery_save, app_gallery_search), whiteboardy server „whiteboards“ ' +
       '(app_whiteboard_read, app_whiteboard_edit, app_whiteboard_manage). ' +
       'Soubory mezi pánovým počítačem a telefonem (Úložiště) má server „storage“ (app_storage). ' +
-      'Který model přepisuje pánovo diktování (Whisper small, large v3, turbo nebo Parakeet), ukáže a přepne app_stt. ' +
-      'Jak nahlas mluvíš ty sama („mluv tišeji“, „hlasitost na 40“), ukáže a nastaví app_voice_volume.',
+      'Přepis řeči a hlasitost tvého hlasu má server „voice“ (app_stt, app_voice_volume).',
     tools: [...APP_TOOLS, makeUpgradeRequest(ctx)],
   });
 }

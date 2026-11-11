@@ -2,11 +2,10 @@
    Hlasitost Kacey — how loud her own voice is, 0–100 % — shared by the
    browser and the server.
 
-   Stored in settings.ttsVolume (with ttsVolumeBy 'owner' | 'kacey' and
-   ttsVolumeAt), but written only through its own door: PUT /api/voice/volume
-   from the Controller, appstate.setVoiceVolume() from Kacey's
-   app_voice_volume. A whole-settings save keeps the stored value, so a page
-   that went stale cannot put an old volume back.
+   Stored by the voice plugin (plugins/voice, kv `volume` { percent, by, at };
+   Kacey 1: settings.ttsVolume*), written only through its own door: PUT
+   /api/voice/volume from the Controller, Kacey's app_voice_volume. Core TTS
+   clamps with it (useSpeechVolume); the kit re-exports it.
 
    ES5 and no DOM, like checklist.js: server modules import this file as it is.
    ========================================================================= */

@@ -25,7 +25,6 @@
        telemetry.js   the HUD rails
        labels.js      re-labelling the chrome when language or mute changes
        theme.js       one hue drives the whole interface
-       voice-picker.js the voice select, and its fallback when XTTS is down
        attachments.js images on the way to Kacey: paste, paperclip, drop
        calendar.js    the month grid, the day lane, and the Today panel
        psheet.js      panels that become bottom sheets on a phone
@@ -37,15 +36,14 @@
        brief.js       the spoken daily brief
        controller.js  sources, memory sections, tool permissions
 
-     voice/  the microphone and the speakers, and who may hold them
+     voice/  the speakers (the microphone is the voice plugin's)
        sentences.js   sentence boundaries — pure, no DOM, no state
-       chime.js       the two confirmation sounds
+       chime.js       the two confirmation sounds (and the shared AudioContext)
        tts.js         speaking the reply aloud: browser engine or XTTS
-       recognition.js dictation — the microphone the user presses
-       commands.js    "to je vše" / "ticho" — said to the interface, not to Kacey
-       barge.js       hearing "ticho" while she is still talking
-       wake.js        the wake word, and which detector holds the microphone
-       wake-panel.js  the voice-template detector and its tuning sheet
+       voicecast.js   the music visual's corner widget (voicebridge)
+       (dictation, the hands-free loop, the wake word, barge-in, the spoken
+        commands, the voice / STT pickers and Hlasitost Kacey are
+        plugins/voice — the shell reaches them through core/voicehooks.js)
 
      net/    the wire
        transport-socket.js / transport-mock.js  two takes on one interface
@@ -60,10 +58,8 @@
      debug.js  window.kacey / window.kaceyWake — reaches across all four, which
                is exactly why it sits outside them.
 
-   wake-voice.js, wake-worklet.js and closing.js are NOT modules. They stay
-   classic scripts loaded before this one (see index.html) because the Node
-   tests in test/ load them by evaluating the source, and the worklet is fetched
-   by relative URL at runtime.
+   (wake-voice.js, wake-worklet.js and closing.js — classic scripts the tests
+   evaluate — moved with the voice UX to plugins/voice/client/, which loads them.)
    ========================================================================= */
 
 import { state, MOCK, EMBED, LANGS, LS_LANG, LS_MUTED, LS_VOICE } from './js/core/state.js';
@@ -76,15 +72,8 @@ import { followOrbHint } from './js/ui/log.js';
 import { updateTelemetry } from './js/ui/telemetry.js';
 import { applyLangToUI, applyMuteToUI } from './js/ui/labels.js';
 import { cancelSpeech, primeTTS, stopSynth } from './js/voice/tts.js';
-import {
-  SR, toggleMic, startRecognition, stopRecognition, disableMic
-} from './js/voice/recognition.js';
-import { superviseBarge } from './js/voice/barge.js';
-import { superviseWake, applyWakeUI, toggleWake, restoreWakePref } from './js/voice/wake.js';
-import { initVoiceWake, openVoicePanel } from './js/voice/wake-panel.js';
+import { voiceInput } from './js/core/voicehooks.js';
 import { initTheme } from './js/ui/theme.js';
-import { initVoicePicker } from './js/ui/voice-picker.js';
-import { initSttPicker } from './js/ui/stt-picker.js';
 import {
   submit, interrupt, startTransport, stopTransport, resumeTransport
 } from './js/net/protocol.js';
@@ -122,7 +111,7 @@ import { onRoute } from './js/ui/router.js';
    ======================================================================= */
 
 bus.on('orb', updateTelemetry);
-bus.on('orb', superviseBarge);
+/* (barge-in follows the orb too: the voice plugin subscribes when it loads.) */
 bus.on('orb', followOrbHint);
 bus.on('orb', followSpeaking);
 bus.on('orb', followListening);
@@ -142,23 +131,18 @@ try {
   if (savedVoice) state.voice = savedVoice;
 } catch (e) { /* private mode: defaults are fine */ }
 
-restoreWakePref();     // the wake word owns its own key
-
 /* A framed copy in the comparison never speaks and never listens. */
 if (EMBED) { state.muted = true; document.documentElement.classList.add('is-embed'); }
 
 /* =======================================================================
    3. WIRING
 
-   initVoiceWake() before initTheme(): both register a capture-phase Escape
-   handler, and with the voiceprint sheet open on top of Settings the inner one
-   has to win. Whoever registers first gets to stop propagation.
+   The voice plugin's voiceprint sheet closes on Escape before Settings does:
+   it listens on window in the capture phase, which runs before this
+   document-level one whenever the plugin loads.
    ======================================================================= */
 
-initVoicePicker();
-initSttPicker();
 initAttachments();
-initVoiceWake();
 initTheme();           // restores the hue, wires the presets, paints once
 
 /* The views. initRouter() goes last: routing to the opening view runs that
@@ -282,7 +266,23 @@ dom.sendBtn.addEventListener('click', primeTTS);
 document.addEventListener('pointerdown', primeTTS, { once: true });
 document.addEventListener('keydown', primeTTS, { once: true });
 dom.stopBtn.addEventListener('click', interrupt);
-dom.micBtn.addEventListener('click', toggleMic);
+dom.micBtn.addEventListener('click', function () { primeTTS(); voiceInput.toggle(); });
+
+/* The microphone is the voice plugin's (plugins/voice): the mic zone shows
+   only while it is there. */
+function followVoiceInput(present) {
+  var zone = dom.micBtn && dom.micBtn.closest ? dom.micBtn.closest('.miczone') : null;
+  if (zone) zone.hidden = !present;
+  if (!present) {
+    dom.micBtn.disabled = true;
+    state.listening = false;
+    state.micDesired = false;
+    state.resumeVoiceLoop = false;
+    syncOrb();
+  }
+}
+voiceInput.onChange(followVoiceInput);
+followVoiceInput(voiceInput.present());
 
 dom.muteBtn.addEventListener('click', function () {
   state.muted = !state.muted;
@@ -292,8 +292,8 @@ dom.muteBtn.addEventListener('click', function () {
 });
 // The header's "bez hlasu" / "KC neposlouchá" chips turn the voice back on.
 document.getElementById('mutedChip').addEventListener('click', function () { dom.muteBtn.click(); });
-document.getElementById('wakeOffChip').addEventListener('click', function () { toggleWake(); });
-dom.voiceSel.addEventListener('change', applyMuteToUI);   // the meta line names the voice
+/* The voice plugin's voice select changed: the meta line names the voice. */
+bus.on('voice:picked', applyMuteToUI);
 
 dom.langSel.addEventListener('change', function () {
   var v = dom.langSel.value;
@@ -303,60 +303,19 @@ dom.langSel.addEventListener('change', function () {
   state.voiceWarned = false;
   cancelSpeech();
   applyLangToUI();
-  if (state.listening) {           // restart recognition in the new language
-    stopRecognition(true);
-    setTimeout(function () { if (state.micDesired) startRecognition(); }, 260);
-  }
+  voiceInput.restart();            // a running recogniser restarts in the new language
   syncOrb();
 });
 
-/* ---- the wake button --------------------------------------------------- */
-
-if (dom.wakeBtn) {
-  /* Long-press reaches the voiceprint panel. A sixth icon in the top bar would
-     crowd it, and the panel is also reachable from Settings. */
-  var lpTimer = 0, lpFired = false;
-  dom.wakeBtn.addEventListener('pointerdown', function () {
-    lpFired = false;
-    clearTimeout(lpTimer);
-    lpTimer = setTimeout(function () { lpFired = true; openVoicePanel(true); }, 550);
-  });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (evName) {
-    dom.wakeBtn.addEventListener(evName, function () { clearTimeout(lpTimer); });
-  });
-  // Registered before the toggle below, so it can cancel it.
-  dom.wakeBtn.addEventListener('click', function (ev) {
-    if (!lpFired) return;
-    lpFired = false;
-    ev.preventDefault();
-    ev.stopImmediatePropagation();
-  });
-
-  dom.wakeBtn.addEventListener('click', toggleWake);
-  applyWakeUI();
-  // Dull but unwedgeable: re-evaluate rather than hooking every transition
-  // (dictation start/stop, TTS, tab switch, reconnect, engine timeout).
-  if (!EMBED) {
-    setInterval(superviseWake, 1500);
-    superviseWake();
-  }
-}
-
-/* Barge-in gets its own, faster supervisor — and one that does not depend on
-   the wake button existing, since it has nothing to do with it.
-
-   syncOrb alone was not enough, and that is why "ticho" only worked after the
-   reply: the single start attempt lands in the exact window where dictation
-   has been told to stop but its onend has not fired yet, so the microphone is
-   still taken and the start is refused. Nothing then asked again. A reply
-   lasts seconds, so this polls in fractions of one. */
-setInterval(superviseBarge, 300);
+/* ---- the wake button, its long-press and the supervisors ---------------
+   The wake switch, the voiceprint panel, the wake and barge-in supervisors
+   (1.5 s / 300 ms polls) are the voice plugin's now (plugins/voice). */
 
 /* ---- global keys and page lifecycle ----------------------------------- */
 
 document.addEventListener('keydown', function (ev) {
   if (ev.key === 'Escape') {
-    if (state.listening) { toggleMic(); return; }
+    if (state.listening) { voiceInput.toggle(); return; }
     interrupt();
   }
 });
@@ -365,7 +324,7 @@ document.addEventListener('visibilitychange', function () {
   document.body.classList.toggle('is-hidden', document.hidden);
   if (document.hidden) {
     state.micDesired = false;
-    stopRecognition(true);           // mobile browsers kill it anyway
+    voiceInput.stop(true);           // mobile browsers kill it anyway
     stopAmpLoop();
   } else {
     startAmpLoop();
@@ -379,7 +338,7 @@ dom.reduceMotion.addEventListener && dom.reduceMotion.addEventListener('change',
 
 window.addEventListener('pagehide', function () {
   stopSynth();
-  stopRecognition(true);
+  voiceInput.stop(true);
   stopTransport();
 });
 
@@ -391,12 +350,8 @@ window.addEventListener('pageshow', resumeTransport);
    4. BOOT
    ======================================================================= */
 
-/* Mic availability is decided once, up front — never show a dead button.
-   Speech recognition needs a secure context. Served from a desktop over plain
-   http://<lan-ip> the API often exists but silently never fires, which reads as
-   a broken mic rather than a browser policy — so say so plainly instead. */
-if (!SR) disableMic(t().errUnsupported);
-else if (!window.isSecureContext) disableMic(t().errInsecure);
+/* Mic availability (no engine, an insecure page) is decided by the voice
+   plugin when it registers — never a dead button. */
 
 applyLangToUI();
 if (MOCK) dom.mockBadge.hidden = false;

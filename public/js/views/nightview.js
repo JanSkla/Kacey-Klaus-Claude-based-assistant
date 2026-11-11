@@ -14,7 +14,9 @@
 import { el } from '../core/el.js';
 import { state } from '../core/state.js';
 import { night, onNight } from '../net/nightapi.js';
-import { startRecognition } from '../voice/recognition.js';
+import { voiceInput } from '../core/voicehooks.js';   // dictation is the voice plugin's
+
+function startRecognition() { voiceInput.start(); }
 
 var QUIET_S = 20;
 

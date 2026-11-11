@@ -7,14 +7,17 @@
    leaving the app mute — the picker has to survive `npm run xtts` not running.
    ========================================================================= */
 
-import { state, LS_VOICE } from '../core/state.js';
-import { voiceSel } from '../core/dom.js';
-import { cancelSpeech, hasSynth } from '../voice/tts.js';
-import { applyMuteToUI } from './labels.js';
+import { state, LS_VOICE, $, cancelSpeech, hasSynth, bus } from './shell.js';
+
+/* The meta line of the core mute row names the voice (ui/labels.js applyMuteToUI). */
+function applyMuteToUI() { bus.emit('voice:picked'); }
 
 /* Voice picker. The XTTS voices come from the server; the browser engine is
    always offered as the fast fallback, and becomes the only option when the
    local XTTS server is not running. */
+var voiceSel = null;      // the plugin's #voice (view.html), bound in initVoicePicker()
+var inited = false;
+
 function buildVoicePicker() {
   return fetch('/api/voices')
     .then(function (r) { return r.json(); })
@@ -52,6 +55,10 @@ function buildVoicePicker() {
 }
 
 export function initVoicePicker() {
+  voiceSel = $('voice');
+  if (!voiceSel) return Promise.resolve();
+  if (inited) return buildVoicePicker();
+  inited = true;
   voiceSel.addEventListener('change', function () {
     cancelSpeech();                     // never let the old voice finish the sentence
     state.voice = voiceSel.value;

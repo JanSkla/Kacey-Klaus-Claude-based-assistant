@@ -11,8 +11,7 @@
 export var LS_LANG = 'kacey.lang';
 export var LS_MUTED = 'kacey.muted';
 export var LS_VOICE = 'kacey.voice';
-export var LS_WAKE = 'kacey.wake';
-export var LS_WAKE_MODE = 'kacey.wake.mode';    // 'voice' (my recording) | 'asr' (transcript)
+/* kacey.wake / kacey.wake.mode (the wake word) are the voice plugin's keys now (plugins/voice). */
 export var LS_HUE = 'kacey.hue';
 
 export var LANGS = ['cs-CZ', 'en-US'];

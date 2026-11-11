@@ -35,7 +35,7 @@ import { targetDate } from './sleep.js';
 import { kvGet, kvSet } from './db.js';
 import { ruleOffers, draftRuleFromExamples } from './nightplan.js';
 import { BRIEF_AUDIO_DIR } from './dream.js';
-import * as stt from './stt.js';
+import { createSttAdapter } from './core/stt.js';
 import { turnClock } from './public/js/core/due.js';
 import { setDescribeSource } from './app-tools.js';
 import { createSkeleton } from './core/skeleton.js';
@@ -100,6 +100,8 @@ const skeleton = await createSkeleton({
     // The calendar plugin runs klaus_memory's Python for writes and the sync.
     PYTHON_BIN, KLAUS_MEMORY_PYTHONPATH, KLAUS_CALENDARS, KLAUS_ENV_FILE,
     LIGHTSD_URL, NOWPLAYING_URL, XTTS_URL, STT_URL,
+    // The voice plugin's /api/voices names the default XTTS speaker.
+    DEFAULT_VOICE,
     // The storage plugin keeps serving Kacey 1's folder (KACEY_STORAGE_DIR, else data/storage).
     STORAGE_DIR,
     ...(process.env.KACEY_DB ? { KACEY_DB: process.env.KACEY_DB } : {}),
@@ -300,16 +302,8 @@ app.post('/api/proposals/:id', express.json({ limit: '8kb' }), (req, res) => {
   }
 });
 
-app.get('/api/voices', async (_req, res) => {
-  let available = false;
-  try {
-    const r = await fetch(`${XTTS_URL}/health`, { signal: AbortSignal.timeout(3000) });
-    available = r.ok && (await r.json()).ok === true;
-  } catch {
-    available = false;                       // XTTS not running — browser voice only
-  }
-  res.json({ voices: VOICES, defaultVoice: DEFAULT_VOICE, xtts: available });
-});
+/* GET /api/voices (the XTTS speakers for the voice select) is the voice
+   plugin's route (plugins/voice). */
 
 /* ---------------------------------------------------------------------------
  * The application document — tasks, journal, routine, timers (their plugins' sections), settings.
@@ -689,66 +683,12 @@ app.post('/api/voice/stop', (_req, res) => {
 });
 
 /* ---------------------------------------------------------------------------
- * Hlasitost Kacey — how loud her own voice is, 0–100 % (Controller → Hlas,
- * public/js/core/voicevolume.js). Its own door rather than the settings
- * section, so a stale page saving settings cannot put an old volume back;
- * every page follows through a `voice_volume` frame. Kacey's app_voice_volume
- * writes the same row and goes out as `app_changed` (with an undo).
+ * Hlasitost Kacey (GET/PUT /api/voice/volume, the voice_volume frame) and
+ * speech-to-text (POST /api/stt, /api/stt/health, /api/stt/model, the `stt`
+ * frame) are the voice plugin's routes now (plugins/voice) — the frozen paths
+ * keep answering through its manifest.routes. The core keeps ctx.stt, a thin
+ * adapter to the same sidecar (core/stt.js).
  * ------------------------------------------------------------------------- */
-
-app.put('/api/voice/volume', express.json(), (req, res) => {
-  try {
-    const out = appstate.setVoiceVolume(req.body?.percent, { by: 'owner' });
-    broadcast({ type: 'voice_volume', ...out });
-    res.json({ ok: true, ...out });
-  } catch (err) {
-    res.status(400).json({ error: err.message });
-  }
-});
-
-/* ---------------------------------------------------------------------------
- * Speech-to-text, for a browser without Web Speech recognition (the kiosk's
- * Epiphany). The page records one utterance as WAV and posts it here; the
- * Whisper sidecar transcribes it on this machine — the audio never leaves it.
- * ------------------------------------------------------------------------- */
-
-/* Whisper small, large v3, turbo or Parakeet (stt.js): the sidecar holds one, the
- * owner's choice is kept in the database, and a switch from the Controller or
- * from Kacey (app_stt) goes out as an `stt` frame so every page follows. */
-stt.onEvent((ev) => {
-  log(`stt: switching to ${ev.choice} (${ev.by})${ev.preview ? ' — pretended, preview' : ''}`);
-  broadcast({ type: 'stt', ...ev });
-});
-
-app.get('/api/stt/health', async (_req, res) => {
-  res.json(await stt.health());
-});
-
-app.post('/api/stt/model', express.json(), async (req, res) => {
-  try {
-    const out = await stt.setModel(req.body?.model, { by: 'user', origin: String(req.body?.origin || '').slice(0, 40) });
-    res.status(202).json(out);
-  } catch (err) {
-    log(`stt switch failed: ${err.message}`);
-    res.status(err.status || 500).json({ error: err.message });
-  }
-});
-
-app.post('/api/stt', express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '12mb' }), async (req, res) => {
-  try {
-    const partial = req.query.partial === '1';
-    const out = await stt.transcribe(req.body, { lang: req.query.lang, type: req.get('content-type') || 'audio/wav', partial });
-    // The words so far, every second or so while the owner speaks: not worth a line each.
-    if (!partial) log(`stt: ${out.model || ''} ${out.audio_seconds}s -> ${JSON.stringify(out.text).slice(0, 80)} in ${out.seconds} s`);
-    res.json(out);
-  } catch (err) {
-    // Loading the other model: the page says so and tries the browser's engine.
-    if (err.code === 'loading') return res.status(503).json({ error: err.message, loading: true });
-    if (err.code === 'partial') return res.status(409).json({ error: err.message, partial: false });
-    log(`stt failed: ${err.message}`);
-    res.status(err.status || 502).json({ error: err.message });
-  }
-});
 
 /**
  * One sentence through XTTS, as a WAV buffer. Shared by /api/tts and the
@@ -817,10 +757,7 @@ Object.assign(platform, {
     synthesize: async (text, v = DEFAULT_VOICE) => (await synthesize(text, v)).audio,
     voices: () => VOICES,
   },
-  stt: {
-    transcribe: (buffer, opts) => stt.transcribe(buffer, opts),
-    health: () => stt.health(),
-  },
+  stt: createSttAdapter({ url: STT_URL }),
   screen: {
     hold: (reason, ms = 0) => screen.hold(String(reason), true, { ttlMs: Number(ms) || 0 }),
     release: (reason) => screen.hold(String(reason), false),
@@ -1031,7 +968,9 @@ wss.on('connection', (ws, req) => {
       presence.note('presence');
     } else if (frame?.type === 'speaking') {
       noteSpeaking(frame.on === true);
-      // SHIM until voice cutover: the music plugin ducks on this core event.
+      /* Her voice is core TTS (the 'speaking' frame comes from net/activity.js),
+         so `voice.speaking` stays a core event after the voice plugin's
+         cutover — the music plugin ducks on it with or without that plugin. */
       try { skeleton.bus.emit('voice.speaking', { on: frame.on === true }, { local: true }); } catch { /* bus gone */ }
     } else if (frame?.type === 'voice_page') {
       voice.page(session, { kiosk: frame.kiosk === true, available: frame.available === true });

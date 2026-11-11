@@ -1,24 +1,19 @@
-// Přepis řeči — stt.js (the owner's model, Whisper or Parakeet, kept in the
-// database; switching, the sidecar brought back to that choice, the last
+// Přepis řeči — plugins/voice/server/stt.js (the owner's model, Whisper or
+// Parakeet, kept in the plugin's kv; switching, the sidecar brought back to that choice, the last
 // sentence's time, a sidecar that is loading or not there, the preview's
-// pretend switch) and Kacey's app_stt.
-// A stand-in sidecar on a free port, a throwaway database.
-// Run: node test/stt.mjs
+// pretend switch). Kacey's app_stt goes through the PluginHost in plugin.mjs.
+// A stand-in sidecar on a free port, an in-memory kv.
+// Run: node plugins/voice/test/stt.mjs
 
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
 import { createServer } from 'node:http';
-import os from 'node:os';
-import path from 'node:path';
 
-const dir = mkdtempSync(path.join(os.tmpdir(), 'kacey-stt-'));
-process.env.KLAUS_DB = path.join(dir, 'test.db');
-// Never let the one-time JSON import find (and rename!) a real app-state.json.
-process.env.KACEY_STATE_PATH = path.join(dir, 'no-such-file.json');
+const stt = await import('../server/stt.js');
 
-const db = await import('../db.js');
-const stt = await import('../stt.js');
-const { APP_TOOLS, APP_TOOL_NAMES } = await import('../app-tools.js');
+/* The plugin's ctx.kv, as stt.js sees it. */
+const store = new Map();
+const db = { kvSet: (k, v) => store.set(k, JSON.parse(JSON.stringify(v))) };
+const kv = { get: (k, f) => (store.has(k) ? store.get(k) : f), set: (k, v) => db.kvSet(k, v) };
 
 let passed = 0;
 async function test(name, fn) {
@@ -56,12 +51,10 @@ const server = createServer((req, res) => {
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const URL_OK = `http://127.0.0.1:${server.address().port}`;
 const URL_DOWN = 'http://127.0.0.1:9'; // nothing listens there
-stt.configure({ url: URL_OK, preview: false });
+stt.configure({ url: URL_OK, preview: false, kv });
 
 const events = [];
 stt.onEvent((ev) => events.push(ev));
-const call = (name, args) => APP_TOOLS.find((t) => t.name === name).handler(args, {});
-const text = (out) => out.content.map((c) => c.text).join('\n');
 const reset = () => { Object.assign(side, { model: 'large-v3', loading: false, error: '', busy: false, transcribe: 200, calls: [] }); events.length = 0; };
 
 /* ---- the choice ------------------------------------------------------------- */
@@ -239,53 +232,5 @@ await test('a partial (the words so far) only with Parakeet, and it is never kep
   assert.deepEqual(stt.last(), before);
 });
 
-/* ---- Kacey ------------------------------------------------------------------ */
-
-await test('app_stt is on the allow-list', () => {
-  assert.ok(APP_TOOL_NAMES.some((n) => n.endsWith('__app_stt')));
-});
-
-await test('app_stt status reads the state in Czech', async () => {
-  reset();
-  db.kvSet('stt.model', 'large-v3');
-  const out = await call('app_stt', { action: 'status' });
-  assert.ok(!out.isError);
-  assert.match(text(out), /large v3/);
-});
-
-await test('app_stt switch switches as Kacey; the model already running is left alone', async () => {
-  reset();
-  db.kvSet('stt.model', 'large-v3');
-  let out = await call('app_stt', { action: 'switch', model: 'large-v3' });
-  assert.match(text(out), /už běží/);
-  assert.equal(events.length, 0);
-  out = await call('app_stt', { action: 'switch', model: 'turbo' });
-  assert.ok(!out.isError, text(out));
-  assert.match(text(out), /Přepínám přepis řeči na Whisper turbo/);
-  assert.equal(stt.choice(), 'turbo');
-  assert.deepEqual(events.map((e) => [e.choice, e.by]), [['turbo', 'kacey']]);
-  out = await call('app_stt', { action: 'switch', model: 'turbo' });
-  assert.match(text(out), /právě načítá/, 'asked again while it loads');
-  out = await call('app_stt', { action: 'switch' });
-  assert.ok(out.isError);
-  assert.match(text(out), /"small"/, 'the question names small too');
-  assert.match(text(out), /"parakeet"/, 'and Parakeet');
-  out = await call('app_stt', { action: 'switch', model: 'parakeet' });
-  assert.match(text(out), /Přepínám přepis řeči na Parakeet —/);
-});
-
-await test('app_stt cannot switch a Whisper that is not running, and says how to start it', async () => {
-  reset();
-  stt.configure({ url: URL_DOWN });
-  try {
-    const out = await call('app_stt', { action: 'switch', model: 'large-v3' });
-    assert.ok(out.isError);
-    assert.match(text(out), /systemctl --user restart stt/);
-  } finally {
-    stt.configure({ url: URL_OK });
-  }
-});
-
 server.close();
-db.close();
 console.log(`stt: ${passed} passed`);

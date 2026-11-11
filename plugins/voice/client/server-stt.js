@@ -23,7 +23,7 @@
    own server, which hands it to a sidecar on the same machine.
    ========================================================================= */
 
-import * as bus from '../core/bus.js';
+import { bus } from './shell.js';
 
 var TARGET_RATE = 16000;
 var NO_SPEECH_MS = 7000;        // nothing said this long after start -> 'no-speech'
@@ -79,7 +79,16 @@ function publish(next) {
   status = Object.assign({}, status, next, { known: true });
   listeners.forEach(function (fn) { try { fn(status); } catch (e) { console.error('[kacey] stt status listener failed', e); } });
   clearTimeout(pollTimer);
-  pollTimer = setTimeout(refreshSttStatus, status.loading ? 2500 : 60000);
+  if (!halted) pollTimer = setTimeout(refreshSttStatus, status.loading ? 2500 : 60000);
+}
+
+/* Kacey 2: the plugin disposed on this page stops the polling; registering
+   again resumes it. */
+var halted = false;
+export function haltSttPolling(yes) {
+  halted = !!yes;
+  clearTimeout(pollTimer);
+  if (!halted) refreshSttStatus();
 }
 
 export function refreshSttStatus() {

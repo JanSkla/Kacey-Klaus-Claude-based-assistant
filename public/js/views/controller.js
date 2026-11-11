@@ -23,7 +23,6 @@ import { primeTTS, cancelSpeech, feedTTS, flushTTS } from '../voice/tts.js';
 import { night, onNight, runNightNow } from '../net/nightapi.js';
 import { go } from '../ui/router.js';
 import { renderRows, addRow } from '../ui/checkedit.js';
-import { initTtsVolume } from './ttsvolume.js';
 import { newKey, itemsWord, MAX_ITEMS } from '../core/checklist.js';
 
 var SOURCES = [
@@ -256,16 +255,7 @@ function runNow(force) {
 
 /* The second monitor is the bedside-kiosk plugin's settings group. */
 
-/** 'v 21:04' today, 'včera 23:12', or '6. 10. 23:12'. */
-function whenWord(iso) {
-  var d = new Date(iso);
-  if (isNaN(d)) return '';
-  var hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-  var day = new Date(d); day.setHours(0, 0, 0, 0);
-  var today = new Date(); today.setHours(0, 0, 0, 0);
-  var ago = Math.round((today - day) / 864e5);
-  return ago === 0 ? 'v ' + hm : ago === 1 ? 'včera ' + hm : d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + hm;
-}
+/* Hlasitost Kacey (the voice plugin) shows when Kacey set it itself. */
 
 /* ---- the morning checklist ---------------------------------------------------
    The default list, for the coming mornings: today's record is not touched
@@ -360,7 +350,8 @@ export function initController(restartSession) {
 
   $('ctrlRunNight').addEventListener('click', function () { runNow(false); });
   initChecklist();
-  initTtsVolume({ whenWord: whenWord });
+  /* Hlasitost Kacey, the wake word, Přepis řeči and the voice select: the voice
+     plugin's rows, mounted into the Hlas group's block slot (voice.controls). */
 
   onEnter('controller', render);
   store.onChange(function () { if (currentView() === 'controller') render(); });

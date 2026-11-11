@@ -25,11 +25,9 @@
    and the arbitration, this one owns the engine and the UI describing it.
    ========================================================================= */
 
-import { state, LS_WAKE_MODE } from '../core/state.js';
-import { $ } from '../core/dom.js';
-import { primeTTS } from './tts.js';
-import { noteInteraction } from '../net/activity.js';
-import { playWakeChime, WAKE_CHIME_MS } from './chime.js';
+import {
+  state, LS_WAKE_MODE, $, primeTTS, noteInteraction, playWakeChime, WAKE_CHIME_MS
+} from './shell.js';
 import { startRecognition, nativeAvailable } from './recognition.js';
 import { monitorOn, monitorLevel, monitorScore } from './wake-monitor.js';
 import {
@@ -39,19 +37,33 @@ import {
 /* The DSP lives in wake-voice.js, a classic script, because the Node tests in
    test/wake-dsp.mjs load it by evaluating the source. It is inert without
    enrolled samples, and absent entirely on a browser with no AudioWorklet. */
-var VW = window.KaceyWakeVoice || null;
+/* Kacey 2: read when the plugin initialises (initVoiceWake), after its
+   client has loaded wake-voice.js — not when this module is evaluated. */
+var VW = null;
 
 var mode = 'voice';            // preference; falls back on its own if unusable
 var voiceHits = 0;
 var voiceFailUntil = 0;        // after a mic failure, stop hammering the device
 var vwPanelOpen = false;
 
-var vwPanel = $('vwPanel'), vwOpenBtn = $('vwOpen'), vwCloseBtn = $('vwClose');
-var vwState = $('vwState'), vwList = $('vwList'), vwRecBtn = $('vwRec');
-var vwRecNote = $('vwRecNote'), vwFill = $('vwFill'), vwScore = $('vwScore');
-var vwSens = $('vwSens'), vwSensVal = $('vwSensVal'), vwClearBtn = $('vwClear');
-var vwLevel = $('vwLevel'), vwModeVoice = $('vwModeVoice'), vwModeAsr = $('vwModeAsr');
-var vwSpread = $('vwSpread');
+/* The panel's elements are the plugin's markup (view.html), in the page only
+   once the plugin has mounted it: bound in initVoiceWake(). */
+var vwPanel = null, vwOpenBtn = null, vwCloseBtn = null;
+var vwState = null, vwList = null, vwRecBtn = null;
+var vwRecNote = null, vwFill = null, vwScore = null;
+var vwSens = null, vwSensVal = null, vwClearBtn = null;
+var vwLevel = null, vwModeVoice = null, vwModeAsr = null;
+var vwSpread = null;
+var inited = false;
+
+function bindEls() {
+  vwPanel = $('vwPanel'); vwOpenBtn = $('vwOpen'); vwCloseBtn = $('vwClose');
+  vwState = $('vwState'); vwList = $('vwList'); vwRecBtn = $('vwRec');
+  vwRecNote = $('vwRecNote'); vwFill = $('vwFill'); vwScore = $('vwScore');
+  vwSens = $('vwSens'); vwSensVal = $('vwSensVal'); vwClearBtn = $('vwClear');
+  vwLevel = $('vwLevel'); vwModeVoice = $('vwModeVoice'); vwModeAsr = $('vwModeAsr');
+  vwSpread = $('vwSpread');
+}
 
 export function wakeMode() { return mode; }
 
@@ -402,6 +414,12 @@ export function voiceStatus() {
    exists to show what the engine is hearing. */
 
 export function initVoiceWake() {
+  /* Once per page: the plugin's markup and this module outlive a disable /
+     enable of the plugin (the module is cached; the nodes are kept). */
+  if (inited) return;
+  inited = true;
+  VW = window.KaceyWakeVoice || null;
+  bindEls();
   if (VW) {
     VW.onDetect(onVoiceDetect);
     VW.onScore(function (info) {
@@ -447,7 +465,10 @@ export function initVoiceWake() {
   if (vwModeVoice) vwModeVoice.addEventListener('click', function () { setWakeMode('voice'); });
   if (vwModeAsr) vwModeAsr.addEventListener('click', function () { setWakeMode('asr'); });
 
-  document.addEventListener('keydown', function (ev) {
+  /* window + capture: runs before the Settings sheet's document-level capture
+     handler (ui/theme.js), so with this sheet open on top of Settings the inner
+     one closes first — whatever order the two registered in. */
+  window.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape' && vwPanel && !vwPanel.hidden) {
       openVoicePanel(false);
       ev.stopImmediatePropagation();

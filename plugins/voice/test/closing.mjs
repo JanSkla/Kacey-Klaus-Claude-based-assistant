@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SRC = process.argv[2] ||
-  path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'closing.js');
+  path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'client', 'closing.js');
 
 globalThis.window = {};
 new Function(fs.readFileSync(SRC, 'utf8'))();

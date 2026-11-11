@@ -33,7 +33,6 @@ import path from 'node:path';
 import { HERE, MORNING_ITEMS } from './config.js';
 import { normalizeChecklist } from './public/js/core/checklist.js';
 import { open, transact, kvGet, kvSet, now, close } from './db.js';
-import { DEFAULT_VOLUME, clampVolume, validVolume } from './public/js/core/voicevolume.js';
 import { tasksService } from './tasks-shim.js';   // SHIM until night-and-morning cutover
 import { routineService, routineWeek } from './routine-shim.js';   // SHIM until night-and-morning cutover
 
@@ -53,8 +52,8 @@ const DEFAULT_SETTINGS = {
   memory: { people: true, work: true, health: true, journal: true, dreams: false },
   calOn: {},
   tools: {},
-  // How loud Kacey's own voice is, 0–100 (Controller → Hlas; app_voice_volume).
-  ttsVolume: DEFAULT_VOLUME,
+  /* How loud Kacey's own voice is (Kacey 1 ttsVolume) is the voice plugin's
+     (plugins/voice, kv `volume`; its migration took the Kacey 1 value). */
 };
 
 /* Settings as stored. The task tags are the tasks plugin's (section taskTags):
@@ -67,42 +66,13 @@ function normalizeSettings(value) {
      Kacey 1 draft's settings.stickies); a page still holding settings.stickies
      must not write them back. */
   delete next.stickies;
-  /* Kacey's volume has its own door (setVoiceVolume): a settings save keeps
-     the stored one, so a page that loaded before she was turned down cannot
-     turn her back up by toggling something else. */
-  const kept = kvGet('settings', {}) || {};
-  for (const key of VOLUME_KEYS) {
-    if (key in kept) next[key] = kept[key];
-    else delete next[key];
-  }
+  /* Kacey's volume is the voice plugin's now (plugins/voice): a page still
+     holding settings.ttsVolume* must not write it back here. */
+  for (const key of VOLUME_KEYS) delete next[key];
   return next;
 }
 
 const VOLUME_KEYS = ['ttsVolume', 'ttsVolumeBy', 'ttsVolumeAt'];
-
-/** How loud Kacey's voice is: { percent, by, at } (public/js/core/voicevolume.js). */
-export function voiceVolume() {
-  const s = { ...DEFAULT_SETTINGS, ...kvGet('settings', {}) };
-  return { percent: clampVolume(s.ttsVolume), by: s.ttsVolumeBy || null, at: s.ttsVolumeAt || null };
-}
-
-/**
- * Set Kacey's volume — the Controller's slider (by 'owner') or her own
- * app_voice_volume (by 'kacey'). A number 0–100, put on the 5 % grid;
- * anything else throws. Returns voiceVolume() as stored.
- */
-export function setVoiceVolume(percent, { by = 'owner' } = {}) {
-  importLegacyOnce();
-  if (!validVolume(percent)) throw new Error('Hlasitost musí být číslo 0–100.');
-  kvSet('settings', {
-    ...kvGet('settings', {}),
-    ttsVolume: clampVolume(percent),
-    ttsVolumeBy: by === 'kacey' ? 'kacey' : 'owner',
-    ttsVolumeAt: new Date().toISOString(),
-  });
-  return voiceVolume();
-}
-
 
 /* ---- reading ------------------------------------------------------------- */
 
@@ -122,7 +92,7 @@ export function morningChecklist() {
 
 export function get() {
   importLegacyOnce();
-  const { taskTags: _tags, ...settings } = { ...DEFAULT_SETTINGS, ...kvGet('settings', {}) };
+  const { taskTags: _tags, ttsVolume: _v, ttsVolumeBy: _vb, ttsVolumeAt: _va, ...settings } = { ...DEFAULT_SETTINGS, ...kvGet('settings', {}) };
   const tasks = tasksService();   // SHIM until night-and-morning cutover
   return {
     version: 2,

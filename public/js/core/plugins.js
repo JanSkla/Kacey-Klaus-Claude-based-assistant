@@ -34,9 +34,10 @@ import * as router from '../ui/router.js';
 import { say } from '../ui/toast.js';
 import { openSheet, closeSheet } from '../ui/psheet.js';
 import {
-  feedTTS, flushTTS, cancelSpeech, primeTTS, playClip, speechVolume, applySpeechVolume
+  feedTTS, flushTTS, cancelSpeech, primeTTS, playClip, speechVolume, applySpeechVolume,
+  useSpeechVolume, hasSynth, mediaVolumeWorks
 } from '../voice/tts.js';
-import { playWakeChime } from '../voice/chime.js';
+import { playWakeChime, playCloseChime, uiAudio, WAKE_CHIME_MS } from '../voice/chime.js';
 
 export var registry = {
   views: new Map(),
@@ -477,7 +478,16 @@ export var voice = {
   chime: playWakeChime,
   volume: speechVolume,
   setVolume: applySpeechVolume,
-  lease: voiceLease
+  lease: voiceLease,
+  /* v2.0 additions (plugin voice): what the voice UX needs of core TTS and audio. */
+  feed: feedTTS,                 // a chunk of text to speak (sentences go out as they complete)
+  flush: flushTTS,               // speak what is left in the buffer
+  hasSynth: hasSynth,            // the browser has speechSynthesis
+  mediaVolumeWorks: mediaVolumeWorks,   // false on iOS (hardware buttons own the volume)
+  useVolume: useSpeechVolume,    // the stored volume (0–100, null = 100) both engines use from now on
+  closeChime: playCloseChime,    // the falling two-note "done" chime (silent while muted)
+  uiAudio: uiAudio,              // the shared AudioContext (created/resumed on a gesture)
+  WAKE_CHIME_MS: WAKE_CHIME_MS   // how long the wake chime lasts
 };
 
 /* ---- k ----------------------------------------------------------------- */

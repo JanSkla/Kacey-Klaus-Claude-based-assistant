@@ -22,7 +22,7 @@
      to contain the word.
    ========================================================================= */
 
-import { state } from '../core/state.js';
+import { state } from './shell.js';
 import { SR, nativeAvailable } from './recognition.js';
 import { voiceWakeStop } from './wake-panel.js';
 import { pauseReply, stopAndEnd } from './commands.js';

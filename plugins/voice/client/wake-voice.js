@@ -51,6 +51,12 @@
 (function () {
   'use strict';
 
+  /* Kacey 2: this file lives in plugins/voice/client/ and the worklet next to
+     it — resolved against this script's own URL, not the page's. (In Node, for
+     the tests, there is no document: the plain name is never fetched there.) */
+  var WORKLET_URL = (typeof document !== 'undefined' && document.currentScript && document.currentScript.src)
+    ? new URL('wake-worklet.js', document.currentScript.src).href : 'wake-worklet.js';
+
   var LS_KEY = 'kacey.wake.voice.v2';      // v2 adds the raw audio for playback
   var LS_KEY_V1 = 'kacey.wake.voice.v1';   // read once, then migrated
 
@@ -884,7 +890,7 @@
       if (!fz || fz.sr !== effSr) fz = new Featurizer(effSr);
 
       var ready = node ? Promise.resolve()
-        : ctx.audioWorklet.addModule('wake-worklet.js').then(function () {
+        : ctx.audioWorklet.addModule(WORKLET_URL).then(function () {
             node = new AudioWorkletNode(ctx, 'kacey-wake-tap', {
               numberOfInputs: 1, numberOfOutputs: 0,
               processorOptions: { decimation: decim, blockSize: HOP * 2 }

@@ -23,12 +23,11 @@ import {
 } from '../ui/log.js';
 import { setModel, setMcp, noteTurn, noteTool, updateTelemetry } from '../ui/telemetry.js';
 import { cancelSpeech, flushTTS, primeTTS } from '../voice/tts.js';
-import {
-  recognitionAvailable, stopRecognition, maybeResumeVoiceLoop, clearBaseText
-} from '../voice/recognition.js';
-import { pauseReply, stopAndEnd, endListening } from '../voice/commands.js';
+/* Kacey 2: dictation, the hands-free loop and the spoken commands are the
+   voice plugin's (plugins/voice), reached through the core seam. */
+import { voiceInput, runInputFilters } from '../core/voicehooks.js';
 import { attachments, hasAttachments, clearAttachments } from '../ui/attachments.js';
-import { applyRemoteChange, noteVoiceVolume, reloadIfIdle, ORIGIN } from '../core/store.js';
+import { applyRemoteChange, reloadIfIdle, ORIGIN } from '../core/store.js';
 import { receiveNightState, receiveMorning, refresh as refreshNight } from './nightapi.js';
 import { makeSocketTransport } from './transport-socket.js';
 import { makeMockTransport } from './transport-mock.js';
@@ -197,7 +196,7 @@ export function onServer(msg) {
          puts its card under the answer now (k.showChatCard). */
       bus.emit('chat.turnEnd', { ok: true, aside: false });
       // muted? then nothing will speak — reopen the mic straight away
-      if (state.ttsPending === 0) setTimeout(maybeResumeVoiceLoop, 250);
+      if (state.ttsPending === 0) setTimeout(function () { voiceInput.resumeLoop(); }, 250);
       break;
 
     case 'error':
@@ -237,17 +236,8 @@ export function onServer(msg) {
        asking this page to open it) is the storage plugin's frame: the default
        branch hands it to the plugin layer. */
 
-    case 'stt':
-      /* Přepis řeči switched to the other Whisper — from another page or by
-         Kacey (stt.js on the server, voice/server-stt.js and ui/stt-picker.js here). */
-      bus.emit('stt', msg);
-      break;
-
-    case 'voice_volume':
-      /* Hlasitost Kacey moved on another page (PUT /api/voice/volume):
-         follow it quietly — views/ttsvolume.js repaints, tts.js reads it. */
-      noteVoiceVolume(msg);
-      break;
+    /* 'stt' (Přepis řeči switched) and 'voice_volume' (Hlasitost Kacey moved)
+       are the voice plugin's frames: the default branch hands them to it. */
 
     case 'screen_lock':
       /* The screen lock was pressed on another page (POST /api/screen/lock):
@@ -331,7 +321,7 @@ export function onConn(next, retryMs) {
     dom.connLabel.textContent = info ? t().online : t().connecting;
     dom.input.disabled = false;
     dom.sendBtn.disabled = false;
-    if (recognitionAvailable()) dom.micBtn.disabled = false;
+    if (voiceInput.available()) dom.micBtn.disabled = false;
   } else if (next === 'connecting') {
     dom.connLabel.textContent = t().connecting;
     dom.input.disabled = false;      // let people type while we reconnect
@@ -339,7 +329,7 @@ export function onConn(next, retryMs) {
   } else {
     // offline: degrade visibly instead of failing silently
     cancelSpeech();
-    stopRecognition(true);
+    voiceInput.stop(true);
     endAssistant(true);
     dom.input.disabled = true;
     dom.sendBtn.disabled = true;
@@ -369,17 +359,12 @@ export function submit(text) {
 
   /* Commands are intercepted here — before the transport, before the log,
      before telemetry — so nothing about them reaches Kacey or the transcript.
-     Checked on the typed path too, so the composer accepts them as well. */
-  var cmd = (!hasAttachments() && window.KaceyClosing)
-    ? window.KaceyClosing.classify(msg) : null;
-  if (cmd) {
-    // The command IS the composer's contents here, so clear it outright.
+     Checked on the typed path too, so the composer accepts them as well.
+     Kacey 2: the voice plugin's input filter recognises them ("ticho",
+     "počkej", "to je vše") and acts; the composer is cleared here. */
+  if (!hasAttachments() && runInputFilters(msg)) {
     dom.input.value = '';
-    clearBaseText();
     dom.input.classList.remove('is-interim');
-    if (cmd === 'interrupt') stopAndEnd();
-    else if (cmd === 'pause') pauseReply();
-    else endListening();
     return;
   }
 

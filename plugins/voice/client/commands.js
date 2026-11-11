@@ -19,15 +19,11 @@
    tests can load it) — this module is only what happens once one is heard.
    ========================================================================= */
 
-import { state } from '../core/state.js';
-import { t } from '../core/i18n.js';
-import { syncOrb } from '../ui/orb.js';
-import { flashHint, endAssistant } from '../ui/log.js';
-import { cancelSpeech } from './tts.js';
-import { playCloseChime } from './chime.js';
+import {
+  state, t, syncOrb, flashHint, endAssistant, cancelSpeech, playCloseChime, sendInterrupt
+} from './shell.js';
 import { clearStaleComposer, stopRecognition, maybeResumeVoiceLoop } from './recognition.js';
 import { superviseWake } from './wake.js';
-import { sendFrame } from '../net/protocol.js';
 
 export function endListening() {
   clearStaleComposer();
@@ -49,7 +45,7 @@ export function endListening() {
 function silenceReply() {
   var wasBusy = state.streaming || state.ttsPending > 0;
   cancelSpeech();
-  if (state.streaming) sendFrame({ type: 'interrupt' });
+  if (state.streaming) sendInterrupt();
   endAssistant();
   return wasBusy;
 }

@@ -29,9 +29,12 @@ import * as routineDay from '../core/routine-day.js';
 import * as routineCats from '../core/routine-cats.js';
 import * as clock from '../core/clock.js';
 import * as voicevolume from '../core/voicevolume.js';
-import { askAside, isOnline, serverHas, submit } from '../net/protocol.js';
-import { orbState } from '../ui/orb.js';
-import { setDictationSink, dictationSink, startRecognition, stopRecognition, recognitionAvailable } from '../voice/recognition.js';
+import { askAside, isOnline, serverHas, submit, sendFrame } from '../net/protocol.js';
+import { orbState, syncOrb, setMicLevel } from '../ui/orb.js';
+import { showAlert, flashHint, endAssistant } from '../ui/log.js';
+import { noteInteraction } from '../net/activity.js';
+import { castTranscript } from '../voice/voicecast.js';
+import { voiceInput, setDictationSink, dictationSink, addInputFilter } from '../core/voicehooks.js';
 import { addFiles } from '../ui/attachments.js';
 import { voice, openModal, confirmSheet, collectTurnContext } from '../core/plugins.js';
 
@@ -52,12 +55,33 @@ export function toast(text, opts) {
    the microphone (one utterance — a continuous dictation re-opens it itself,
    watching state.listening), stop(hard) lets go of it. */
 export var dictation = {
-  available: recognitionAvailable,
+  available: function () { return voiceInput.available(); },
   setSink: setDictationSink,
   hasSink: function () { return !!dictationSink(); },
-  start: function () { state.micDesired = true; startRecognition(); },
-  stop: function (hard) { state.micDesired = false; stopRecognition(hard !== false); }
+  sink: dictationSink,          // v2.0 addition (plugin voice): the sink itself, for the mic's owner
+  start: function () { state.micDesired = true; voiceInput.start(); },
+  stop: function (hard) { state.micDesired = false; voiceInput.stop(hard !== false); }
 };
+/* (Since plugin voice the microphone itself is the voice plugin's: without it
+   available() is false and start() does nothing. The sink is kept in core, so
+   a plugin may set it before the voice plugin has registered.) */
+
+/* v2.0 additions (plugin voice) — the shell pieces the voice UX drives:
+     voiceInput   core/voicehooks.js: register(api) makes a plugin the owner of
+                  dictation (the mic button, Escape, a hidden tab, the music
+                  visual's "Mluv", core TTS's barge-in notes all call it)
+     inputFilter  inputFilter(fn(text) -> true = handled, do not send): text
+                  the composer is about to send that is a command to the
+                  interface ("ticho", "to je vše") never reaches Kacey or the log
+     orb          { state, sync, setMicLevel } — re-derive the orb; the mic level
+     chatLog      { showAlert, flashHint, endAssistant } — the strip and the log
+     sendInterrupt()  stop the turn in flight (the core 'interrupt' frame)
+     noteInteraction(kind)  presence: the owner did something here ('wake')
+     castTranscript(text)   what the mic heard, to the music visual (voicecast) */
+export function inputFilter(fn) { return addInputFilter(fn); }
+export var orb = { state: orbState, sync: syncOrb, setMicLevel: setMicLevel };
+export var chatLog = { showAlert: showAlert, flashHint: flashHint, endAssistant: endAssistant };
+export function sendInterrupt() { return sendFrame({ type: 'interrupt' }); }
 
 /* v2.0 addition (plugin gallery): the chat composer, for a plugin that hands
    the owner something to ask about. composer.attach(files) puts image Files
@@ -81,7 +105,8 @@ export {
   due, tasktags, checklist, routineDay, routineCats, clock, voicevolume,
   askAside, isOnline, serverHas,
   submit, orbState,
-  voice, openModal, confirmSheet as confirm, collectTurnContext
+  voice, openModal, confirmSheet as confirm, collectTurnContext,
+  voiceInput, noteInteraction, castTranscript
 };
 
 export var kit = {
@@ -98,7 +123,10 @@ export var kit = {
   /* v2.0 additions: send a chat turn as the owner (the tasks dock), and the orb's state ('idle', 'thinking', …). */
   submit: submit, orbState: orbState,
   /* v2.0 additions: the dictation sink (plugin journal) and the chat composer (plugin gallery). */
-  dictation: dictation, composer: composer
+  dictation: dictation, composer: composer,
+  /* v2.0 additions (plugin voice). */
+  voiceInput: voiceInput, inputFilter: inputFilter, orb: orb, chatLog: chatLog,
+  sendInterrupt: sendInterrupt, noteInteraction: noteInteraction, castTranscript: castTranscript
 };
 
 export default kit;

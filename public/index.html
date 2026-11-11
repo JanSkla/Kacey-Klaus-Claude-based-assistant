@@ -49,7 +49,6 @@
   </span>
 
   <button type="button" class="topchip" id="mutedChip" title="Zapnout čtení odpovědí" hidden>bez hlasu</button>
-  <button type="button" class="topchip" id="wakeOffChip" title="Znovu poslouchat „KC“" hidden>KC neposlouchá</button>
 
   <span class="top__stats">
     <span>KC <b id="topVersion">—</b></span>
@@ -373,51 +372,24 @@
           <span class="srow__state" id="ttsState" aria-live="polite">—</span>
           <button type="button" class="switch" id="mute" aria-pressed="true"><span class="switch__knob"></span></button>
         </div>
-        <!-- How loud Kacey's own voice is, saved in settings.ttsVolume (views/ttsvolume.js). -->
-        <div class="srow ttsvol" id="ttsVol">
-          <span class="srow__text"><b id="ttsVolLabel">Hlasitost Kacey</b><em id="ttsVolMeta">Jen její hlas — hudba má hlasitost vlastní.</em></span>
-          <span class="ttsvol__ctl">
-            <button type="button" class="btn btn--step ttsvol__step" id="ttsVolDown" aria-label="Tišeji">−</button>
-            <input type="range" class="vol ttsvol__range" id="ttsVolRange" min="0" max="100" step="5" value="100" aria-labelledby="ttsVolLabel" aria-valuetext="100 %" />
-            <button type="button" class="btn btn--step ttsvol__step" id="ttsVolUp" aria-label="Hlasitěji">+</button>
-            <span class="ttsvol__num num" id="ttsVolNum" aria-live="polite">100 %</span>
-          </span>
-          <button type="button" class="btn btn--sm ttsvol__try" id="ttsVolTry">Vyzkoušet</button>
-        </div>
-        <div class="srow">
-          <span class="srow__text"><b>Poslouchat „KC“</b><em id="wakeMeta">—</em></span>
-          <span class="srow__state" id="wakeState" aria-live="polite">—</span>
-          <button type="button" class="switch" id="wake" aria-pressed="true"><span class="switch__knob"></span></button>
-        </div>
-        <!-- Who turns speech into text: Whisper small, large v3 or turbo, or Parakeet, on kaceybody (ui/stt-picker.js). -->
-        <div class="srow sttpick" id="sttPick" data-st="off">
-          <span class="srow__text"><b id="sttPickLabel">Přepis řeči</b><em id="sttPickMeta">Zjišťuji, jestli přepis řeči běží…</em></span>
-          <span class="srow__state sttpick__state" id="sttPickState" aria-live="polite">—</span>
-          <span class="seg sttpick__seg" role="group" aria-labelledby="sttPickLabel">
-            <button type="button" class="seg__opt" data-stt-model="small" aria-pressed="false" title="Whisper small — asi 5 s na větu, méně přesný">small</button>
-            <button type="button" class="seg__opt" data-stt-model="parakeet" aria-pressed="false" title="Nejrychlejší — pod sekundu na krátkou větu a přesnější než small, ale jazyk si určuje sám: občas větu napíše slovensky nebo polsky">Parakeet</button>
-            <button type="button" class="seg__opt" data-stt-model="large-v3" aria-pressed="false" title="Nejpřesnější, hlavně v češtině — na kaceybody přes půl minuty na větu">large v3</button>
-            <button type="button" class="seg__opt" data-stt-model="turbo" aria-pressed="false" title="Skoro stejně přesný jako large v3, ale na kaceybody pořád ~půl minuty na větu">turbo</button>
-          </span>
-        </div>
+        <!-- Hlasitost Kacey, Poslouchat „KC“, Přepis řeči, the voice select, the
+             voiceprint button and the wake test monitor: the voice plugin's rows
+             (plugins/voice, block voice.controls), mounted here while it is on. -->
+        <div class="voice-slot" data-block-slot="voice.controls" hidden></div>
         <dl class="readout">
           <div class="readout__row"><dt>SPEAKER</dt><dd id="tmVoice">—</dd></div>
           <div class="readout__row"><dt>LANG</dt><dd id="tmLang">—</dd></div>
           <div class="readout__row"><dt>QUEUE</dt><dd id="tmTts">0</dd></div>
           <div class="readout__row"><dt>SYNTH</dt><dd id="tmSynth">—</dd></div>
-          <div class="readout__row"><dt>WAKE WORD</dt><dd id="vwState" class="is-acc">nenastaveno</dd></div>
         </dl>
 
         <div class="ctrlrow">
-          <label class="sr-only" for="voice" id="voiceLabel">Hlas</label>
-          <select class="select" id="voice"></select>
           <label class="sr-only" for="lang" id="langLabel">Language</label>
           <select class="select" id="lang">
             <option value="cs-CZ">Čeština</option>
             <option value="en-US">English</option>
           </select>
         </div>
-        <button type="button" class="btn btn--outlineaccent btn--block" id="vwOpen" aria-expanded="false" aria-controls="vwPanel">Nahrát vzorky budicího slova</button>
 
         <div class="meter" id="meter" aria-hidden="true">
           <span class="meter__bar"></span><span class="meter__bar"></span>
@@ -428,13 +400,6 @@
           <span class="meter__bar"></span><span class="meter__bar"></span>
         </div>
 
-        <!-- The wake listener as a test bench while the Controller shows (voice/wake-monitor.js). -->
-        <div class="wakemon" id="wakeMon">
-          <div class="wakemon__head"><span>TEST BUDICÍHO SLOVA</span><span class="wakemon__engine" id="wmEngine">—</span></div>
-          <span class="bar wakemon__level" aria-hidden="true"><span class="bar__fill" id="wmLevel"></span></span>
-          <p class="wakemon__note">Řekni „KC“. Tady se jen ukáže, jestli ho Kacey poznala — diktování se nespustí.</p>
-          <ol class="wakemon__log" id="wmLog" aria-live="polite"><li class="wakemon__empty">zatím nic</li></ol>
-        </div>
       </div>
 
       <!-- docs/DREAM.md §14; Claude Design 5b -->
@@ -821,67 +786,6 @@
      ============================================================ -->
 <!-- The sick-days sheet (#sickPanel) is the calendar plugin's: plugins/calendar/client/sick.html. -->
 
-<!-- ============================================================
-     VOICEPRINT — the wake word matched against the owner's own
-     recordings instead of against guessed spellings of "KC".
-     All local: nothing here reaches the network.
-     ============================================================ -->
-<div class="sheet" id="vwPanel" hidden>
-  <div class="sheet__box sheet__box--wide" role="dialog" aria-modal="false" aria-labelledby="vwTitle">
-    <div class="sheet__head">
-      <h2 class="sheet__title" id="vwTitle">Hlasový podpis</h2>
-      <button type="button" class="sheet__close push" id="vwClose" aria-label="Zavřít">×</button>
-    </div>
-
-    <p class="vw__lede">
-      Nahraj, jak říkáš „KC“. Kacey pak porovnává zvuk s tvými nahrávkami —
-      bez přepisu, bez sítě.<span class="desk-only"> Mluv tak, jak budeš mluvit potom, a v místnosti,
-      kde Kacey používáš.</span>
-    </p>
-
-    <div class="vw__modes" role="group" aria-label="Způsob rozpoznání">
-      <button type="button" class="vw__mode" id="vwModeVoice" aria-pressed="false">Můj hlas</button>
-      <button type="button" class="vw__mode" id="vwModeAsr" aria-pressed="true">Přepis</button>
-    </div>
-    <p class="vw__asrnote" id="vwAsrNote" hidden>Rozpoznávání přepisem porovnává slova, ne zvuk. Zapni ho jen tehdy, když porovnání zvuku v hlučné místnosti selhává.</p>
-
-    <div class="vw__rec">
-      <button type="button" class="btn btn--accent" id="vwRec">Nahrát vzorek</button>
-      <span class="vw__recNote" id="vwRecNote" aria-live="polite"></span>
-      <span class="vw__level" id="vwLevel" aria-hidden="true"></span>
-    </div>
-
-    <ul class="vw__list" id="vwList"></ul>
-    <p class="vw__spread" id="vwSpread">práh se spočítá ze tří a více vzorků</p>
-
-    <div class="vw__test">
-      <div class="vw__bar" aria-hidden="true">
-        <span class="vw__fill" id="vwFill"></span>
-        <span class="vw__thrMark"></span>
-      </div>
-      <p class="vw__score" id="vwScore" aria-live="off">—</p>
-    </div>
-
-    <label class="vw__sens" for="vwSens">
-      Citlivost <input type="range" id="vwSens" min="0" max="100" step="1" value="50" />
-      <output id="vwSensVal">50 · 1.00×</output>
-    </label>
-
-    <div class="vw__foot">
-      <button type="button" class="btn btn--dangerghost" id="vwClear">Smazat vše</button>
-    </div>
-
-    <p class="sheet__note">
-      <span class="desk-only">▶ přehraje vzorek — takhle přesně ho Kacey slyší. Prostřední číslo je
-      vzdálenost od tvého posledního pokusu (zeleně = tenhle vzorek by stačil),
-      pravé číslo vzdálenost od ostatních vzorků (červeně = řekl jsi to jinak).
-      Příliš vysoká citlivost budí Kacey uprostřed hovoru.</span><span class="phone-only">▶ přehraje vzorek. Prostřední číslo je
-      vzdálenost od posledního pokusu (zeleně = stačil by), pravé od ostatních vzorků
-      (červeně = řekl jsi to jinak).</span>
-    </p>
-  </div>
-</div>
-
 <!-- Improving the app (views/upgrade.js): the popup (confirm, questions,
      cancel, discard), the "ready" notice, and the switch. -->
 <div class="upmodal" id="upModal" hidden></div>
@@ -919,12 +823,8 @@
 <div class="overlaylayer" id="overlayLayer"></div>
 <div class="takeoverlayer" id="takeoverLayer" hidden></div>
 
-<!-- Classic scripts, not modules: the Node tests in test/ load them by
-     evaluating the source, and wake-worklet.js is fetched by relative URL at
-     runtime. Classic scripts run before deferred module scripts, so both
-     globals exist by the time app.js boots. -->
-<script src="wake-voice.js"></script>
-<script src="closing.js"></script>
+<!-- wake-voice.js, wake-worklet.js and closing.js (classic scripts the tests
+     evaluate) are the voice plugin's: plugins/voice/client/ loads them. -->
 
 <script type="module" src="app.js"></script>
 </body>

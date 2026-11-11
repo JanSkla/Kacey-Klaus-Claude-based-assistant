@@ -17,14 +17,10 @@
    crossing is a function call made long after both modules have loaded.
    ========================================================================= */
 
-import { state, LS_WAKE } from '../core/state.js';
-import { t } from '../core/i18n.js';
-import * as dom from '../core/dom.js';
-import { flashHint } from '../ui/log.js';
-import { primeTTS } from './tts.js';
-import { playWakeChime, WAKE_CHIME_MS } from './chime.js';
+import {
+  state, LS_WAKE, t, dom, flashHint, primeTTS, playWakeChime, WAKE_CHIME_MS, noteInteraction
+} from './shell.js';
 import { SR, nativeAvailable, startRecognition } from './recognition.js';
-import { noteInteraction } from '../net/activity.js';
 import { monitorOn, monitorLog, monitorEngine } from './wake-monitor.js';
 import {
   voiceWakePriority, voiceWakeSupervise, voiceWakeStop, voiceWakeActive,
@@ -185,7 +181,16 @@ function stopWake(hard) {
 /* Exactly one detector may hold the microphone. The voice-template detector
    wins whenever it is usable; the transcript path stays as the fallback for a
    browser without AudioWorklet, or before anything has been enrolled. */
+/* Kacey 2: the plugin being disposed (switched off on the Pluginy page)
+   stands both detectors down and keeps them down until it registers again. */
+var suspended = false;
+export function suspendWake(yes) {
+  suspended = !!yes;
+  if (suspended) { stopWake(true); voiceWakeStop(); }
+}
+
 export function superviseWake() {
+  if (suspended) return;
   if (voiceWakePriority()) {
     if (wakeRunning) stopWake(true);
     voiceWakeSupervise();

@@ -13,7 +13,12 @@
 
 import { state, KIOSK } from '../core/state.js';
 import { sendFrame, serverHas } from '../net/protocol.js';
-import { recognitionAvailable, startRecognition, stopRecognition } from './recognition.js';
+/* Dictation is the voice plugin's (plugins/voice), reached through the core seam. */
+import { voiceInput } from '../core/voicehooks.js';
+
+function recognitionAvailable() { return voiceInput.available(); }
+function startRecognition() { voiceInput.start(); }
+function stopRecognition(hard) { voiceInput.stop(hard); }
 
 var announced = null;
 var wasListening = false;
@@ -66,4 +71,6 @@ export function onVoiceStop() {
 export function initVoicecast() {
   // Server STT is found (or lost) after boot; say so when it changes.
   setInterval(function () { announceVoicePage(false); }, 30000);
+  // The voice plugin (the microphone's owner) came or went: say so now.
+  voiceInput.onChange(function () { announceVoicePage(false); });
 }

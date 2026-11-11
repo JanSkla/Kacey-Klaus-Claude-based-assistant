@@ -22,10 +22,15 @@ import { showAlert, flashHint } from '../ui/log.js';
 import { noteSynthMs } from '../ui/telemetry.js';
 import { uiAudio } from './chime.js';
 import { takeSentences, forSpeech } from './sentences.js';
-import { noteSpoken, clearSpoken } from './barge.js';
-import { stopRecognition, maybeResumeVoiceLoop } from './recognition.js';
-import { data as appData } from '../core/store.js';
-import { volumeOf } from '../core/voicevolume.js';
+/* Kacey 2: dictation, barge-in and the hands-free loop are the voice plugin's
+   (plugins/voice); this reaches them through the core seam. */
+import { voiceInput } from '../core/voicehooks.js';
+import { clampVolume } from '../core/voicevolume.js';
+
+function noteSpoken(text) { voiceInput.noteSpoken(text); }
+function clearSpoken() { voiceInput.clearSpoken(); }
+function stopRecognition(hard) { voiceInput.stop(!!hard); }
+function maybeResumeVoiceLoop() { voiceInput.resumeLoop(); }
 
 var synth = window.speechSynthesis || null;
 var ttsBuf = '';
@@ -74,12 +79,20 @@ function audioEl() {
   return ttsEl;
 }
 
-/* How loud her voice is, 0–1: Controller → Hlas → Hlasitost Kacey, stored in
-   settings.ttsVolume (0–100) so it survives a restart and Kacey can change it
-   (app_voice_volume). Both engines read it per sentence; the music is not
-   touched. */
+/* How loud her voice is, 0–1: Controller → Hlas → Hlasitost Kacey. The
+   voice plugin keeps the stored value (0–100, synced across devices, Kacey's
+   app_voice_volume) and hands it here with useSpeechVolume(); without the
+   plugin she speaks at 100 %. Both engines read it per sentence; the music is
+   not touched. */
+var storedVolume = 100;
 export function speechVolume() {
-  return volumeOf(appData.settings) / 100;
+  return storedVolume / 100;
+}
+
+/** The voice plugin's stored volume (0–100; null = the default 100). Kacey 2, v2.0 addition. */
+export function useSpeechVolume(percent) {
+  storedVolume = percent == null ? 100 : clampVolume(percent);
+  applySpeechVolume();
 }
 
 /* A slider moved while she is speaking: the XTTS clip follows at once (to
