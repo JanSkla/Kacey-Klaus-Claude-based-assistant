@@ -3,6 +3,7 @@
 // Run: node core/test/persona-compose.mjs
 
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -83,11 +84,11 @@ await test('loadCorePersona: missing file -> fallback', () => {
   assert.equal(persona.loadCorePersona(path.join(HERE, 'no-such-persona.md'), quiet), config.FALLBACK_PERSONA);
 });
 
-await test('persona/core.md = kacey.md plus {{PLUGINS}}, and renders clean', async () => {
+await test('persona/core.md has {{PLUGINS}} before the hard rules, and renders clean', async () => {
   const core = persona.loadCorePersona(persona.CORE_PERSONA_PATH, quiet);
-  const kacey = persona.loadCorePersona(path.join(HERE, '..', '..', 'persona', 'kacey.md'), quiet);
   assert.ok(core.includes('{{PLUGINS}}'));
-  assert.equal(core.replace(/\r\n/g, '\n').replace('{{PLUGINS}}\n\n', ''), kacey.replace(/\r\n/g, '\n'));
+  // Kacey 1's persona/kacey.md (core.md without the slot) is gone with the core cleanup.
+  assert.ok(!existsSync(path.join(HERE, '..', '..', 'persona', 'kacey.md')));
   // Before the hard rules at the end, so they stay the last word.
   assert.ok(core.indexOf('{{PLUGINS}}') < core.indexOf('### Vstup z ASR'));
   const warnings = [];

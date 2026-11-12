@@ -6,7 +6,7 @@
    It lives in kv `morning.checklist` (app section `morning`) as
      { items: [{ key, label }], once: [{ key, label, date, note }] }
    `items` are every morning's; `once` are one-off items for one logical date
-   ("jen zítra" in the Controller, "jen dnes" on the morning screen), added by
+   ("jen zítra" on Nastavení, "jen dnes" on the morning screen), added by
    hand or by Kacey from the conversation (app_morning_add).
 
    Keys are stable: the daily history stores the keys that were ticked, so a

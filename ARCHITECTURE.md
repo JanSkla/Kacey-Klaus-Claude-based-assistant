@@ -8,12 +8,29 @@ API reference — every module carries a header comment explaining its own job, 
 that is the place for detail about how one piece works. Read this first, then read
 the file you actually need.
 
+Since **KC 2.0.0 (Kacey 2)** Kacey is a small server **skeleton** (`core/`) and
+**plugins** (`plugins/<id>/`). The contract between them is
+[docs/redesign/SKELETON-API.md](docs/redesign/SKELETON-API.md) and the decisions
+behind it [docs/redesign/DECISIONS.md](docs/redesign/DECISIONS.md); this file says
+how the pieces fit. The frontend and feature sections below were written for Kacey 1
+and are kept for their reasoning, which still holds; where a module moved into a
+plugin, its plugin is named.
+
 ## Contents
 
 - [The whole system](#the-whole-system)
+- [The skeleton and the plugins](#the-skeleton-and-the-plugins)
+  - [The skeleton](#the-skeleton)
+  - [A plugin](#a-plugin)
+  - [Data](#data)
+  - [Between plugins](#between-plugins)
+  - [Kacey's tools and persona](#kaceys-tools-and-persona)
+  - [Settings](#settings)
+  - [The shell and the plugins' clients](#the-shell-and-the-plugins-clients)
+  - [The plugins](#the-plugins)
 - [Frontend](#frontend)
   - [The rules](#the-rules)
-  - [The four directories](#the-four-directories)
+  - [The directories](#the-four-directories)
   - [What is not a module](#what-is-not-a-module)
 - [A turn, end to end](#a-turn-end-to-end)
 - [The orb: one derived state](#the-orb-one-derived-state)
@@ -31,30 +48,170 @@ the file you actually need.
 ## The whole system
 
 ```
-   ┌──────────────────────────────┐        ┌───────────────────────────────┐
-   │ Browser                      │        │ server.js                     │
-   │                              │  /ws   │                               │
-   │  public/app.js  ─────────────┼───────►│  KaceySession                 │
-   │  public/js/{core,ui,voice,   │◄───────┤    one connection == one       │
-   │             net}             │ frames │    continuous query()         │
-   │                              │        │                               │
-   │  wake-voice.js  (classic)    │  HTTP  │  /api/health  /api/voices     │
-   │  closing.js     (classic)    │◄──────►│  /api/calendar  /api/tts      │
-   └──────────────────────────────┘        └───────────────┬───────────────┘
-                                                           │
-                                     Claude Agent SDK      │
-                                     @anthropic-ai/…       ▼
-                                                  ┌────────────────────┐
-                                                  │ klaus_memory MCP   │
-                                                  │ python -m …        │
-                                                  │ → klaus.db         │
-                                                  └────────────────────┘
+   ┌────────────────────────────────┐        ┌────────────────────────────────────────┐
+   │ Browser                        │  /ws   │ server.js  (boot)                      │
+   │                                │───────►│   core/session.js  KaceySession        │
+   │  public/app.js + public/js/    │◄───────│     one connection == one query()      │
+   │    the shell: chat, orb, TTS,  │ frames │   core/skeleton.js                     │
+   │    router, layout mesh,        │        │     kacey.db · plugin host · services  │
+   │    Nastavení, Pluginy          │  HTTP  │     events · scheduler · settings      │
+   │  plugins/<id>/client/          │◄──────►│     /api/plugins /api/settings /api/app│
+   │    views, blocks, chips,       │        │     /p/<id>/…  + legacy route prefixes │
+   │    overlays, takeovers         │        │   plugins/<id>/server/  start(ctx)     │
+   └────────────────────────────────┘        └───────────┬──────────────┬─────────────┘
+                                                         │              │
+                               Claude Agent SDK          │              │ read only
+                                                         ▼              ▼
+                        ┌───────────────────────┐ ┌────────────┐  ┌─────────────────┐
+                        │ klaus_memory MCP      │ │ kacey-core │  │ klaus.db        │
+                        │ python -m … → klaus.db│ │ + one MCP  │  │ (klaus_memory's;│
+                        └───────────────────────┘ │ server per │  │ Kacey 1 import) │
+                                                 │ plugin     │  └─────────────────┘
+                                                 └────────────┘
+                     host services: XTTS :8790 · STT :8791 · lightsd :8080 · nowplayingd :8081 · Moonlight
 ```
 
-Speech never touches the server as audio. The browser turns voice into text and
-text into voice; the wire carries JSON only. The one exception is `/api/tts`,
-which proxies a sentence to a local XTTS server and returns a WAV — still not the
-microphone, and still never leaving the machine.
+Speech never touches the server as audio from a normal browser. The browser turns
+voice into text and text into voice; the wire carries JSON only. The exceptions are
+`/api/tts` (one sentence to the local XTTS server, a WAV back) and the voice plugin's
+`/api/stt` for browsers without speech recognition (the bedside kiosk) — still never
+leaving the machine.
+
+## The skeleton and the plugins
+
+Kacey is **single-tenant** (one owner per install). The skeleton process is
+**never restarted to change plugins**: a plugin is enabled, disabled, upgraded,
+imported or accepted while Kacey runs; only a skeleton change needs the
+"Restartovat Kacey" button (`POST /api/system/restart`).
+
+### The skeleton
+
+| Module (`core/`)        | What it owns |
+| ----------------------- | ------------ |
+| `skeleton.js`           | `createSkeleton()`: wires everything below and mounts the core routes on the express app before any plugin route |
+| `db.js`                 | kacey.db: core tables, core migrations (`002_legacy_core` = the Kacey 1 import), plugin namespaces and their migrations, snapshots |
+| `plugins/host.js`       | `PluginHost`: discover, validate, migrate, `start(ctx)`, stop + dispose, enable/disable with dependencies, import/export `.kpz`, candidates, the route dispatcher, WebSocket upgrades |
+| `plugins/ctx.js`        | The per-plugin `ctx`: everything a plugin may touch, gated by its manifest's declarations and capabilities |
+| `plugins/llm.js`        | What the enabled plugins give a chat session: MCP servers, allow-list, built-ins, persona fragments, turn hooks |
+| `session.js`            | `KaceySession`: one WebSocket = one continuous SDK `query()`; recycled at the next turn boundary when the plugin set changes |
+| `core-tools.js`         | The always-on MCP server `kacey-core`: `app_read`, `layout_read`, `layout_edit` |
+| `persona.js`            | `persona/core.md` + the enabled plugins' fragments at `{{PLUGINS}}` |
+| `settings.js`           | The core settings (calendar sources, memory sections, core tool switches) |
+| `chats.js`              | The conversation history list and its routes |
+| `bus.js` `services.js` `scheduler.js` `clock.js` | Events, the service registry, the 30 s tick, the 04:00 logical day |
+| `llm.js` `tts.js` `stt.js` | The headless LLM runner, XTTS, the STT sidecar (platform services for plugins) |
+| `screen.js` `presence.js` `voicebridge.js` | The bedside panel, presence and interactions, the music visual's line to her voice |
+| `routes/`               | `/api/plugins`, `/api/system`, `/api/layouts`, `/api/settings`, `/api/app`, the device routes, the plugins' static files |
+
+`server.js` only boots: the persona, the skeleton, the platform services handed to
+plugins (`ctx.llm`, `ctx.tts`, `ctx.stt`, `ctx.screen`, `ctx.presence`, `ctx.voice`,
+`ctx.persona.render`), the device routes, static `public/`, the listeners, and the
+`/ws` frame loop. `config.js` stays what it was: constants and nothing else.
+
+### A plugin
+
+```
+plugins/<id>/
+  manifest.json      id, version, engines.kacey, capabilities, provides / requires / enhances,
+                     tools, frames, events, routes, appSections, settings, surfaces, persona
+  server/index.js    export async function start(ctx) {…}  (and stop(ctx), optional)
+  client/index.js    export default function register(k) {…}
+  shared/            pure modules both halves import
+  migrations/        NNN_name.sql | NNN_name.js — forward only; the first .js imports Kacey 1's rows
+  persona.md         its fragment of Kacey's system prompt
+  test/              node tests, run by npm test
+  README.md CHANGELOG.md PORTED.md
+```
+
+Everything a plugin registers goes through `ctx` and must be declared in its
+manifest — an undeclared tool, route, frame, event or service is logged and
+skipped. The host records every registration, so `stop()` releases all of it
+(routes, tools, timers, subscriptions, services, upgrades, persona). Loading is a
+dynamic `import()` with a content hash, so a changed plugin re-imports in place. An
+exception in `start()` marks the plugin failed (three in a row disable it); an
+exception escaping later (a timer, a rejection) is attributed to the plugin by its
+stack and stops only that plugin.
+
+### Data
+
+**kacey.db** is Kacey's (env `KACEY_DB`, default next to klaus.db): `core_*`
+tables (plugins, migrations, kv, layouts, secrets) and each plugin's `p_<id>_*`
+tables. A plugin's SQL is checked lexically and by an SQLite authorizer: it can
+name only its own tables. Before the first pending migration of a boot or enable,
+kacey.db is snapshotted (`VACUUM INTO data/backups/`). **klaus.db** is
+klaus_memory's: Kacey 2 opens it read-only — the plugins' first migrations and the
+core's `002_legacy_core` copy Kacey 1's `kacey_*` rows once; the memory itself is
+reached through the klaus_memory MCP server (and `ctx.memoryDb`, read only).
+
+### Between plugins
+
+A plugin never touches another plugin's tables, files, DOM or modules. It talks
+through the skeleton:
+
+- **services** — `ctx.services.provide('tasks.v1', {…})` / `use('tasks.v1')`;
+  `requires` makes a hard dependency (enabling refuses without the provider,
+  disabling a provider asks to cascade), `enhances` a soft one;
+- **events** — `ctx.events.emit('<id>.<name>', payload)` / `on(name, fn)`; also
+  forwarded to the browsers as `{ type: 'event' }` frames;
+- **client services** — `k.provide(name, api)` / `k.use(name)` between plugin UIs
+  (the shell's home rail reads `tasks.v1` and `calendar.v1` the same way).
+
+### Kacey's tools and persona
+
+Each enabled plugin with tools becomes its own in-process MCP server named after it
+(`mcp__tasks__app_task_add`), built fresh for every query. Besides them the chat gets
+klaus-memory (the allow-list in `config.js`) and `kacey-core`. The system prompt is
+`persona/core.md` with every enabled plugin's `persona.md` at `{{PLUGINS}}`. When the
+plugin set changes, every open chat is recycled at its next turn boundary
+(`resume: sessionId`), so the change applies without a restart.
+
+### Settings
+
+Three kinds, each with one home:
+
+| Kind | Where it lives | Edited on |
+| ---- | -------------- | --------- |
+| **Core settings** — which calendars the night sees, memory sections, the core tool switches | kacey.db core_kv `settings:core` (`core/settings.js`, `ctx.coreSettings`) | Nastavení (route `controller`), Pluginy → Kacey → Podrobnosti |
+| **A plugin's settings** — declared in its manifest with types and defaults | core_kv `settings:<id>` (`ctx.settings`) | Pluginy → the plugin → Podrobnosti → Nastavení; some plugins also draw their own (the night's rows on Nastavení) |
+| **This device's** — language, mute, hue, wake word, voice, window positions | the browser's localStorage | Nastavení (shell rows) and the plugins' "Na tomhle zařízení" groups |
+
+A plugin's tool switches are core_kv `tools.denied` (Pluginy → Podrobnosti).
+
+### The shell and the plugins' clients
+
+`public/` is the **shell**: the header, the chat, the orb, TTS and the sentences,
+the router, the layout mesh, the toast and sheets, and three core views — the home
+(`main`), **Nastavení** (`controller`) and **Pluginy** (`plugins`).
+`public/js/core/plugins.js` fetches `/api/plugins/client`, imports each enabled
+plugin's `client/index.js` and calls `register(k)`; `k` registers views, blocks,
+header chips, chat cards, overlays, takeovers and settings groups. Plugin clients
+import only `/js/sdk/kit.js` (the stable client API) and their own folders. Pages of
+blocks are stored per device role (`/api/layouts/:role`). The shell keeps a few
+**block slots** (`data-block-slot="<plugin>.<block>"`): the home rail's Dnes and
+Dnešní úkoly, Nastavení's Hlas rows (voice) and night rows (night-and-morning).
+
+### The plugins
+
+| Plugin | What it owns |
+| ------ | ------------ |
+| `tasks` | tasks, tags, checklists (runwins), focus; `tasks.v1` |
+| `routine` | the weekly routine and the routine on concrete dates; `routine.v1` |
+| `calendar` | the calendar view, writes and sync through klaus_memory, unsure events, sick days; `calendar.v1` |
+| `journal` | the journal and its library; `notes.v1` |
+| `night-and-morning` | sleep, the night run (rules → tasks, proposals, the brief), the morning, the night view; `night.v1` |
+| `weather` | the forecast; `weather.v1` |
+| `gallery` | photos with model descriptions and vector search; `gallery.v1` |
+| `whiteboards` | whiteboards |
+| `stickies` | the desktop sticky notes |
+| `storage` | Úložiště, files between the phone and the PC |
+| `timers` | kitchen timers |
+| `notifications` | the Android phone's relayed notifications (`/api/notify`) |
+| `web-search` | WebSearch / WebFetch in the chat and the sources card |
+| `lights` | lightsd: the room light, sleep signals, the sunrise; `lights.v1` |
+| `music` | nowplayingd: the mini player, the vinyl, ducking; `music.v1` |
+| `bedside-kiosk` | the screen lock button, the second monitor (Moonlight) |
+| `voice` | dictation, the wake word, barge-in, spoken commands, STT, Hlasitost Kacey |
+| `self-build` | improving the app from the chat (the core lane: branch, preview, switch) |
 
 ## Frontend
 
@@ -129,7 +286,13 @@ sets it, everything changes `state` and calls `syncOrb()`.
 
 ### The four directories
 
-Grouped by **what a module talks to**, not by what it is called.
+Grouped by **what a module talks to**, not by what it is called. Kacey 2 adds two
+more: `views/` (the core views: `main.js` the home rail, `settings.js` Nastavení,
+`plugins.js` Pluginy, `lineplayer.js`) and `sdk/kit.js` (the one module plugin
+clients import). `core/` also holds the plugin host (`plugins.js`), the layout mesh
+(`layout.js`), the voice hooks (`voicehooks.js`) and the pure helpers several
+plugins share (`due.js`, `tasktags.js`, `checklist.js`, `routine-day.js`,
+`routine-cats.js`, `store.js` — the legacy app document).
 
 #### `core/` — nothing outside itself
 
@@ -158,7 +321,7 @@ panel, so a panel can be read on its own.
 | `telemetry.js`    | The HUD rails                                            |
 | `labels.js`       | Re-labelling the chrome when language or mute changes    |
 | `theme.js`        | One hue drives the whole interface                       |
-| `voice-picker.js` | The voice select, and its fallback when XTTS is not running |
+| `voice-picker.js` | The voice select, and its fallback when XTTS is not running — plugins/voice/client since Kacey 2 |
 | `calendar.js` (plugins/calendar/client) | The calendar viewer — see [the day model](#the-calendar-day-model) for what the server hands it |
 
 `voice-picker.js` is here rather than in `voice/` because it is a form control
@@ -171,11 +334,16 @@ that persists a preference. The engine it selects lives in `voice/tts.js`.
 | `sentences.js`   | Sentence boundaries — pure, no DOM, no state, no imports      |
 | `chime.js`       | The two confirmation sounds, and the Web Audio unlock         |
 | `tts.js`         | Speaking the reply aloud: browser engine or XTTS              |
-| `recognition.js` | Dictation — the microphone the user presses                   |
-| `commands.js`    | "počkej" / "ticho" / "to je vše" — said to the interface, not to Kacey |
-| `barge.js`       | Hearing "počkej" or "ticho" over the top of her                |
-| `wake.js`        | The wake word, and which detector holds the microphone        |
-| `wake-panel.js`  | The voice-template detector and its tuning sheet              |
+| `recognition.js` | Dictation — the microphone the user presses *(plugins/voice/client)* |
+| `commands.js`    | "počkej" / "ticho" / "to je vše" — said to the interface, not to Kacey *(plugins/voice/client)* |
+| `barge.js`       | Hearing "počkej" or "ticho" over the top of her *(plugins/voice/client)* |
+| `wake.js`        | The wake word, and which detector holds the microphone *(plugins/voice/client)* |
+| `wake-panel.js`  | The voice-template detector and its tuning sheet *(plugins/voice/client)* |
+
+Since Kacey 2 the microphone is the **voice plugin's**: the shell keeps the
+speakers (`sentences.js`, `chime.js`, `tts.js`, `voicecast.js`) and reaches the
+microphone through `core/voicehooks.js` (`voiceInput`, the dictation sink, input
+filters) — without the plugin every call is a no-op and the mic button hides.
 
 This is the largest group and deliberately so: exactly one thing may hold the
 microphone at a time, and that constraint is what ties these eight files
@@ -192,7 +360,7 @@ makes it the one piece that can be unit tested directly.
 | `transport-mock.js`                       | The same interface, scripted, for `?mock=1` |
 | `protocol.js`                             | The frame pipeline both transports feed |
 | `activity.js`                             | Throttled `interaction` frames for the night routine: taps, keys, the wake word |
-| `nightapi.js`                             | The night routine's data (night_state, the morning, proposals, rules) and its HTTP calls; views subscribe with `onNight()` |
+| `nightapi.js`                             | The night routine's data and its HTTP calls — plugins/night-and-morning/client since Kacey 2 |
 
 Both transports implement `{ start(), send(obj) -> bool, isOpen(), stop(), resume() }`
 and `protocol.js` never knows which one it is holding. That is what makes
@@ -208,7 +376,8 @@ new flag appears in the readout by being added next to the flags it belongs with
 
 ### What is not a module
 
-Three files in `public/` stay **classic scripts**:
+Three files stay **classic scripts** (since Kacey 2 in `plugins/voice/client/`,
+which loads them; their tests are the voice plugin's):
 
 | File               | Why it is not a module                                        |
 | ------------------ | ------------------------------------------------------------- |
@@ -291,6 +460,9 @@ state does not capture (queue depth, session id, whether the mic can be taken).
 
 ## The microphone: three listeners, one device
 
+*(Since Kacey 2 all of this is the voice plugin's client, `plugins/voice/client/`;
+the reasoning is unchanged.)*
+
 The browser will not let two `SpeechRecognition` instances hold the microphone at
 once, and the local voice detector holds it through `getUserMedia`. So there are
 four possible holders and a supervisor that ensures at most one is live.
@@ -360,6 +532,9 @@ is one ending to understand rather than two. Neither touches the wake word, so
 
 ## The two import cycles
 
+*(Since Kacey 2 the first cycle is gone — `tts.js` reaches the microphone through
+`core/voicehooks.js` — and the second lives inside `plugins/voice/client/`.)*
+
 Two pairs of modules import each other. Both are intentional, both describe a
 real mutual constraint, and both are safe.
 
@@ -388,36 +563,23 @@ mock transport receives `submit` as an argument for exactly this reason.
 
 ## Backend
 
-The backend is **two** files, and the seam between them is the only one the code
-actually has: `config.js` is what you may change without reading anything, and
-`server.js` is the behaviour.
-
-`config.js` holds constants and nothing else — the environment knobs and their
-defaults, the `klaus_memory` launch command, the tool allow-list, the voice table,
-the persona's substitution blocks. No runtime state, no connections, no I/O beyond
-the `existsSync()` checks that decide which flags the memory server can be given.
-It is the same rule `core/` follows on the frontend: a sink that everything reads
-and that reads nothing back. If something there needed to know about a session, a
-socket or a request, it would belong in `server.js`.
-
-`server.js` is otherwise one file on purpose — bridging the browser to the SDK is
-one concern, and splitting it further would mean inventing seams the code does not
-have.
-
-| Section                | What it does                                                |
-| ---------------------- | ----------------------------------------------------------- |
-| `config.js`            | Every knob from the environment, all with working defaults; `MCP_SERVERS` and `MEMORY_TOOLS` |
-| Persona loading        | `persona/kacey.md` read at startup, `{{TODAY}}`/`{{NOW}}` rendered per connection |
-| `KaceySession`         | One WebSocket == one continuous `query()` in streaming-input mode |
-| HTTP routes            | `/api/health` `/api/voices` `/api/calendar` (+ update/delete/tentative, `/sync`) `/api/routine/days` `/api/routine/alter` `/api/tts`, `/share-target` (fallback only — `public/sw.js` catches shares), then static `public/` |
-| WebSocket              | `/ws`, JSON frames, one `KaceySession` per connection        |
+The server is the skeleton (above) and the plugins' server halves. The sections
+below describe how each feature behaves — written for Kacey 1, each now lives in
+its plugin (the day model: `core/calendar-days.js`, imported by the calendar and
+night plugins; the routine on dates: `plugins/routine`; notifications, gallery,
+whiteboards, lístečky, storage: their plugins; Seznam u úkolu: `plugins/tasks`;
+Přepis řeči and Hlasitost Kacey: `plugins/voice`; the web: `plugins/web-search`;
+the night routine: `plugins/night-and-morning`; improving the app:
+`plugins/self-build`). File names in them are Kacey 1's; each plugin's `PORTED.md`
+maps them to where they went.
 
 Two things about `KaceySession` that the frame protocol does not show:
 
 - The conversation is **continuous**. One `query()` call runs in streaming-input
   mode and user turns are pushed into it, so Claude remembers earlier turns
   without any history replay. `interrupt` aborts the in-flight turn and leaves the
-  session usable.
+  session usable. When the plugin set changes, the query is closed at the next
+  turn boundary and a new one resumes the same session id with the new tools.
 - Assistant text reaches the browser **only** as `delta`. Thinking blocks, tool
   JSON, status events and model errors are filtered out or converted to `error`
   frames, because the browser speaks `delta` aloud.
@@ -829,8 +991,25 @@ back. They are listed here because no single file can enforce them.
 8. **All preferences have a usable default.** Reading localStorage throws in
    private mode; that must not be a broken app.
 9. **No build step.** No bundler, no transpiler, no generated file in `public/`.
+10. **A plugin touches only what is its own.** Its tables (`p_<id>_*`), its files
+    (`data/plugins/<id>/`), its DOM; another plugin only through services and
+    events. The host refuses undeclared registrations; keep the manifest the truth.
+11. **klaus.db is klaus_memory's.** Kacey 2 never writes it; the import reads it.
+12. **Plugins change without a restart.** Anything that registers through `ctx` is
+    released on stop; anything a plugin owns outside `ctx` (a socket, a child
+    process) goes in `ctx.onStop`.
 
 ## Adding things
+
+**A new feature.** Almost always a **plugin**: copy the shape of a small one
+(`plugins/weather`, `plugins/timers`), declare everything in its manifest, write
+`server/index.js` against `ctx` and `client/index.js` against `k`, add tests under
+its `test/`, and turn it on in Pluginy — no restart. The contract is
+[SKELETON-API.md](docs/redesign/SKELETON-API.md). Touch `core/` only for something
+every plugin needs; then document it there as a "v2.0 addition".
+
+**A new core setting.** `core/settings.js` (`CORE_SETTINGS` + `checkCoreSetting`),
+a row on Nastavení (`views/settings.js`), and SKELETON-API §4.12.
 
 **A new UI panel.** A module in `ui/`, its own element lookups inside it, and one
 exported `initX()` called from `app.js`. If it needs an Escape handler, register it
@@ -866,11 +1045,12 @@ genuinely necessary, it gets a `shouldRun()` predicate and a branch in
 No browser needed:
 
 ```bash
-npm run test:wake
+npm test                               # every core and plugin test (core/test/run-all.mjs)
+node core/test/run-all.mjs voice       # only those whose path contains "voice"
 ```
 
-Covers the wake-word DSP, the wake pipeline and the spoken-command matcher — the
-three pieces with logic worth asserting on.
+Each file runs in its own node process with a scrubbed environment and temporary
+`KACEY_DB` / `KLAUS_DB`, so nothing touches the real databases.
 
 In a browser, `?mock=1` replays the full frame sequence with no backend, no API
 key and no memory database:

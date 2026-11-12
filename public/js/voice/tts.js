@@ -79,7 +79,7 @@ function audioEl() {
   return ttsEl;
 }
 
-/* How loud her voice is, 0–1: Controller → Hlas → Hlasitost Kacey. The
+/* How loud her voice is, 0–1: Nastavení → Hlas → Hlasitost Kacey. The
    voice plugin keeps the stored value (0–100, synced across devices, Kacey's
    app_voice_volume) and hands it here with useSpeechVolume(); without the
    plugin she speaks at 100 %. Both engines read it per sentence; the music is
@@ -104,7 +104,7 @@ export function applySpeechVolume(percent) {
 }
 
 /* iOS ignores HTMLMediaElement.volume (the hardware buttons own it), so the
-   XTTS voices cannot be turned down there — the Controller says so. */
+   XTTS voices cannot be turned down there — Nastavení says so. */
 export function mediaVolumeWorks() {
   try {
     var a = document.createElement('audio');

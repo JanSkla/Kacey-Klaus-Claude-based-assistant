@@ -20,7 +20,7 @@ export var form = $('composer'), input = $('input'), sendBtn = $('send'), stopBt
 export var micBtn = $('mic'), micNote = $('micNote');
 export var muteBtn = $('mute'), langSel = $('lang'), langLabel = $('langLabel');
 /* The voice select (#voice) and the wake switch (#wake) are the voice plugin's
-   now (plugins/voice, its Controller rows) — not in the page at boot. */
+   now (plugins/voice, its rows on Nastavení) — not in the page at boot. */
 export var inputLabel = $('inputLabel'), mockBadge = $('mockBadge');
 
 /* Motion preference is read like an element: one live object everything shares,

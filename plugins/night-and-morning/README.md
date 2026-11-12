@@ -12,9 +12,10 @@ the bedside kiosk with its checklist, and the night view. Ported from Kacey 1
 
 Requires `tasks.v1` (the night writes tasks **only** through its `generator`),
 `calendar.v1` (`range`, `sync`) and `routine.v1` (`read`, `dayView`).
-Enhances `weather.v1` (the brief and the morning's date line), `lights.v1`
-(`diff`, `status`, `lastSeen`, `shiftSunrise`) and the core-provided
-`appsettings.v1` (the Controller's calendar switches, until the core cleanup).
+Enhances `weather.v1` (the brief and the morning's date line) and `lights.v1`
+(`diff`, `status`, `lastSeen`, `shiftSunrise`). Which calendars the rules see is
+the core setting `sources` (Nastavení → Zdroje dat), read through
+`ctx.coreSettings`.
 Platform: `ctx.llm` (reasoning pass with klaus-memory's two read tools only;
 the brief with none), `ctx.tts` (brief audio), `ctx.persona.render` (the brief
 in Kacey's voice for 07:00), `ctx.screen` (on/off/wake/status/readLid,

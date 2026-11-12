@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 import {
   openKaceyDb, openLegacy, makeGuard, makePluginDb, migratePlugin, substituteTables, tablePrefix, snapshot, hasTable, dropNamespace,
+  CORE_MIGRATIONS,
 } from '../db.js';
 import { workspace } from './_helpers.mjs';
 
@@ -15,7 +16,7 @@ test('core tables, migrations recorded, kv round trip', () => {
   try {
     const k = openKaceyDb(ws.kaceyDb);
     for (const t of ['core_kv', 'core_plugin', 'core_migration', 'core_layout', 'core_secret']) assert.ok(hasTable(k.db, t), t);
-    assert.equal(k.db.prepare(`SELECT COUNT(*) AS n FROM core_migration WHERE plugin = 'core'`).get().n, 1);
+    assert.equal(k.db.prepare(`SELECT COUNT(*) AS n FROM core_migration WHERE plugin = 'core'`).get().n, CORE_MIGRATIONS.length);
     assert.equal(k.db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
     assert.equal(k.kvGet('nope', 7), 7);
     k.kvSet('a', { x: [1, 2] });

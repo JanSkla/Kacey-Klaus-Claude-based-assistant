@@ -2,12 +2,15 @@
 
 Kacey is versioned as **KC x.y.z** ([semver](https://semver.org)). The version
 lives in `package.json` and nowhere else; the server reads it from there
-(`config.js` `VERSION`), reports it in `/api/health` and the `ready` frame, and
-the header shows it.
+(`config.js` `VERSION`), reports it in `/api/health`, `/api/system` and the
+`ready` frame, and the header shows it. Since KC 2.0.0 it covers the skeleton
+(server.js, core/, public/); every plugin carries its own semver in its
+`manifest.json` and `CHANGELOG.md`.
 
 - **Every change** — a feature, a screen, a fix — bumps the last number:
-  KC 1.0.1 → 1.0.2. Improving the app from the chat does this by itself when
-  it finishes a change ([selfupdate.js](selfupdate.js)).
+  KC 2.0.0 → 2.0.1. Improving the app from the chat does this by itself when
+  it finishes a change (the self-build plugin's core lane,
+  [plugins/self-build](plugins/self-build/README.md)).
 - **Major / minor** move only by hand: major for a change that breaks existing
   data or setup (a migration that cannot go back, a renamed setting in
   `/etc/kacey.env`), minor when you decide a set of changes is a milestone.
@@ -18,6 +21,54 @@ To release: bump `version` in `package.json`, add a section here, commit, then
 UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-changelog).
 
 ---
+
+## KC 2.0.0 — 2026-11-12
+
+**Kacey 2 — a skeleton and plugins.** The monolith of KC 1.0.23 is rebuilt as a
+small server skeleton (`core/`, the contract is
+[docs/redesign/SKELETON-API.md](docs/redesign/SKELETON-API.md), the decisions
+[docs/redesign/DECISIONS.md](docs/redesign/DECISIONS.md)) and 18 first-party
+plugins (`plugins/<id>/`): weather, tasks, routine, calendar, journal, gallery,
+whiteboards, stickies, storage, timers, notifications, web-search, lights, music,
+bedside-kiosk, voice, night-and-morning and self-build. Every Kacey 1 feature is
+one of them; the owner's data comes over by itself on the first start.
+
+- **Plugins hot-load** in the running process: Pluginy turns one on or off, shows
+  what it declares and registers and its data (Podrobnosti), imports and exports
+  `.kpz` packages, and raises "Restartovat Kacey" only when something really
+  needs a restart. A plugin talks to another only through services and events.
+- **Kacey's own database** `kacey.db` (next to klaus.db): core tables plus each
+  plugin's namespaced tables. klaus.db stays klaus_memory's and is only read —
+  each plugin's first migration and the core's `002_legacy_core` import Kacey 1's
+  rows once (a snapshot of kacey.db is taken before migrations).
+- **Kacey's tools** come per plugin (MCP servers named after the plugins; each
+  tool can be switched off on its plugin's Podrobnosti); the always-on
+  `kacey-core` server has `app_read` (what every plugin describes) and
+  `layout_read` / `layout_edit`. Her persona is `persona/core.md` plus each
+  enabled plugin's fragment.
+- **Layouts**: pages of blocks per device role (phone, desktop, kiosk, bubble),
+  edited by hand ("Upravit rozložení") or by Kacey.
+- **Nastavení** (was the Controller, same `#controller` link): Zdroje dat, Sekce
+  paměti and the core tools' switches are the core settings now
+  (`GET/PUT /api/settings`, the same on every device, imported from Kacey 1);
+  the voice, language, accent and the night's and voice plugins' rows stay
+  there. Every plugin's own settings are on Pluginy, whose first row is Kacey
+  herself with the core settings under Podrobnosti.
+- **Removed from the core** (the last step of the rebuild): `app-tools.js`,
+  `appstate.js`, `db.js`, the root `rules.js` shim and `persona/kacey.md`;
+  `voicebridge.js`, `screen.js` and `calendar-days.js` moved into `core/`;
+  server.js only boots the skeleton. The `/lights/` and `/preview/ws`
+  WebSockets go through the plugins (`ctx.ws.upgrade`).
+- **Fixed on the way**: task tags edited in the browser were lost on reload;
+  saved timer presets and the calendar's shown/hidden sources were dropped on
+  reload; two tasks added in the same millisecond lost one; `?mock=1` reloaded
+  in a loop.
+- Unchanged for the outside: `/api/voice*`, `/api/wake`, `/api/next`,
+  `/api/presence`, `/api/screen/lock|keep`, `/api/notify`, `/share-target`,
+  `?kiosk=1`, `?embed=1`, the Android app and every route the pages call.
+- `npm test` runs every core and plugin test (`core/test/run-all.mjs`).
+- Not yet exercised on kaceybody (see
+  [docs/redesign/PROGRESS.md](docs/redesign/PROGRESS.md)).
 
 ## KC 1.0.23 — 2026-11-06
 

@@ -8,10 +8,10 @@
  *
  * Moved here from server.js (Kacey 1 KaceySession) and opened up for plugins:
  *   - mcpServers / allowedTools / built-in tools / system prompt are the core
- *     ones (klaus-memory, config.js) MERGED with skeleton.llm({ turn }) — one
- *     in-process MCP server per enabled plugin — and, while the port is in
- *     progress, the legacy kacey-app server (app-tools.js) passed in as
- *     `legacyServer`;
+ *     ones (klaus-memory and kacey-core: core/core-tools.js, config.js) MERGED
+ *     with skeleton.llm({ turn }) — one in-process MCP server per enabled
+ *     plugin; the core tool switches are the core settings' deniedTools
+ *     (`toolAllowed`, core/settings.js);
  *   - the per-turn system note gets every plugin's ctx.turn.context line;
  *   - every tool result is fanned out to ctx.turn.onToolResult observers;
  *   - user_message.context (the browser's k.turnContext() data) reaches tool
@@ -142,20 +142,58 @@ export function sanitiseUiContext(raw) {
   return out;
 }
 
+/* ---- image attachments (user_message.images) ------------------------------
+   Images only, and only the formats the model actually accepts. Everything is
+   re-validated here rather than trusted from the browser: the frame arrives
+   over a socket that anything on the loopback interface can open. Moved from
+   Kacey 1 server.js. */
+
+export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;     // per image, decoded
+export const MAX_IMAGES = 4;                        // per turn
+
+/* Returns the accepted images. On rejection the array carries an `.error`
+   string — checked by the caller BEFORE length, because a rejection on the
+   first image returns an empty array that still has to be reported. */
+export function sanitiseImages(raw) {
+  const out = [];
+  if (!Array.isArray(raw) || !raw.length) return out;
+
+  for (const item of raw.slice(0, MAX_IMAGES)) {
+    if (!item || typeof item !== 'object') continue;
+    const type = String(item.media_type || '');
+    const data = String(item.data || '');
+    if (!IMAGE_TYPES.includes(type)) {
+      out.error = `Nepodporovaný typ přílohy: ${type || 'neznámý'}.`;
+      return out;
+    }
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+      out.error = 'Příloha není platný base64.';
+      return out;
+    }
+    // base64 inflates by 4/3; check the decoded size, which is what counts.
+    if (data.length * 3 / 4 > MAX_IMAGE_BYTES) {
+      out.error = `Obrázek je moc velký (limit ${MAX_IMAGE_BYTES / 1024 / 1024} MB).`;
+      return out;
+    }
+    out.push({ media_type: type, data });
+  }
+  return out;
+}
+
 const uniq = (list) => [...new Set(list.filter((x) => typeof x === 'string' && x))];
 
 /**
  * The query() options that depend on the plugin set — pure, so it is tested
- * on its own. `llm` is skeleton.llm()'s result (or null without a skeleton),
- * `legacy` the built legacy server ({ name, server, toolNames }) or null.
+ * on its own. `llm` is skeleton.llm()'s result (or null without a skeleton).
  *
- * Merge order for MCP servers: legacy, then plugins, then the core memory
- * server last, so a plugin can never shadow klaus-memory. Built-in tools on
- * the disallowed list stay refused whatever a plugin declares.
+ * Merge order for MCP servers: the plugins, then the core servers
+ * (klaus-memory, kacey-core) last, so a plugin can never shadow them.
+ * Built-in tools on the disallowed list stay refused whatever a plugin
+ * declares.
  */
 export function mergeLlmOptions({
   llm = null,
-  legacy = null,
   coreMcpServers = MCP_SERVERS,
   coreAllowedTools = ALLOWED_TOOLS,
   disallowedTools = CHAT_DISALLOWED_TOOLS,
@@ -164,12 +202,11 @@ export function mergeLlmOptions({
 } = {}) {
   const pluginServers = llm?.mcpServers || {};
   for (const name of Object.keys(pluginServers)) {
-    if (name in coreMcpServers || name === legacy?.name) log(`WARNING: plugin MCP server "${name}" collides with a core one — ignored`);
+    if (name in coreMcpServers) log(`WARNING: plugin MCP server "${name}" collides with a core one — ignored`);
   }
   const mcpServers = {
-    ...(legacy ? { [legacy.name]: legacy.server } : {}),
     ...Object.fromEntries(Object.entries(pluginServers)
-      .filter(([name]) => !(name in coreMcpServers) && name !== legacy?.name)),
+      .filter(([name]) => !(name in coreMcpServers))),
     ...coreMcpServers,
   };
 
@@ -180,7 +217,6 @@ export function mergeLlmOptions({
   const tools = builtins.filter((t) => toolAllowed(t));
   const allowedTools = uniq([
     ...coreAllowedTools,
-    ...(legacy?.toolNames || []),
     ...(llm?.allowedTools || []),
     ...builtins,
   ]).filter((t) => toolAllowed(t));
@@ -236,14 +272,11 @@ export class KaceySession {
    *                 it, so two framed copies of the app do not spawn two idle
    *                 sessions.
    * `resume`        a conversation from the history, picked up where it ended.
-   * `legacyServer`  { name, make(turnGetters), toolNames } — the Kacey 1
-   *                 kacey-app server (app-tools.js makeAppServer,
-   *                 APP_SERVER_NAME, APP_TOOL_NAMES) while its tools are being
-   *                 ported. turnGetters = { sessionId, images, uiContext, send }.
    * `chats`         the history list ({ touch(id, text) }) or null.
    * `log`           log function.  `PREVIEW`  a kaceyFeature preview process.
-   * `toolAllowed`   (fullName) => boolean — the Controller tool switches
-   *                 (appstate.toolAllowed). Default: everything allowed.
+   * `toolAllowed`   (fullName) => boolean — the core tool switches
+   *                 (skeleton.settings.toolAllowed, the core settings'
+   *                 deniedTools). Default: everything allowed.
    * `query`, `model`, `effort`, `coreMcpServers`, `coreAllowedTools`,
    * `disallowedTools`, `dayStartHour`  — injectable for tests.
    * (The `web` source frames are the web-search plugin's, sent from its
@@ -254,7 +287,6 @@ export class KaceySession {
     persona = null,
     embed = false,
     resume = null,
-    legacyServer = null,
     chats = null,
     log = defaultLog,
     PREVIEW = false,
@@ -272,7 +304,6 @@ export class KaceySession {
     this.personaSource = persona;
     this.embed = embed;
     this.resume = resume;
-    this.legacyServer = legacyServer;
     this.chats = chats;
     this.log = log;
     this.PREVIEW = PREVIEW;
@@ -446,19 +477,6 @@ export class KaceySession {
     }
   }
 
-  /* The legacy kacey-app server, built fresh per query so a recycle cannot
-     leave a stale instance behind. */
-  legacy() {
-    const l = this.legacyServer;
-    if (!l || typeof l.make !== 'function' || !l.name) return null;
-    try {
-      return { name: l.name, server: l.make(this.turnGetters()), toolNames: l.toolNames || [] };
-    } catch (err) {
-      this.log(`legacy app tools unavailable: ${err?.message || err}`);
-      return null;
-    }
-  }
-
   /** Start (or, with `resume`, continue) the SDK query. */
   start({ resume = this.resume } = {}) {
     this.started = true;
@@ -466,7 +484,6 @@ export class KaceySession {
     this.llm = this.pluginLlm();
     const merged = mergeLlmOptions({
       llm: this.llm,
-      legacy: this.legacy(),
       coreMcpServers: this.coreMcpServers,
       coreAllowedTools: this.coreAllowedTools,
       disallowedTools: this.disallowedTools,
@@ -491,8 +508,9 @@ export class KaceySession {
         // behaviour comes from the persona alone.
         settingSources: [],
 
-        /* klaus-memory (a subprocess), the legacy kacey-app server and one
-           in-process server per enabled plugin. One server object per query. */
+        /* klaus-memory (a subprocess), kacey-core (built fresh per query:
+           core/core-tools.js coreServers) and one in-process server per
+           enabled plugin. One server object per query. */
         mcpServers: merged.mcpServers,
 
         // Use ONLY the servers above. Without this, the SDK also auto-fetches the

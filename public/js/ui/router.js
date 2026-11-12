@@ -31,14 +31,14 @@ var VIEWS = ['main', 'controller'];
 
 var LABELS = {
   main: 'main',
-  controller: 'controller'
+  controller: 'nastavení'
 };
 
 /* What the phone header says. The desktop header keeps the small label on the
    right; a phone has room for one word, so it is the view's name. */
 var TITLES = {
   main: 'Kacey',
-  controller: 'Controller'
+  controller: 'Nastavení'      // Kacey 1's Controller; the route keeps its id
 };
 
 var PAGE = 'page/';
@@ -234,7 +234,7 @@ function paintTabs(view) {
     if (rows[r].getAttribute('data-tab') === view) rows[r].setAttribute('aria-current', 'true');
     else rows[r].removeAttribute('aria-current');
   }
-  // The desktop sidebar and the header's Controller gear, the same way.
+  // The desktop sidebar and the header's Nastavení gear, the same way.
   var items = document.querySelectorAll('.sidenav [data-go], #controllerBtn, #lightChip');
   for (var j = 0; j < items.length; j++) {
     var target = items[j].id === 'controllerBtn' ? 'controller' : items[j].getAttribute('data-go');

@@ -1,5 +1,9 @@
 # whiteboards — changelog
 
+## 1.0.1 — 2026-11-12
+
+The board's menu names the core settings view **Nastavení** (was Controller, KC 2.0.0).
+
 ## 1.0.0 — 2026-11-11
 
 Ported from Kacey 1 (KC 1.0.23): the full-window board editor (pan/zoom dot

@@ -1,5 +1,12 @@
 # tasks — changelog
 
+## 1.0.1 — 2026-11-12
+
+Fixed: editing the tags in the browser (rename, describe, add, delete, undo)
+saved them into the old settings section, which no longer keeps them — every
+edit was lost on reload. They are written to the plugin's own app section
+`taskTags` now (core cleanup, KC 2.0.0).
+
 ## 1.0.0 — 2026-11-09
 
 Ported from Kacey 1 (KC 1.0.23): the tasks list (by when / by tag, due editor,

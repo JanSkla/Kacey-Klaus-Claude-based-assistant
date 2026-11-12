@@ -1,9 +1,11 @@
 /* =========================================================================
    The application document, browser side.
 
-   Tasks, journal entries, the routine grid, timer presets and the controller's
-   switches. One object, fetched once at boot from /api/app and written back
-   section at a time, debounced.
+   Tasks, journal entries, the routine grid, timer presets, the morning
+   checklist — every section a plugin's (ctx.appSection, SKELETON-API §4.10).
+   One object, fetched once at boot from /api/app and written back section at
+   a time, debounced. The core settings (Kacey 1's settings section) are not
+   here: GET/PUT /api/settings (views/settings.js).
 
    Views never mutate `data` directly — they call patch(), which writes, saves
    and notifies. That way a change made in the task list repaints the main
@@ -39,9 +41,6 @@ export var data = {
   checklists: {},
   /* The morning checklist for the coming mornings (core/checklist.js). */
   morning: { items: [], once: [] },
-  /* Read-only, from the server: the tools refused by configuration. Not a
-     section, so it is never written back. */
-  deniedTools: [],
   /* Read-only, from the server: the revision `tasks` came from. Sent back with
      every tasks save, so a copy that went stale (the night run added tasks
      since) is refused instead of deleting them. */
@@ -49,10 +48,10 @@ export var data = {
   /* The owner's task tags (plugins/tasks, section taskTags); null until the
      server answers = the starting five (core/tasktags.js tagsFrom). */
   taskTags: null,
-  settings: {
-    hue: 193, wakeMin: 405, briefPrompt: '',
-    injected: {}, sources: {}, memory: {}, calOn: {}, tools: {}
-  }
+  /* Which calendars the calendar view draws (plugins/calendar, section calOn). */
+  calOn: {},
+  /* Saved timer presets (plugins/timers, section timers). */
+  timers: { presets: [] }
 };
 
 export function isReady() { return ready; }
@@ -148,20 +147,10 @@ export function patch(section, value) {
   emit();
 }
 
-/** Convenience for the many single-key settings toggles. */
-export function patchSettings(partial) {
-  patch('settings', Object.assign({}, data.settings, partial));
-}
-
 /* Hlasitost Kacey (settings.ttsVolume in Kacey 1) is the voice plugin's now:
-   plugins/voice/client/volume.js, PUT /api/voice/volume, the voice_volume frame. */
-
-export function flip(group, key) {
-  var next = Object.assign({}, data.settings[group]);
-  next[key] = !next[key];
-  var p = {}; p[group] = next;
-  patchSettings(p);
-}
+   plugins/voice/client/volume.js, PUT /api/voice/volume, the voice_volume frame.
+   The Controller's switches (patchSettings / flip) are the core settings:
+   views/settings.js, /api/settings. */
 
 /**
  * A section was changed by Kacey's own tools, server side.
@@ -184,7 +173,7 @@ export async function applyRemoteChange(section, undo, quiet) {
 
   var names = {
     routine: 'Rutina', routine_days: 'Rutina dne', tasks: 'Úkoly', journal: 'Deník',
-    settings: 'Nastavení', timers: 'Časovače', checklists: 'Seznamy', rules: 'Pravidla', taskTags: 'Štítky'
+    timers: 'Časovače', checklists: 'Seznamy', rules: 'Pravidla', taskTags: 'Štítky', calOn: 'Kalendáře'
   };
   var label = names[section] || 'Aplikace';
 
@@ -220,9 +209,11 @@ export async function load() {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     var doc = await res.json();
     // Merge rather than assign: a server missing a section must not erase the
-    // defaults the views are already drawing from.
-    for (var key in data) {
-      if (doc[key] === undefined) continue;
+    // defaults the views are already drawing from. Every section the server
+    // sends is taken, also one without a default here — the plugins own them
+    // (timers and calOn were dropped on reload while only known keys were read).
+    for (var key in doc) {
+      if (doc[key] === undefined || key === 'version') continue;
       data[key] = (doc[key] && typeof doc[key] === 'object' && !Array.isArray(doc[key]))
         ? Object.assign({}, data[key], doc[key])
         : doc[key];

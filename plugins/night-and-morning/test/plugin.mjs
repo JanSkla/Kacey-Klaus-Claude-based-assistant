@@ -107,8 +107,11 @@ try {
     assert.equal(s.injected.cal, true);
     assert.equal(s.briefPrompt, 'Krátce, prosím.');
     assert.deepEqual(skel.host.deniedTools()[ID], ['rule_delete']);
-    assert.deepEqual((await j(`${url}/api/app`)).status, 404, 'the test app has no legacy /api/app');
     assert.deepEqual(skel.appSections.read().morning.items.map((i) => i.key), ['teeth', 'pills']);
+    // The skeleton serves the legacy application document (core/routes/app.js) with the plugin's section in it.
+    const app = (await j(`${url}/api/app`)).body;
+    assert.deepEqual(app.morning.items.map((i) => i.key), ['teeth', 'pills']);
+    assert.equal(app.settings, undefined, 'no Kacey 1 settings section');
   });
 
   await test('the starter rules are not seeded again (rules.seeded came over)', async () => {

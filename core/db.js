@@ -6,7 +6,9 @@
  * and every plugin's namespaced tables p_<id>_<name>.
  *
  * klaus.db is opened here only READ-ONLY (openLegacy) — for plugin migrations
- * that import Kacey 1 rows and for ctx.memoryDb. klaus_memory owns that file.
+ * that import Kacey 1 rows, the core's own import (002_legacy_core: the
+ * settings and the conversation list) and for ctx.memoryDb. klaus_memory owns
+ * that file; nothing in Kacey 2 writes it.
  *
  * node:sqlite is synchronous, so a transaction is a plain BEGIN … COMMIT on
  * the one shared connection; nested calls become SAVEPOINTs. An async fn
@@ -18,6 +20,8 @@ import { DatabaseSync, constants as SQL } from 'node:sqlite';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+import { CORE_SETTINGS_KEY, legacyCoreSettings } from './settings.js';
 
 const nowIso = () => new Date().toISOString();
 
@@ -64,14 +68,34 @@ CREATE TABLE IF NOT EXISTS core_secret (
   PRIMARY KEY (plugin, name)
 );`,
   },
+  {
+    /* Kacey 1 -> 2: what the core keeps of klaus.db's kacey_kv (read only):
+       the Controller's settings that are no plugin's (core/settings.js
+       legacyCoreSettings) and the conversation history list. Runs once, also
+       without a klaus.db (then it only records itself). */
+    name: '002_legacy_core',
+    up(k, { legacy }) {
+      if (!legacy || !hasTable(legacy, 'kacey_kv')) return;
+      const kv = (key) => {
+        const row = legacy.prepare('SELECT value FROM kacey_kv WHERE key = ?').get(key);
+        if (!row) return null;
+        try { return JSON.parse(row.value); } catch { return null; }
+      };
+      const settings = legacyCoreSettings(kv('settings'));
+      if (settings && k.kvGet(CORE_SETTINGS_KEY, null) == null) k.kvSet(CORE_SETTINGS_KEY, settings);
+      const chats = kv('chat.sessions');
+      if (Array.isArray(chats) && chats.length && k.kvGet('chat.sessions', null) == null) k.kvSet('chat.sessions', chats);
+    },
+  },
 ];
 
 /**
- * Open kacey.db, set WAL + busy_timeout, run core migrations.
+ * Open kacey.db, set WAL + busy_timeout, run core migrations (`legacy`: the
+ * read-only klaus.db handle for the Kacey 1 import, or null).
  * Returns the shared handle the whole skeleton uses:
  *   { db, file, kvGet, kvSet, kvDelete, kvKeys, transaction, snapshot, close }
  */
-export function openKaceyDb(file) {
+export function openKaceyDb(file, { legacy = null } = {}) {
   if (file !== ':memory:') mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec('PRAGMA busy_timeout = 5000;');
@@ -100,16 +124,10 @@ export function openKaceyDb(file) {
     return r;
   };
 
-  // core migrations — core_migration may not exist yet on the first run
+  /* core_migration and core_kv may not exist yet on the first run; the kv
+     statements below are prepared before the migrations run. */
   db.exec(`CREATE TABLE IF NOT EXISTS core_migration (plugin TEXT NOT NULL, name TEXT NOT NULL, applied_at TEXT NOT NULL, PRIMARY KEY (plugin, name))`);
-  const done = new Set(db.prepare(`SELECT name FROM core_migration WHERE plugin = 'core'`).all().map((r) => r.name));
-  for (const m of CORE_MIGRATIONS) {
-    if (done.has(m.name)) continue;
-    k.transaction(() => {
-      db.exec(m.sql);
-      db.prepare(`INSERT INTO core_migration (plugin, name, applied_at) VALUES ('core', ?, ?)`).run(m.name, nowIso());
-    });
-  }
+  db.exec(`CREATE TABLE IF NOT EXISTS core_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)`);
 
   const sGet = db.prepare('SELECT value FROM core_kv WHERE key = ?');
   const sSet = db.prepare(`INSERT INTO core_kv (key, value, updated_at) VALUES (?, ?, ?)
@@ -129,6 +147,17 @@ export function openKaceyDb(file) {
   k.kvDelete = (key) => { sDel.run(String(key)); };
   /** [{ key, bytes }] of every key starting with prefix ('' = all). */
   k.kvKeys = (prefix = '') => sKeys.all(prefix.length, prefix);
+
+  // core migrations (SQL, or up(k, { legacy }) for the Kacey 1 import)
+  const done = new Set(db.prepare(`SELECT name FROM core_migration WHERE plugin = 'core'`).all().map((r) => r.name));
+  for (const m of CORE_MIGRATIONS) {
+    if (done.has(m.name)) continue;
+    k.transaction(() => {
+      if (m.sql) db.exec(m.sql);
+      if (typeof m.up === 'function') m.up(k, { legacy });
+      db.prepare(`INSERT INTO core_migration (plugin, name, applied_at) VALUES ('core', ?, ?)`).run(m.name, nowIso());
+    });
+  }
 
   k.snapshot = (dir) => snapshot(k, dir);
   k.close = () => { try { db.close(); } catch { /* closed */ } };

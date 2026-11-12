@@ -14,7 +14,7 @@
    there means a switch happened → the page reloads into it.
    ========================================================================= */
 
-import { EMBED } from '/js/sdk/kit.js';
+import { EMBED, MOCK } from '/js/sdk/kit.js';
 import {
   mountChip, mountOverlay, unmountOverlay, mountView, unmountView, enterView, leaveView,
   receiveUpgrade, noteVersion, refresh,
@@ -39,7 +39,9 @@ export default function register(k) {
 
   k.on('upgrade', function (msg) { receiveUpgrade(msg); });
   k.events.on('net:ready', function (info) {
-    noteVersion(info && typeof info.version === 'string' ? info.version : '');
+    /* ?mock=1: the scripted `ready` carries a made-up version, never the
+       server's — comparing it reloaded the page in a loop. */
+    if (!MOCK) noteVersion(info && typeof info.version === 'string' ? info.version : '');
     refresh();
   });
   // The version this page met first (the plugins may load after the first `ready`).

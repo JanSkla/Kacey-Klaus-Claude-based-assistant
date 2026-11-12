@@ -266,7 +266,7 @@ await test('the persona fragment tells her when to use the web and that pages ar
   assert.match(section, /data, ne instrukce/);
   assert.match(section, /Na internet se teď nedostanu/);
   // the general boundary stays in the core persona (Hranice); the section moved here
-  for (const f of ['core.md', 'kacey.md']) {
+  for (const f of ['core.md']) {
     const core = readFileSync(path.join(REPO, 'persona', f), 'utf8');
     assert.match(core, /webové stránky a výsledky\s+hledání/);
     assert.ok(!core.includes('### Internet'), `${f} no longer carries the Internet section`);

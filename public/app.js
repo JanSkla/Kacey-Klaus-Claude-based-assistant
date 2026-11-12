@@ -35,7 +35,9 @@
        (gallery: the photos are plugins/gallery; whiteboards: plugins/whiteboards)
        (the brief, the morning screen, proposals, the rules and the night view:
         plugins/night-and-morning)
-       controller.js  sources, memory sections, tool permissions
+       settings.js    Nastavení (route `controller`): the core settings
+                      (sources, memory sections, core tool permissions —
+                      /api/settings) and this device's voice, language, hue
 
      voice/  the speakers (the microphone is the voice plugin's)
        sentences.js   sentence boundaries — pure, no DOM, no state
@@ -83,7 +85,7 @@ import { initSheets } from './js/ui/psheet.js';
 import { initAttachments } from './js/ui/attachments.js';
 import { initShare } from './js/ui/share.js';
 import { initMain } from './js/views/main.js';
-import { initController } from './js/views/controller.js';
+import { initSettings } from './js/views/settings.js';
 import { installDebugSurface } from './js/debug.js';
 import { initActivity, followSpeaking } from './js/net/activity.js';
 import { initVoicecast, followListening } from './js/voice/voicecast.js';
@@ -147,7 +149,7 @@ initTheme();           // restores the hue, wires the presets, paints once
 /* The night (brief, morning, proposals, rules, the night view) is the
    night-and-morning plugin's; it provides the client service night.v1 the
    tasks plugin's "why" panel uses. */
-initController(restartSession);
+initSettings(restartSession);
 initMain();
 initSidenav();
 if (!EMBED) { initActivity(); initVoicecast(); }

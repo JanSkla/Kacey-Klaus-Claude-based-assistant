@@ -48,7 +48,7 @@ export function applyLangToUI() {
 export function applyMuteToUI() {
   var s = t();
   var label = state.muted ? s.muteOff : s.muteOn;
-  // The Controller's switch reads "Číst odpovědi nahlas": pressed = speaking.
+  // The switch on Nastavení reads "Číst odpovědi nahlas": pressed = speaking.
   dom.muteBtn.setAttribute('aria-pressed', String(!state.muted));
   dom.muteBtn.setAttribute('aria-label', label);
   dom.muteBtn.title = label;
@@ -63,7 +63,7 @@ export function applyMuteToUI() {
   if (stateEl) {
     stateEl.textContent = state.muted ? 'vypnuto' : 'zapnuto';
     stateEl.classList.toggle('is-acc', !state.muted);
-    /* The voice select is the voice plugin's (#voice in its Controller rows). */
+    /* The voice select is the voice plugin's (#voice in its rows on Nastavení). */
     var sel = document.getElementById('voice');
     var voice = sel && sel.selectedOptions && sel.selectedOptions[0];
     document.getElementById('ttsMeta').textContent = state.muted ? 'Kacey jen píše — nic nečte nahlas'

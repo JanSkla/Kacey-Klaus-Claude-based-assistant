@@ -19,7 +19,9 @@ const repoUrl = (...rel) => pathToFileURL(path.join(REPO, ...rel)).href;
 const sa = openStandalone();
 const rd = sa.store;
 const core = await import(repoUrl('public', 'js', 'core', 'routine-day.js'));
-const { previewRules } = await import(repoUrl('rules.js'));
+/* One case previews a night rule over an altered day: the rules engine is the
+   night-and-morning plugin's (its pure server/rules.js). */
+const { previewRules } = await import(repoUrl('plugins', 'night-and-morning', 'server', 'rules.js'));
 /* Kacey 1's names: the routine section of the app document. */
 const appstate = {
   get: () => ({ routine: rd.readWeek() }),

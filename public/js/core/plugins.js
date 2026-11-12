@@ -131,9 +131,11 @@ export function syncBlockSlots(root) {
 }
 
 /* ---- client services the shell itself provides or uses (v2.0 addition) --
-   Kacey 1 views that are not plugins yet reach a plugin's client service
-   with useService(name); features not ported yet hand a plugin what it needs
-   with provideService(name, api) (marked "SHIM until <plugin> cutover"). */
+   Shell code reaches a plugin's client service with useService(name) (the
+   home rail: tasks.v1, calendar.v1 — null while that plugin is off). The
+   shell may hand plugins a service of its own with provideService(name, api);
+   a plugin's own k.provide wins. Since the core cleanup nothing in the shell
+   provides one. */
 
 export function useService(name) {
   var s = services.get(name);

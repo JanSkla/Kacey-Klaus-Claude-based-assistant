@@ -16,8 +16,7 @@
  *
  *   routes   /api/upgrade, /api/upgrade/{start,cancel,refine,restore,rev,approve,discard,switch}
  *            /preview/*  (the branch's preview through Kacey's origin; its
- *            WebSocket /preview/ws goes through server.js's upgrade SHIM →
- *            service selfbuild.v1 previewUpgrade)
+ *            WebSocket /preview/ws through ctx.ws.upgrade)
  *   tool     app_upgrade_request (its `view` enum = the view registry, rebuilt
  *            when plugins come and go)
  *   frame    upgrade  { enabled, job, last, switching? }
@@ -137,11 +136,14 @@ export async function start(ctx) {
   ctx.services.provide('selfbuild.v1', {
     snapshot: () => lane.snapshot(),
     sessionsWithUpgrade: () => lane.sessionsWithUpgrade(),
-    /** SHIM target until the skeleton routes WebSocket upgrades: /preview/ws. */
-    previewUpgrade: (req, socket, head) => {
-      if (!cfg.enabled) { try { socket.destroy(); } catch { /* gone */ } return; }
-      lane.previewUpgrade(req, socket, head);
-    },
+  });
+
+  /* The preview's own WebSocket (/preview/ws) through Kacey's origin: the
+     skeleton routes the upgrade here (ctx.ws.upgrade, under the declared
+     /preview prefix). */
+  ctx.ws.upgrade('/preview/', (req, socket, head) => {
+    if (!cfg.enabled) { try { socket.destroy(); } catch { /* gone */ } return; }
+    lane.previewUpgrade(req, socket, head);
   });
 
   ctx.history.tags(() => {

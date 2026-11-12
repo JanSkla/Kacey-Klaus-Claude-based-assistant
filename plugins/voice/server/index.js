@@ -178,13 +178,13 @@ export async function start(ctx) {
         }
         await stt.setModel(model, { by: 'kacey' });
         return ok(`Přepínám přepis řeči na ${stt.label(model)} — načtení trvá asi minutu, do té doby přepisuje prohlížeč. ` +
-          'Pánovi se to ukáže v Controlleru (Hlas → Přepis řeči).');
+          'Pánovi se to ukáže v Nastavení (Hlas → Přepis řeči).');
       } catch (err) { return fail(err.message); }
     },
   });
 
   /* Hlasitost Kacey: how loud her own voice is on the owner's devices,
-     0–100 (Controller → Hlas). The pages hear it as a `voice_volume` frame
+     0–100 (Nastavení → Hlas). The pages hear it as a `voice_volume` frame
      with by: 'kacey' and `was`, say where it landed and offer one-click undo. */
   const words = (v) => (v === 0 ? 'ticho (0 %)' : `${v} %`);
   ctx.tools.define({
@@ -193,7 +193,7 @@ export async function start(ctx) {
       'Hlasitost tvého vlastního hlasu (čtení odpovědí nahlas) na pánových zařízeních, 0–100 %. Hudbu to nemění. ' +
       'status = jak nahlas teď mluvíš; set = nastav přesně (percent); louder / quieter = o kus hlasitěji / tišeji ' +
       `(o ${VOICE_STEP} %, nebo o by). Jen když o to pán řekne („mluv tišeji“, „dej hlasitost na 40“). ` +
-      'Změna platí od další věty; pán ji vidí v Controlleru (Hlas → Hlasitost Kacey).',
+      'Změna platí od další věty; pán ji vidí v Nastavení (Hlas → Hlasitost Kacey).',
     schema: {
       action: z.enum(['status', 'set', 'louder', 'quieter']),
       percent: z.number().min(0).max(100).optional().describe('set: nová hlasitost v procentech, 0–100.'),

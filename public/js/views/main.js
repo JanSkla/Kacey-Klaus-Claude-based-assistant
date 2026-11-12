@@ -21,13 +21,16 @@ import { today } from '../core/clock.js';
 import { dayWords } from '../core/due.js';
 import { say } from '../ui/toast.js';
 
-/* SHIM until home cutover: the tasks plugin's client service tasks.v1. */
+/* The rail is core (the layout's core.rail block) and reads the plugins'
+   client services when they are on — the way the server's /api/next reads
+   their server services: tasks.v1 (the tasks plugin) for the count under
+   "Další na řadě", calendar.v1 (the calendar plugin) for what is next. Either
+   one off simply contributes nothing. */
 function taskSummary() {
   var s = useService('tasks.v1');
   return s ? s.taskSummary() : { due: 0, overdue: 0, open: 0 };
 }
 
-/* SHIM until home cutover: the calendar plugin's client service calendar.v1. */
 function nextUp() {
   var s = useService('calendar.v1');
   return s && s.nextUp ? s.nextUp() : null;

@@ -95,7 +95,7 @@ try {
   r = await j(`${b.url}/api/upgrade`);
   assert.equal(r.body.job.stage, 'confirm');
   assert.equal(r.body.job.view, 'controller');
-  assert.equal(r.body.job.viewTitle, 'Controller');
+  assert.equal(r.body.job.viewTitle, 'Nastavení');      // the core view `controller` (Kacey 1's Controller)
   assert.equal(r.body.job.versionTo, '1.0.24');
   assert.ok(b.frames.some((f) => f.type === 'upgrade' && f.job?.stage === 'confirm'), 'upgrade frame broadcast');
   assert.deepEqual(b.skel.historyTags()['s-new'], ['vylepšení']);
@@ -116,9 +116,10 @@ try {
   r = await j(`${b.url}/p/self-build/api/upgrade`);
   assert.equal(r.status, 200);
 
-  // The service the server's /preview/ws SHIM uses.
+  // The /preview/ws upgrade is the plugin's (ctx.ws.upgrade, routed by the skeleton).
   const svc = b.skel.services.use('selfbuild.v1');
-  assert.equal(typeof svc.previewUpgrade, 'function');
+  assert.equal(svc.previewUpgrade, undefined);
+  assert.deepEqual(b.skel.host.get('self-build').reg.upgrades.map((u) => u.prefix), ['/preview/']);
   assert.equal(svc.snapshot().job, null);
 
   // Disabled: the legacy paths are gone (no Kacey 1 handler behind them any more in this app).

@@ -51,6 +51,7 @@ export function newReg() {
     historyTags: [],           // () => { [sessionId]: label } (v2.0 addition, self-build)
     router: null,
     wsHandlers: new Map(),     // type -> [fn]
+    upgrades: [],              // [{ prefix, fn(req, socket, head) }] (ctx.ws.upgrade)
     offs: [],                  // bus / presence / misc unsubscribers
     jobs: [],                  // cancel fns
     stopFns: [],               // ctx.onStop
@@ -323,6 +324,24 @@ export function createCtx(host, rec) {
       reg.wsHandlers.get(type).push(fn);
       return () => { const l = reg.wsHandlers.get(type) || []; const i = l.indexOf(fn); if (i >= 0) l.splice(i, 1); };
     },
+    /* v2.0 addition (core cleanup): take WebSocket upgrades under a path
+       prefix — fn(req, socket, head) owns the socket (a proxy's upgrade, or
+       its own ws server's handleUpgrade). The prefix must lie under the
+       plugin's /p/<id>/ or under a declared legacy route prefix
+       (manifest.routes; not for a candidate). Released on stop. */
+    upgrade(prefix, fn) {
+      prefix = String(prefix || '');
+      if (typeof fn !== 'function' || !prefix.startsWith('/')) { log('ws.upgrade: čekám prefix "/…" a funkci'); return () => {}; }
+      const under = (pre) => prefix === pre || prefix.startsWith(pre.endsWith('/') ? pre : `${pre}/`);
+      const own = `/p/${key}/`;
+      if (!under(own) && (candidate || !manifest.routes.some(under))) {
+        log(`ws.upgrade "${prefix}" není pod /p/${key}/ ani pod cestou z manifest.routes — přeskočeno`);
+        return () => {};
+      }
+      const entry = { prefix, fn };
+      reg.upgrades.push(entry);
+      return () => { const i = reg.upgrades.indexOf(entry); if (i >= 0) reg.upgrades.splice(i, 1); };
+    },
   };
 
   ctx.appSection = (name, def) => {
@@ -389,6 +408,21 @@ export function createCtx(host, rec) {
         return null;
       }
       return host.hostServiceUrl(name);
+    },
+  };
+
+  /* v2.0 addition (core cleanup): the core settings, read only (core/settings.js:
+     sources, memory, deniedTools) — Kacey 1's Controller document that is no
+     plugin's. onChange(fn({ keys, values })) is released on stop. */
+  const core = host.coreSettings || null;
+  ctx.coreSettings = {
+    get: (name) => (core ? core.get(name) : undefined),
+    all: () => (core ? core.all() : {}),
+    onChange(fn) {
+      if (!core || typeof fn !== 'function') return () => {};
+      const off = core.onChange(isolate('coreSettings.onChange', fn));
+      reg.offs.push(off);
+      return off;
     },
   };
 

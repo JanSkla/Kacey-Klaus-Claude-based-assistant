@@ -1,7 +1,6 @@
 # Kacey 2 — port progress
 
-Branch `claude/kacey-architecture-redesign-67bb78` (not pushed, not deployed).
-Paused on 2026-11-12 at the owner's 70% stop on the 5-hour usage window (88% after the night-and-morning and self-build ports; resets 13:50 UTC).
+Branch `claude/kacey-architecture-redesign-67bb78` (not pushed, not deployed). Version **KC 2.0.0**.
 
 ## Done
 - [x] Decisions, inventory, Skeleton API contract (`docs/redesign/`)
@@ -25,15 +24,31 @@ Paused on 2026-11-12 at the owner's 70% stop on the 5-hour usage window (88% aft
 - [x] Plugin `voice` (91ba2b8)
 - [x] Plugin `night-and-morning` (b02a64f; removed tasks-shim.js, routine-shim.js, the weather.js shim and the calendar / lights shims in server.js)
 - [x] Plugin `self-build` (beac3fa) — the core lane (Kacey 1 selfupdate.js whole-app flow; switch = merge + core restart)
+- [x] Core cleanup, KC 2.0.0: app-tools.js / appstate.js / db.js / rules.js / persona/kacey.md deleted;
+  `app_read` is kacey-core's; the core settings (`core/settings.js`, `/api/settings`, `ctx.coreSettings`,
+  Kacey 1 import in core migration `002_legacy_core`) replace the Controller's settings document and
+  `appsettings.v1`; the conversation list moved to kacey.db; `/api/app`, the chat history, TTS, presence
+  and the device routes moved from server.js into core/; `voicebridge.js`, `screen.js`,
+  `calendar-days.js` and the two Kacey 1 suites moved under core/; `ctx.ws.upgrade` replaced the
+  `/lights/` and `/preview/ws` upgrade SHIMs; the Controller became **Nastavení** (route `controller`)
+  and Pluginy got the core row (SKELETON-API.md §4.12, §10)
 
 ## To do, in this order (one agent per step, each ends in a commit)
-- [ ] Core cleanup: Controller → settings, app-tools.js / appstate.js / db.js removal, persona/kacey.md, docs, KC 2.0.0
 - [ ] Self-build plugin lane (strict plugin coding agent, candidates side by side, accept)
 - [ ] Parity checklist against INVENTORY.md, browser check, real-host check on kaceybody
 
 ## Known gaps so far
 - Nothing has run on kaceybody. Live microphone paths (dictation, wake word, barge-in), lightsd, nowplayingd and Moonlight were not exercised on a real device.
 - No real Google/TimeTree sync or write was run.
-- `npm test` passes in full (core run-all 72/72 plus the remaining Kacey 1 suites). The flaky tasktags test was a real bug: two tasks added in the same millisecond got the same id and the second was silently dropped (also in Kacey 1). Fixed in 5e0cec0.
-- Occasional native crashes (exit 0xC0000409) were seen once in the calendar and lights plugin tests on Windows; both pass on re-run.
-- Every new UI surface is tagged `[design: pending]`.
+- `npm test` passes in full (run-all 76/76: core and plugin tests, the two former Kacey 1 suites included). The flaky tasktags test was a real bug: two tasks added in the same millisecond got the same id and the second was silently dropped (also in Kacey 1). Fixed in 5e0cec0.
+- Occasional native crashes (exit 0xC0000409) were seen in the calendar, lights and voice plugin tests on Windows (voice once during the core cleanup); all pass on re-run.
+- Every new UI surface is tagged `[design: pending]` (the Nastavení rename and the Pluginy core row too).
+- Fixed in the core cleanup, found on the way: editing task tags in the browser was lost on reload since
+  the tasks port (saved into the old settings section); the client store dropped the `timers` and `calOn`
+  sections on reload (it only took keys it knew); `?mock=1` reloaded in a loop while self-build was on.
+- Core cleanup leftovers: the `memory` core setting (Sekce paměti) is stored and shown but nothing filters
+  on it (as in Kacey 1); the Pošta / Zdraví source rows are still "zatím není"; the brief view's CSS
+  (`.brieflines`, `#briefPlay`, …) still lives in public/styles.css (live, not dead — the markup is the
+  night plugin's `brief.html`); `config.js` stays at the repo root (the layout once planned `core/config.js`).
+- Nothing in Kacey 2 writes klaus.db any more; Kacey 1's `kacey_*` tables stay there untouched (the
+  plugins' legacy migrations read them once). Dropping them is the owner's call after the cut-over.

@@ -6,7 +6,9 @@ file disagree, fix one of them in the same change.
 
 Skeleton API version: **2.0.0** (`engines.kacey` in manifests is checked against it
 with a caret range). The global app version (`package.json`, "KC x.y.z") covers the
-skeleton only; every plugin carries its own semver.
+skeleton only; every plugin carries its own semver. KC 2.0.0 is the first release of
+the skeleton + plugins architecture (all 18 Kacey 1 features ported, the Kacey 1
+core removed — §10).
 
 ## 0. Ground rules
 
@@ -33,27 +35,38 @@ skeleton only; every plugin carries its own semver.
 ## 1. Directory layout
 
 ```
-server.js                 boot: config, core services, plugin host, http/ws
-core/                     the server skeleton (NEW)
-  config.js               (moved from ./config.js; ./config.js re-exports it during the port)
-  db.js                   kacey.db: open, core tables, plugin namespaces, migrations
+server.js                 boot: persona, skeleton, platform services, device routes, http/ws listeners
+config.js                 every knob (env + defaults), the tool allow-list, the voice table — constants only
+persona/core.md           the core persona with the {{PLUGINS}} slot
+core/                     the server skeleton
+  skeleton.js             createSkeleton(): wires everything below, mounts the core routes
+  db.js                   kacey.db: open, core tables + core migrations (002_legacy_core: the
+                          Kacey 1 import), plugin namespaces, plugin migrations, snapshots
+  settings.js             the core settings (sources, memory, deniedTools) — §4.12
+  chats.js                the conversation history list + /api/chat/sessions*
   bus.js                  server event bus
   services.js             service registry (provides / requires / enhances)
   scheduler.js            the 30 s tick, every(), daily()
   clock.js                logical day (04:00), 'clock.day' event
-  llm.js                  headless LLM runner (from dream.js makeSdkRunner)
-  session.js              KaceySession: chat turn engine over the Agent SDK
+  calendar-days.js        the calendar day model (pure; also imported by the calendar and night plugins)
+  llm.js                  headless LLM runner (ctx.llm)
+  session.js              KaceySession: chat turn engine over the Agent SDK; image checks
   persona.js              persona composer (core persona + plugin fragments)
-  tts.js / stt.js         audio service adapters (XTTS :8790, STT sidecar)
-  screen.js presence.js   device services (moved from ./screen.js etc.)
-  frameproxy.js           generic frame proxy
+  core-tools.js           the always-on MCP server "kacey-core": app_read, layout_read, layout_edit
+  tts.js / stt.js         audio service adapters (XTTS :8790 + POST /api/tts, STT sidecar)
+  screen.js               the bedside panel (backlight / xset, idle, lid, lock, holds)
+  presence.js             presence + the owner's interactions (presence.changed / .interaction)
+  voicebridge.js          the music visual's line to Kacey's voice (/api/voice*, /api/next)
+  restart.js              POST /api/system/restart's restart
   kpz.js                  .kpz zip read/write (node:zlib, no deps)
   plugins/manifest.js     manifest schema (zod) + validation + semver check
-  plugins/host.js         PluginHost: discover, load, enable, disable, reload, candidates
+  plugins/host.js         PluginHost: discover, load, enable, disable, reload, candidates, WS upgrades
   plugins/ctx.js          per-plugin server ctx factory
   plugins/inspect.js      interfaces + data structure report for the Inspect page
-  routes/*.js             core HTTP routes (/api/plugins, /api/layouts, /api/system, /api/app compat)
-  test/*.mjs              skeleton tests
+  plugins/llm.js          what the enabled plugins contribute to a chat session
+  routes/*.js             core HTTP routes: plugins, system, layouts, settings, app (legacy
+                          document), device (screen, presence, voice bridge), assets
+  test/*.mjs              skeleton tests (run-all.mjs runs them and every plugin's)
 plugins/<id>/             one folder per plugin (first-party ones are in git)
   manifest.json
   server/index.js         export async function start(ctx) {...}; export async function stop(ctx) {...} (optional)
@@ -71,7 +84,8 @@ public/                   the client shell
   js/sdk/kit.js           THE ONLY skeleton module plugin clients import (re-exports, §5.2)
   js/core/plugins.js      client plugin registry + loader
   js/core/layout.js       layout mesh host
-  js/views/plugins.js     the Plugins page (on/off, inspect, import/export, restart)
+  js/views/plugins.js     the Plugins page (on/off, inspect, import/export, restart; the core row)
+  js/views/settings.js    Nastavení (route `controller`): the core settings + this device's voice/hue
 ```
 
 Served statically: `/plugins/<id>/client/*` and `/plugins/<id>/shared/*` (and the
@@ -223,7 +237,8 @@ via config/env during the port, but must report them in `health()`.
 `clock.tick` (every 30 s, `{ now }`), `clock.day` (logical day rolled, `{ day }`),
 `presence.changed`, `plugin.enabled` / `plugin.disabled` (`{ id }`),
 `session.turnStart` / `session.turnEnd` (`{ sessionId }`),
-`app.changed` (`{ section, origin }`, legacy sections). Every `emit` is also
+`app.changed` (`{ section, origin }`, legacy sections),
+`settings.changed` (`{ keys, values }`, the core settings — §4.12; forwarded to browsers). Every `emit` is also
 forwarded to browsers as WS frame `{ type: 'event', name, payload }` unless
 `{ local: true }` is passed.
 
@@ -288,11 +303,23 @@ collected from `k.turnContext()` providers; it reaches `turn.uiContext[<id>]`.
   `toast`, `event`, `app_changed`).
 - `ctx.ws.on(type, (frame, conn) => {})` — client → server frames declared in
   `clientFrames`.
+- `ctx.ws.upgrade(prefix, (req, socket, head) => {})` *(v2.0 addition, core cleanup)* —
+  take WebSocket upgrades under a path prefix (a proxy's `upgrade`, or the plugin's own
+  `WebSocketServer({ noServer: true }).handleUpgrade`). The prefix must lie under
+  `/p/<id>/` or under a declared `manifest.routes` prefix (a candidate: `/p/<id>@candidate/`
+  only); anything else is logged and skipped. The server's `upgrade` handler asks
+  `skeleton.handleUpgrade(req, socket, head)` first (the first running plugin with a
+  matching prefix gets the socket; a throwing handler gets it destroyed), then `/ws` is
+  the chat, everything else is destroyed. Released on stop; Inspect lists them as
+  `WS <prefix>` among the live routes. The lights plugin's `/lights/` and the self-build
+  plugin's `/preview/` use it. Test: `core/test/ws-upgrade.mjs`.
 
 ### 4.10 Legacy app sections (compat adapter)
 Kacey 1's client store loads `GET /api/app` and writes `PUT /api/app/:section`
 (with `rev`, 409 conflict, `origin` echo-skip, `app_changed` broadcast). The
-skeleton keeps that endpoint as an aggregator:
+skeleton keeps that endpoint as an aggregator (`core/routes/app.js`; every section
+is a plugin's — Kacey 1's own `settings` section is gone, §4.12; an unknown section
+is 404; the browser store takes every section the server sends):
 ```js
 ctx.appSection('tasks', { read: () => value, write: (value, { origin, rev }) => result })
 ```
@@ -338,7 +365,8 @@ a wrong one throws) sent with the prompt as one user message of image blocks + t
   the graceful shutdown that ends in exit(1) for systemd). A candidate only logs it (dry run). The core
   lane's switch uses it after merging a new version.
 - `ctx.registry.views()` — the routable views now: `[{ id, title, plugin }]`, the core ones (`main`,
-  `controller`, `plugins`) and every running live plugin's `manifest.surfaces.views`. Kacey 1's
+  `controller` — titled Nastavení since the core cleanup —, `plugins`) and every running live
+  plugin's `manifest.surfaces.views`. Kacey 1's
   hard-coded `VIEW_NAMES` of `app_upgrade_request` comes from here (the tool is re-defined on
   `plugin.enabled` / `plugin.disabled`).
 - `ctx.history.tags(() => ({ [sessionId]: label }))` — a tag beside a conversation in Historie
@@ -349,9 +377,38 @@ a wrong one throws) sent with the prompt as one user message of image blocks + t
 - kit `chatLog.append(node)` (a plugin's own `<li>` at the end of the chat log, scrolled to) and
   `composer.text()` / `composer.setText(text)`; the client bus event `net:ready` also carries `version`
   (the server's release — the self-build client reloads into a switched version).
-- WebSocket upgrades for `/preview/ws` still go through a server.js SHIM (`selfbuild.v1.previewUpgrade`),
-  like `/lights/` — until the skeleton routes WS upgrades itself.
+- WebSocket upgrades for `/preview/ws` went through a server.js SHIM (`selfbuild.v1.previewUpgrade`),
+  like `/lights/` — gone with the core cleanup: `ctx.ws.upgrade` (§4.9).
 - Test: `core/test/self-build-additions.mjs`.
+
+### 4.12 Core settings: `ctx.coreSettings` *(v2.0 addition, core cleanup)*
+What Kacey 1's Controller stored in its settings document and is no single plugin's
+(`core/settings.js`; core_kv `settings:core`):
+
+| key | type | meaning |
+|---|---|---|
+| `sources` | `{ cal_<source>: boolean }` | which calendars the night's rules see; `cal_` + the source name without diacritics (`osobní` → `cal_osobni`); a missing key = on |
+| `memory` | `{ people, work, health, journal, dreams: boolean }` | which parts of the memory Kacey should use (the owner's preference; nothing filters on it yet) |
+| `deniedTools` | `string[]` | full names of **core** tools the chat does not get (`mcp__klaus-memory__*`, `mcp__kacey-core__*`); a plugin's own tools are switched on its Inspect panel (core_kv `tools.denied`) |
+
+```js
+ctx.coreSettings.get('sources')            // read only, no capability needed
+ctx.coreSettings.all()
+ctx.coreSettings.onChange(({ keys, values }) => {})   // released on stop
+```
+Server side: `skeleton.settings` `{ schema, get, all, set(patch) -> { ok, values, errors? },
+toolAllowed(fullName), onChange }`; `KaceySession`'s `toolAllowed` is
+`skeleton.settings.toolAllowed`. Every change is the core event `settings.changed`.
+HTTP: `GET /api/settings` → `{ ok, schema, values, tools: [{ name, fullName, server, allowed }],
+refused }` (`tools` = `config.coreTools`, `refused` = `config.refusedTools`, both passed by
+server.js); `PUT /api/settings { values: { key: value } }` → `{ ok, values }` or 400
+`{ ok: false, errors }` (a bad patch stores nothing). The owner edits them on **Nastavení**
+(the core view `controller`) and on Pluginy → Kacey (jádro) → Podrobnosti.
+The night-and-morning plugin reads `sources` here (the core-provided `appsettings.v1`
+SHIM is gone). Kacey 1's values are imported once by core migration `002_legacy_core`
+(klaus.db `kacey_kv` 'settings': `sources` without lights/music — those plugins import
+their own —, `memory`, and the `tools` switches that are core tools now;
+`mcp__kacey-app__app_read` → `mcp__kacey-core__app_read`). Test: `core/test/core-settings.mjs`.
 
 ## 5. Client
 
@@ -402,8 +459,10 @@ k.voice.speak(text)  k.voice.lease(priority) ... (re-exports of the core voice s
   slot itself, `opts.size = 'slot'`), and is emptied and hidden when it goes
   (`core/plugins.js syncBlockSlots`). The home rail keeps "Dnešní úkoly" this way.
 - Shell ↔ plugin client services: `useService(name)` / `provideService(name, api)`
-  exported by `core/plugins.js` for Kacey 1 shell code (a plugin's own
-  `k.provide` wins). Used as "SHIM until <plugin> cutover".
+  exported by `core/plugins.js` for shell code (a plugin's own `k.provide` wins).
+  Since the core cleanup the only user is the home rail (`views/main.js`: `tasks.v1`
+  for the count under "Další na řadě", `calendar.v1` for what is next — null while
+  that plugin is off); nothing in the shell provides a service.
 - kit re-exports `submit(text)` (send a chat turn as the owner) and `orbState()`.
 
 **v2.0 addition (plugin journal):** kit exports `dictation` — the core dictation
@@ -465,9 +524,8 @@ reaches it through `public/js/core/voicehooks.js` (pure, no imports):
 - Core event `presence.interaction` `{ kind, at }` (local) — every owner interaction
   (`pointer`, `key`, `touch`, `wake`, `message`: the WS `interaction` / `user_message`
   frames, `POST /api/wake`), unthrottled (`presence.changed` stays once a minute).
-- Core-provided service `appsettings.v1` `{ get() }` — the Controller's settings document
-  (`settings.sources`: which calendars the night's rules see). SHIM until the core cleanup
-  moves the Controller into settings.
+- ~~Core-provided service `appsettings.v1` `{ get() }`~~ — the Controller's settings document
+  (`settings.sources`). Removed in the core cleanup: `ctx.coreSettings` (§4.12).
 - server.js no longer sends `night_state` on connect; client bus event `net:ready`
   `{ features }` (protocol.js, every `ready` frame) lets a plugin fetch its state again.
 - Client bus event `app_changed` (the frame, for Kacey's writes — no origin): sections
@@ -515,7 +573,7 @@ storage plugin used it). The storage plugin reads its Kacey 1 bytes folder from
 | chatCard | chat log, keyed by frame type | also used when replaying history |
 | overlay | `#overlayLayer` (z 25) | stickies, checklist runwins; skeleton owns drag/positions |
 | takeover | `#takeoverLayer` (above everything) | morning, night view, vinyl, proposals; `priority`, `roles` |
-| settingsGroup | plugin's panel on the Plugins page / Controller | |
+| settingsGroup | plugin's panel on the Plugins page (Podrobnosti → Na tomhle zařízení) | the core view Nastavení (`controller`) hosts block slots instead: `voice.controls`, `night-and-morning.settings` / `.status` / `.checklist` |
 
 ### 5.4 Layout mesh
 - Stored server side in `core_layout` per **device role**: `phone` (≤ 760 px),
@@ -552,6 +610,13 @@ GET  /api/system                          { version, api, restartRequired: [{plu
 POST /api/system/restart                  graceful shutdown then exit(1) (systemd Restart=on-failure) or KACEY_RESTART_CMD
 GET/PUT /api/layouts/:role, POST /api/layouts/:role/reset
 GET  /api/app, PUT /api/app/:section      legacy aggregator (§4.10)
+GET/PUT /api/settings                     the core settings (§4.12)
+GET  /api/chat/sessions[/:id]             the conversation history (core/chats.js; tags from ctx.history.tags, cards from ctx.history.cards)
+GET  /api/health                          { ok, version, model, effort, mcpServers, preview }
+POST /api/tts                             one sentence through XTTS (core/tts.js)
+GET/POST /api/screen/lock, /api/screen/keep, POST /api/presence,
+GET /api/next, /api/voice, /api/voice/events, POST /api/wake, /api/voice/stop
+                                          frozen device routes (core/routes/device.js, CORS for the music visual)
 ```
 
 ## 7. `.kpz` package
@@ -582,6 +647,30 @@ lane** for skeleton changes and ends with the Restart button.
 ## 9. Tests
 - `core/test/*.mjs` — skeleton tests; `plugins/*/test/*.mjs` — plugin tests.
 - `npm test` runs `node core/test/run-all.mjs`, which runs every core and plugin
-  test file (each in its own node process, env scrubbed, temp `KACEY_DB`).
+  test file (each in its own node process, env scrubbed, temp `KACEY_DB`). The two
+  remaining Kacey 1 suites moved in with the core cleanup (`core/test/voicebridge.mjs`,
+  `core/test/client-clock.mjs`); there is no separate `test:legacy` any more.
 - Every plugin port moves its Kacey 1 tests into its own `test/` and keeps them
   passing.
+
+## 10. The core cleanup (KC 2.0.0) — what of Kacey 1's core is gone
+- `app-tools.js` (the `kacey-app` MCP server): its last tool `app_read` is kacey-core's
+  (`mcp__kacey-core__app_read`, `core/core-tools.js appReadText` over `skeleton.describe()`;
+  the server's instructions list each running plugin's server and tools). `KaceySession`
+  lost its `legacyServer` option; `setWriteListener` / `setDescribeSource` are gone (plugins
+  broadcast their own `app_changed`).
+- `appstate.js` (the settings section, `seedTools` / `toolAllowed`, the app-state.json
+  import): the core settings (§4.12). The pre-SQLite `data/app-state.json` import is gone
+  (every install past KC 1.0 had already taken it in).
+- `db.js` (klaus.db `kacey_kv` read/write): nothing in Kacey 2 writes klaus.db. The
+  conversation list moved to kacey.db core_kv `chat.sessions` (imported once by
+  `002_legacy_core`); the plugins' `00x_legacy` migrations keep reading klaus.db read-only.
+- `rules.js` (root re-export): the routine test imports the night plugin's `server/rules.js`.
+- `persona/kacey.md`: `persona/core.md` is the persona (it was kacey.md + `{{PLUGINS}}`).
+- `voicebridge.js`, `screen.js`, `calendar-days.js` → `core/`; `test/` → `core/test/`.
+- server.js's `/api/app`, `/api/chat/sessions*`, TTS, presence and device routes →
+  `core/routes/app.js`, `core/chats.js`, `core/tts.js`, `core/presence.js`,
+  `core/routes/device.js`; the `/lights/` and `/preview/ws` upgrade SHIMs → `ctx.ws.upgrade`.
+- The Controller view → **Nastavení** (same route `controller`; the core settings groups,
+  this device's voice / language / hue, the plugins' block slots); Pluginy shows Kacey
+  herself as the first row with the core settings under Podrobnosti.

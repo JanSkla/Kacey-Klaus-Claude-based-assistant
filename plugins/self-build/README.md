@@ -48,6 +48,10 @@ Read through `ctx.env` (capability `secrets`). No settings.
 is aliased by the host). The Controller's Kacey 1 switch, if OFF, is carried
 over to the host's deny list by the legacy import.
 
+## WebSocket
+`/preview/ws` (the preview's own socket) — `ctx.ws.upgrade('/preview/')`; a
+socket is refused (destroyed) while self-build is switched off by config.
+
 ## Frames / events
 - frame `upgrade` `{ enabled, job, last, switching? }` — every change of the job.
 - subscribes `plugin.enabled` / `plugin.disabled` (re-defines the tool's view enum).
@@ -56,7 +60,6 @@ over to the host's deny list by the legacy import.
 ```js
 snapshot() -> { enabled, job, last }
 sessionsWithUpgrade() -> string[]          // chats that asked for an improvement
-previewUpgrade(req, socket, head)           // the /preview/ws upgrade (server.js SHIM)
 ```
 
 ## Surfaces

@@ -1,5 +1,5 @@
 // The music visual's line to Kacey's voice — voicebridge.js, pure, fake clock.
-// Run: node test/voicebridge.mjs
+// Run: node core/test/voicebridge.mjs
 
 import assert from 'node:assert/strict';
 

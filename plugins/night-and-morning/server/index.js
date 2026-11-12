@@ -59,10 +59,9 @@ export async function start(ctx) {
       tasks: () => use('tasks.v1'),
       calendar: () => use('calendar.v1'),
       routine: () => use('routine.v1'),
-      /* The Controller's calendar switches (settings.sources) are still the
-         core's settings document — reached through the core-provided
-         appsettings.v1 (SHIM until the core cleanup moves Controller). */
-      sources: () => use('appsettings.v1')?.get()?.sources || {},
+      /* Which calendars the night's rules see: the core setting `sources`
+         (Nastavení → Zdroje dat; ctx.coreSettings, read only). */
+      sources: () => ctx.coreSettings.get('sources') || {},
     },
   });
 

@@ -1,7 +1,7 @@
 {
   "id": "lights",
   "name": "Světla",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Světla v místnosti z lightsd: rámeček jeho stránky (/lights/), čip v hlavičce, blok Světlo, posluchač tlačítka Spát a svítání (služba lights.v1).",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",

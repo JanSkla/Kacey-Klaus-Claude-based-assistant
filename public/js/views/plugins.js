@@ -14,6 +14,10 @@
    the row then offers "Vypnout i závislé". Enabling an imported plugin asks
    the owner to tick each capability it wants first.
 
+   The first row is Kacey herself (the core, not a plugin: no switch); its
+   Podrobnosti hold the core settings — Zdroje dat, Sekce paměti, the core
+   tools (views/settings.js mountCoreSettings, the same groups as Nastavení).
+
    The restart banner is global: whenever GET /api/system lists something
    that only applies after a restart, it offers "Restartovat Kacey"
    (POST /api/system/restart), waits for /api/health to come back, and reloads.
@@ -28,6 +32,7 @@ import * as bus from '../core/bus.js';
 import { registerView, onEnter, currentView } from '../ui/router.js';
 import { say } from '../ui/toast.js';
 import { registry, loadPlugins, openModal } from '../core/plugins.js';
+import { mountCoreSettings } from './settings.js';
 
 var MAX_KPZ = 20 * 1024 * 1024;
 
@@ -258,14 +263,57 @@ async function refresh() {
 function paintList() {
   if (!listEl) return;
   if (!plugins.length) {
-    fill(listEl, el('p.empty', 'Zatím žádné pluginy. Importuj .kpz, nebo řekni Kacey, ať nějaký postaví.'));
+    fill(listEl, [coreRow(), el('p.empty', 'Zatím žádné pluginy. Importuj .kpz, nebo řekni Kacey, ať nějaký postaví.')]);
     return;
   }
   var sorted = plugins.slice().sort(function (a, b) {
     if (!!a.candidate !== !!b.candidate) return a.candidate ? 1 : -1;
     return String(a.name || a.id).localeCompare(String(b.name || b.id), 'cs');
   });
-  fill(listEl, sorted.map(row));
+  fill(listEl, [coreRow()].concat(sorted.map(row)));
+}
+
+/* Kacey herself: the skeleton. Always on; Podrobnosti = the core settings. */
+var CORE_KEY = 'core';     // a reserved plugin id (core/plugins/manifest.js), so no plugin's row shares it
+
+function coreRow() {
+  var art = el('article.plug', { 'data-id': CORE_KEY, 'data-st': 'running' });
+  art.appendChild(el('div.srow.plug__row', [
+    el('div.srow__text', [
+      el('b.plug__name', [
+        el('span', 'Kacey'),
+        el('span.plug__ver', system && system.version ? ' ' + system.version : ''),
+        el('span.plug__badges', [el('span.plug__badge', 'jádro')])
+      ]),
+      el('em', 'Chat, paměť a kalendář, nastavení jádra, rozložení stránek a tahle stránka. Nejde vypnout.')
+    ]),
+    el('span.srow__state.is-on', 'běží')
+  ]));
+  var inspect = el('div.plug__inspect', { hidden: !open[CORE_KEY] });
+  var paint = function () {
+    var box = el('div');
+    fill(inspect, el('div.plug__grid', [section('Nastavení jádra', box)]));
+    mountCoreSettings(box);
+  };
+  var more = el('button.link.plug__more', {
+    type: 'button',
+    'aria-expanded': String(!!open[CORE_KEY]),
+    onclick: function () {
+      open[CORE_KEY] = !open[CORE_KEY];
+      more.setAttribute('aria-expanded', String(!!open[CORE_KEY]));
+      more.textContent = open[CORE_KEY] ? 'Podrobnosti ▴' : 'Podrobnosti ▾';
+      inspect.hidden = !open[CORE_KEY];
+      if (open[CORE_KEY]) paint();
+      else fill(inspect, []);
+    }
+  }, open[CORE_KEY] ? 'Podrobnosti ▴' : 'Podrobnosti ▾');
+  art.appendChild(el('div.plug__acts', [
+    more,
+    el('button.link.plug__act', { type: 'button', 'data-go': 'controller' }, 'Otevřít Nastavení')
+  ]));
+  art.appendChild(inspect);
+  if (open[CORE_KEY]) paint();
+  return art;
 }
 
 function row(p) {

@@ -11,7 +11,7 @@ readout, the night API client. All of them are here and active.
 | Kacey 1 | Kacey 2 |
 |---|---|
 | `sleep.js`, `nightplan.js`, `morningplan.js`, `rules.js` (pure) | `server/sleep.js`, `server/nightplan.js`, `server/morningplan.js`, `server/rules.js` — unchanged code; core libs (`due.js`, `routine-day.js`, `routine-cats.js`, `checklist.js`, `calendar-days.js`) through `server/corelib.js` |
-| `nightstore.js` (module over klaus.db `kacey_*`) | `server/store.js` `createNightStore({ db, kv, services })` — kacey.db `p_night_and_morning_*`; tasks through `tasks.v1.generator`, the calendar through `calendar.v1.range`, the routine through `routine.v1.read`, the Controller's calendar switches through the core's `appsettings.v1` |
+| `nightstore.js` (module over klaus.db `kacey_*`) | `server/store.js` `createNightStore({ db, kv, services })` — kacey.db `p_night_and_morning_*`; tasks through `tasks.v1.generator`, the calendar through `calendar.v1.range`, the routine through `routine.v1.read`, the calendar switches through the core setting `sources` (`ctx.coreSettings`; `appsettings.v1` until the core cleanup) |
 | `dream.js` (`runNight`, `writeBrief`, `makeSdkRunner`, `BRIEF_AUDIO_DIR`) | `server/dream.js` `createDream({ store, deps })` — the model is `ctx.llm.run` (reasoning: `mcp: 'memory'` = klaus-memory's two read tools; brief: `mcp: 'none'`), the voice `ctx.persona.render(07:00)`, audio `ctx.tts.synthesize`, weather `weather.v1`, the sunrise `lights.v1.lastSeen()`, the sync `calendar.v1.sync('night')` |
 | `night.js` (30 s `setInterval`, kv `night.sleep`, lightsd via server.js shim) | `server/night.js` `createNight()` — `ctx.schedule.every(30000, …, 'night-tick')`; lightsd statuses from the lights plugin's `lights.status` event + `lights.v1.diff()`; interactions from the core event `presence.interaction`; the panel through `ctx.screen` |
 | `morning.js` | `server/morning.js` `createMorning()` — + the checklist for the coming mornings (Kacey 1 `appstate.morningChecklist` / section `morning`) |
@@ -53,13 +53,14 @@ the learning loop's closed kinds, the frozen URLs.
   `presence.interaction`); the night only moves its sleep state. server.js
   starts the idle check (not in a preview); the plugin sets its timeout with
   `ctx.screen.setIdleMinutes` (Noc a ráno → Uspání obrazovky).
-- **`settings.sources`** (the Controller's Zdroje dat) stays the core's settings
-  document for now; the plugin reads it through the core-provided
-  `appsettings.v1` (SHIM until the core cleanup).
+- **`settings.sources`** (the Controller's Zdroje dat) is a core setting
+  (`sources`, Nastavení → Zdroje dat); the plugin reads it through
+  `ctx.coreSettings.get('sources')` (until the core cleanup: the core-provided
+  `appsettings.v1`).
 - **`briefPrompt` / `injected` / `night`** are the plugin's settings (json);
   the Brief view and the controls write them with `PUT /api/night/settings`
   (other pages follow the event `night-and-morning.settings`).
-- `enhances` lists weather.v1, lights.v1 and appsettings.v1; **music.v1 is not
+- `enhances` lists weather.v1 and lights.v1; **music.v1 is not
   used** by the night (nothing in Kacey 1's night code touched the player), so
   it is not declared.
 - Nothing runs by itself for a candidate / preview / `config.NIGHT_CLOCK = 'off'`
@@ -76,7 +77,7 @@ the learning loop's closed kinds, the frozen URLs.
 ## Skeleton changes (v2.0 additions, SKELETON-API.md)
 
 `ctx.persona.render(at)`; `ctx.screen` passes on / off / wake / status / readLid /
-setIdleMinutes; core event `presence.interaction`; core service `appsettings.v1`;
+setIdleMinutes; core event `presence.interaction`; core service `appsettings.v1` (gone with the core cleanup: `ctx.coreSettings`);
 client bus events `net:ready` and `app_changed`; kit `linePlayer`; night_state is
 no longer sent on connect. Test `core/test/night-additions.mjs`;
 `core/test/voice-input.mjs` no longer reads the deleted `views/nightview.js`.
@@ -104,13 +105,13 @@ no longer sent on connect. Test `core/test/night-additions.mjs`;
 
 - Not exercised on kaceybody: lightsd's Spát button / sunrise, the backlight,
   the lid, XTTS brief audio, a real headless model run, the kiosk morning.
-- Root `rules.js` is a one-line re-export kept for `plugins/routine/test/routine-days.mjs`
-  ("SHIM until routine test cutover"; note in plugins/.staging/routine/NOTES.md).
-- `plugins/tasks/server/standalone.js` and `plugins/routine/server/standalone.js`
-  comments still mention the deleted shims (notes in plugins/.staging/tasks|routine/NOTES.md).
+- ~~Root `rules.js` re-export for `plugins/routine/test/routine-days.mjs`~~ — gone in
+  the core cleanup (the test imports `server/rules.js` from here); the stale
+  standalone.js comments in tasks / routine are fixed too.
 - A few residual night selectors stay in `public/styles.css` inside shared
   phone / residual blocks (`#briefPlay`, `#briefRegen`, `#briefInjected`,
   `.injected`, `.brief__hint`, `#pWhenTime`, `#rAt` desktop, `.morning__check`):
-  harmless, to tidy in the core cleanup.
-- `appsettings.v1` and `settings.sources` move with the Controller in the core cleanup.
+  the brief view's markup still uses them (checked in the core cleanup).
+- `appsettings.v1` and `settings.sources` moved with the Controller in the core
+  cleanup: the core setting `sources`, read through `ctx.coreSettings` (1.0.1).
 - Every UI surface is `[design: pending]`.

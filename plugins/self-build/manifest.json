@@ -1,7 +1,7 @@
 {
   "id": "self-build",
   "name": "Vylepšování aplikace",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Vylepšení aplikace z chatu: zadání, programátorský agent na vlastní větvi, živý náhled vedle běžící verze, revize, schválení a přepnutí (core lane). Plugin lane přijde.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",

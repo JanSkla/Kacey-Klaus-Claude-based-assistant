@@ -15,7 +15,6 @@ except the sunrise shift (side effect `lights`, simulated under `ctx.dryRun('lig
 | `shiftSunrise(minutes)` | async — move lightsd's "morning" routine on every lamp by ±1…180 min → `{ ok, moved, wake_at, morning_peak_at }`; throws Error with `.status` 400/409/502 |
 | `diff(prev, next, { now, sleep })` | pure — two lightsd statuses → sleep events (`sleep_start`, `awake_early`, `sunrise`, …) |
 | `url()` | lightsd base URL |
-| `proxyUpgrade(req, socket, head)` | the `/lights/` WebSocket proxy (server.js shim until the skeleton routes upgrades) |
 
 ## Events
 - `lights.status` *(local, server only)* `{ status, first, at }` — every lightsd status; the night routine diffs these.
@@ -23,7 +22,8 @@ except the sunrise shift (side effect `lights`, simulated under `ctx.dryRun('lig
 - `lights.settings` `{ show }` — the switch changed (every page hides/shows the chip and frame).
 
 ## Routes
-Frozen: `GET /api/lights/state`, `/lights` → `/lights/` (frame proxy of lightsd). New: `GET /api/lights/status`,
+Frozen: `GET /api/lights/state`, `/lights` → `/lights/` (frame proxy of lightsd; its
+WebSocket upgrades under `/lights/` through `ctx.ws.upgrade`). New: `GET /api/lights/status`,
 `POST /api/lights/sunrise` (also `/p/lights/state|status|sunrise`). `POST /api/night/sunrise` stays server.js's
 (night routine) and calls `lights.v1.shiftSunrise`.
 

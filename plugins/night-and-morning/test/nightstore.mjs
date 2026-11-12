@@ -85,7 +85,7 @@ try {
     const items = nightstore.previewWindow({ from, to, now: from });
     const byEvent = items.map((i) => i.about.event_id).sort();
     assert.deepEqual(byEvent, ['ev_gym', 'ev_work'], 'the far event is outside 7 days');
-    sources = { cal_prace: false };          // Controller → Zdroje dat (appsettings.v1 in the app)
+    sources = { cal_prace: false };          // Nastavení → Zdroje dat (the core setting, ctx.coreSettings in the app)
     assert.deepEqual(nightstore.previewWindow({ from, to, now: from }).map((i) => i.about.event_id), ['ev_gym']);
   });
 

@@ -8,15 +8,20 @@
  *
  * createSkeleton mounts its routes on `app` immediately (they answer even
  * before start(), with an empty plugin list): /api/plugins*, /api/system*,
- * /api/layouts/*, the static /plugins/<id>/{client,shared}/* and the plugin
- * route dispatcher (/p/<id>/… and declared legacy prefixes). The legacy
- * GET /api/app + PUT /api/app/:section stay with server.js during the port;
- * it consults skeleton.appSections for sections a plugin owns.
+ * /api/layouts/*, /api/settings (the core settings), /api/app (the legacy
+ * application document, every section a plugin's), /api/chat/sessions* (the
+ * conversation history), the static /plugins/<id>/{client,shared}/* and the
+ * plugin route dispatcher (/p/<id>/… and declared legacy prefixes).
+ * WebSocket upgrades a plugin registered (ctx.ws.upgrade) are routed by
+ * skeleton.handleUpgrade(req, socket, head), called from the server's
+ * 'upgrade' handler.
  *
  * config (all optional):
  *   KACEY_DB, KLAUS_DB, KACEY_DATA_DIR, pluginsDir, LOGICAL_DAY_START_HOUR,
  *   PREVIEW, VERSION, KACEY_RESTART_CMD, tickMs, now() (tests),
  *   shutdown(reason) (graceful exit for /api/system/restart),
+ *   coreTools (full names of the core chat tools, for the Nastavení switches),
+ *   refusedTools (built-ins refused by configuration, shown read-only),
  *   services: { llm, tts, stt, screen, presence, voice, memoryDb, hostServices }
  *   plus any plain values (MODEL, EFFORT, PORT, HOST, LIGHTSD_URL, …) exposed
  *   read-only as ctx.config.
@@ -27,16 +32,20 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createBus } from './bus.js';
+import { createChats, chatsRouter } from './chats.js';
 import { createClock, LOGICAL_DAY_START_HOUR } from './clock.js';
 import { openKaceyDb, openLegacy } from './db.js';
+import { createCoreSettings } from './settings.js';
 import { createScheduler } from './scheduler.js';
 import { createServices } from './services.js';
 import { PluginHost } from './plugins/host.js';
 import { buildLlm } from './plugins/llm.js';
 import { API_VERSION } from './plugins/manifest.js';
+import { appRouter } from './routes/app.js';
 import { assetsMiddleware } from './routes/assets.js';
 import { layoutsRouter } from './routes/layouts.js';
 import { pluginsRouter } from './routes/plugins.js';
+import { settingsRouter } from './routes/settings.js';
 import { systemRouter } from './routes/system.js';
 import { restartProcess } from './restart.js';
 
@@ -64,7 +73,7 @@ export async function createSkeleton({ app = null, broadcast = () => {}, sendTo 
   const pluginsDir = path.resolve(cfg.pluginsDir || process.env.KACEY_PLUGINS_DIR || path.join(REPO, 'plugins'));
   const now = typeof cfg.now === 'function' ? cfg.now : () => new Date();
   const services = cfg.services || {};
-  const plainConfig = Object.fromEntries(Object.entries(cfg).filter(([k]) => !['services', 'now', 'shutdown'].includes(k)));
+  const plainConfig = Object.fromEntries(Object.entries(cfg).filter(([k]) => !['services', 'now', 'shutdown', 'getSessionMessages'].includes(k)));
 
   const safeBroadcast = (frame) => { try { broadcast(frame); } catch (e) { log('[skeleton] broadcast failed:', e?.message || e); } };
   const safeSendTo = (sid, frame) => { try { sendTo(sid, frame); } catch (e) { log('[skeleton] sendTo failed:', e?.message || e); } };
@@ -96,6 +105,10 @@ export async function createSkeleton({ app = null, broadcast = () => {}, sendTo 
     log,
     bus: { on: bus.on, emit: (name, payload, opts) => bus.emit(name, payload, opts) },
     db: dbFacade,
+    /** The core settings (core/settings.js): get/all/set/toolAllowed/onChange. */
+    settings: createCoreSettings({ kv: dbFacade, bus, log }),
+    /** The conversation history list (core/chats.js): list/touch/has. */
+    chats: createChats(dbFacade),
     clock,
     scheduler,
     services: serviceRegistry,
@@ -104,9 +117,9 @@ export async function createSkeleton({ app = null, broadcast = () => {}, sendTo 
     async start() {
       if (startedOnce) return;
       startedOnce = true;
-      kdb = openKaceyDb(cfg.KACEY_DB);
-      dbFacade.db = kdb.db;
       legacy = openLegacy(cfg.KLAUS_DB);
+      kdb = openKaceyDb(cfg.KACEY_DB, { legacy });
+      dbFacade.db = kdb.db;
       host.kdb = kdb;
       host.legacy = legacy;
       host.discover();
@@ -184,6 +197,11 @@ export async function createSkeleton({ app = null, broadcast = () => {}, sendTo 
 
     handleClientFrame(frame, conn) {
       return host.handleClientFrame(frame, conn);
+    },
+
+    /** A WebSocket upgrade a running plugin registered (ctx.ws.upgrade): true when it took the socket. */
+    handleUpgrade(req, socket, head) {
+      return host.handleUpgrade(req, socket, head);
     },
 
     appSections: {
@@ -265,11 +283,17 @@ export async function createSkeleton({ app = null, broadcast = () => {}, sendTo 
     },
   };
 
+  // ctx.coreSettings reads them (core/plugins/ctx.js).
+  host.coreSettings = skeleton.settings;
+
   // Before start() only the plain lists answer; anything touching kacey.db waits.
   const notReady = (req, res, next) => {
     if (kdb) return next();
     if (req.path === '/api/plugins' || req.path === '/api/plugins/client' || req.path === '/api/system') return next();
-    if (/^\/api\/(plugins|layouts)\//.test(req.path)) return res.status(503).json({ ok: false, error: 'Skeleton ještě startuje.' });
+    if (/^\/api\/(plugins|layouts)\//.test(req.path)
+      || (req.method !== 'GET' && (req.path === '/api/settings' || req.path.startsWith('/api/app/')))) {
+      return res.status(503).json({ ok: false, error: 'Skeleton ještě startuje.' });
+    }
     return next();
   };
 
@@ -278,6 +302,9 @@ export async function createSkeleton({ app = null, broadcast = () => {}, sendTo 
     app.use(pluginsRouter(skeleton));
     app.use(systemRouter(skeleton));
     app.use(layoutsRouter(skeleton));
+    app.use(settingsRouter(skeleton));
+    app.use(appRouter(skeleton));
+    app.use(chatsRouter(skeleton, { getSessionMessages: cfg.getSessionMessages }));
     app.use(assetsMiddleware(skeleton));
     app.use((req, res, next) => host.dispatch(req, res, next));
   }

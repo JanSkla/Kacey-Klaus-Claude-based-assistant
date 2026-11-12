@@ -70,11 +70,13 @@ function fakeSkeleton({ fragments = [{ id: 'tasks', name: 'Úkoly', text: 'Fragm
   return sk;
 }
 
-const legacyServer = (made) => ({
-  name: 'kacey-app',
-  make: (getters) => { made.push(getters); return { fake: 'legacy' }; },
-  toolNames: ['mcp__kacey-app__app_read'],
-});
+/* The core servers as server.js passes them (core/core-tools.js coreServers):
+   klaus-memory plain, kacey-core a getter, so every query builds a fresh one. */
+const coreMcp = (made) => {
+  const out = { 'klaus-memory': { fake: 'memory' } };
+  Object.defineProperty(out, 'kacey-core', { enumerable: true, get: () => { made.push(true); return { fake: 'core', n: made.length }; } });
+  return out;
+};
 
 function session(opts = {}) {
   const ws = fakeWs();
@@ -84,9 +86,10 @@ function session(opts = {}) {
   const sk = opts.skeleton === undefined ? fakeSkeleton() : opts.skeleton;
   const s = new S.KaceySession(ws, {
     skeleton: sk, persona: opts.persona ?? 'Jádro.\n\n{{PLUGINS}}\n\nKonec.',
-    legacyServer: legacyServer(made), chats, log: () => {}, query,
+    chats, log: () => {}, query,
     toolAllowed: opts.toolAllowed || (() => true),
-    coreMcpServers: { 'klaus-memory': { fake: 'memory' } },
+    coreMcpServers: coreMcp(made),
+    coreAllowedTools: [...config.ALLOWED_TOOLS, 'mcp__kacey-core__app_read'],
     ...opts.extra,
   });
   return { s, ws, query, made, chats, sk };
@@ -94,35 +97,34 @@ function session(opts = {}) {
 
 /* ---- pure helpers ---------------------------------------------------------- */
 
-await test('mergeLlmOptions: core + legacy + plugins, memory cannot be shadowed', () => {
+await test('mergeLlmOptions: core + plugins, the core servers cannot be shadowed', () => {
   const logs = [];
   const m = S.mergeLlmOptions({
     llm: { mcpServers: { tasks: 1, 'klaus-memory': 'evil' }, allowedTools: ['mcp__tasks__a', 'mcp__tasks__b'], builtinTools: ['WebSearch', 'WebFetch', 'Read'] },
-    legacy: { name: 'kacey-app', server: 'L', toolNames: ['mcp__kacey-app__x'] },
-    coreMcpServers: { 'klaus-memory': 'M' },
-    coreAllowedTools: ['mcp__klaus-memory__memory_search', 'WebSearch', 'WebFetch'],
+    coreMcpServers: { 'klaus-memory': 'M', 'kacey-core': 'C' },
+    coreAllowedTools: ['mcp__klaus-memory__memory_search', 'mcp__kacey-core__app_read', 'WebSearch', 'WebFetch'],
     toolAllowed: (t) => t !== 'mcp__tasks__b' && t !== 'WebFetch',
     log: (...a) => logs.push(a.join(' ')),
   });
-  assert.deepEqual(m.mcpServers, { 'kacey-app': 'L', tasks: 1, 'klaus-memory': 'M' });
+  assert.deepEqual(m.mcpServers, { tasks: 1, 'klaus-memory': 'M', 'kacey-core': 'C' });
   assert.ok(logs.some((l) => /klaus-memory/.test(l)));
   assert.deepEqual(m.tools, ['WebSearch']);                        // Read is disallowed, WebFetch switched off
   assert.ok(m.allowedTools.includes('mcp__tasks__a'));
   assert.ok(!m.allowedTools.includes('mcp__tasks__b'));
-  assert.ok(m.allowedTools.includes('mcp__kacey-app__x'));
+  assert.ok(m.allowedTools.includes('mcp__kacey-core__app_read'));
   assert.ok(!m.allowedTools.includes('Read'));
   assert.ok(m.disallowedTools.includes('WebFetch') && m.disallowedTools.includes('Read'));
   assert.ok(!m.disallowedTools.includes('WebSearch'));
 });
 
 await test('mergeLlmOptions without a skeleton is Kacey 1 exactly', () => {
-  const m = S.mergeLlmOptions({ legacy: { name: 'kacey-app', server: 'L', toolNames: ['mcp__kacey-app__x'] } });
+  const m = S.mergeLlmOptions({});
   // no built-in tools without a plugin declaring them (the web is web-search's)
   assert.deepEqual(m.tools, []);
-  assert.deepEqual(m.allowedTools, [...config.ALLOWED_TOOLS, 'mcp__kacey-app__x']);
+  assert.deepEqual(m.allowedTools, config.ALLOWED_TOOLS);
   assert.ok(!m.allowedTools.includes('WebSearch'));
   assert.deepEqual(m.disallowedTools, config.CHAT_DISALLOWED_TOOLS);
-  assert.deepEqual(Object.keys(m.mcpServers), ['kacey-app', ...Object.keys(config.MCP_SERVERS)]);
+  assert.deepEqual(Object.keys(m.mcpServers), Object.keys(config.MCP_SERVERS));
 });
 
 await test('sanitiseUiContext keeps plugin-keyed plain data only', () => {
@@ -140,14 +142,14 @@ await test('buildNudge starts with NUDGE_START and carries the extras', () => {
 
 /* ---- the session ----------------------------------------------------------- */
 
-await test('start: merged options, composed persona, legacy getters', async () => {
+await test('start: merged options, composed persona, a fresh kacey-core', async () => {
   const { s, query, made } = session();
   s.start();
   await settle();
   const o = query.calls[0].options;
-  assert.deepEqual(Object.keys(o.mcpServers).sort(), ['kacey-app', 'klaus-memory', 'tasks']);
+  assert.deepEqual(Object.keys(o.mcpServers).sort(), ['kacey-core', 'klaus-memory', 'tasks']);
   assert.ok(o.allowedTools.includes('mcp__tasks__app_task_add'));
-  assert.ok(o.allowedTools.includes('mcp__kacey-app__app_read'));
+  assert.ok(o.allowedTools.includes('mcp__kacey-core__app_read'));
   assert.ok(o.allowedTools.includes('mcp__klaus-memory__memory_search'));
   assert.ok(!o.tools.includes('Bash') && o.tools.includes('WebSearch'));
   assert.equal(o.permissionMode, 'dontAsk');
@@ -156,7 +158,7 @@ await test('start: merged options, composed persona, legacy getters', async () =
   assert.equal(o.resume, undefined);
   assert.equal(o.systemPrompt, 'Jádro.\n\n### Úkoly\nFragment úkolů.\n\nKonec.');
   assert.equal(made.length, 1);
-  assert.equal(typeof made[0].uiContext, 'function');
+  assert.equal(o.mcpServers['kacey-core'].n, 1);
   assert.equal(s.sessionId, 'sess-1');
   s.dispose();
 });
@@ -237,7 +239,8 @@ await test('recycle: onChange marks dirty, next turn resumes on a fresh query', 
   assert.equal(query.calls[0].closed, true);
   assert.equal(query.calls[1].options.resume, 'sess-1');
   assert.equal(sk.llmCalls, 2);
-  assert.equal(made.length, 2);                           // fresh legacy server too
+  assert.equal(made.length, 2);                           // fresh kacey-core too
+  assert.equal(query.calls[1].options.mcpServers['kacey-core'].n, 2);
   assert.equal(query.calls[1].options.mcpServers.tasks.n, 2);   // fresh plugin server
   assert.deepEqual(query.calls[0].prompts.map((p) => p.message.content.split(S.NUDGE_START)[0]), ['jedna']);
   assert.deepEqual(query.calls[1].prompts.map((p) => p.message.content.split(S.NUDGE_START)[0]), ['dva']);
@@ -303,7 +306,7 @@ await test('a skeleton whose llm() throws still gives a working core session', a
   s.start();
   await settle();
   const o = query.calls[0].options;
-  assert.deepEqual(Object.keys(o.mcpServers).sort(), ['kacey-app', 'klaus-memory']);
+  assert.deepEqual(Object.keys(o.mcpServers).sort(), ['kacey-core', 'klaus-memory']);
   assert.equal(o.systemPrompt, 'Jádro.\n\nKonec.');
   s.dispose();
 });

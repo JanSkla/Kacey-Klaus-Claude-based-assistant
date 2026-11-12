@@ -3,6 +3,11 @@
  *
  * Tools that belong to the skeleton itself, not to any plugin, so they are
  * there whatever is enabled:
+ *   app_read     — what is in the app right now: the core describe
+ *                  aggregator (skeleton.describe(), every plugin's
+ *                  ctx.describe) — Kacey 1 app-tools.js `mcp__kacey-app__app_read`
+ *                  (the routine, tasks, journal and stickies parts in their
+ *                  old places, then the rest)
  *   layout_read  — the device roles' stored layouts and the blocks that exist
  *   layout_edit  — the layout mesh's edit operations (SKELETON-API §5.4),
  *                  applied by the browser (public/js/core/layout.js
@@ -26,7 +31,60 @@ import { z } from 'zod';
 import { ROLES, readLayout } from './routes/layouts.js';
 
 export const CORE_SERVER_NAME = 'kacey-core';
-export const CORE_TOOL_NAMES = ['layout_read', 'layout_edit'].map((n) => `mcp__${CORE_SERVER_NAME}__${n}`);
+export const CORE_TOOL_NAMES = ['app_read', 'layout_read', 'layout_edit'].map((n) => `mcp__${CORE_SERVER_NAME}__${n}`);
+
+/* ---- app_read ------------------------------------------------------------ */
+
+export const APP_READ_SECTIONS = ['all', 'routine', 'tasks', 'journal', 'stickies'];
+
+/* The four parts Kacey 1's app_read had, in their old order, with what it
+   says when that plugin is off. Everything else a plugin describes follows
+   under "all". */
+const APP_READ_PARTS = [
+  { section: 'routine', plugin: 'routine', off: 'ROUTINE: (plugin Rutina je vypnutý)' },
+  { section: 'tasks', plugin: 'tasks', off: 'ÚKOLY: (plugin Úkoly je vypnutý)' },
+  { section: 'journal', plugin: 'journal', off: 'JOURNAL: (plugin Deník je vypnutý)' },
+  { section: 'stickies', plugin: 'stickies', off: 'LÍSTEČKY: (plugin Lístečky je vypnutý)' },
+];
+
+/**
+ * app_read's text from skeleton.describe() items ([{ plugin, title, text,
+ * raw? }]; raw = the text carries its own heads). Pure.
+ */
+export function appReadText(items, section = 'all') {
+  const list = Array.isArray(items) ? items.filter(Boolean) : [];
+  const one = (d) => (d.raw ? d.text || '(nic)' : `${String(d.title || d.plugin).toUpperCase()}:\n${d.text || '(nic)'}`);
+  const parts = [];
+  for (const p of APP_READ_PARTS) {
+    if (section !== 'all' && section !== p.section) continue;
+    const own = list.filter((d) => d.plugin === p.plugin);
+    parts.push(own.length ? own.map(one).join('\n\n') : p.off);
+  }
+  if (section === 'all') {
+    const named = new Set(APP_READ_PARTS.map((p) => p.plugin));
+    for (const d of list) if (!named.has(d.plugin) && (d.title || d.text)) parts.push(one(d));
+  }
+  return parts.join('\n\n');
+}
+
+/** The kacey-core server's instructions: its own tools, then which server has which plugin's tools. */
+export function coreInstructions(skeleton) {
+  const lines = [
+    'Nástroje samotné aplikace Kacey: stav aplikace (app_read — rutina, úkoly, deník, lístečky a co popisují ' +
+      'další pluginy; přečti před úpravou) a rozložení stránek (layout_read, layout_edit).',
+  ];
+  const servers = [];
+  try {
+    const denied = skeleton?.host?.deniedTools?.() || {};
+    for (const rec of skeleton?.host?.running?.() || []) {
+      if (rec.candidate || !rec.reg) continue;
+      const names = [...rec.reg.tools.keys()].filter((n) => !(denied[rec.key] || []).includes(n));
+      if (names.length) servers.push(`„${rec.id}“ (${names.join(', ')})`);
+    }
+  } catch { /* no plugins: just the core line */ }
+  if (servers.length) lines.push(`Funkce aplikace mají vlastní servery podle pluginů: ${servers.join('; ')}.`);
+  return lines.join(' ');
+}
 
 const OPS = ['add', 'remove', 'move', 'resize', 'addPage', 'removePage', 'renamePage', 'reset', 'undo'];
 
@@ -66,6 +124,20 @@ function text(t) { return { content: [{ type: 'text', text: t }] }; }
  * `broadcast(frame)` reaches every open page.
  */
 export function makeCoreServer({ skeleton = null, broadcast = () => {}, turn = {} } = {}) {
+  const appRead = tool(
+    'app_read',
+    'Přečti aktuální stav aplikace: týdenní rutina, úkoly, zápisy v deníku, lístečky a co popisují další pluginy. ' +
+      'Zavolej tohle PŘED úpravou, ať víš, co tam už je.',
+    {
+      section: z.enum(APP_READ_SECTIONS).describe('Která část. "all" vrátí všechno.'),
+    },
+    async ({ section }) => {
+      let items = [];
+      try { items = skeleton?.describe?.() || []; } catch (err) { items = [{ plugin: 'core', title: 'Pluginy', text: `(nejde načíst: ${err.message})` }]; }
+      return text(appReadText(items, section));
+    },
+  );
+
   const layoutRead = tool(
     'layout_read',
     'Přečti rozložení stránek aplikace (domovská stránka a další stránky s bloky) pro každý typ zařízení ' +
@@ -114,9 +186,9 @@ export function makeCoreServer({ skeleton = null, broadcast = () => {}, turn = {
 
   return createSdkMcpServer({
     name: CORE_SERVER_NAME,
-    version: '1.0.0',
-    instructions: 'Nástroje samotné aplikace Kacey: rozložení stránek (layout_read, layout_edit).',
-    tools: [layoutRead, layoutEdit],
+    version: '2.0.0',
+    instructions: coreInstructions(skeleton),
+    tools: [appRead, layoutRead, layoutEdit],
   });
 }
 

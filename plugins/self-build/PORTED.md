@@ -11,7 +11,7 @@ hot accept) is the next roadmap step.
 | `frameproxy.js` (root; only selfupdate used it — lights has its own copy) | `server/frameproxy.js` (root file deleted) |
 | `config.js` `SELFUPDATE`, `UPGRADE_DIR`, `PREVIEW_PORT`, `UPGRADE_MODEL`, `UPGRADE_EFFORT`, `UPGRADE_RESTART_CMD`, `SERVICE_UNIT`, `UPGRADE_REPO` | `server/config.js` `readConfig()` — same env names, read via `ctx.env`. `PREVIEW` stays core (every plugin reads `ctx.config.PREVIEW`) |
 | `server.js` `/api/upgrade*` + `upgradeRoute`, `app.use('/preview')` | `server/index.js` routes (manifest routes `/api/upgrade`, `/preview`) |
-| `server.js` `/preview/` WS upgrade | server.js **SHIM** → service `selfbuild.v1.previewUpgrade` (same pattern as `/lights/`) |
+| `server.js` `/preview/` WS upgrade | `ctx.ws.upgrade('/preview/')` (1.0.1; until the core cleanup a server.js SHIM → `selfbuild.v1.previewUpgrade`) |
 | `server.js` `upgrade` frame on connect, `'upgrade'` in `ready.features` | gone: the client fetches `/api/upgrade` at load and on every `net:ready` |
 | `server.js` boot `setUpgradeHandler` + `initSelfUpdate`; `shutdown()` → `stopSelfUpdate()` | plugin `start()` (`lane.init()`), `ctx.onStop(lane.stop)` |
 | switch → `restart(plan)`: spawn `KACEY_RESTART_CMD` / `shutdown(1)` / log | `cmd` / `exit` → `ctx.system.restart()` (core/restart.js, the same path as `POST /api/system/restart`); `manual` → `ctx.restartRequired(...)` banner with the Restart Kacey button |

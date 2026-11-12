@@ -3,7 +3,7 @@
 // every one of Kacey's turns carries), and store.js load / reloadIfIdle saying
 // whether the document really came back (a new day offline).
 // No browser: the page's timers, events and fetch are stand-ins.
-// Run: node test/clock.mjs
+// Run: node core/test/client-clock.mjs
 
 import assert from 'node:assert/strict';
 
@@ -28,10 +28,10 @@ globalThis.window = target('window');
 let tick = null;
 globalThis.setInterval = (fn) => { tick = fn; return 1; };
 
-const bus = await import('../public/js/core/bus.js');
-const clock = await import('../public/js/core/clock.js');
-const due = await import('../public/js/core/due.js');
-const store = await import('../public/js/core/store.js');
+const bus = await import('../../public/js/core/bus.js');
+const clock = await import('../../public/js/core/clock.js');
+const due = await import('../../public/js/core/due.js');
+const store = await import('../../public/js/core/store.js');
 
 const heard = [];
 bus.on('day', (d) => heard.push(['day', d.from, d.to, d.reason]));

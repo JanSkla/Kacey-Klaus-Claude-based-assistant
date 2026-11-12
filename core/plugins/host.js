@@ -318,14 +318,14 @@ export class PluginHost extends EventEmitter {
 
   /**
    * v2.0 addition (plugin self-build): the routable views right now — the
-   * core ones (Chat, Controller, Pluginy) and every running live plugin's
+   * core ones (Chat, Nastavení — route `controller` —, Pluginy) and every running live plugin's
    * manifest.surfaces.views — as [{ id, title, plugin }]. What
    * app_upgrade_request offers as its `view` target (Kacey 1 VIEW_NAMES).
    */
   viewRegistry() {
     const out = [
       { id: 'main', title: 'Chat', plugin: 'core' },
-      { id: 'controller', title: 'Controller', plugin: 'core' },
+      { id: 'controller', title: 'Nastavení', plugin: 'core' },
       { id: 'plugins', title: 'Pluginy', plugin: 'core' },
     ];
     const seen = new Set(out.map((v) => v.id));
@@ -602,6 +602,7 @@ export class PluginHost extends EventEmitter {
     if (reg === rec.reg) this.services.withdrawAll(rec.key);
     reg.stopFns = []; reg.jobs = []; reg.offs = [];
     reg.tools.clear(); reg.wsHandlers.clear(); reg.appSections.clear(); reg.settingsListeners.clear();
+    reg.upgrades = [];
     reg.persona = []; reg.turnContext = []; reg.toolObservers = []; reg.historyCards = []; reg.historyTags = [];
     reg.router = null; reg.describe = null; reg.health = null;
   }
@@ -1056,6 +1057,29 @@ export class PluginHost extends EventEmitter {
       }
     }
     return handled;
+  }
+
+  /**
+   * A WebSocket upgrade (v2.0 addition, core cleanup): the first running
+   * plugin that registered a matching prefix (ctx.ws.upgrade) gets the socket.
+   * A handler that throws gets its socket destroyed. Returns true when a
+   * plugin took it; false lets the server go on (/ws, or destroy).
+   */
+  handleUpgrade(req, socket, head) {
+    let pathname = '';
+    try { pathname = new URL(req.url || '/', 'http://localhost').pathname; } catch { return false; }
+    const matches = (pre) => pathname === pre.replace(/\/$/, '') || pathname.startsWith(pre.endsWith('/') ? pre : `${pre}/`);
+    for (const rec of this.running()) {
+      const u = (rec.reg?.upgrades || []).find((x) => matches(x.prefix));
+      if (!u) continue;
+      const fail = (e) => {
+        this.log(`[${rec.key}] ws upgrade ${pathname}:`, e?.message || e);
+        try { socket.destroy(); } catch { /* gone */ }
+      };
+      try { const r = u.fn(req, socket, head); r?.catch?.(fail); } catch (e) { fail(e); }
+      return true;
+    }
+    return false;
   }
 
   /**

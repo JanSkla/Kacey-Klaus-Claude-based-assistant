@@ -2,9 +2,7 @@
    tasks — a store outside the skeleton: an in-memory node:sqlite database
    with this plugin's schema (migrations/*.sql) and a Map for kv.
 
-   For the plugin's own unit tests, and for the Kacey 1 shim (root
-   tasks-shim.js, "SHIM until night-and-morning cutover") when nothing bound
-   the live tasks.v1 service — the legacy night-run tests run without a
+   For the plugin's own unit tests (test/_rig.mjs), which run without a
    skeleton. Never used by a running server.
    ========================================================================= */
 

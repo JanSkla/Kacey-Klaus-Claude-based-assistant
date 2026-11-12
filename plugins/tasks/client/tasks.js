@@ -679,7 +679,9 @@ function tagFormKeys(form, close) {
   });
 }
 
-function saveTags(next) { store.patchSettings({ taskTags: next }); }
+/* The tags are the plugin's app section taskTags (Kacey 1 kept them in
+   settings.taskTags; writing them there lost every edit since the port). */
+function saveTags(next) { store.patch('taskTags', next); }
 
 /** A name nobody else has, or why not: '' when it is fine. */
 function nameProblem(name, exceptId) { return tagNameProblem(name, tagList(), exceptId); }

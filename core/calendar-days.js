@@ -3,15 +3,15 @@
  *
  * The calendar day model from ARCHITECTURE.md § The calendar day model: a day
  * starts at 04:00, all-day events opt out of that shift, and an event occupies
- * a range of days. It used to live inside server.js; it moved here unchanged
- * when the night routine's rules needed the same answer (docs/DREAM.md §8), so
- * the calendar view and the rule engine cannot disagree about which day an
- * event is on.
+ * a range of days. Kacey 2: the core time model's server half — the voice
+ * bridge's "what's next" (core/voicebridge.js), and the calendar and
+ * night-and-morning plugins import it by absolute path (their
+ * server/corelib.js), so they resolve an event's days the same way.
  *
- * Pure: no I/O, no database. test/rules.mjs imports it.
+ * Pure: no I/O, no database.
  */
 
-import { LOGICAL_DAY_START_HOUR } from './config.js';
+import { LOGICAL_DAY_START_HOUR } from '../config.js';
 
 /** Local calendar date of a Date, as 'YYYY-MM-DD'. */
 export function calDayOf(d) {

@@ -4,7 +4,7 @@
 
    Stored by the voice plugin (plugins/voice, kv `volume` { percent, by, at };
    Kacey 1: settings.ttsVolume*), written only through its own door: PUT
-   /api/voice/volume from the Controller, Kacey's app_voice_volume. Core TTS
+   /api/voice/volume from Nastavení, Kacey's app_voice_volume. Core TTS
    clamps with it (useSpeechVolume); the kit re-exports it.
 
    ES5 and no DOM, like checklist.js: server modules import this file as it is.

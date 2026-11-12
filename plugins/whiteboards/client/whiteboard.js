@@ -1173,9 +1173,9 @@ function navCopy() {
     c.querySelectorAll('[aria-current]').forEach(function (n) { n.removeAttribute('aria-current'); });
     return c;
   });
-  // The header's gear is not on this screen, so Controller joins the list.
+  // The header's gear is not on this screen, so Nastavení joins the list.
   var last = groups[groups.length - 1];
-  if (last) last.appendChild(el('button.sidenav__item', { type: 'button', 'data-go': 'controller' }, 'Controller'));
+  if (last) last.appendChild(el('button.sidenav__item', { type: 'button', 'data-go': 'controller' }, 'Nastavení'));
   return groups;
 }
 

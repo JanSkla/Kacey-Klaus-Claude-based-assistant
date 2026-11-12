@@ -3,7 +3,7 @@
 // klaus.db), the Kacey 1 routes (/api/stickies…) and the plugin's own
 // (/p/stickies/…), the `stickies` frames with origin, Kacey's app_sticky
 // (clear only after a yes) and app_read's LÍSTEČKY (core describe through
-// app-tools.js), stickies.v1, the persona and the tool alias, disable /
+// core/core-tools.js), stickies.v1, the persona and the tool alias, disable /
 // enable, a reboot without a second import, the client files.
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, readdirSync, rmSync, rmdirSync } from 'node:fs';
@@ -120,19 +120,15 @@ try {
     assert.ok((await call({ action: 'remove', which: 'nic takového' })).isError);
   });
 
-  await test("app_read's LÍSTEČKY through the core describe aggregator (app-tools.js)", async () => {
-    process.env.KLAUS_DB = path.join(root, 'legacy-rw.db');
-    process.env.KACEY_STATE_PATH = path.join(root, 'no-such-file.json');
-    const tools = await import(pathToFileURL(path.join(REPO, 'app-tools.js')).href);
-    tools.setDescribeSource(() => skel.describe());
-    const read = tools.APP_TOOLS.find((t) => t.name === 'app_read');
-    const one = textOf(await read.handler({ section: 'stickies' }, {}));
+  await test("app_read's LÍSTEČKY through the core describe aggregator (core/core-tools.js)", async () => {
+    const tools = await import(pathToFileURL(path.join(REPO, 'core', 'core-tools.js')).href);
+    const one = tools.appReadText(skel.describe(), 'stickies');
     assert.match(one, /^LÍSTEČKY \(na ploše počítače, přes všechny stránky\):\n- \(/);
     assert.match(one, /PIN k Wi-Fi“ · napsala Kacey/);
-    const all = textOf(await read.handler({ section: 'all' }, {}));
+    const all = tools.appReadText(skel.describe(), 'all');
     assert.equal(all.split('LÍSTEČKY (na ploše').length, 2, 'once, in its place');
-    assert.ok(!tools.APP_TOOL_NAMES.some((n) => n.endsWith('__app_sticky')), 'not on the kacey-app server any more');
-    try { (await import(pathToFileURL(path.join(REPO, 'db.js')).href)).close(); } catch { /* not opened */ }
+    assert.ok(tools.CORE_TOOL_NAMES.includes('mcp__kacey-core__app_read'));
+    assert.ok(!tools.CORE_TOOL_NAMES.some((n) => n.endsWith('__app_sticky')), 'a plugin tool, not a core one');
   });
 
   await test('the chat side: tool, alias from mcp__kacey-app__, the persona', () => {

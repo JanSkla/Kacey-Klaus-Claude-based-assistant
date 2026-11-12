@@ -62,14 +62,14 @@ function saved() {
   } catch (e) { return []; }
 }
 
-/* The lístečky's layer when it is there (ui/stickies.js), so the two stack
-   together — SHIM until stickies cutover: then both are overlays in the
-   skeleton's layer; the plugin's own overlay node (styled as a .stickies
-   layer) otherwise. */
+/* The plugin's own overlay node in the skeleton's overlay layer, styled as a
+   .stickies layer — the lístečky (plugin stickies) are an overlay there too,
+   so the two stack together. A body-level layer only when the overlay is not
+   mounted (a page without the shell). */
 function host() {
   if (layer && layer.isConnected) return layer;
-  layer = document.querySelector('.stickies:not([data-overlay])');
-  if (!layer && overlayNode) { overlayNode.classList.add('stickies'); overlayNode.setAttribute('aria-label', 'Seznamy'); layer = overlayNode; }
+  layer = null;
+  if (overlayNode) { overlayNode.classList.add('stickies'); overlayNode.setAttribute('aria-label', 'Seznamy'); layer = overlayNode; }
   if (!layer) { layer = el('div.stickies', { 'aria-label': 'Seznamy' }); document.body.appendChild(layer); }
   return layer;
 }

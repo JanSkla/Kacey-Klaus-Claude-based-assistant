@@ -1,7 +1,7 @@
 {
   "id": "night-and-morning",
   "name": "Noc a ráno",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Usínání a spánek, noční plánování (D.R.E.A.M.): pravidla → úkoly, návrhy od Kacey, ranní brief s předem namluveným hlasem, ranní obrazovka s checklistem, noční pohled a časová osa noci. Poskytuje night.v1.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
@@ -12,7 +12,7 @@
   "capabilities": ["db", "kv", "files", "llm", "audio.speak", "device.screen", "schedule"],
   "provides": ["night.v1"],
   "requires": ["tasks.v1", "calendar.v1", "routine.v1"],
-  "enhances": ["weather.v1", "lights.v1", "appsettings.v1"],
+  "enhances": ["weather.v1", "lights.v1"],
 
   "tools": ["rules_list", "ruleset_upsert", "rule_upsert", "rule_delete", "rule_preview", "app_morning_add"],
   "builtinTools": [],

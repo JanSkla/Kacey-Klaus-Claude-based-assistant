@@ -1,5 +1,9 @@
 # Changelog — self-build
 
+## 1.0.1
+- The `/preview/ws` WebSocket goes through `ctx.ws.upgrade` (core cleanup, KC 2.0.0); `selfbuild.v1.previewUpgrade` and the server.js shim are gone.
+- Fixed: with `?mock=1` the page reloaded in a loop (the mock transport's made-up `ready` version differed from `/api/system`'s); the version check is off in mock mode.
+
 ## 1.0.0
 - Ported from KC 1.0.23 as the **core lane** (selfupdate.js, frameproxy.js, server.js `/api/upgrade*` + `/preview/` + the `upgrade` frame on connect + the history's upgrade marks, app-tools.js `app_upgrade_request`, config.js `SELFUPDATE` / `UPGRADE_*` / `PREVIEW_PORT`, public/js/views/upgrade.js with its markup and rules, the persona section "Vylepšení aplikace", test/selfupdate.mjs).
 - `app_upgrade_request`'s `view` target comes from the view registry (`ctx.registry.views()`), not a fixed list; the job keeps the view's title (`viewTitle`) for "Otevřít …".

@@ -48,8 +48,9 @@ export const STARTER_RULES = [
   },
 ];
 
-/* The controller's calendar switches are keyed cal_<source without accents>;
-   a calendar switched off there is invisible to the rules too. */
+/* The calendar switches (the core setting `sources`, Nastavení → Zdroje dat)
+   are keyed cal_<source without accents>; a calendar switched off there is
+   invisible to the rules too. */
 export function calendarAllowed(source, sources) {
   const key = 'cal_' + normalizeText(source).replace(/[^a-z0-9]/g, '');
   return !(sources && sources[key] === false);

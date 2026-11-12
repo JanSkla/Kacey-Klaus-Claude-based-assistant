@@ -43,7 +43,7 @@ import { execFile } from 'node:child_process';
 import { accessSync, constants, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { KACEY_DISPLAY, KACEY_XAUTHORITY } from './config.js';
+import { KACEY_DISPLAY, KACEY_XAUTHORITY } from '../config.js';
 
 const log = (...a) => console.log('[screen]', ...a);
 

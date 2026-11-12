@@ -129,8 +129,6 @@ export async function start(ctx) {
     diff: (prev, next, c) => diffLightsd(prev, next, c),
     /** lightsd's base URL (loopback). */
     url: () => base(),
-    /** The /lights/ WebSocket proxy — for the server's upgrade handler until the skeleton routes upgrades (PORTING.md). */
-    proxyUpgrade: (req, socket, head) => proxy.upgrade(req, socket, head),
   });
 
   /* ---- routes ------------------------------------------------------------ */
@@ -178,9 +176,9 @@ export async function start(ctx) {
     }
     proxy.http(req, res);
   });
-  /* Forward-compatible: when the skeleton grows WebSocket upgrades for plugin
-     route prefixes (skeletonGaps), the /lights/ socket registers here. */
-  if (typeof ctx.upgrade === 'function') ctx.upgrade('/lights/', proxy.upgrade);
+  /* lightsd's own WebSocket through the same origin: the skeleton routes the
+     /lights/ upgrade here (ctx.ws.upgrade, under the declared /lights prefix). */
+  ctx.ws.upgrade('/lights/', (req, socket, head) => proxy.upgrade(req, socket, head));
 
   /* The "Světla v místnosti" switch: every page hears a change (client/show.js). */
   ctx.settings.onChange(() => ctx.events.emit('lights.settings', { show: ctx.settings.get('show') !== false }));

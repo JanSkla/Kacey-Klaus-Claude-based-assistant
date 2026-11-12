@@ -75,10 +75,14 @@ export async function inspectPlugin(host, key) {
       try { const t = typeof f === 'function' ? f() : f; personaChars += typeof t === 'string' ? t.length : 0; } catch { /* skip */ }
     }
   }
-  const routes = running && reg.router ? [
-    ...routeList(reg.router).map((r) => r.replace(/^(\S+) /, `$1 /p/${rec.key}`)),
-    ...(!rec.candidate ? (m.routes || []).map((p) => `legacy ${p}`) : []),
-  ] : [];
+  const routes = [
+    ...(running && reg.router ? [
+      ...routeList(reg.router).map((r) => r.replace(/^(\S+) /, `$1 /p/${rec.key}`)),
+      ...(!rec.candidate ? (m.routes || []).map((p) => `legacy ${p}`) : []),
+    ] : []),
+    // WebSocket upgrades it takes (ctx.ws.upgrade, v2.0 addition)
+    ...(running ? (reg.upgrades || []).map((u) => `WS ${u.prefix}`) : []),
+  ];
 
   const prefix = tablePrefix(rec.id, rec.candidate);
   const exclude = rec.candidate ? [] : host.foreignPrefixes(rec, { all: true });

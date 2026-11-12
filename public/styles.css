@@ -126,7 +126,7 @@ select:focus-visible, textarea:focus-visible {
 .top__end { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .top__view { font-size: 13px; color: var(--ink3); }
 
-/* An icon-only header button, 34px square: the Controller gear. */
+/* An icon-only header button, 34px square: the Nastavení gear (route controller). */
 /* "bez hlasu" / "KC neposlouchá": a voice that is off, one click from on. */
 .topchip {
   flex: none; padding: 3px 8px; font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer;
@@ -373,7 +373,7 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 }
 .preset[aria-current="true"] { background: hsl(var(--p) 88% 66%); color: var(--on-acc); }
 
-/* toggle switch, used by the controller rows */
+/* toggle switch, used by the Nastavení (controller) and Pluginy rows */
 .switch { position: relative; width: 48px; height: 24px; flex: 0 0 48px; padding: 0; cursor: pointer; background: var(--l2); border: 1px solid var(--line2); }
 .switch__knob { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; background: var(--ink3); transition: left var(--motion); }
 .switch[aria-pressed="true"] { border-color: var(--acc); background: var(--acc-dim); }
@@ -652,7 +652,6 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 .sheet__close:hover { color: var(--ink); }
 .sheet__bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 20px; border-bottom: 1px solid var(--line); }
 .sheet__bar[hidden] { display: none; }
-.sheet__lede { padding: 12px 20px 0; max-width: 80ch; text-wrap: pretty; }
 .sheet__body { flex: 1; min-height: 0; overflow: auto; padding: 12px 20px 16px; }
 .sheet__foot { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--line); }
 .sheet__note { margin: 0; padding: 16px 20px; font-size: 13px; line-height: 1.65; color: var(--ink3); text-wrap: pretty; }
@@ -1007,7 +1006,6 @@ body[data-view="morning"] .top, body[data-view="proposals"] .top { display: none
   .sheet__head { padding: 4px 4px 4px 16px; }
   .sheet__head .muted { display: none; }
   .sheet__close { width: 44px; height: 44px; font-size: 20px; }
-  .sheet__lede { display: none; }
   .sheet__bar { padding: 10px 16px; gap: 8px; }
   .sheet__foot { padding: 12px 16px; }
   .sheet__foot .btn { min-height: 48px; }
@@ -1107,7 +1105,6 @@ body[data-view="morning"] .top, body[data-view="proposals"] .top { display: none
   .switch::after { content: ""; position: absolute; inset: -11px -3px; }
   .srow { gap: 12px; }
   .srow__state { font-size: 12px; white-space: nowrap; }
-  #ctrlNight .srow { min-height: 56px; }
   .meter { height: 26px; margin-top: 8px; }
   #vwOpen { min-height: 48px; font-size: 14px; margin-top: 8px; }
   .chip--tool { min-height: 40px; padding: 0 10px; font-size: 12px; }

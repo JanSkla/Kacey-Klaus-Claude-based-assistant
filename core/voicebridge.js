@@ -17,7 +17,7 @@
  *
  * Also here: nextItem(), the one line of "what's next" the widget shows.
  *
- * nextItem() and the bridge are pure (no I/O); test/voicebridge.mjs covers them.
+ * nextItem() and the bridge are pure (no I/O); core/test/voicebridge.mjs covers them.
  */
 
 import { logicalDayOf, calDayOf, isAllDay } from './calendar-days.js';

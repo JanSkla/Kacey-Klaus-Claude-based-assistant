@@ -8,8 +8,9 @@
  * existsSync() checks needed to decide which flags the memory server can be
  * given — so it can be imported from anywhere and read on its own.
  *
- * The logic that acts on all of this lives in server.js. If something here needs
- * to know about a session, a socket or a request, it does not belong here.
+ * The logic that acts on all of this lives in server.js and core/ (the
+ * skeleton); plugins get the values they need as ctx.config. If something here
+ * needs to know about a session, a socket or a request, it does not belong here.
  *
  * The reference table for these knobs is in README.md.
  */
@@ -19,8 +20,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** The repo root — this file sits next to server.js. */
-export const HERE = path.dirname(fileURLToPath(import.meta.url));
+/* The repo root — this file sits next to server.js. */
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 /* The release, as "KC 1.0.0" — package.json is the one place it is written
    (CHANGELOG.md says how to bump it). */
@@ -53,7 +54,8 @@ export const MODEL = process.env.KACEY_MODEL || 'claude-opus-5-5';
    more than depth on almost every turn. */
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 export const EFFORT = EFFORTS.includes(process.env.KACEY_EFFORT) ? process.env.KACEY_EFFORT : 'low';
-export const PERSONA_PATH = process.env.KACEY_PERSONA_PATH || path.join(HERE, 'persona', 'kacey.md');
+/* The persona: persona/core.md, or KACEY_PERSONA_PATH — read by core/persona.js
+   loadCorePersona(). */
 export const PUBLIC_DIR = path.join(HERE, 'public');
 
 // ---------------------------------------------------------------------------
@@ -212,7 +214,7 @@ export const DISALLOWED_TOOLS = [
 export const CHAT_DISALLOWED_TOOLS = DISALLOWED_TOOLS.filter((t) => !CHAT_BUILTIN_TOOLS.includes(t));
 
 // ---------------------------------------------------------------------------
-// Persona — the text; the loading and substitution live in server.js
+// Persona — the text; the loading and substitution live in core/persona.js
 // ---------------------------------------------------------------------------
 
 export const FALLBACK_PERSONA = [
@@ -292,7 +294,7 @@ export const STT_URL = process.env.KACEY_STT_URL || 'http://127.0.0.1:8791';
 export const NOWPLAYING_URL = process.env.KACEY_NOWPLAYING_URL || 'http://127.0.0.1:8081';
 
 /* 'comma' rewrites full stops before synthesis, which measurably cleans up
- * XTTS's delivery — see ttsText() in server.js for why, and where. Set
+ * XTTS's delivery — see ttsText() in core/tts.js for why, and where. Set
  * KACEY_TTS_DOTS=keep to send the text through untouched. */
 export const TTS_DOTS = process.env.KACEY_TTS_DOTS || 'comma';
 
@@ -303,7 +305,7 @@ export const TTS_DOTS = process.env.KACEY_TTS_DOTS || 'comma';
 /* The logical day ends at 04:00: an event at 01:30 belongs to the previous date,
  * which is how people talk about their day and the same rule the persona and
  * klaus_memory both use. All-day events opt out of the shift — see isAllDay()
- * in server.js. */
+ * in core/calendar-days.js. */
 export const LOGICAL_DAY_START_HOUR = 4;
 
 // ---------------------------------------------------------------------------
@@ -314,7 +316,7 @@ export const LOGICAL_DAY_START_HOUR = 4;
    sleep button, the sunrise, and (from lightsd P1) morning_peak_at. */
 export const LIGHTSD_URL = process.env.LIGHTSD_URL || 'http://127.0.0.1:8080';
 
-/* The kiosk's X display, for `xset dpms` in screen.js. A systemd service
+/* The kiosk's X display, for `xset dpms` in core/screen.js. A systemd service
    inherits neither variable, so they are passed explicitly. Under GDM with
    X11 the cookie may live in /run/user/<uid>/gdm/Xauthority instead — set
    KACEY_XAUTHORITY to whatever the runbook found on kaceybody. */
