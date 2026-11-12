@@ -1,6 +1,7 @@
 # Kacey 2 — port progress
 
 Branch `claude/kacey-architecture-redesign-67bb78` (not pushed, not deployed). Version **KC 2.0.0**.
+Paused on 2026-11-12 after the core cleanup at 60% of the 5-hour usage window: that step alone used about 60%, so the self-build plugin lane would cross the owner's 70% stop mid-way. Resume after the reset (01:50 UTC on 2026-11-13).
 
 ## Done
 - [x] Decisions, inventory, Skeleton API contract (`docs/redesign/`)
