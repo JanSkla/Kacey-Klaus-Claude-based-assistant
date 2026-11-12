@@ -31,7 +31,6 @@ import { applyRemoteChange, reloadIfIdle, ORIGIN } from '../core/store.js';
 import { makeSocketTransport } from './transport-socket.js';
 import { makeMockTransport } from './transport-mock.js';
 import { announceVoicePage, onVoiceWake, onVoiceStop } from '../voice/voicecast.js';
-import { receiveUpgrade, noteVersion } from '../views/upgrade.js';
 /* Kacey 2: frames this file does not know go to the plugins (server events,
    their own frame types, chat cards, toasts); every user turn carries the
    plugins' page context; the layout_edit tool's ops land in the mesh. */
@@ -107,16 +106,11 @@ export function onServer(msg) {
       features = Array.isArray(msg.features) ? msg.features.filter(function (f) { return typeof f === 'string'; }) : [];
       flashHint(info, false, 4200);
       if (!EMBED) announceVoicePage(true);
-      // A new release came up under this page (the switch): reload into it.
-      noteVersion(typeof msg.version === 'string' ? msg.version : '');
       /* v2.0 addition (plugin night-and-morning): a (re)connected socket, for
-         plugins that fetch their state again (the server pushes nothing on connect). */
-      bus.emit('net:ready', { features: features.slice() });
-      break;
-
-    case 'upgrade':
-      /* Improving the app from the chat (selfupdate.js): the job's state. */
-      if (!EMBED) receiveUpgrade(msg);
+         plugins that fetch their state again (the server pushes nothing on connect).
+         `version` (v2.0 addition, plugin self-build): the server's release — a
+         different one than the page met first means a switch happened. */
+      bus.emit('net:ready', { features: features.slice(), version: typeof msg.version === 'string' ? msg.version : '' });
       break;
 
     case 'voice_wake':

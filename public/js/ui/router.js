@@ -25,21 +25,20 @@ import { closeSheet } from './psheet.js';
 /* tasks, task and focus are the tasks plugin's (plugins/tasks), gallery the gallery
    plugin's (plugins/gallery), boards and board the whiteboards plugin's
    (plugins/whiteboards), storage the storage plugin's (plugins/storage), timer the timers plugin's (plugins/timers), lights the lights plugin's (plugins/lights), brief, morning,
-   proposals and rules the night-and-morning plugin's (plugins/night-and-morning): registered at load. */
-var VIEWS = ['main', 'controller', 'upgrade'];
+   proposals and rules the night-and-morning plugin's (plugins/night-and-morning), upgrade
+   (the comparison) the self-build plugin's (plugins/self-build): registered at load. */
+var VIEWS = ['main', 'controller'];
 
 var LABELS = {
   main: 'main',
-  controller: 'controller',
-  upgrade: 'porovnání verzí'
+  controller: 'controller'
 };
 
 /* What the phone header says. The desktop header keeps the small label on the
    right; a phone has room for one word, so it is the view's name. */
 var TITLES = {
   main: 'Kacey',
-  controller: 'Controller',
-  upgrade: 'Porovnání'
+  controller: 'Controller'
 };
 
 var PAGE = 'page/';

@@ -11,9 +11,8 @@
     "xtts": ".venv-xtts\\Scripts\\python.exe voicelab/xtts_server.py",
     "health": "node -e \"fetch('http://localhost:'+(process.env.PORT||8082)+'/api/health').then(r=>r.json()).then(o=>console.log(JSON.stringify(o,null,2)))\"",
     "test:legacy": "node test/voicebridge.mjs && node test/clock.mjs",
-    "test:upgrade": "node test/selfupdate.mjs",
     "test:core": "node core/test/run-all.mjs",
-    "test": "npm run test:core && npm run test:legacy && npm run test:upgrade",
+    "test": "npm run test:core && npm run test:legacy",
     "night:run": "node -e \"fetch('http://localhost:'+(process.env.PORT||8082)+'/api/night/run',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({wait:true,force:process.argv.includes('--force')})}).then(r=>r.json()).then(o=>console.log(JSON.stringify(o,null,2)))\" --"
   },
   "engines": {

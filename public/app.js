@@ -88,7 +88,6 @@ import { installDebugSurface } from './js/debug.js';
 import { initActivity, followSpeaking } from './js/net/activity.js';
 import { initVoicecast, followListening } from './js/voice/voicecast.js';
 import { initSidenav } from './js/ui/sidenav.js';
-import { initUpgrade } from './js/views/upgrade.js';
 import { initHistory } from './js/ui/history.js';
 import { initClock } from './js/core/clock.js';
 import { initPluginsPage } from './js/views/plugins.js';
@@ -153,7 +152,7 @@ initMain();
 initSidenav();
 if (!EMBED) { initActivity(); initVoicecast(); }
 initSheets();
-initUpgrade();
+// Improving the app (the job chip, popup, comparison): the self-build plugin's client.
 initHistory();
 initPluginsPage();    // the core view 'plugins' (Pluginy)
 initCoreBlocks();     // the chat and the rail, lent to the layout mesh's pages

@@ -1,0 +1,40 @@
+{
+  "id": "self-build",
+  "name": "Vylepšování aplikace",
+  "version": "1.0.0",
+  "description": "Vylepšení aplikace z chatu: zadání, programátorský agent na vlastní větvi, živý náhled vedle běžící verze, revize, schválení a přepnutí (core lane). Plugin lane přijde.",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "code",
+  "enabledByDefault": true,
+  "core": false,
+
+  "capabilities": ["kv", "secrets", "process.spawn", "llm", "net", "system.restart", "plugins.manage"],
+  "provides": ["selfbuild.v1"],
+  "requires": [],
+  "enhances": [],
+
+  "tools": ["app_upgrade_request"],
+  "builtinTools": [],
+  "frames": ["upgrade"],
+  "clientFrames": [],
+  "events": { "emits": [], "subscribes": ["plugin.enabled", "plugin.disabled"] },
+  "jobs": [],
+  "routes": ["/api/upgrade", "/preview"],
+  "appSections": [],
+  "settings": {},
+  "surfaces": {
+    "views": [{ "id": "upgrade", "title": "Porovnání", "label": "porovnání verzí" }],
+    "blocks": [],
+    "headerChips": [{ "id": "job", "order": 10 }],
+    "chatCards": [],
+    "overlays": [{ "id": "dialogs" }],
+    "takeovers": [],
+    "settingsGroups": []
+  },
+  "persona": "persona.md",
+  "hostServices": [],
+  "sideEffects": ["llm", "external"],
+  "devices": ["phone", "desktop", "kiosk", "bubble"],
+  "design": "pending"
+}

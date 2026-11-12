@@ -20,8 +20,7 @@ import path from 'node:path';
 
 import * as appstate from './appstate.js';
 import { nextItem, createVoiceBridge } from './voicebridge.js';
-import { makeAppServer, APP_SERVER_NAME, APP_TOOL_NAMES, setWriteListener, setUpgradeHandler } from './app-tools.js';
-import * as selfupdate from './selfupdate.js';
+import { makeAppServer, APP_SERVER_NAME, APP_TOOL_NAMES, setWriteListener } from './app-tools.js';
 import * as screen from './screen.js';
 import { kvGet, kvSet } from './db.js';
 import { createSttAdapter } from './core/stt.js';
@@ -39,7 +38,7 @@ import {
   MCP_SERVERS, MEMORY_TOOLS, ALLOWED_TOOLS, CHAT_DISALLOWED_TOOLS,
   FALLBACK_PERSONA, OWNER_PROFILE, TURN_CONTEXT,
   XTTS_URL, STT_URL, VOICES, DEFAULT_VOICE, TTS_DOTS, NOWPLAYING_URL,
-  LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, SELFUPDATE, STORAGE_DIR, BRIEF_AUDIO_DIR,
+  LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, STORAGE_DIR, BRIEF_AUDIO_DIR,
 } from './config.js';
 
 /** What the page may report as an interaction (the night's sleep state listens). A mouse move is not one. */
@@ -106,6 +105,8 @@ const skeleton = await createSkeleton({
 setDescribeSource(() => skeleton.describe());
 /* SHIM until the skeleton routes WebSocket upgrades: the lights plugin's frame proxy (/lights/). */
 const lightsService = () => (skeleton.services.has('lights.v1') ? skeleton.services.use('lights.v1') : null);
+/* SHIM until the skeleton routes WebSocket upgrades: the self-build plugin's preview proxy (/preview/ws). */
+const selfBuildService = () => (skeleton.services.has('selfbuild.v1') ? skeleton.services.use('selfbuild.v1') : null);
 /* SHIM until the core cleanup (Controller → settings): the Controller's
    switches (settings.sources: which calendars the night's rules see) are
    still the core settings document; the night-and-morning plugin reads them
@@ -169,8 +170,11 @@ function transcriptOf(messages) {
 }
 
 app.get('/api/chat/sessions', (_req, res) => {
-  const marked = new Set(selfupdate.sessionsWithUpgrade());
-  res.json({ sessions: chats.list().slice(0, 60).map((c) => ({ ...c, upgrade: marked.has(c.id) })) });
+  /* Tags beside a conversation come from the plugins (ctx.history.tags):
+     the self-build plugin marks the chats that asked for an improvement. */
+  let tags = {};
+  try { tags = skeleton.historyTags(); } catch { /* no tags */ }
+  res.json({ sessions: chats.list().slice(0, 60).map((c) => ({ ...c, tags: tags[c.id] || [] })) });
 });
 
 app.get('/api/chat/sessions/:id', async (req, res) => {
@@ -184,34 +188,9 @@ app.get('/api/chat/sessions/:id', async (req, res) => {
   }
 });
 
-/* ---------------------------------------------------------------------------
- * Improving the app from the chat (selfupdate.js). The page drives the job
- * through these; every change comes back to all pages as an `upgrade` frame.
- * ------------------------------------------------------------------------- */
-
-function upgradeRoute(fn) {
-  return async (req, res) => {
-    if (!SELFUPDATE) return res.status(404).json({ error: 'Vylepšování aplikace je vypnuté.' });
-    try {
-      const out = await fn(req.body || {});
-      res.json({ ok: true, ...(out || {}), ...selfupdate.snapshot() });
-    } catch (err) {
-      if (!err.status) log(`upgrade: ${err.message}`);
-      res.status(err.status || 500).json({ error: err.message });
-    }
-  };
-}
-
-app.get('/api/upgrade', (_req, res) => res.json(selfupdate.snapshot()));
-const upJson = express.json({ limit: '32kb' });
-app.post('/api/upgrade/start', upJson, upgradeRoute((b) => selfupdate.start({ answers: b.answers, note: b.note })));
-app.post('/api/upgrade/cancel', upJson, upgradeRoute(() => selfupdate.cancel()));
-app.post('/api/upgrade/refine', upJson, upgradeRoute((b) => selfupdate.refine({ text: b.text })));
-app.post('/api/upgrade/restore', upJson, upgradeRoute(() => selfupdate.restorePrev()));
-app.post('/api/upgrade/rev', upJson, upgradeRoute((b) => selfupdate.viewRev(Number(b.n))));
-app.post('/api/upgrade/approve', upJson, upgradeRoute(() => selfupdate.approve()));
-app.post('/api/upgrade/discard', upJson, upgradeRoute((b) => selfupdate.discard({ keep: b.keep === true })));
-app.post('/api/upgrade/switch', upJson, upgradeRoute(() => selfupdate.switchNow()));
+/* Improving the app from the chat (Kacey 1 selfupdate.js: /api/upgrade*, the
+   /preview/ proxy, app_upgrade_request) is the self-build plugin's:
+   plugins/self-build, served under the same paths (manifest routes). */
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, version: VERSION, model: MODEL, effort: EFFORT, mcpServers: Object.keys(MCP_SERVERS), preview: PREVIEW });
@@ -589,8 +568,7 @@ Object.assign(platform, {
 
 app.post('/share-target', (_req, res) => res.redirect(303, '/#main'));
 
-/* The branch's preview, framed in the comparison on this origin (selfupdate.js). */
-if (SELFUPDATE) app.use('/preview', selfupdate.previewHttp);
+/* /preview/ (the core lane's branch preview framed on this origin) is the self-build plugin's route. */
 
 /* /lights/ (lightsd framed on this origin) is the lights plugin's route (plugins/lights). */
 
@@ -656,7 +634,8 @@ const wss = new WebSocketServer({ noServer: true });
 function onUpgrade(req, socket, head) {
   let pathname = '';
   try { pathname = new URL(req.url, 'http://localhost').pathname; } catch { /* malformed */ }
-  if (SELFUPDATE && pathname.startsWith('/preview/')) { selfupdate.previewUpgrade(req, socket, head); return; }
+  // SHIM until the skeleton routes WebSocket upgrades: the self-build plugin's preview proxy (/preview/ws).
+  if (pathname.startsWith('/preview/')) { const sb = selfBuildService(); if (sb) sb.previewUpgrade(req, socket, head); else socket.destroy(); return; }
   // SHIM until the skeleton routes WebSocket upgrades: the lights plugin's frame proxy.
   if (pathname.startsWith('/lights/')) { const l = lightsService(); if (l) l.proxyUpgrade(req, socket, head); else socket.destroy(); return; }
   if (pathname !== '/ws') { socket.destroy(); return; }
@@ -721,10 +700,11 @@ wss.on('connection', (ws, req) => {
      so a newer page must not send `interaction` to an older server. */
   session.send({
     type: 'ready', version: VERSION, model: MODEL, mcpServers: Object.keys(MCP_SERVERS),
-    features: ['night', 'voicecast', 'notifications', 'history', 'plugins', ...(SELFUPDATE ? ['upgrade'] : [])],
+    features: ['night', 'voicecast', 'notifications', 'history', 'plugins'],
     preview: PREVIEW,
   });
-  if (SELFUPDATE) session.send({ type: 'upgrade', ...selfupdate.snapshot() });
+  /* The self-build plugin's job state: its client fetches /api/upgrade on
+     every net:ready (the server pushes nothing on connect). */
 
   try {
     // A framed copy starts its Claude session on its first message (onUserMessage).
@@ -873,10 +853,7 @@ server.listen(PORT, HOST, () => {
     // A few files in the Úložiště: the storage plugin (config.PREVIEW).
     return;
   }
-  if (SELFUPDATE) {
-    setUpgradeHandler((spec, sessionId) => selfupdate.request(spec, sessionId));
-    selfupdate.initSelfUpdate({ broadcast, shutdown });
-  }
+  // Improving the app (the core lane's job, resumed after a restart): the self-build plugin's start().
   /* The bedside screen's idle check (screen.js). Its timeout is the night's
      setting (Noc a ráno; the night-and-morning plugin sets it through
      ctx.screen.setIdleMinutes) — three minutes without that plugin. */
@@ -885,11 +862,12 @@ server.listen(PORT, HOST, () => {
      night-and-morning plugin's: it started with the skeleton. */
 });
 
-/* Stopping cleanly. `code` 1 is the switch to a new version (selfupdate.js):
-   systemd's Restart=on-failure / always starts the new code. */
+/* Stopping cleanly. `code` 1 is a restart (POST /api/system/restart, the
+   self-build plugin's switch to a new version): systemd's Restart=on-failure /
+   always starts the new code. The preview process and any agent run stop with
+   the self-build plugin (ctx.onStop) in skeleton.stop(). */
 function shutdown(code = 0) {
   screen.stopScreen();
-  selfupdate.stopSelfUpdate();     // the preview process and any agent run
   appstate.flushNow();            // close the database cleanly
   for (const ws of wss.clients) ws.close();
   loopback?.close();

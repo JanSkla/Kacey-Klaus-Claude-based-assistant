@@ -38,6 +38,7 @@ import { assetsMiddleware } from './routes/assets.js';
 import { layoutsRouter } from './routes/layouts.js';
 import { pluginsRouter } from './routes/plugins.js';
 import { systemRouter } from './routes/system.js';
+import { restartProcess } from './restart.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -88,6 +89,7 @@ export async function createSkeleton({ app = null, broadcast = () => {}, sendTo 
   const host = new PluginHost({
     kdb: null, bus, services: serviceRegistry, scheduler, clock, config: plainConfig,
     platform: services, broadcast: safeBroadcast, sendTo: safeSendTo, log, pluginsDir, dataDir, legacy: null,
+    restart: (reason) => restartProcess({ config: cfg, log, reason }),
   });
   const skeleton = {
     config: cfg,
@@ -147,6 +149,29 @@ export async function createSkeleton({ app = null, broadcast = () => {}, sendTo 
               (out[i] || (out[i] = [])).push(c);
             }
           });
+        }
+      }
+      return out;
+    },
+
+    /**
+     * v2.0 addition (self-build): the plugins' conversation tags
+     * (ctx.history.tags) merged: { [sessionId]: ['label', ...] }. Never throws.
+     */
+    historyTags() {
+      const out = {};
+      for (const rec of host.running()) {
+        if (rec.candidate || !rec.reg) continue;
+        for (const fn of rec.reg.historyTags || []) {
+          let map;
+          try { map = fn(); } catch (e) { log(`[${rec.key}] history.tags:`, e.message); continue; }
+          if (!map || typeof map !== 'object') continue;
+          for (const [sid, label] of Object.entries(map)) {
+            if (!label) continue;
+            const list = out[sid] || (out[sid] = []);
+            const text = String(label).slice(0, 40);
+            if (!list.includes(text)) list.push(text);
+          }
         }
       }
       return out;

@@ -48,6 +48,7 @@ export function newReg() {
     turnContext: [],           // (turn) => string
     toolObservers: [],         // (evt) => void
     historyCards: [],          // (messages) => cards[][] (v2.0 addition, web-search)
+    historyTags: [],           // () => { [sessionId]: label } (v2.0 addition, self-build)
     router: null,
     wsHandlers: new Map(),     // type -> [fn]
     offs: [],                  // bus / presence / misc unsubscribers
@@ -263,7 +264,28 @@ export function createCtx(host, rec) {
      Frame types must be in manifest.frames or surfaces.chatCards. */
   ctx.history = {
     cards(fn) { if (typeof fn === 'function') reg.historyCards.push(fn); },
+    /* v2.0 addition (self-build): a tag beside a conversation in Historie
+       konverzací. fn() returns { [sessionId]: 'label' } (Kacey 1: the chats
+       that asked for an app improvement were marked "vylepšení"). */
+    tags(fn) { if (typeof fn === 'function') reg.historyTags.push(fn); },
   };
+
+  /* v2.0 addition (self-build): read-only registry facts. views() = the
+     routable views now ([{ id, title, plugin }], core + running plugins). */
+  ctx.registry = {
+    views: () => host.viewRegistry(),
+  };
+
+  /* v2.0 addition (self-build): restart the whole process the way POST
+     /api/system/restart does (core/restart.js) — the core lane's switch
+     after it merged a new version. Capability "system.restart"; a candidate
+     only logs it (dry run). */
+  ctx.system = can('system.restart') ? {
+    restart(reason = '') {
+      if (candidate || !host.restartFn) { log(`[dry-run] system.restart ${reason}`); return { how: 'none' }; }
+      return host.restartFn(String(reason || key));
+    },
+  } : deniedProxy(key, 'system.restart');
 
   // ---- HTTP / WS --------------------------------------------------------------
   Object.defineProperty(ctx, 'routes', {

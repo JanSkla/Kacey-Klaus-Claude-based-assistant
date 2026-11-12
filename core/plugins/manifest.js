@@ -18,6 +18,9 @@ export const RESERVED_IDS = ['core', 'settings', 'tools', 'system', 'layout', 'l
 export const KNOWN_CAPABILITIES = [
   'db', 'kv', 'files', 'llm', 'memory.read', 'memory.write', 'calendar.write', 'notifications.read',
   'secrets', 'audio.speak', 'audio.mic', 'device.screen', 'schedule', 'net', 'process.spawn',
+  // v2.0 additions (plugin self-build): ctx.system.restart; plugins.manage is
+  // declared by the self-build plugin for its coming plugin lane (no ctx member yet).
+  'system.restart', 'plugins.manage',
 ];
 export const SIDE_EFFECTS = ['lights', 'speak', 'calendar.write', 'notify', 'screen', 'llm', 'external'];
 export const SURFACE_KINDS = ['views', 'blocks', 'headerChips', 'chatCards', 'overlays', 'takeovers', 'settingsGroups'];

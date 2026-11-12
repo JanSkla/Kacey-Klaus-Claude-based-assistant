@@ -1,5 +1,7 @@
 /*
  * Kacey — another local app, served under a path on Kacey's own origin.
+ * (Moved from Kacey 1 frameproxy.js with the self-update; the lights plugin
+ * keeps its own copy in plugins/lights/server/frameproxy.js.)
  *
  * Kacey frames apps that run on the same host on their own ports: the
  * self-update preview (/preview/) and lightsd (/lights/). Framing them by

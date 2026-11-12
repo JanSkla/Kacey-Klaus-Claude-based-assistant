@@ -94,7 +94,9 @@ export function contentHash(dir, salt = '') {
 export class PluginHost extends EventEmitter {
   /**
    * opts: { kdb, bus, services, scheduler, clock, config, platform, broadcast,
-   *         sendTo, log, pluginsDir, dataDir, legacy }
+   *         sendTo, log, pluginsDir, dataDir, legacy, restart }
+   * restart(reason) -> { how } (v2.0 addition, plugin self-build): the core
+   * restart (core/restart.js) behind ctx.system.restart.
    */
   constructor(opts) {
     super();
@@ -111,6 +113,7 @@ export class PluginHost extends EventEmitter {
     this.pluginsDir = path.resolve(opts.pluginsDir);
     this.dataDir = path.resolve(opts.dataDir);
     this.legacy = opts.legacy || null;
+    this.restartFn = typeof opts.restart === 'function' ? opts.restart : null;
     this.records = new Map();   // key -> rec
     this.startOrder = [];       // keys in the order they started
     this.restartList = [];      // [{ plugin, reason }]
@@ -311,6 +314,30 @@ export class PluginHost extends EventEmitter {
     const c = this.config;
     const defaults = { lightsd: c.LIGHTSD_URL, nowplayingd: c.NOWPLAYING_URL, xtts: c.XTTS_URL, stt: c.STT_URL };
     return defaults[name] || null;
+  }
+
+  /**
+   * v2.0 addition (plugin self-build): the routable views right now — the
+   * core ones (Chat, Controller, Pluginy) and every running live plugin's
+   * manifest.surfaces.views — as [{ id, title, plugin }]. What
+   * app_upgrade_request offers as its `view` target (Kacey 1 VIEW_NAMES).
+   */
+  viewRegistry() {
+    const out = [
+      { id: 'main', title: 'Chat', plugin: 'core' },
+      { id: 'controller', title: 'Controller', plugin: 'core' },
+      { id: 'plugins', title: 'Pluginy', plugin: 'core' },
+    ];
+    const seen = new Set(out.map((v) => v.id));
+    for (const rec of this.running()) {
+      if (rec.candidate || !rec.manifest) continue;
+      for (const v of rec.manifest.surfaces?.views || []) {
+        if (!v || !v.id || seen.has(v.id)) continue;
+        seen.add(v.id);
+        out.push({ id: v.id, title: String(v.title || v.label || v.id), plugin: rec.id });
+      }
+    }
+    return out;
   }
 
   addRestartRequired(plugin, reason) {
@@ -575,7 +602,7 @@ export class PluginHost extends EventEmitter {
     if (reg === rec.reg) this.services.withdrawAll(rec.key);
     reg.stopFns = []; reg.jobs = []; reg.offs = [];
     reg.tools.clear(); reg.wsHandlers.clear(); reg.appSections.clear(); reg.settingsListeners.clear();
-    reg.persona = []; reg.turnContext = []; reg.toolObservers = []; reg.historyCards = [];
+    reg.persona = []; reg.turnContext = []; reg.toolObservers = []; reg.historyCards = []; reg.historyTags = [];
     reg.router = null; reg.describe = null; reg.health = null;
   }
 

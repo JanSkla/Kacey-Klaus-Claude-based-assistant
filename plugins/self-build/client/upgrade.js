@@ -1,8 +1,9 @@
 /* =========================================================================
-   Improving the app from the chat (Claude Design "Kacey Self-Update").
+   self-build — the core lane on the page (Kacey 1 public/js/views/upgrade.js,
+   Claude Design "Kacey Self-Update").
 
-   The server owns the job (selfupdate.js) and sends it as `upgrade` frames;
-   this paints it, everywhere it shows:
+   The server owns the job (server/corelane.js) and sends it as `upgrade`
+   frames; this paints it, everywhere it shows:
 
      - the popup: confirm the brief (1a), or answer up to three questions first
        (1b), and the "Zrušit vylepšení?" / "Zahodit návrh?" confirmations;
@@ -18,14 +19,14 @@
 
    Nothing here decides anything: every button is one POST to /api/upgrade/*,
    and the answer comes back as the next frame.
+
+   Kacey 2: the chip is a header chip, the popup / toasts / switch screen an
+   overlay, the comparison a view (index.js); the chat log and the composer
+   are reached through the kit (chatLog.append, composer.text/setText). The
+   element ids are Kacey 1's.
    ========================================================================= */
 
-import { $ } from '../core/dom.js';
-import { EMBED } from '../core/state.js';
-import * as dom from '../core/dom.js';
-import { el, fill } from '../core/el.js';
-import { go, onEnter, currentView } from '../ui/router.js';
-import { showAlert } from '../ui/log.js';
+import { $, el, fill, go, currentView, chatLog, composer } from '/js/sdk/kit.js';
 
 var snap = { enabled: false, job: null, last: null };
 var job = null;
@@ -60,12 +61,12 @@ function post(action, body) {
       if (data.job !== undefined) receiveUpgrade(data);
       return data;
     });
-  }).catch(function (err) { showAlert(err.message); throw err; });
+  }).catch(function (err) { chatLog.showAlert(err.message); throw err; });
 }
 
 /* ---- the frame ------------------------------------------------------------ */
 
-export function receiveUpgrade(msg) {
+function receiveUpgrade(msg) {
   var before = prevStage;
   snap = { enabled: !!msg.enabled, job: msg.job || null, last: msg.last || null };
   job = snap.job;
@@ -87,12 +88,12 @@ function boot(stage) {
   try { flag = sessionStorage.getItem('kacey.switched'); sessionStorage.removeItem('kacey.switched'); } catch (e) { /* private mode */ }
   if (flag && snap.last) {
     systemLine('Přepnuto na KC ' + snap.last.version + ' · ' + snap.last.short);
-    notice('Hotovo. Nová verze běží — ' + snap.last.title + '.', viewLabel(snap.last.view), function () { go(snap.last.view); });
+    notice('Hotovo. Nová verze běží — ' + snap.last.title + '.', viewLabel(snap.last.view, snap.last.viewTitle), function () { go(snap.last.view); });
   }
   try {
     var draft = sessionStorage.getItem('kacey.draft');
     sessionStorage.removeItem('kacey.draft');
-    if (draft && !dom.input.value) dom.input.value = draft;
+    if (draft && !composer.text()) composer.setText(draft);
   } catch (e) { /* private mode */ }
 }
 
@@ -142,8 +143,6 @@ function transition(from, to) {
 
 /* ---- Kacey's notices in the chat ------------------------------------------- */
 
-function scrollLog() { dom.logwrap.scrollTop = dom.logwrap.scrollHeight; }
-
 /* A line from Kacey that the page writes, not the model: the job's milestones,
    with at most one action. They are not in the conversation she remembers. */
 function notice(text, actLabel, act) {
@@ -151,22 +150,19 @@ function notice(text, actLabel, act) {
   if (actLabel) {
     bubble.appendChild(el('button.btn.btn--outlineaccent.msg__act', { type: 'button', onclick: act }, actLabel));
   }
-  dom.log.appendChild(el('li.msg.msg--assistant.msg--notice', [el('p.msg__who', 'Kacey'), bubble]));
-  scrollLog();
+  chatLog.append(el('li.msg.msg--assistant.msg--notice', [el('p.msg__who', 'Kacey'), bubble]));
 }
 
 function systemLine(text) {
-  dom.log.appendChild(el('li.msg.msg--rule', { role: 'note' }, [el('span', text)]));
-  scrollLog();
+  chatLog.append(el('li.msg.msg--rule', { role: 'note' }, [el('span', text)]));
 }
 
 /* The progress card (1c): the steps as a segmented bar and a list. */
 function ensureCard() {
   if (ui.card && ui.card.isConnected) return;
   ui.card = el('li.upcard', { 'aria-live': 'polite' });
-  dom.log.appendChild(ui.card);
+  chatLog.append(ui.card);
   paintCard();
-  scrollLog();
 }
 
 function removeCard() {
@@ -230,6 +226,7 @@ function chipLabel() {
 
 function paintChip() {
   var wrap = $('upChipWrap');
+  if (!wrap) return;
   var show = !!job && job.stage !== 'confirm' && job.stage !== 'questions';
   wrap.hidden = !show;
   if (!show) { $('upDrop').hidden = true; return; }
@@ -253,6 +250,7 @@ function chipClick() {
   if (job.stage === 'review') return openCompare();
   if (job.stage === 'ready') return switchNow();
   var drop = $('upDrop');
+  if (!drop) return;
   drop.hidden = !drop.hidden;
   $('upChip').setAttribute('aria-expanded', String(!drop.hidden));
 }
@@ -301,6 +299,7 @@ function dlgFoot(buttons) {
 
 function paintModal() {
   var host = $('upModal');
+  if (!host) return;
   if (!ui.modal || !job) { host.hidden = true; host.textContent = ''; return; }
   var node = null;
 
@@ -431,8 +430,8 @@ function editRequest() {
   var text = job.request;
   post('cancel').then(function () {
     go('main');
-    dom.input.value = text;
-    dom.input.focus();
+    composer.setText(text);
+    composer.focus();
   }, function () {});
 }
 
@@ -441,7 +440,8 @@ function startDraft() {
 }
 
 function askDiscard() {
-  $('upDrop').hidden = true;
+  var drop = $('upDrop');
+  if (drop) drop.hidden = true;
   ui.keep = false;
   ui.modal = 'discard';
   paintModal();
@@ -460,6 +460,7 @@ function showToast(kind) { ui.toast = kind; ui.toastFor = null; paintToast(); }
 
 function paintToast() {
   var box = $('upToast');
+  if (!box) return;
   var kind = ui.toast;
   var valid = job && ((kind === 'review' && job.stage === 'review') || (kind === 'ready' && job.stage === 'ready'));
   if (!valid || ui.toastFor === job.id + kind || currentView() === 'upgrade' && kind === 'review') { box.hidden = true; return; }
@@ -481,11 +482,12 @@ function switchNow() {
   ui.toastFor = job.id + 'ready';
   paintToast();
   showSwitching({ version: job.versionTo, restart: null });
-  post('switch').catch(function () { $('upSwitch').hidden = true; });
+  post('switch').catch(function () { var s = $('upSwitch'); if (s) s.hidden = true; });
 }
 
 function showSwitching(info) {
   var box = $('upSwitch');
+  if (!box) return;
   box.hidden = false;
   $('upSwitchText').textContent = 'Přepínám na KC ' + info.version + '…';
   var note = $('upSwitchNote');
@@ -496,19 +498,19 @@ function showSwitching(info) {
   // Keep what was being typed; the page reloads when the new version answers.
   try {
     sessionStorage.setItem('kacey.switched', '1');
-    if (dom.input.value) sessionStorage.setItem('kacey.draft', dom.input.value);
+    if (composer.text()) sessionStorage.setItem('kacey.draft', composer.text());
   } catch (e) { /* private mode */ }
 }
 
 var knownVersion = '';
 
 /** From `ready`: a different version than this page met first means the switch happened. */
-export function noteVersion(v) {
+function noteVersion(v) {
   if (!v) return;
   if (knownVersion && v !== knownVersion) {
     try {
       sessionStorage.setItem('kacey.switched', '1');
-      if (dom.input.value) sessionStorage.setItem('kacey.draft', dom.input.value);
+      if (composer.text()) sessionStorage.setItem('kacey.draft', composer.text());
     } catch (e) { /* private mode */ }
     location.reload();
     return;
@@ -534,7 +536,7 @@ function previewURL() {
 var frameKey = { old: '', neu: '' };
 
 function paintCompare() {
-  if (!job) return;
+  if (!job || !viewReady) return;
   $('upTitle').textContent = job.title;
   $('upBranch').textContent = job.branch;
   $('upSub').textContent = (job.summary ? 'změněno: ' + job.summary + ' · ' : '') + 'celá aplikace · náhled nemusí být plně funkční';
@@ -595,6 +597,7 @@ function paintCompare() {
 
 function paintRefine() {
   var aside = $('upRefine');
+  if (!aside) return;
   aside.hidden = !ui.refine;
   $('upGrid').classList.toggle('has-refine', ui.refine);
   document.body.classList.toggle('is-uprefine', ui.refine);
@@ -615,8 +618,10 @@ function paintRefine() {
 
 /* Desktop: each version is drawn at 1440px wide and scaled to its pane. */
 function scaleFrames() {
+  if (!viewReady) return;
   [['upOldBody', 'upOld'], ['upNewBody', 'upNew']].forEach(function (pair) {
     var body = $(pair[0]), frame = $(pair[1]);
+    if (!body || !frame) return;
     if (PHONE.matches) { frame.style.transform = ''; frame.style.width = ''; frame.style.height = ''; return; }
     var w = body.clientWidth, h = body.clientHeight;
     if (!w || !h) return;
@@ -675,9 +680,10 @@ function submitRefine() {
 
 /* ---- painting ---------------------------------------------------------------------------- */
 
-function viewLabel(view) {
-  var names = { main: 'Chat', tasks: 'Úkoly', calendar: 'Kalendář', journal: 'Deník', library: 'Knihovnu deníku', brief: 'Ranní brief', timer: 'Časovače', controller: 'Controller', rules: 'Pravidla', morning: 'Ráno', lights: 'Světla' };
-  return 'Otevřít ' + (names[view] || view);
+/* Kacey 1 kept a hard-coded name list; the job now carries the view's title
+   from the registry (viewTitle). */
+function viewLabel(view, title) {
+  return 'Otevřít ' + (title || view);
 }
 
 function paint() {
@@ -687,14 +693,52 @@ function paint() {
   paintToast();
   if (currentView() === 'upgrade') {
     if (!job || ['review', 'refining', 'finalizing', 'ready'].indexOf(job.stage) === -1) go('main');
-    else paintCompare();
+    else if (viewReady) paintCompare();
   }
 }
 
-/* ---- boot ---------------------------------------------------------------------------------- */
+/* ---- wiring (index.js calls these from the surfaces' mounts) --------------- */
 
-export function initUpgrade() {
-  if (EMBED) return;
+var viewReady = false;
+
+/* The header chip: Kacey 1 public/index.html #upChipWrap. */
+var CHIP_HTML =
+  '<span class="upchipwrap" id="upChipWrap" hidden>' +
+    '<button type="button" class="upchip" id="upChip" data-st="busy" aria-expanded="false" aria-controls="upDrop">' +
+      '<span class="upchip__dot" aria-hidden="true"></span><span id="upChipLabel"></span>' +
+      '<span class="upchip__prog" id="upChipProg" aria-hidden="true"></span>' +
+    '</button>' +
+    '<div class="updrop" id="upDrop" role="dialog" aria-label="Vylepšení aplikace" hidden>' +
+      '<div class="updrop__head"><b id="upDropTitle"></b><span id="upDropSub"></span></div>' +
+      '<ol class="upsteps" id="upDropSteps"></ol>' +
+      '<div class="updrop__foot">' +
+        '<button type="button" class="link" id="upDropChat">Ukázat v chatu</button>' +
+        '<button type="button" class="link link--muted" id="upDropStop">Zastavit a zahodit</button>' +
+      '</div>' +
+    '</div>' +
+  '</span>';
+
+/* The popup, the "ready" notice and the switch: Kacey 1 public/index.html. */
+var OVERLAY_HTML =
+  '<div class="upmodal" id="upModal" hidden></div>' +
+  '<div class="uptoast" id="upToast" role="status" hidden>' +
+    '<div class="uptoast__body">' +
+      '<b class="uptoast__title" id="upToastTitle"></b>' +
+      '<span class="uptoast__sub" id="upToastSub"></span>' +
+      '<div class="uptoast__acts">' +
+        '<button type="button" class="btn uptoast__go" id="upToastGo"></button>' +
+        '<button type="button" class="btn" id="upToastLater">Později</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>' +
+  '<div class="upswitch" id="upSwitch" role="status" hidden>' +
+    '<span class="upswitch__dot" aria-hidden="true"></span>' +
+    '<span id="upSwitchText">Přepínám…</span>' +
+    '<span class="upswitch__note" id="upSwitchNote" hidden></span>' +
+  '</div>';
+
+export function mountChip(node) {
+  node.innerHTML = CHIP_HTML;               // static markup, no user text
   $('upChip').addEventListener('click', chipClick);
   $('upDropChat').addEventListener('click', function () {
     $('upDrop').hidden = true;
@@ -702,11 +746,26 @@ export function initUpgrade() {
     if (ui.card) ui.card.scrollIntoView({ block: 'nearest' });
   });
   $('upDropStop').addEventListener('click', askDiscard);
-  document.addEventListener('click', function (ev) {
-    var drop = $('upDrop');
-    if (!drop.hidden && !$('upChipWrap').contains(ev.target)) { drop.hidden = true; $('upChip').setAttribute('aria-expanded', 'false'); }
-  });
+  paintChip();
+}
 
+/* The dropdown closes on a click anywhere else; Escape steps back in the popup. */
+function onDocClick(ev) {
+  var drop = $('upDrop'), wrap = $('upChipWrap');
+  if (!drop || !wrap) return;
+  if (!drop.hidden && !wrap.contains(ev.target)) { drop.hidden = true; $('upChip').setAttribute('aria-expanded', 'false'); }
+}
+function onDocKey(ev) {
+  if (ev.key !== 'Escape' || !ui.modal) return;
+  ev.stopPropagation();
+  if (ui.modal === 'cancel') openModal(ui.cancelFrom || 'confirm');
+  else if (ui.modal === 'discard') closeModal();
+  else askCancel();
+}
+function onPhoneChange() { paintChip(); if (viewReady && currentView() === 'upgrade') paintCompare(); }
+
+export function mountOverlay(node) {
+  node.innerHTML = OVERLAY_HTML;            // static markup, no user text
   $('upToastGo').addEventListener('click', function () {
     if (ui.toast === 'ready') switchNow(); else openCompare();
   });
@@ -714,19 +773,25 @@ export function initUpgrade() {
     if (job) ui.toastFor = job.id + ui.toast;
     paintToast();
   });
-
   $('upModal').addEventListener('click', function (ev) {
     // The backdrop closes only the destructive confirmations; the brief stays.
     if (ev.target === $('upModal') && (ui.modal === 'discard')) closeModal();
   });
-  document.addEventListener('keydown', function (ev) {
-    if (ev.key !== 'Escape' || !ui.modal) return;
-    ev.stopPropagation();
-    if (ui.modal === 'cancel') openModal(ui.cancelFrom || 'confirm');
-    else if (ui.modal === 'discard') closeModal();
-    else askCancel();
-  }, true);
+  document.addEventListener('click', onDocClick);
+  document.addEventListener('keydown', onDocKey, true);
+  if (PHONE.addEventListener) PHONE.addEventListener('change', onPhoneChange);
+  paintModal();
+  paintToast();
+}
 
+export function unmountOverlay() {
+  document.removeEventListener('click', onDocClick);
+  document.removeEventListener('keydown', onDocKey, true);
+  if (PHONE.removeEventListener) PHONE.removeEventListener('change', onPhoneChange);
+  document.body.classList.remove('is-uprefine');
+}
+
+export function mountView() {
   ['upDiscard', 'upDiscardM'].forEach(function (id) { $(id).addEventListener('click', askDiscard); });
   ['upApprove', 'upApproveM'].forEach(function (id) { $(id).addEventListener('click', approveOrSwitch); });
   ['upRefineBtn', 'upRefineM'].forEach(function (id) {
@@ -748,29 +813,36 @@ export function initUpgrade() {
     opts[i].addEventListener('click', function (ev) { ui.show = ev.currentTarget.getAttribute('data-up-show'); paintCompare(); });
   }
   wireSplit();
-  if (PHONE.addEventListener) PHONE.addEventListener('change', function () { paintChip(); if (currentView() === 'upgrade') paintCompare(); });
+  viewReady = true;
+}
 
-  onEnter('upgrade', function () {
-    if (!job || ['review', 'refining', 'finalizing', 'ready'].indexOf(job.stage) === -1) { setTimeout(function () { go('main'); }, 0); return; }
-    ui.toastFor = job.id + 'review';
-    paintToast();
-    paintCompare();
-    requestAnimationFrame(scaleFrames);
-  });
-  // Leaving the comparison stops the framed copies (two whole apps are not free).
-  ['main', 'tasks', 'calendar', 'journal', 'library', 'brief', 'timer', 'lights', 'controller', 'rules'].forEach(function (v) {
-    onEnter(v, function () {
-      if (frameKey.old || frameKey.neu) {
-        $('upOld').removeAttribute('src'); $('upNew').removeAttribute('src');
-        frameKey.old = ''; frameKey.neu = '';
-      }
-      document.body.classList.remove('is-uprefine');
-      paintToast();
-    });
-  });
+export function enterView() {
+  if (!job || ['review', 'refining', 'finalizing', 'ready'].indexOf(job.stage) === -1) { setTimeout(function () { go('main'); }, 0); return; }
+  ui.toastFor = job.id + 'review';
+  paintToast();
+  paintCompare();
+  requestAnimationFrame(scaleFrames);
+}
 
-  // The job as the server has it now — a page opened mid-job picks it up.
-  fetch('/api/upgrade').then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
-    if (data && !started) receiveUpgrade(data);
+/* Leaving the comparison stops the framed copies (two whole apps are not free). */
+export function leaveView() {
+  if (frameKey.old || frameKey.neu) {
+    var o = $('upOld'), n = $('upNew');
+    if (o) o.removeAttribute('src');
+    if (n) n.removeAttribute('src');
+    frameKey.old = ''; frameKey.neu = '';
+  }
+  document.body.classList.remove('is-uprefine');
+  setTimeout(paintToast, 0);
+}
+
+export function unmountView() { viewReady = false; }
+
+/** The job as the server has it now — after a load and after every reconnect. */
+export function refresh() {
+  return fetch('/api/upgrade').then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+    if (data) receiveUpgrade(data);
   }, function () {});
 }
+
+export { receiveUpgrade, noteVersion };

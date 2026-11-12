@@ -24,9 +24,9 @@ Paused on 2026-11-12 at the owner's 70% stop on the 5-hour usage window (85% aft
 - [x] Plugin `bedside-kiosk` (cdd290f)
 - [x] Plugin `voice` (91ba2b8)
 - [x] Plugin `night-and-morning` (removed tasks-shim.js, routine-shim.js, the weather.js shim and the calendar / lights shims in server.js)
+- [x] Plugin `self-build` — the core lane (Kacey 1 selfupdate.js whole-app flow; switch = merge + core restart)
 
 ## To do, in this order (one agent per step, each ends in a commit)
-- [ ] self-build (Kacey 1 whole-app flow as the core lane)
 - [ ] Core cleanup: Controller → settings, app-tools.js / appstate.js / db.js removal, persona/kacey.md, docs, KC 2.0.0
 - [ ] Self-build plugin lane (strict plugin coding agent, candidates side by side, accept)
 - [ ] Parity checklist against INVENTORY.md, browser check, real-host check on kaceybody

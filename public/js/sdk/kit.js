@@ -81,7 +81,19 @@ export var dictation = {
      castTranscript(text)   what the mic heard, to the music visual (voicecast) */
 export function inputFilter(fn) { return addInputFilter(fn); }
 export var orb = { state: orbState, sync: syncOrb, setMicLevel: setMicLevel };
-export var chatLog = { showAlert: showAlert, flashHint: flashHint, endAssistant: endAssistant };
+export var chatLog = {
+  showAlert: showAlert, flashHint: flashHint, endAssistant: endAssistant,
+  /* v2.0 addition (plugin self-build): put a plugin's own <li> (a notice, a
+     progress card, a rule line) at the end of the chat log and scroll to it. */
+  append: function (node) {
+    var log = $('log');
+    if (!log || !node) return null;
+    log.appendChild(node);
+    var wrap = $('logwrap');
+    if (wrap) wrap.scrollTop = wrap.scrollHeight;
+    return node;
+  }
+};
 export function sendInterrupt() { return sendFrame({ type: 'interrupt' }); }
 
 /* v2.0 addition (plugin gallery): the chat composer, for a plugin that hands
@@ -90,7 +102,12 @@ export function sendInterrupt() { return sendFrame({ type: 'interrupt' }); }
    resolves when they are in), composer.focus() puts the caret in the input. */
 export var composer = {
   attach: function (files) { return addFiles(files); },
-  focus: function () { var input = $('input'); if (input) input.focus(); }
+  focus: function () { var input = $('input'); if (input) input.focus(); },
+  /* v2.0 additions (plugin self-build): read / replace what is typed in the
+     composer (a request handed back for editing; the draft kept across the
+     switch's reload). */
+  text: function () { var input = $('input'); return input ? input.value : ''; },
+  setText: function (text) { var input = $('input'); if (input) input.value = String(text == null ? '' : text); }
 };
 
 /* v2.0 addition (plugin night-and-morning): the line player — reads a brief

@@ -67,7 +67,10 @@ function paint(list) {
   list.forEach(function (c) {
     var g = dayGroup(c.updated_at || c.started_at);
     if (g !== last) { out.push(el('p.histpanel__day', g)); last = g; }
-    var title = [el('span.histpanel__title', c.title || 'Konverzace'), c.upgrade ? el('span.histpanel__tag', 'vylepšení') : null];
+    /* Kacey 2: the plugins' tags (ctx.history.tags — the self-build plugin marks
+       a chat that asked for an app improvement "vylepšení"). */
+    var tags = Array.isArray(c.tags) ? c.tags : [];
+    var title = [el('span.histpanel__title', c.title || 'Konverzace')].concat(tags.map(function (t) { return el('span.histpanel__tag', String(t)); }));
     var meta = el('span.histpanel__meta', when(c.updated_at || c.started_at, g) + ' · ' + messages(c.count || 0));
     out.push(c.id === cur
       ? el('div.histpanel__row.is-current', { 'aria-current': 'true' }, [el('span.histpanel__line', title), meta])

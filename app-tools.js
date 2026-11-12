@@ -2,7 +2,7 @@
  * Kacey — the tools that let her edit the app itself.
  *
  * klaus_memory owns memory and the calendar. This owns the rest of what is on
- * screen that is not a plugin yet: app_read and app_upgrade_request.
+ * screen that is not a plugin yet: app_read.
  * (The tasks, the weekly routine and the night's rules / morning checklist are plugins:
  * plugins/tasks, plugins/routine, plugins/night-and-morning.) They run in THIS
  * process through the SDK's in-process MCP transport, so a tool call is a
@@ -111,50 +111,8 @@ const appRead = tool(
 
 /* The morning checklist (app_morning_add) is the night-and-morning plugin's tool. */
 
-/* ---- improving the app itself (selfupdate.js) ---------------------------- */
-
-/* Kacey cannot change her own code; this hands the request to selfupdate.js,
-   which shows the owner a popup (confirmation, or up to three questions) and,
-   once confirmed, has a coding agent draft it on a kaceyFeature/ branch.
-   server.js registers the handler (setUpgradeHandler) only where the feature
-   is on, so a preview never offers it. */
-let onUpgrade = null;
-export function setUpgradeHandler(fn) { onUpgrade = typeof fn === 'function' ? fn : null; }
-
-const VIEW_NAMES = ['main', 'tasks', 'calendar', 'journal', 'library', 'gallery', 'boards', 'board', 'storage','brief', 'timer', 'controller', 'rules', 'morning', 'lights'];
-
-function makeUpgradeRequest(ctx) {
-  return tool(
-    'app_upgrade_request',
-    'Pán chce NOVOU FUNKCI nebo ZMĚNU APLIKACE samotné (obrazovky, ovládání, chování Kacey jako programu) — ' +
-      '„přidej funkci…“, „chci, aby úkoly šly třídit…“, „předělej kalendář…“. Neslouží pro data (přidat úkol, ' +
-      'změnit rutinu, zapsat do deníku) — na ta máš jiné nástroje. Otevře pánovi okno se zadáním; po potvrzení ' +
-      'změnu navrhne programátorský agent na vlastní větvi a pán ji porovná vedle běžící verze. ' +
-      'Otázky (questions) přidej jen tehdy, když rozsah nejde rozumně odhadnout — nejvýš tři, každá s výchozí volbou.',
-    {
-      title: z.string().min(3).max(80).describe('Název vylepšení česky, „Oblast — co“: "Úkoly — třídění podle skupin"'),
-      short: z.string().min(3).max(40).describe('Krátký název do čipu a karty: "Úkoly — skupiny"'),
-      slug: z.string().min(2).max(40).describe('ASCII pro název větve: "ukoly-skupiny"'),
-      request: z.string().min(3).max(1000).describe('Co pán řekl, jeho slovy'),
-      bullets: z.array(z.string().min(3).max(120)).min(1).max(5).describe('„Co navrhnu“ — 2–4 konkrétní body'),
-      area: z.string().min(2).max(120).describe('Kde se to projeví: "Úkoly · Dnešní úkoly na domovské"'),
-      platforms: z.array(z.enum(['desktop', 'telefon'])).min(1).max(2),
-      view: z.enum(VIEW_NAMES).describe('Obrazovka, na které je změna nejlíp vidět (porovnání se otevře na ní)'),
-      questions: z.array(z.object({
-        title: z.string().min(3).max(100).describe('Otázka: "Jak vznikají skupiny?"'),
-        key: z.string().min(2).max(24).describe('Krátký popisek do shrnutí: "Skupiny"'),
-        multi: z.boolean().describe('Jde vybrat víc možností'),
-        options: z.array(z.string().min(1).max(60)).min(2).max(5),
-        default: z.array(z.number().int().min(0).max(4)).min(1).max(5).describe('Index(y) výchozí volby'),
-      })).max(3).optional(),
-    },
-    async (args) => {
-      if (!onUpgrade) return ok('Vylepšování aplikace tu není zapnuté. Řekni to pánovi jednou větou.');
-      const r = onUpgrade(args, ctx?.sessionId?.() || null);
-      return ok(r.text);
-    },
-  );
-}
+/* Improving the app itself (app_upgrade_request) is the self-build plugin's
+   tool: plugins/self-build (MCP server „self-build“). */
 
 /* Úložiště (app_storage) is the storage plugin's (plugins/storage, MCP server „storage“). */
 
@@ -167,10 +125,10 @@ export const APP_TOOLS = [
 /** Fully-qualified names, for the allow-list in server.js. */
 export const APP_TOOL_NAMES = [
   'app_read',
-  'app_upgrade_request',
 ].map((n) => `mcp__${APP_SERVER_NAME}__${n}`);
 
-/** `ctx.sessionId()` names the chat that asks for an improvement (the history marks it). */
+/** `ctx` (the session's accessors) is kept for the call shape; app_read needs none. */
+// eslint-disable-next-line no-unused-vars
 export function makeAppServer(ctx = {}) {
   return createSdkMcpServer({
     name: APP_SERVER_NAME,
@@ -185,12 +143,12 @@ export function makeAppServer(ctx = {}) {
       'rule_upsert, rule_delete, rule_preview, app_morning_add). ' +
       '(nejisté události a synchronizaci kalendářů má server „calendar“: app_calendar_tentative, app_calendar_sync). ' +
       'Před úpravou si přečti stav přes app_read. ' +
-      'Novou funkci nebo změnu aplikace samotné předáš přes app_upgrade_request. ' +
+      'Novou funkci nebo změnu aplikace samotné má server „self-build“ (app_upgrade_request). ' +
       'Fotky v Galerii má server „gallery“ (app_gallery_save, app_gallery_search), whiteboardy server „whiteboards“ ' +
       '(app_whiteboard_read, app_whiteboard_edit, app_whiteboard_manage). ' +
       'Soubory mezi pánovým počítačem a telefonem (Úložiště) má server „storage“ (app_storage). ' +
       'Přepis řeči a hlasitost tvého hlasu má server „voice“ (app_stt, app_voice_volume).',
-    tools: [...APP_TOOLS, makeUpgradeRequest(ctx)],
+    tools: [...APP_TOOLS],
   });
 }
 

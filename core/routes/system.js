@@ -1,15 +1,13 @@
 /**
  * Kacey 2 — /api/system (SKELETON-API.md §6, DECISIONS D1).
  *
- * POST /api/system/restart answers first, then after 300 ms:
- *   KACEY_RESTART_CMD set  -> runs it detached (how: 'cmd')
- *   config.shutdown given  -> calls it (the graceful shutdown of server.js,
- *                             which ends in exit(1) for systemd)  (how: 'exit')
- *   otherwise              -> process.exit(1)                       (how: 'exit')
+ * POST /api/system/restart answers first, then after 300 ms restarts the
+ * process the one way core/restart.js knows (KACEY_RESTART_CMD, else the
+ * graceful shutdown that ends in exit(1) for systemd).
  */
 
 import express from 'express';
-import { spawn } from 'node:child_process';
+import { restartProcess } from '../restart.js';
 
 export function systemRouter(skel) {
   const r = express.Router();
@@ -19,30 +17,8 @@ export function systemRouter(skel) {
   });
 
   r.post('/api/system/restart', express.json({ limit: '1kb' }), (_req, res) => {
-    const cmd = process.env.KACEY_RESTART_CMD || skel.config.KACEY_RESTART_CMD || '';
-    const how = cmd ? 'cmd' : 'exit';
-    res.json({ ok: true, how });
-    skel.log(`[system] restart požadován (${how})`);
-    const t = setTimeout(() => {
-      if (cmd) {
-        try {
-          const child = spawn(cmd, { shell: true, detached: true, stdio: 'ignore' });
-          child.unref();
-        } catch (e) {
-          skel.log('[system] restart příkaz selhal:', e.message);
-        }
-        return;
-      }
-      if (typeof skel.config.shutdown === 'function') {
-        Promise.resolve().then(() => skel.config.shutdown('restart')).catch((e) => {
-          skel.log('[system] shutdown selhal:', e?.message || e);
-          process.exit(1);
-        });
-      } else {
-        process.exit(1);
-      }
-    }, 300);
-    t.unref?.();
+    const out = restartProcess({ config: skel.config, log: (...a) => skel.log(...a) });
+    res.json({ ok: true, how: out.how });
   });
 
   // JSON errors (bad JSON body, too large) instead of Express's HTML stack page

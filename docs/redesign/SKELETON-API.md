@@ -239,7 +239,8 @@ Clients reach services only through the provider's own routes/actions.
 Defined services (v1): `tasks.v1`, `calendar.v1`, `routine.v1`, `weather.v1`,
 `gallery.v1` (photo lookup for whiteboard images), `notes.v1` (journal, for
 describe), `lights.v1` (sunrise/state, wraps lightsd), `music.v1` (nowplayingd
-duck/now playing), `night.v1` (the night run, rules, proposals, morning — v2.0 addition). A provider documents its service methods in its README.
+duck/now playing), `night.v1` (the night run, rules, proposals, morning — v2.0 addition),
+`selfbuild.v1` (the core lane's job snapshot, the /preview/ws upgrade — v2.0 addition). A provider documents its service methods in its README.
 
 ### 4.8 LLM side: `ctx.tools`, `ctx.persona`, `ctx.turn`
 ```js
@@ -330,6 +331,27 @@ ctx.persona.render(at) -> string|null            // v2.0 addition (night-and-mor
 `[{ media_type, data }]` (base64 png/jpeg/webp/gif, at most 4, each at most 5 MB decoded;
 a wrong one throws) sent with the prompt as one user message of image blocks + the text;
 `ctx.llm.supports.images === true`. Test: `core/test/session-llm-runner.mjs`.
+
+**v2.0 additions (plugin self-build):**
+- `ctx.system.restart(reason) -> { how }` — capability `system.restart`: restarts the whole process
+  exactly like `POST /api/system/restart` (`core/restart.js restartProcess`: `KACEY_RESTART_CMD`, else
+  the graceful shutdown that ends in exit(1) for systemd). A candidate only logs it (dry run). The core
+  lane's switch uses it after merging a new version.
+- `ctx.registry.views()` — the routable views now: `[{ id, title, plugin }]`, the core ones (`main`,
+  `controller`, `plugins`) and every running live plugin's `manifest.surfaces.views`. Kacey 1's
+  hard-coded `VIEW_NAMES` of `app_upgrade_request` comes from here (the tool is re-defined on
+  `plugin.enabled` / `plugin.disabled`).
+- `ctx.history.tags(() => ({ [sessionId]: label }))` — a tag beside a conversation in Historie
+  konverzací; `skeleton.historyTags()` merges them (`{ [sessionId]: [labels] }`), the history route
+  (`GET /api/chat/sessions`) sends `tags: [...]` per chat (Kacey 1's `upgrade: true` is gone).
+- Capabilities `system.restart` and `plugins.manage` are known (the latter is declared by self-build for
+  its coming plugin lane; no ctx member yet).
+- kit `chatLog.append(node)` (a plugin's own `<li>` at the end of the chat log, scrolled to) and
+  `composer.text()` / `composer.setText(text)`; the client bus event `net:ready` also carries `version`
+  (the server's release — the self-build client reloads into a switched version).
+- WebSocket upgrades for `/preview/ws` still go through a server.js SHIM (`selfbuild.v1.previewUpgrade`),
+  like `/lights/` — until the skeleton routes WS upgrades itself.
+- Test: `core/test/self-build-additions.mjs`.
 
 ## 5. Client
 

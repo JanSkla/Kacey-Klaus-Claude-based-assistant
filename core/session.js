@@ -231,7 +231,7 @@ export class KaceySession {
    *                 `(fragments, now) => string` (persona.js makePersonaComposer),
    *                 or a template string (composed with persona.js), or null
    *                 (config FALLBACK_PERSONA via composePersona).
-   * `embed`         a page shown inside the comparison (selfupdate.js) — its
+   * `embed`         a page shown inside the comparison (plugins/self-build) — its
    *                 Claude session starts only if someone actually writes to
    *                 it, so two framed copies of the app do not spawn two idle
    *                 sessions.
