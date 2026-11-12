@@ -1,0 +1,55 @@
+<!-- brief view (night-and-morning plugin), moved from Kacey 1 public/index.html. DAILY BRIEF -->
+<div class="col col--stack col--stack-auto">
+  <section class="card card--pad">
+    <h2 class="card__title">Noční režim</h2>
+    <p class="big" id="briefReady">Brief připraven</p>
+    <p class="muted" id="briefMade">—</p>
+  </section>
+  <!-- The real night, not a plan (docs/DREAM.md §12; Claude Design 4a–4f). -->
+  <section class="card timeline">
+    <div class="timeline__head">
+      <h2 class="card__title" id="cycleTitle">Noční cyklus</h2>
+      <p class="timeline__sum"><span class="timeline__dot" id="cycleDot" data-st="pend" aria-hidden="true"></span><span id="cycleSum">—</span></p>
+    </div>
+    <div class="card__body card__body--scroll timeline__steps" id="cycleSteps"></div>
+    <div class="timeline__act" id="cycleActWrap" hidden>
+      <button type="button" class="btn btn--accent btn--block" id="cycleAct"></button>
+    </div>
+    <div class="card__foot row timeline__foot">
+      <span class="muted-3">Svítání</span>
+      <b class="num push timeline__sunrise" id="sunriseLabel">—</b>
+      <button type="button" class="btn btn--sm" id="sunriseDown" aria-label="Svítání o 15 minut dřív">−15</button>
+      <button type="button" class="btn btn--sm" id="sunriseUp" aria-label="Svítání o 15 minut později">+15</button>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card__head">
+    <h2 class="card__title card__title--lg" id="briefTitle">Denní brief</h2>
+    <span class="muted">mluví Kacey · <span id="briefClockHead">00:00</span></span>
+  </div>
+  <div class="tiles" id="briefTiles"></div>
+  <div class="card__body card__body--scroll brieflines" id="briefLines"></div>
+  <p class="brief__hint">Klepni na řádek a uslyšíš ho znovu. Řekni „ticho“ pro konec.</p>
+  <div class="card__foot row">
+    <button type="button" class="btn btn--accent" id="briefPlay">Přečíst nahlas</button>
+    <span class="bar bar--grow"><span class="bar__fill" id="briefProgress"></span></span>
+    <span class="num muted" id="briefClock">00:00</span>
+    <button type="button" class="btn" id="briefRestart">Od začátku</button>
+  </div>
+</section>
+
+<div class="col col--rail">
+  <section class="card">
+    <h2 class="card__title card__title--bar">Vkládaná data</h2>
+    <div class="fnlist fnlist--tight" id="briefInjected"></div>
+  </section>
+  <section class="card">
+    <h2 class="card__title card__title--bar">Prompt</h2>
+    <textarea class="prompt" id="briefPrompt" spellcheck="false"></textarea>
+    <div class="fnlist">
+      <button type="button" class="btn btn--accent btn--fn" id="briefRegen">Vygenerovat znovu</button>
+    </div>
+  </section>
+</div>

@@ -239,7 +239,7 @@ Clients reach services only through the provider's own routes/actions.
 Defined services (v1): `tasks.v1`, `calendar.v1`, `routine.v1`, `weather.v1`,
 `gallery.v1` (photo lookup for whiteboard images), `notes.v1` (journal, for
 describe), `lights.v1` (sunrise/state, wraps lightsd), `music.v1` (nowplayingd
-duck/now playing). A provider documents its service methods in its README.
+duck/now playing), `night.v1` (the night run, rules, proposals, morning — v2.0 addition). A provider documents its service methods in its README.
 
 ### 4.8 LLM side: `ctx.tools`, `ctx.persona`, `ctx.turn`
 ```js
@@ -324,6 +324,7 @@ ctx.hostServices.url('lightsd')                  // configured URLs of declared 
 ctx.describe(() => ({ title, text, raw? }))      // contributes to the core app_read aggregator; raw: true (v2.0 addition) = text carries its own heads
 ctx.previewSeed(async () => {})                  // seeds sample data for candidates / previews
 ctx.ui.toast(text, { sessionId? })               // toast frame to browsers
+ctx.persona.render(at) -> string|null            // v2.0 addition (night-and-morning), §5.2 notes
 ```
 **v2.0 addition (plugin gallery):** `ctx.llm.run` also takes `maxTurns` and `images` —
 `[{ media_type, data }]` (base64 png/jpeg/webp/gif, at most 4, each at most 5 MB decoded;
@@ -428,6 +429,31 @@ reaches it through `public/js/core/voicehooks.js` (pure, no imports):
   `health()`, `transcribe()`); the model choice and `/api/stt*` are the plugin's.
   `ctx.config.DEFAULT_VOICE` is passed by server.js.
 - Test: `core/test/voice-input.mjs`.
+
+**v2.0 additions (plugin night-and-morning):**
+- `ctx.persona.render(at)` — Kacey's whole system prompt (core persona + the enabled
+  plugins' fragments) rendered as if it were `at` (`config.services.persona.render`,
+  server.js: `composePersonaFor(skeleton.llm().persona, at)`); null without a renderer.
+  The morning brief is written at night in her voice for 07:00.
+- `ctx.screen` also carries the core panel calls server.js injects: `on(reason)`,
+  `off(reason, { release })`, `wake(reason)`, `status()`, `readLid()`,
+  `setIdleMinutes(fn)` (the idle timeout the core screen check reads; 3 min by default).
+  server.js starts the screen's idle check itself (not in a preview) and lights the panel
+  for interactions; dry-run stubs for a candidate as before.
+- Core event `presence.interaction` `{ kind, at }` (local) — every owner interaction
+  (`pointer`, `key`, `touch`, `wake`, `message`: the WS `interaction` / `user_message`
+  frames, `POST /api/wake`), unthrottled (`presence.changed` stays once a minute).
+- Core-provided service `appsettings.v1` `{ get() }` — the Controller's settings document
+  (`settings.sources`: which calendars the night's rules see). SHIM until the core cleanup
+  moves the Controller into settings.
+- server.js no longer sends `night_state` on connect; client bus event `net:ready`
+  `{ features }` (protocol.js, every `ready` frame) lets a plugin fetch its state again.
+- Client bus event `app_changed` (the frame, for Kacey's writes — no origin): sections
+  outside the app document (the night's `rules`, `proposals`) reload where they live.
+- kit `linePlayer` `{ make(onChange), clockText(secs), secondsFor(text) }` — the line
+  player (`views/lineplayer.js`) stays a core UI kit piece; the Brief view and the
+  morning screen use it.
+- Test: `core/test/night-additions.mjs`.
 
 `/js/sdk/kit.js` re-exports the core client modules a plugin may use: `el`, `$`,
 `$$`, `t`, `state`, `store` (legacy sections), `bus`, `toast`, `psheet`, `router`

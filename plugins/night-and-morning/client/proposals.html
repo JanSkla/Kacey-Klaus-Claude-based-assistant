@@ -1,0 +1,76 @@
+<!-- proposals view (night-and-morning plugin), moved from Kacey 1 public/index.html. PROPOSALS  One card at a time (docs/DREAM.md §11; Claude Design 2a–2d). -->
+<div class="bleedbar">
+  <span class="top__mark desk-only" aria-hidden="true"></span>
+  <button type="button" class="btn btn--sm phone-only bleedbar__back" id="pBackPhone" data-go="morning" aria-label="Zpět na ráno">←</button>
+  <b class="bleedbar__name"><span class="desk-only">Kacey</span><span class="phone-only">Návrhy</span></b>
+  <span class="bleedbar__state desk-only">Návrhy od Kacey</span>
+  <span class="push row bleedbar__progress">
+    <b class="num" id="pCount">0 / 0</b>
+    <span class="segbar segbar--inline" id="pSegs" aria-hidden="true"></span>
+  </span>
+  <button type="button" class="btn btn--sm desk-only" id="pBack">← Zpět na ráno</button>
+</div>
+
+<div class="propview" id="pLive">
+  <p class="propview__accepted" id="pAccepted" hidden><span class="bleedbar__dot" data-st="ok" aria-hidden="true"></span><span id="pAcceptedText"></span></p>
+  <article class="propcard">
+    <p class="label">ÚKOL</p>
+    <div id="pView">
+      <p class="propcard__name" id="pName"></p>
+      <p class="propcard__due">termín <b id="pDue"></b></p>
+    </div>
+    <div class="propcard__edit" id="pEdit" hidden>
+      <input class="input propcard__nameinput" type="text" id="pEditName" aria-label="Název úkolu" />
+      <span class="muted-3">Termín</span>
+      <div class="row">
+        <span class="seg" id="pWhen" role="group" aria-label="Den"></span>
+        <input class="input input--when" type="date" id="pWhenDate" aria-label="Jiný den" hidden />
+        <input class="input input--when" type="time" id="pWhenTime" aria-label="Čas" step="300" />
+      </div>
+    </div>
+    <div class="propcard__why">
+      <p class="label">PROČ</p>
+      <p id="pWhy"></p>
+    </div>
+    <div class="propcard__facts">
+      <div><p class="muted-3">Událost</p><p class="propcard__event" id="pEvent"></p></div>
+      <div><p class="muted-3">Jistota</p><p class="row"><span class="confbar" id="pConf" aria-hidden="true"></span><span id="pConfWord"></span></p></div>
+    </div>
+  </article>
+  <div class="propacts" id="pActs">
+    <button type="button" class="btn btn--lg btn--accent" id="pAccept">Přijmout</button>
+    <button type="button" class="btn btn--lg" id="pEditBtn">Upravit</button>
+    <button type="button" class="btn btn--lg btn--quiet" id="pReject">Zamítnout</button>
+  </div>
+  <!-- Claude Design 2c: accepted this kind often enough to make it a rule. -->
+  <div class="propoffer" id="pOffer" hidden>
+    <span class="propoffer__text">
+      <b>Tohle přijímáš pravidelně — udělat z toho pravidlo?</b>
+      <em id="pOfferSum"></em>
+    </span>
+    <span class="propoffer__acts">
+      <button type="button" class="btn btn--lg btn--accent" id="pOfferYes">Vytvořit pravidlo</button>
+      <button type="button" class="btn btn--lg" id="pOfferNo">Teď ne<span class="phone-only"> · další návrh</span></button>
+    </span>
+  </div>
+  <div class="propacts propacts--two" id="pEditActs" hidden>
+    <button type="button" class="btn btn--lg btn--accent" id="pSave">Uložit a přijmout</button>
+    <button type="button" class="btn btn--lg" id="pCancel">Zrušit úpravu</button>
+  </div>
+</div>
+
+<div class="propview propview--final" id="pFinal" hidden>
+  <p class="propview__title">Všechny návrhy vyřízeny.</p>
+  <p class="propview__sum" id="pFinalSum"></p>
+  <div class="propresults" id="pResults"></div>
+  <div class="row">
+    <button type="button" class="btn btn--lg btn--accent" data-go="morning">Zpět na ráno</button>
+    <span class="muted-3">automaticky za 3 s</span>
+  </div>
+</div>
+
+<div class="propview propview--final" id="pEmpty" hidden>
+  <p class="propview__title">Žádné návrhy nečekají.</p>
+  <p class="propview__sum">Kacey navrhuje jen k neobvyklým událostem — a dnes žádné nenašla.</p>
+  <div class="row"><button type="button" class="btn btn--lg btn--accent" data-go="morning">Zpět na ráno</button></div>
+</div>

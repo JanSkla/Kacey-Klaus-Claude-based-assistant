@@ -28,7 +28,6 @@ import { cancelSpeech, flushTTS, primeTTS } from '../voice/tts.js';
 import { voiceInput, runInputFilters } from '../core/voicehooks.js';
 import { attachments, hasAttachments, clearAttachments } from '../ui/attachments.js';
 import { applyRemoteChange, reloadIfIdle, ORIGIN } from '../core/store.js';
-import { receiveNightState, receiveMorning, refresh as refreshNight } from './nightapi.js';
 import { makeSocketTransport } from './transport-socket.js';
 import { makeMockTransport } from './transport-mock.js';
 import { announceVoicePage, onVoiceWake, onVoiceStop } from '../voice/voicecast.js';
@@ -110,6 +109,9 @@ export function onServer(msg) {
       if (!EMBED) announceVoicePage(true);
       // A new release came up under this page (the switch): reload into it.
       noteVersion(typeof msg.version === 'string' ? msg.version : '');
+      /* v2.0 addition (plugin night-and-morning): a (re)connected socket, for
+         plugins that fetch their state again (the server pushes nothing on connect). */
+      bus.emit('net:ready', { features: features.slice() });
       break;
 
     case 'upgrade':
@@ -127,17 +129,9 @@ export function onServer(msg) {
       onVoiceStop();
       break;
 
-    case 'night_state':
-      /* Sleep, screen, lightsd, the night run and the morning, as the server
-         sees them (docs/DREAM.md). The night's views subscribe in nightapi.js. */
-      receiveNightState(msg);
-      break;
-
-    case 'morning':
-      /* The sunrise peaked: the morning screen opens (views/morning.js
-         decides whether this page plays the brief — only the kiosk does). */
-      receiveMorning(msg);
-      break;
+    /* 'night_state' (sleep, screen, lightsd, the night run and the morning)
+       and 'morning' (the sunrise peaked: the morning screen opens) are the
+       night-and-morning plugin's frames: the default branch hands them to it. */
 
     case 'session':
       state.sessionId = typeof msg.sessionId === 'string' ? msg.sessionId : null;
@@ -255,10 +249,12 @@ export function onServer(msg) {
          touched and offer to put it back — a routine imported from a
          screenshot is the case this exists for, and a wrong one is expensive
          to repaint by hand. */
-      /* The night's own sections are not in the app document: reload them
-         where they live. Proposals change at night and when they expire —
-         nobody needs a toast for that; a rule Kacey wrote does get one. */
-      if (msg.section === 'rules' || msg.section === 'proposals') refreshNight(msg.section);
+      /* v2.0 addition (plugin night-and-morning): every app_changed from Kacey
+         is also a client bus event, for sections that are not in the app
+         document (the night's rules and proposals reload where they live).
+         Proposals change at night and when they expire — nobody needs a toast
+         for that; a rule Kacey wrote does get one. */
+      bus.emit('app_changed', msg);
       /* The routine on concrete dates: the overrides come with the app
          document (below); a cemented day Kacey amended comes with the month. */
       if (msg.section === 'routine_days') refreshCalendar();

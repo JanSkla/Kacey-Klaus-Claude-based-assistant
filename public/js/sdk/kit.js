@@ -37,6 +37,7 @@ import { castTranscript } from '../voice/voicecast.js';
 import { voiceInput, setDictationSink, dictationSink, addInputFilter } from '../core/voicehooks.js';
 import { addFiles } from '../ui/attachments.js';
 import { voice, openModal, confirmSheet, collectTurnContext } from '../core/plugins.js';
+import { makeLinePlayer, clockText as lineClockText, secondsFor as lineSecondsFor } from '../views/lineplayer.js';
 
 /** querySelectorAll as an array. `$` is by id (core/dom.js), as everywhere in Kacey. */
 export function $$(selector, root) {
@@ -92,6 +93,15 @@ export var composer = {
   focus: function () { var input = $('input'); if (input) input.focus(); }
 };
 
+/* v2.0 addition (plugin night-and-morning): the line player — reads a brief
+   line by line (core TTS, or the pre-rendered clips), with the progress and
+   the clock the Brief view and the morning screen draw. It stays a core UI
+   kit piece (views/lineplayer.js).
+     linePlayer.make(onChange) -> player { setLines(lines, audio), play(on), playing(),
+       finished(), index(), lines(), jump(i), restart(), stop(), totalSeconds(), elapsedSeconds() }
+     linePlayer.clockText(secs) -> 'm:ss'   linePlayer.secondsFor(text) -> estimated secs */
+export var linePlayer = { make: makeLinePlayer, clockText: lineClockText, secondsFor: lineSecondsFor };
+
 export var psheet = { open: openSheet, close: closeSheet, isOpen: sheetOpen, isPhone: isPhone };
 export var router = { go: go, onEnter: onEnter, onLeave: onLeave, onRoute: onRoute, currentView: currentView, params: currentRouteParams };
 
@@ -126,7 +136,9 @@ export var kit = {
   dictation: dictation, composer: composer,
   /* v2.0 additions (plugin voice). */
   voiceInput: voiceInput, inputFilter: inputFilter, orb: orb, chatLog: chatLog,
-  sendInterrupt: sendInterrupt, noteInteraction: noteInteraction, castTranscript: castTranscript
+  sendInterrupt: sendInterrupt, noteInteraction: noteInteraction, castTranscript: castTranscript,
+  /* v2.0 addition (plugin night-and-morning). */
+  linePlayer: linePlayer
 };
 
 export default kit;

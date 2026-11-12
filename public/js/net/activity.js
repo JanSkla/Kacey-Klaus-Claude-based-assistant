@@ -65,7 +65,7 @@ export function initActivity() {
   Object.keys(kinds).forEach(function (ev) {
     // Capture phase and passive: this watches, it never interferes.
     window.addEventListener(ev, function (e) {
-      // The night view's own buttons are not getting up (views/nightview.js).
+      // The night view's own buttons are not getting up (the night-and-morning plugin's night view).
       if (e.target && e.target.closest && e.target.closest('.nightview')) return;
       noteInteraction(kinds[ev]);
     }, { capture: true, passive: true });

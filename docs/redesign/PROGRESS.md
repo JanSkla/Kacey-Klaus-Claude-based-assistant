@@ -23,9 +23,9 @@ Paused on 2026-11-12 at the owner's 70% stop on the 5-hour usage window (85% aft
 - [x] Plugin `music` (efc4f27)
 - [x] Plugin `bedside-kiosk` (cdd290f)
 - [x] Plugin `voice` (91ba2b8)
+- [x] Plugin `night-and-morning` (removed tasks-shim.js, routine-shim.js, the weather.js shim and the calendar / lights shims in server.js)
 
 ## To do, in this order (one agent per step, each ends in a commit)
-- [ ] night-and-morning (removes tasks-shim.js, routine-shim.js, the weather.js shim, calendar/lights/music shims)
 - [ ] self-build (Kacey 1 whole-app flow as the core lane)
 - [ ] Core cleanup: Controller → settings, app-tools.js / appstate.js / db.js removal, persona/kacey.md, docs, KC 2.0.0
 - [ ] Self-build plugin lane (strict plugin coding agent, candidates side by side, accept)

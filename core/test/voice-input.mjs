@@ -5,7 +5,7 @@
    throws does not take the shell down; the dictation sink outlives the
    provider; input filters take a command out of the composer.
    Plus static checks: the shell modules that used to import the voice
-   modules (protocol, tts, labels, voicecast, nightview, app.js, kit) go
+   modules (protocol, tts, labels, voicecast, app.js, kit) go
    through the seam, and the kit exports the voice additions. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -84,7 +84,7 @@ await test('input filters: true = handled (not sent); off() removes; a throwing 
 await test('static: the shell reaches the voice UX only through the seam', () => {
   const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
   for (const p of ['public/app.js', 'public/js/net/protocol.js', 'public/js/voice/tts.js', 'public/js/ui/labels.js',
-    'public/js/voice/voicecast.js', 'public/js/views/nightview.js', 'public/js/sdk/kit.js', 'public/js/debug.js']) {
+    'public/js/voice/voicecast.js', 'public/js/sdk/kit.js', 'public/js/debug.js']) {   // (the night view: the night-and-morning plugin, kit-only)
     const src = read(p);
     assert.doesNotMatch(src, /from '[./]*(?:js\/)?voice\/(?:recognition|barge|commands|wake|wake-panel|wake-monitor|server-stt)\.js'/, p);
     assert.doesNotMatch(src, /KaceyClosing/, `${p} must not read closing.js`);

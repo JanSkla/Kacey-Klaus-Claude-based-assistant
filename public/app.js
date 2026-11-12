@@ -33,7 +33,8 @@
        main.js        the rail beside the chat
        (tasks: the list, focus mode and the runner are plugins/tasks)
        (gallery: the photos are plugins/gallery; whiteboards: plugins/whiteboards)
-       brief.js       the spoken daily brief
+       (the brief, the morning screen, proposals, the rules and the night view:
+        plugins/night-and-morning)
        controller.js  sources, memory sections, tool permissions
 
      voice/  the speakers (the microphone is the voice plugin's)
@@ -82,24 +83,16 @@ import { initSheets } from './js/ui/psheet.js';
 import { initAttachments } from './js/ui/attachments.js';
 import { initShare } from './js/ui/share.js';
 import { initMain } from './js/views/main.js';
-import { initBrief } from './js/views/brief.js';
 import { initController } from './js/views/controller.js';
 import { installDebugSurface } from './js/debug.js';
 import { initActivity, followSpeaking } from './js/net/activity.js';
 import { initVoicecast, followListening } from './js/voice/voicecast.js';
-import { initMorning } from './js/views/morning.js';
-import { initNightView } from './js/views/nightview.js';
-import { initProposals } from './js/views/proposals.js';
-import { initRules } from './js/views/rules.js';
 import { initSidenav } from './js/ui/sidenav.js';
 import { initUpgrade } from './js/views/upgrade.js';
 import { initHistory } from './js/ui/history.js';
 import { initClock } from './js/core/clock.js';
 import { initPluginsPage } from './js/views/plugins.js';
-import { loadPlugins, provideService } from './js/core/plugins.js';
-import { editRule } from './js/views/rules.js';
-import { night } from './js/net/nightapi.js';
-import { ruleOrigin } from './js/core/rulewords.js';
+import { loadPlugins } from './js/core/plugins.js';
 import { initLayout, registerCoreBlock } from './js/core/layout.js';
 import { onRoute } from './js/ui/router.js';
 
@@ -152,16 +145,11 @@ initTheme();           // restores the hue, wires the presets, paints once
    Everything below draws from js/core/store.js, which is still empty at this
    point — store.load() lands later and re-renders through its subscribers, so
    nothing here has to wait for the network. */
-/* SHIM until night-and-morning cutover: what the tasks plugin's
-   "why" panel needs from features that are not plugins yet. */
-provideService('night.v1', { get night() { return night; }, editRule: editRule, ruleOrigin: ruleOrigin });
-initBrief();
+/* The night (brief, morning, proposals, rules, the night view) is the
+   night-and-morning plugin's; it provides the client service night.v1 the
+   tasks plugin's "why" panel uses. */
 initController(restartSession);
 initMain();
-initMorning();
-initNightView();
-initProposals();
-initRules();
 initSidenav();
 if (!EMBED) { initActivity(); initVoicecast(); }
 initSheets();

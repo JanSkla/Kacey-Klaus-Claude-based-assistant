@@ -242,6 +242,15 @@ export function createCtx(host, rec) {
   };
   ctx.persona = {
     fragment(textOrFn) { if (textOrFn) reg.persona.push(textOrFn); },
+    /* v2.0 addition (plugin night-and-morning): Kacey's whole system prompt
+       (core persona + the enabled plugins' fragments) rendered as if it were
+       `at` — for text written in her voice outside a chat (the morning brief,
+       written at night for 07:00). null when the core gave no renderer. */
+    render(at = new Date()) {
+      const p = svc.persona;
+      if (!p || typeof p.render !== 'function') return null;
+      try { return p.render(at instanceof Date ? at : new Date(at)); } catch (e) { log('persona.render selhalo:', e?.message || e); return null; }
+    },
   };
   ctx.turn = {
     context(fn) { if (typeof fn === 'function') reg.turnContext.push(fn); },
@@ -337,6 +346,9 @@ export function createCtx(host, rec) {
   ctx.llm = gate('llm', svc.llm);
   ctx.tts = gate('audio.speak', svc.tts);
   ctx.stt = gate('audio.mic', svc.stt);
+  /* ctx.screen: hold/release/isLocked/onLockChange, and (v2.0 addition, plugin
+     night-and-morning) on(reason) / off(reason, { release }) / wake(reason) /
+     status() / readLid() / setIdleMinutes(fn) — whatever the core injected. */
   ctx.screen = can('device.screen') ? (candidate ? dryStub('screen', svc.screen) : (svc.screen ?? null)) : deniedProxy(key, 'device.screen');
   ctx.memoryDb = gate('memory.read', svc.memoryDb !== undefined ? svc.memoryDb : host.legacy);
   ctx.voice = candidate ? dryStub('voice', svc.voice) : (svc.voice ?? null);

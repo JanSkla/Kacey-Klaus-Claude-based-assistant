@@ -325,34 +325,16 @@ export const KACEY_XAUTHORITY =
 // The second monitor (KACEY_MONITOR_*, KACEY_WAYLAND_DISPLAY, KACEY_RUNTIME_DIR)
 // is configured by plugins/bedside-kiosk.
 
-/* How often night.js re-evaluates the stored sleep state. Everything is
-   computed from stored instants, so this is a resolution, not a timer. */
-export const NIGHT_TICK_MS = 30000;
-
-/* settings.night, key by key. The settings merge in appstate.js is shallow,
-   so readers merge these under whatever is stored. */
-export const NIGHT_DEFAULTS = {
-  enabled: true,
-  sleep_delay_min: 60,
-  fallback_on: true,
-  fallback: '04:00',
-  morning_end: '09:00',
-  screen_idle_min: 3,
-  lid_check: true,
-};
+/* The night routine's tick, its settings (settings.night) and their defaults
+   are the night-and-morning plugin's (plugins/night-and-morning). */
 
 /* The night run's reasoning pass and brief (docs/DREAM.md §10): the same
    model as Kacey, and by default the same effort. Latency does not matter at
    02:00, so this can be raised without making her slower to answer. */
 export const DREAM_EFFORT = EFFORTS.includes(process.env.KACEY_DREAM_EFFORT) ? process.env.KACEY_DREAM_EFFORT : EFFORT;
 
-/* A run left `running` longer than this died mid-run; it is reset to failed
-   and becomes eligible again. */
-export const DREAM_STUCK_HOURS = 3;
-
-/* The reasoning pass's system prompt. Not the persona: this is not Kacey
-   talking, it is a planner whose output a program reads. */
-export const DREAM_PLANNER_PATH = path.join(HERE, 'persona', 'dream-planner.md');
+/* The stuck-run limit and the reasoning pass's prompt (dream-planner.md) are
+   the night-and-morning plugin's (server/night.js, server/dream-planner.md). */
 
 /* Where the night run puts the morning brief rendered to audio, one WAV per
    line (only the last few mornings are kept). */
@@ -366,18 +348,8 @@ export const BRIEF_AUDIO_DIR = process.env.KACEY_BRIEF_AUDIO_DIR || path.join(HE
 /* Úložiště: the storage plugin (plugins/storage) keeps its files here under their own
    ids (server.js passes it as config.STORAGE_DIR; names live in p_storage_file). */
 export const STORAGE_DIR = process.env.KACEY_STORAGE_DIR || path.join(HERE, 'data', 'storage');
-/* The morning checklist (docs/DREAM.md §12): FIXED, the same every day — its
-   value is that it is a habit, not a plan. Keys are stable (they are what the
-   daily history stores); labels are what the screen says. "Projít návrhy" is
-   added by morning.js only when proposals are waiting, and ticks itself. */
-export const MORNING_ITEMS = [
-  { key: 'teeth', label: 'Vyčistit zuby' },
-  { key: 'shower', label: 'Sprcha' },
-  { key: 'creatine', label: 'Kreatin' },
-  { key: 'purtier', label: 'Purtier' },
-  { key: 'breakfast', label: 'Snídaně' },
-  { key: 'dress', label: 'Obléct se' },
-];
+/* The morning checklist's starting items (MORNING_ITEMS) are the night-and-morning
+   plugin's (server/morning.js). */
 
 // ---------------------------------------------------------------------------
 // Improving the app from the chat (selfupdate.js, Claude Design "Kacey Self-Update")

@@ -1,0 +1,76 @@
+{
+  "id": "night-and-morning",
+  "name": "Noc a ráno",
+  "version": "1.0.0",
+  "description": "Usínání a spánek, noční plánování (D.R.E.A.M.): pravidla → úkoly, návrhy od Kacey, ranní brief s předem namluveným hlasem, ranní obrazovka s checklistem, noční pohled a časová osa noci. Poskytuje night.v1.",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "moon",
+  "enabledByDefault": true,
+  "core": false,
+
+  "capabilities": ["db", "kv", "files", "llm", "audio.speak", "device.screen", "schedule"],
+  "provides": ["night.v1"],
+  "requires": ["tasks.v1", "calendar.v1", "routine.v1"],
+  "enhances": ["weather.v1", "lights.v1", "appsettings.v1"],
+
+  "tools": ["rules_list", "ruleset_upsert", "rule_upsert", "rule_delete", "rule_preview", "app_morning_add"],
+  "builtinTools": [],
+  "frames": ["night_state", "morning"],
+  "clientFrames": ["morning_ack"],
+  "events": {
+    "emits": ["night-and-morning.settings"],
+    "subscribes": ["presence.interaction", "lights.status"]
+  },
+  "jobs": ["night-tick"],
+  "routes": ["/api/night", "/api/proposals", "/api/rules", "/api/morning", "/api/brief"],
+  "appSections": ["morning"],
+  "settings": {
+    "night": {
+      "type": "json",
+      "default": { "enabled": true, "sleep_delay_min": 60, "fallback_on": true, "fallback": "04:00", "morning_end": "09:00", "screen_idle_min": 3, "lid_check": true },
+      "label": "Noc a ráno",
+      "description": "Noční plánování, zpoždění usnutí, záložní běh, konec rána, zhasnutí obrazovky, kontrola víka (Kacey 1 settings.night).",
+      "scope": "synced"
+    },
+    "injected": {
+      "type": "json",
+      "default": { "cal": true, "tasks": true, "weather": true, "mail": false },
+      "label": "Data v briefu",
+      "description": "Co dostane ranní brief: kalendář, úkoly, počasí, pošta (Kacey 1 settings.injected).",
+      "scope": "synced"
+    },
+    "briefPrompt": {
+      "type": "string",
+      "default": "Shrň mi den. Mluv, drž se pod třemi minutami, začni tím, co se pohnulo nebo je po termínu.",
+      "label": "Zadání briefu",
+      "scope": "synced"
+    }
+  },
+  "surfaces": {
+    "views": [
+      { "id": "brief", "title": "Ranní brief", "label": "ranní brief", "className": "view--triple", "nav": { "order": 50, "icon": "sun" } },
+      { "id": "morning", "title": "Ráno", "label": "ráno", "className": "view--bleed", "nav": { "order": 51, "icon": "sun", "badge": true } },
+      { "id": "rules", "title": "Pravidla", "label": "pravidla", "className": "view--rules", "nav": { "order": 52, "icon": "list", "badge": true } },
+      { "id": "proposals", "title": "Návrhy", "label": "návrhy", "className": "view--bleed" }
+    ],
+    "blocks": [
+      { "id": "settings", "title": "Noc a ráno", "minSpan": 3, "prefSpan": 4, "rows": 3 },
+      { "id": "status", "title": "Stav noci", "minSpan": 3, "prefSpan": 4, "rows": 3 },
+      { "id": "checklist", "title": "Ranní checklist", "minSpan": 3, "prefSpan": 4, "rows": 3 }
+    ],
+    "headerChips": [],
+    "chatCards": [],
+    "overlays": [],
+    "takeovers": [{ "id": "night", "title": "Noc", "priority": 90 }],
+    "settingsGroups": [
+      { "id": "night", "title": "Noc a ráno" },
+      { "id": "checklist", "title": "Ranní checklist" }
+    ]
+  },
+  "persona": "persona.md",
+  "hostServices": [],
+  "sideEffects": ["llm", "speak", "screen"],
+  "devices": ["phone", "desktop", "kiosk", "bubble"],
+  "design": "pending"
+}

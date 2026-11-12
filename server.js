@@ -19,29 +19,15 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 
 import * as appstate from './appstate.js';
-import * as nightstore from './nightstore.js';
 import { nextItem, createVoiceBridge } from './voicebridge.js';
-import { RuleSchema, explainIssues } from './rules.js';
 import { makeAppServer, APP_SERVER_NAME, APP_TOOL_NAMES, setWriteListener, setUpgradeHandler } from './app-tools.js';
 import * as selfupdate from './selfupdate.js';
-import {
-  startNight, stopNight, noteInteraction, backToSleep, noteSpeaking, noteVisibility, notePresence, nightState, INTERACTION_KINDS,
-  startRun as startNight_run, push as pushNight, extendNight, nightLog, runSummary, settings as nightSettings,
-  bindLightsService, onLightsStatus,
-} from './night.js';
-import * as morning from './morning.js';
 import * as screen from './screen.js';
-import { targetDate } from './sleep.js';
 import { kvGet, kvSet } from './db.js';
-import { ruleOffers, draftRuleFromExamples } from './nightplan.js';
-import { BRIEF_AUDIO_DIR } from './dream.js';
 import { createSttAdapter } from './core/stt.js';
 import { turnClock } from './public/js/core/due.js';
 import { setDescribeSource } from './app-tools.js';
 import { createSkeleton } from './core/skeleton.js';
-import { bindWeatherService } from './weather.js';   // SHIM until night-and-morning cutover
-import { bindTasksService } from './tasks-shim.js';  // SHIM until night-and-morning cutover
-import { bindRoutineService } from './routine-shim.js';  // SHIM until night-and-morning cutover
 import { KaceySession, explainError, NUDGE_START, isTurnStart } from './core/session.js';
 import { loadCorePersona, makePersonaComposer, composePersona } from './core/persona.js';
 import { createLlmService } from './core/llm.js';
@@ -53,8 +39,11 @@ import {
   MCP_SERVERS, MEMORY_TOOLS, ALLOWED_TOOLS, CHAT_DISALLOWED_TOOLS,
   FALLBACK_PERSONA, OWNER_PROFILE, TURN_CONTEXT,
   XTTS_URL, STT_URL, VOICES, DEFAULT_VOICE, TTS_DOTS, NOWPLAYING_URL,
-  LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, SELFUPDATE, STORAGE_DIR,
+  LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, SELFUPDATE, STORAGE_DIR, BRIEF_AUDIO_DIR,
 } from './config.js';
+
+/** What the page may report as an interaction (the night's sleep state listens). A mouse move is not one. */
+const INTERACTION_KINDS = ['pointer', 'key', 'touch', 'wake', 'message'];
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -104,6 +93,9 @@ const skeleton = await createSkeleton({
     DEFAULT_VOICE,
     // The storage plugin keeps serving Kacey 1's folder (KACEY_STORAGE_DIR, else data/storage).
     STORAGE_DIR,
+    // The night-and-morning plugin keeps Kacey 1's brief audio folder (KACEY_BRIEF_AUDIO_DIR, else data/brief-audio)
+    // and puts the owner's profile into the night's reasoning pass.
+    BRIEF_AUDIO_DIR, OWNER_PROFILE,
     ...(process.env.KACEY_DB ? { KACEY_DB: process.env.KACEY_DB } : {}),
     shutdown: () => shutdown(1),
     services: platform,
@@ -112,16 +104,13 @@ const skeleton = await createSkeleton({
 });
 // app_read "all" also lists what the plugins describe (ctx.describe).
 setDescribeSource(() => skeleton.describe());
-// SHIM until night-and-morning cutover: dream.js/morning.js reach weather.v1 through ./weather.js.
-bindWeatherService(() => (skeleton.services.has('weather.v1') ? skeleton.services.use('weather.v1') : null));
-// SHIM until night-and-morning cutover: appstate.get().tasks, nightstore's generated tasks, /api/next reach tasks.v1 (plugins/tasks).
-bindTasksService(() => (skeleton.services.has('tasks.v1') ? skeleton.services.use('tasks.v1') : null));
-// SHIM until night-and-morning cutover: appstate.get().routine, dream.js reach routine.v1 (plugins/routine).
-bindRoutineService(() => (skeleton.services.has('routine.v1') ? skeleton.services.use('routine.v1') : null));
-// SHIM until night-and-morning cutover: night.js and the night routes reach lightsd through lights.v1 (plugins/lights).
+/* SHIM until the skeleton routes WebSocket upgrades: the lights plugin's frame proxy (/lights/). */
 const lightsService = () => (skeleton.services.has('lights.v1') ? skeleton.services.use('lights.v1') : null);
-bindLightsService(lightsService);
-skeleton.bus.on('lights.status', (p) => { if (p && p.status) onLightsStatus(p.status, !!p.first); });
+/* SHIM until the core cleanup (Controller → settings): the Controller's
+   switches (settings.sources: which calendars the night's rules see) are
+   still the core settings document; the night-and-morning plugin reads them
+   through this core-provided service. */
+skeleton.services.provide('appsettings.v1', { get: () => appstate.get().settings }, 'core');
 
 /* ---------------------------------------------------------------------------
  * The conversation history (the chat's "Historie konverzací").
@@ -228,79 +217,9 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, version: VERSION, model: MODEL, effort: EFFORT, mcpServers: Object.keys(MCP_SERVERS), preview: PREVIEW });
 });
 
-/* The night routine's state — sleep, screen, lightsd, the last and next run
-   (docs/DREAM.md). The controller readout reads this; open pages also get it
-   pushed as `night_state` whenever it changes. */
-app.get('/api/night', (_req, res) => {
-  res.json(nightState());
-});
-
-/* A night run by hand, for testing (docs/DREAM.md §10). NOT a tool: no
-   session's allow-list has it, because a run spends cloud calls, rewrites
-   the brief and can add a batch of tasks — not something a misheard sentence
-   should do. `wait: true` answers when the run has finished; otherwise it
-   answers at once and the result is in /api/night/runs. */
-app.post('/api/night/run', express.json({ limit: '4kb' }), async (req, res) => {
-  const body = req.body || {};
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : undefined;
-  const promise = startNight_run('manual', new Date(), { force: !!body.force, date });
-  if (!promise) return res.status(409).json({ error: 'běh nelze spustit' });
-  if (!body.wait) return res.status(202).json({ ok: true, started: true, date: date || null });
-  const run = await promise;
-  if (!run) return res.status(409).json({ error: 'běh pro tento den už proběhl nebo právě běží (force: true ho spustí znovu)' });
-  res.json({ ok: true, run });
-});
-
-/* "Zpět spát" in the night view (Claude Design 5c): the screen goes dark,
-   the sleep state and the night run stay as they were. */
-app.post('/api/night/back-to-sleep', (_req, res) => {
-  res.json({ ok: true, sleep: backToSleep() });
-});
-
-app.get('/api/night/runs', (req, res) => {
-  res.json({ runs: nightstore.recentRuns(Number(req.query.limit) || 10) });
-});
-
-/* The reasoning pass's proposals, reviewed one at a time (§11). */
-app.get('/api/proposals', (req, res) => {
-  const status = ['pending', 'accepted', 'rejected', 'edited', 'expired'].includes(req.query.status) ? req.query.status : undefined;
-  res.json({ proposals: nightstore.listProposals({ status, limit: Number(req.query.limit) || 50 }) });
-});
-
-/* The learning loop (§13): kinds of proposal accepted three times, each
-   with a rule draft built from the examples. Declined or made into a rule,
-   a kind is not offered again. */
-function closedKinds() { return kvGet('learning.closed_kinds', []) || []; }
-
-app.get('/api/proposals/offers', (_req, res) => {
-  const offers = ruleOffers(nightstore.recentDecisions(100), { closed: closedKinds() })
-    .map((o) => ({ kind: o.kind, count: o.count, draft: draftRuleFromExamples(o.examples), labels: o.examples.map((e) => e.label) }));
-  res.json({ offers });
-});
-
-app.post('/api/proposals/offers/:kind/close', express.json({ limit: '1kb' }), (req, res) => {
-  const kind = String(req.params.kind || '');
-  if (!/^[a-z0-9_]{3,40}$/.test(kind)) return res.status(400).json({ error: 'neplatný druh' });
-  const closed = closedKinds();
-  if (!closed.includes(kind)) closed.push(kind);
-  kvSet('learning.closed_kinds', closed);
-  log(`rule offer for "${kind}" closed (${req.body?.reason === 'ruled' ? 'made into a rule' : 'declined'})`);
-  res.json({ ok: true });
-});
-
-app.post('/api/proposals/:id', express.json({ limit: '8kb' }), (req, res) => {
-  try {
-    const out = nightstore.decideProposal(req.params.id, req.body || {});
-    morning.syncProposals();
-    // Quiet: the owner did this, so no "změnila Kacey" toast — pages just reload.
-    if (out.task) broadcast({ type: 'app_changed', section: 'tasks', quiet: true });
-    broadcast({ type: 'app_changed', section: 'proposals' });
-    pushNight();
-    res.json({ ok: true, ...out });
-  } catch (err) {
-    res.status(400).json({ error: err.message });
-  }
-});
+/* The night routine (/api/night…, /api/proposals…, /api/rules…, /api/morning…,
+   /api/brief/audio/…) is the night-and-morning plugin's: plugins/night-and-morning,
+   served under the same paths (manifest routes). */
 
 /* GET /api/voices (the XTTS speakers for the voice select) is the voice
    plugin's route (plugins/voice). */
@@ -364,136 +283,6 @@ app.put('/api/app/:section', express.json({ limit: '1mb' }), async (req, res) =>
 /* The routine on concrete dates — GET /api/routine/days and POST
    /api/routine/alter — is the routine plugin's (plugins/routine, a declared
    legacy route prefix). */
-
-/* ---------------------------------------------------------------------------
- * The night routine's rules (docs/DREAM.md §8) — for the rules editor. Kacey
- * edits the same rows through her rules_* tools; both paths validate with the
- * one zod schema in rules.js, and both broadcast app_changed { section:
- * 'rules' } so every open page reloads them.
- * ------------------------------------------------------------------------- */
-
-function rulesPayload() {
-  return { rulesets: nightstore.listRulesets() };
-}
-
-function rulesRoute(fn) {
-  return (req, res) => {
-    try {
-      const out = fn(req);
-      broadcast({ type: 'app_changed', section: 'rules' });
-      res.json({ ok: true, ...out, ...rulesPayload() });
-    } catch (err) {
-      res.status(400).json({ error: err.message });
-    }
-  };
-}
-
-app.get('/api/rules', (_req, res) => {
-  res.json(rulesPayload());
-});
-
-app.put('/api/rules/sets/:id', express.json({ limit: '32kb' }), rulesRoute((req) => {
-  const id = req.params.id === 'new' ? undefined : req.params.id;
-  return { ruleset: nightstore.upsertRuleset({ ...(req.body || {}), id }) };
-}));
-
-app.delete('/api/rules/sets/:id', rulesRoute((req) => ({ deleted: nightstore.deleteRuleset(req.params.id) })));
-
-app.put('/api/rules/:id', express.json({ limit: '64kb' }), rulesRoute((req) => {
-  const id = req.params.id === 'new' ? undefined : req.params.id;
-  return { rule: nightstore.upsertRule({ ...(req.body || {}), id }).rule };
-}));
-
-app.delete('/api/rules/:id', rulesRoute((req) => ({ deleted: nightstore.deleteRule(req.params.id) })));
-
-/* What a rule — saved, or a draft from the editor — would create over the
-   next `days` (default 7). The same previewRules() the night run executes. */
-app.post('/api/rules/preview', express.json({ limit: '64kb' }), (req, res) => {
-  const body = req.body || {};
-  const days = Math.min(31, Math.max(1, Number(body.days) || 7));
-  let rules;
-  if (body.rule_id) {
-    const rule = nightstore.getRule(body.rule_id);
-    if (!rule) return res.status(404).json({ error: 'pravidlo neexistuje' });
-    rules = [rule];
-  } else if (body.rule) {
-    const parsed = RuleSchema.safeParse({ name: 'Návrh', ...body.rule });
-    if (!parsed.success) return res.status(400).json({ error: explainIssues(parsed.error) });
-    rules = [{ id: body.rule.id || 'draft', ...parsed.data }];
-  }
-  try {
-    const from = new Date();
-    // withSkipped: the editor also shows what `starts_before` turned away (never a task).
-    res.json({ items: nightstore.previewWindow({ from, to: new Date(from.getTime() + days * 86400000), now: from, rules, withSkipped: true }) });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-/* ---------------------------------------------------------------------------
- * Morning mode (docs/DREAM.md §12) and the night's timeline.
- * ------------------------------------------------------------------------- */
-
-app.get('/api/morning', (_req, res) => {
-  const hist = morning.morningHistory();
-  const recent = Object.fromEntries(Object.keys(hist).sort().slice(-14).map((k) => [k, hist[k]]));
-  res.json({ morning: morning.morningState(), history: recent });
-});
-
-app.post('/api/morning/tick', express.json({ limit: '2kb' }), (req, res) => {
-  try {
-    res.json({ ok: true, morning: morning.tick(String(req.body?.key || ''), !!req.body?.done) });
-  } catch (err) {
-    res.status(400).json({ error: err.message });
-  }
-});
-
-/* The morning screen's checklist editor: today's items in their new order. */
-app.post('/api/morning/today', express.json({ limit: '16kb' }), (req, res) => {
-  try {
-    res.json({ ok: true, morning: morning.editToday(req.body?.items) });
-  } catch (err) {
-    res.status(400).json({ error: err.message });
-  }
-});
-
-/* "Přehrát brief teď": start the morning by hand — no lid check, no clock. */
-app.post('/api/morning/start', async (_req, res) => {
-  res.json({ ok: true, morning: await morning.startMorning(new Date(), { manual: true }) });
-});
-
-/* "Zpět do klidu": the screen goes dark now. */
-app.post('/api/morning/idle', (_req, res) => {
-  res.json({ ok: true, morning: morning.idle() });
-});
-
-/* Everything the Brief view's night timeline draws, for the night that plans `date`. */
-app.get('/api/night/cycle', (req, res) => {
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '')) ? String(req.query.date) : targetDate(new Date());
-  const rec = morning.morningState();
-  const seen = lightsService()?.lastSeen() || {};    // SHIM until night-and-morning cutover
-  res.json({
-    date,
-    log: nightLog(date),
-    run: runSummary(nightstore.getRun(date)),
-    morning: rec && rec.logical_date === date ? rec : (morning.morningHistory()[date] || null),
-    wake_at: seen.wake_at || null,
-    morning_peak_at: seen.morning_peak_at || null,
-    settings: nightSettings(),
-  });
-});
-
-/* The sunrise's −15 / +15 in the Brief view (Kacey 1 URL, the night routine's).
-   SHIM until night-and-morning cutover: the lights plugin's lights.v1 does it. */
-app.post('/api/night/sunrise', express.json({ limit: '1kb' }), async (req, res) => {
-  const lights = lightsService();
-  if (!lights) return res.status(503).json({ error: 'plugin Světla je vypnutý' });
-  try {
-    res.json(await lights.shiftSunrise(req.body?.minutes));
-  } catch (err) {
-    res.status(err.status || 502).json({ error: err.status ? err.message : `lightsd neodpovídá (${err.message})` });
-  }
-});
 
 /* The calendar (GET /api/calendar, /api/calendar/sources, the event writes,
    the sync, unsure events) is the calendar plugin's: plugins/calendar,
@@ -566,6 +355,27 @@ function voiceCors(req, res, next) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   next();
 }
+
+/**
+ * The owner did something: a tap, a key, the wake word, a message. Light the
+ * panel for whoever is there (the wake word said from bed, a tap or key at the
+ * kiosk — on kaceybody nothing else would: the panel is dark at the backlight
+ * and the OS does not know); a message typed on a phone is not somebody at the
+ * bedside. Then tell the plugins (presence.interaction): the night-and-morning
+ * plugin's sleep state and morning listen.
+ */
+function noteInteraction(kind) {
+  if (!INTERACTION_KINDS.includes(kind)) return;
+  if (!PREVIEW) {
+    if (kind === 'message') screen.noteActivity();
+    else screen.wake(kind === 'wake' ? 'wake word' : kind);
+  }
+  try { skeleton.bus.emit('presence.interaction', { kind, at: new Date().toISOString() }, { local: true }); } catch { /* bus gone */ }
+}
+
+/* The idle timeout of the bedside screen, in minutes (ctx.screen.setIdleMinutes). */
+const DEFAULT_SCREEN_IDLE = () => 3;
+let screenIdle = DEFAULT_SCREEN_IDLE;
 
 const voice = createVoiceBridge({ send: (session, frame) => session.send(frame) });
 /* Ducking the music while Kacey listens: the music plugin (plugins/music,
@@ -642,7 +452,7 @@ app.post('/api/screen/keep', express.json({ limit: '1kb' }), (req, res) => {
 /* The mouse over the music visual: the same as over the kiosk page — wakes a
    dark screen and keeps a lit one lit (screen.js). A signal, not a request. */
 app.post('/api/presence', (_req, res) => {
-  notePresence();
+  screen.wake('pointer');
   res.status(204).end();
 });
 
@@ -713,16 +523,6 @@ async function synthesize(text, voice = DEFAULT_VOICE) {
   return { audio, ms };
 }
 
-/* The morning brief's pre-rendered clips (see dream.js renderBriefAudio). */
-app.get('/api/brief/audio/:date/:n', (req, res) => {
-  const { date, n } = req.params;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{1,3}$/.test(n)) return res.status(400).end();
-  const file = path.join(BRIEF_AUDIO_DIR, date, `${n}.wav`);
-  if (!existsSync(file)) return res.status(404).end();
-  res.setHeader('Cache-Control', 'no-cache');
-  res.sendFile(file);
-});
-
 app.post('/api/tts', express.json({ limit: '64kb' }), async (req, res) => {
   const { text, voice } = req.body || {};
   if (!text || !voice) return res.status(400).json({ error: 'text and voice are required' });
@@ -763,6 +563,24 @@ Object.assign(platform, {
     release: (reason) => screen.hold(String(reason), false),
     isLocked: () => screen.isLocked(),
     onLockChange: (fn) => screen.onLockChange(fn),
+    /* v2.0 additions (plugin night-and-morning): the bedside panel as the night
+       and the morning drive it (screen.js). */
+    on: (reason) => screen.on(String(reason)),
+    off: (reason, opts) => screen.off(String(reason), opts || {}),
+    wake: (reason) => screen.wake(String(reason)),
+    status: () => screen.status(),
+    readLid: () => screen.readLid(),
+    setIdleMinutes: (fn) => { screenIdle = typeof fn === 'function' ? fn : DEFAULT_SCREEN_IDLE; },
+  },
+  /* v2.0 addition (plugin night-and-morning): Kacey's system prompt rendered
+     for another moment (ctx.persona.render) — the brief is written at night
+     in her voice for 07:00. */
+  persona: {
+    render: (at) => {
+      let fragments = [];
+      try { fragments = skeleton.llm({ turn: {} }).persona || []; } catch (err) { log(`persona: plugin fragments not read (${err.message})`); }
+      return composePersonaFor(fragments, at instanceof Date ? at : new Date());
+    },
   },
   presence,
   voice,
@@ -906,7 +724,6 @@ wss.on('connection', (ws, req) => {
     features: ['night', 'voicecast', 'notifications', 'history', 'plugins', ...(SELFUPDATE ? ['upgrade'] : [])],
     preview: PREVIEW,
   });
-  session.send({ type: 'night_state', ...nightState() });
   if (SELFUPDATE) session.send({ type: 'upgrade', ...selfupdate.snapshot() });
 
   try {
@@ -964,10 +781,13 @@ wss.on('connection', (ws, req) => {
       // in `kind` is dropped silently: it is a signal, not a request.
       if (INTERACTION_KINDS.includes(frame.kind)) { noteInteraction(frame.kind); presence.note(frame.kind); }
     } else if (frame?.type === 'presence') {
-      notePresence();
+      /* The mouse over the kiosk page: wakes or keeps the panel lit, but is
+         NOT an interaction — a cat on the touchpad must not cancel the night. */
+      screen.wake('pointer');
       presence.note('presence');
     } else if (frame?.type === 'speaking') {
-      noteSpeaking(frame.on === true);
+      // Kacey is speaking: the panel stays on, the idle clock starts when she stops.
+      screen.setSpeaking(frame.on === true);
       /* Her voice is core TTS (the 'speaking' frame comes from net/activity.js),
          so `voice.speaking` stays a core event after the voice plugin's
          cutover — the music plugin ducks on it with or without that plugin. */
@@ -976,10 +796,10 @@ wss.on('connection', (ws, req) => {
       voice.page(session, { kiosk: frame.kiosk === true, available: frame.available === true });
     } else if (frame?.type === 'listening') {
       voice.listening(session, frame.on === true, typeof frame.transcript === 'string' ? frame.transcript : '');
-    } else if (frame?.type === 'morning_ack') {
-      if (typeof frame.logical_date === 'string') morning.ackMorning(frame.logical_date);
     } else if (frame?.type === 'visibility') {
-      if (frame.state === 'visible' || frame.state === 'hidden') noteVisibility(frame.state);
+      /* docs/DREAM.md §6: whether Chromium hides a kiosk page when the panel
+         blanks is measured on kaceybody, not assumed — so the page reports. */
+      if (frame.state === 'visible' || frame.state === 'hidden') log(`page visibility: ${frame.state} (screen ${screen.status().state})`);
     } else {
       session.send({ type: 'error', message: `Unknown frame type: ${frame?.type}` });
     }
@@ -1057,43 +877,18 @@ server.listen(PORT, HOST, () => {
     setUpgradeHandler((spec, sessionId) => selfupdate.request(spec, sessionId));
     selfupdate.initSelfUpdate({ broadcast, shutdown });
   }
-  try { nightstore.seedStarterRules(); } catch (err) { log(`starter rules not seeded: ${err.message}`); }
-  /* The brief is in Kacey's voice, rendered for the morning it is read in,
-     so {{TODAY}} is the day being planned. */
-  const briefPersona = (date) => {
-    const [y, m, d] = date.split('-').map(Number);
-    let fragments = [];
-    try { fragments = skeleton.llm({ turn: {} }).persona || []; } catch (err) { log(`brief: plugin persona not read (${err.message})`); }
-    return composePersonaFor(fragments, new Date(y, m - 1, d, 7, 0));
-  };
-  // Morning first, so the night's first tick already carries it.
-  // The brief's lines are rendered to audio with the default voice at night.
-  const briefSynth = (text) => synthesize(text, DEFAULT_VOICE).then((r) => r.audio);
-  extendNight(morning.initMorning({
-    synth: briefSynth,
-    broadcast,
-    push: pushNight,
-    settings: nightSettings,
-    persona: briefPersona,
-  }));
-  startNight({
-    synth: briefSynth,
-    broadcast,
-    persona: briefPersona,
-    onWrite: (section) => broadcast({ type: 'app_changed', section }),
-    // Every calendar synced first, so the night plans on fresh data.
-    // SHIM until night-and-morning cutover: the calendar plugin's calendar.v1.
-    syncCalendar: async (by) => {
-      if (!skeleton.services.has('calendar.v1')) throw new Error('plugin Kalendář je vypnutý');
-      return skeleton.services.use('calendar.v1').sync(by);
-    },
-  });
+  /* The bedside screen's idle check (screen.js). Its timeout is the night's
+     setting (Noc a ráno; the night-and-morning plugin sets it through
+     ctx.screen.setIdleMinutes) — three minutes without that plugin. */
+  screen.startScreen({ getIdleMinutes: () => { try { return screenIdle(); } catch { return 3; } } });
+  /* The night routine (sleep, the night run, the morning) is the
+     night-and-morning plugin's: it started with the skeleton. */
 });
 
 /* Stopping cleanly. `code` 1 is the switch to a new version (selfupdate.js):
    systemd's Restart=on-failure / always starts the new code. */
 function shutdown(code = 0) {
-  stopNight();
+  screen.stopScreen();
   selfupdate.stopSelfUpdate();     // the preview process and any agent run
   appstate.flushNow();            // close the database cleanly
   for (const ws of wss.clients) ws.close();

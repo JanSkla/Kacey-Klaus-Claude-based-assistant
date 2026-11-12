@@ -1,0 +1,6 @@
+# Changelog — night-and-morning
+
+## 1.0.0
+- Ported from KC 1.0.23 (dream.js, night.js, nightplan.js, nightstore.js, morning.js, morningplan.js, sleep.js, rules.js, persona/dream-planner.md, the /api/night*, /api/proposals*, /api/rules*, /api/morning*, /api/brief/audio routes, the rules_* / app_morning_add tools, views brief / morning / proposals / rules / nightview, net/nightapi.js, ui/checkedit.js, core/rulewords.js, the Controller's Noc a ráno / Stav noci / Ranní checklist).
+- New: service `night.v1` (server and client), `GET/PUT /api/night/settings`, event `night-and-morning.settings`, the night view as the takeover `night`, blocks `settings` / `status` / `checklist`.
+- Fixed on the way: the morning peak and the brief's "přečte se v" read lights.v1 `lastSeen()` (Kacey 1 still read its old kv `lightsd.last`, gone since the lights port).

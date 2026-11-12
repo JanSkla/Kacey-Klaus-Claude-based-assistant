@@ -7,9 +7,11 @@
  * (plugins/journal, kacey.db p_journal_entry; app section `journal`).
  * Tasks, their checklists and tags are the tasks plugin's (plugins/tasks);
  * the weekly routine and its concrete days are the routine plugin's
- * (plugins/routine). get() still lists both, through tasks-shim.js and
- * routine-shim.js, for the Kacey 1 code that reads the document (SHIM until
- * night-and-morning cutover).
+ * (plugins/routine); the morning checklist (section `morning`), the night's
+ * settings (settings.night / .injected / .briefPrompt) are the
+ * night-and-morning plugin's (plugins/night-and-morning). GET /api/app takes
+ * their sections from the plugins (server.js). What is left here is the
+ * Controller's settings document.
  * The calendar is NOT here — that is klaus_memory's, read through /api/calendar.
  *
  * Stored in SQLite, in klaus_memory's database file, in tables prefixed
@@ -30,24 +32,21 @@
 import { readFileSync, renameSync, existsSync } from 'node:fs';
 import path from 'node:path';
 
-import { HERE, MORNING_ITEMS } from './config.js';
-import { normalizeChecklist } from './public/js/core/checklist.js';
-import { open, transact, kvGet, kvSet, now, close } from './db.js';
-import { tasksService } from './tasks-shim.js';   // SHIM until night-and-morning cutover
-import { routineService, routineWeek } from './routine-shim.js';   // SHIM until night-and-morning cutover
+import { HERE } from './config.js';
+import { open, kvGet, kvSet, close } from './db.js';
 
 /** The JSON document this replaced. Imported once, then renamed aside. */
 export const LEGACY_STATE_PATH =
   process.env.KACEY_STATE_PATH || path.join(HERE, 'data', 'app-state.json');
 
 /** Sections a client may replace. Anything else is refused. */
-export const SECTIONS = ['settings', 'morning'];
+export const SECTIONS = ['settings'];
 
 const DEFAULT_SETTINGS = {
   hue: 193,
   wakeMin: 405,
-  briefPrompt: 'Shrň mi den. Mluv, drž se pod třemi minutami, začni tím, co se pohnulo nebo je po termínu.',
-  injected: { cal: true, tasks: true, weather: true, mail: false },
+  /* briefPrompt and injected (the Brief view's) are the night-and-morning
+     plugin's settings now; its migration took the Kacey 1 values. */
   sources: { cal_osobni: true, cal_prace: true, cal_rodina: true, mail: false, health: true, lights: true, music: true },
   memory: { people: true, work: true, health: true, journal: true, dreams: false },
   calOn: {},
@@ -80,30 +79,15 @@ const VOLUME_KEYS = ['ttsVolume', 'ttsVolumeBy', 'ttsVolumeAt'];
 /* ---- writing ------------------------------------------------------------- */
 
 
-/* ---- the morning checklist ----------------------------------------------- */
-
-/** The morning checklist (public/js/core/checklist.js): kv `morning.checklist`,
-    or config's MORNING_ITEMS until somebody edits it. */
-export function morningChecklist() {
-  return normalizeChecklist(kvGet('morning.checklist', null), { items: MORNING_ITEMS, once: [] });
-}
-
 /* ---- the document -------------------------------------------------------- */
 
 export function get() {
   importLegacyOnce();
   const { taskTags: _tags, ttsVolume: _v, ttsVolumeBy: _vb, ttsVolumeAt: _va, ...settings } = { ...DEFAULT_SETTINGS, ...kvGet('settings', {}) };
-  const tasks = tasksService();   // SHIM until night-and-morning cutover
+  // tasks, checklists, routine, morning, …: the plugins' app sections (GET /api/app in server.js).
   return {
     version: 2,
-    // Read-only copies for Kacey 1 readers (dream.js, app_read, /api/next);
-    // GET /api/app takes the live ones from the plugin's app sections.
-    tasks: tasks ? tasks.list() : [],
-    checklists: tasks ? tasks.checklists() : {},
-    // SHIM until night-and-morning cutover: the routine plugin's week (routine.v1).
-    routine: routineWeek(),
     settings,
-    morning: morningChecklist(),
   };
 }
 
@@ -113,7 +97,6 @@ export function setSection(name, value) {
 
   switch (name) {
     case 'settings': kvSet('settings', normalizeSettings(value)); break;
-    case 'morning': kvSet('morning.checklist', normalizeChecklist(value, morningChecklist())); break;
     default: break;
   }
   return get()[name];
@@ -149,11 +132,10 @@ function importLegacyOnce() {
   }
 
   try {
-    // SHIM until night-and-morning cutover: tasks (and their lists) go to the tasks plugin.
-    if (Array.isArray(doc.tasks)) tasksService()?.replace(doc.tasks);
-    if (doc.checklists) tasksService()?.setChecklists(doc.checklists);
-    // doc.journal: the journal is the journal plugin's now; a pre-SQLite app-state.json keeps it in the .migrated file.
-    if (doc.routine) routineService()?.write(doc.routine);   // SHIM: the routine plugin's
+    /* doc.tasks, doc.checklists, doc.routine, doc.journal, doc.timers: their
+       plugins' now — a pre-SQLite app-state.json (Kacey before 1.0) keeps
+       them in the .migrated file; the plugins import from klaus.db only. */
+    if (Array.isArray(doc.tasks) && doc.tasks.length) console.warn(`[kacey] ${LEGACY_STATE_PATH}: ${doc.tasks.length} tasks and the routine stay in the .migrated file (the tasks / routine plugins import from klaus.db)`);
     // doc.timers: the presets are the timers plugin's now; a pre-SQLite app-state.json keeps them in the .migrated file.
     if (doc.settings) kvSet('settings', doc.settings);
     kvSet('migrated.from_json', true);

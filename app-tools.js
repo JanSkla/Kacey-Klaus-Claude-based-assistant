@@ -2,8 +2,9 @@
  * Kacey — the tools that let her edit the app itself.
  *
  * klaus_memory owns memory and the calendar. This owns the rest of what is on
- * screen that is not a plugin yet: the lístečky, the rules.
- * (The tasks and the weekly routine are plugins: plugins/tasks, plugins/routine.) They run in THIS
+ * screen that is not a plugin yet: app_read and app_upgrade_request.
+ * (The tasks, the weekly routine and the night's rules / morning checklist are plugins:
+ * plugins/tasks, plugins/routine, plugins/night-and-morning.) They run in THIS
  * process through the SDK's in-process MCP transport, so a tool call is a
  * function call against appstate.js — no subprocess, no socket, no second copy
  * of the document that could disagree with the one the browser reads.
@@ -25,13 +26,6 @@ import { z } from 'zod';
 import * as appstate from './appstate.js';
 import { LOGICAL_DAY_START_HOUR } from './config.js';
 import { DAY_START_HOUR } from './public/js/core/due.js';
-import { CATEGORY_KEYS } from './public/js/core/routine-cats.js';
-import { MAX_ITEMS, newKey } from './public/js/core/checklist.js';
-import { logicalDateOf } from './rules.js';
-import * as nightstore from './nightstore.js';
-import {
-  RuleSchema, explainIssues, describeRule, describeTrigger, describeTiming, describeItem,
-} from './rules.js';
 
 if (DAY_START_HOUR !== LOGICAL_DAY_START_HOUR) {
   console.warn('[app-tools] public/js/core/due.js DAY_START_HOUR differs from config LOGICAL_DAY_START_HOUR');
@@ -39,10 +33,6 @@ if (DAY_START_HOUR !== LOGICAL_DAY_START_HOUR) {
 
 
 export const APP_SERVER_NAME = 'kacey-app';
-
-/* The routine's categories (the rules' routine trigger) come from the file
-   the browser uses too (public/js/core/routine-cats.js). */
-const CATEGORIES = CATEGORY_KEYS;
 
 /** Called after every successful write, with the section name and an undo value. */
 let onWrite = () => {};
@@ -110,161 +100,8 @@ const appRead = tool(
 /* Přepis řeči (app_stt) and Hlasitost Kacey (app_voice_volume) are the voice
    plugin's (plugins/voice, MCP server „voice“). */
 
-/* ---- the night routine's rules --------------------------------------------
-   docs/DREAM.md §8. A rule turns a standing pattern ("whenever I have gym,
-   remind me the evening before to pack my bag") into tasks the night run
-   creates by itself. The input shapes mirror rules.js's zod schema, which
-   has the last word (it also checks that a calendar rule has keywords and a
-   routine rule a category). */
-
-const TRIGGER_SHAPE = z.object({
-  sources: z.array(z.enum(['calendar', 'routine'])).min(1)
-    .describe('Odkud: "calendar" (události v kalendáři), "routine" (bloky týdenní rutiny), nebo obojí.'),
-  calendar_match: z.array(z.string()).optional()
-    .describe('Klíčová slova v názvu události (bez ohledu na diakritiku a velikost). Slova od 5 písmen chytají i skloňování ("posilovna" → "posilovnu"), kratší jen přesně ("run").'),
-  routine_category: z.enum(CATEGORIES).optional().describe('Kategorie bloku rutiny.'),
-  routine_note_match: z.array(z.string()).optional().describe('Jen bloky, jejichž poznámka obsahuje některé z těchto slov.'),
-  starts_before: z.string().optional().describe('Jen když událost/blok začíná před "HH:MM".'),
-});
-
-const TIMING_SHAPE = z.object({
-  anchor: z.enum(['evening_before', 'morning_of', 'before_start'])
-    .describe('evening_before = večer předem, morning_of = ráno toho dne, before_start = X minut před začátkem.'),
-  at: z.string().optional().describe('Čas "HH:MM" pro evening_before (výchozí 20:00) a morning_of (výchozí 07:00).'),
-  offset_min: z.number().int().min(0).max(1440).optional().describe('Minuty před začátkem pro before_start (výchozí 60).'),
-});
-
-const TASK_SHAPE = z.object({
-  label: z.string().describe('Text úkolu, který pravidlo vytvoří.'),
-  meta: z.string().optional().describe('Doplněk k úkolu.'),
-  duration_min: z.number().int().min(5).max(1440).optional().describe('Délka v minutách (úkol má čas, ukáže se v kalendáři).'),
-  checklist: z.array(z.string()).optional().describe('Položky seznamu, který se k úkolu založí.'),
-});
-
-function previewLines(rule, days = 7) {
-  const from = new Date();
-  let items;
-  try {
-    items = nightstore.previewWindow({ from, to: new Date(from.getTime() + days * 86400000), now: from, rules: [rule] });
-  } catch (err) {
-    return `(náhled nejde spočítat: ${err.message})`;
-  }
-  // An exact calendar × routine pair is merged into the calendar one.
-  items = items.filter((i) => !(i.source === 'routine' && i.overlap && i.overlap.exact));
-  return items.length
-    ? items.map((i) => '- ' + describeItem(i)).join('\n')
-    : `(v příštích ${days} dnech by nevytvořilo nic — zkontroluj klíčová slova proti tomu, jak se události v kalendáři opravdu jmenují)`;
-}
-
-function describeFull(rule) {
-  return `${describeRule(rule)}${rule.enabled === false ? ' [vypnuto]' : ''}\n    spouští: ${describeTrigger(rule.trigger)}; kdy: ${describeTiming(rule.timing)}` +
-    (rule.task.checklist && rule.task.checklist.length ? `; seznam: ${rule.task.checklist.join(', ')}` : '') +
-    (rule.invalid ? `\n    NEPLATNÉ: ${rule.invalid}` : '');
-}
-
-const rulesList = tool(
-  'rules_list',
-  'Vypiš pravidla nočního plánování: sady pravidel a v nich pravidla (co je spouští, kdy a jaký úkol vytvoří). ' +
-    'Zavolej před úpravou pravidla, ať znáš id.',
-  {},
-  async () => {
-    const sets = nightstore.listRulesets();
-    if (!sets.length) return ok('Žádná pravidla.');
-    return ok(sets.map((s) =>
-      `SADA (${s.id}) „${s.name}“${s.enabled ? '' : ' [vypnutá]'}:\n` +
-      (s.rules.length ? s.rules.map((r) => `  - (${r.id}) ${describeFull(r)}`).join('\n') : '  (prázdná)'),
-    ).join('\n\n'));
-  },
-);
-
-const rulesetUpsert = tool(
-  'ruleset_upsert',
-  'Založ novou sadu pravidel, nebo stávající přejmenuj / zapni / vypni (vypnutá sada = žádné její pravidlo neběží, např. na dovolenou).',
-  {
-    id: z.string().optional().describe('Id sady z rules_list; vynech = nová sada.'),
-    name: z.string().optional().describe('Název sady.'),
-    enabled: z.boolean().optional().describe('Zapnuto / vypnuto.'),
-    description: z.string().optional(),
-  },
-  async (args) => {
-    try {
-      const set = nightstore.upsertRuleset(args);
-      onWrite('rules');
-      return ok(`Sada „${set.name}“ (${set.id}) ${set.enabled ? 'zapnutá' : 'vypnutá'}, ${set.rules.length} pravidel.`);
-    } catch (err) {
-      return fail(`${err.message}. Nic se nezměnilo.`);
-    }
-  },
-);
-
-const ruleUpsert = tool(
-  'rule_upsert',
-  'Vytvoř nebo změň pravidlo nočního plánování: když je v kalendáři nebo v rutině něco, vytvoř úkol v daný čas. ' +
-    'Pro stálé vzorce ("kdykoli mám posilovnu, připomeň mi večer předem sbalit tašku") — ne pro jednorázové úkoly. ' +
-    'Vrátí náhled toho, co by pravidlo vytvořilo v příštích 7 dnech.',
-  {
-    id: z.string().optional().describe('Id pravidla z rules_list; vynech = nové pravidlo.'),
-    ruleset_id: z.string().optional().describe('Do které sady; vynech = první sada.'),
-    name: z.string().optional().describe('Krátký název, např. "Posilovna".'),
-    enabled: z.boolean().optional(),
-    trigger: TRIGGER_SHAPE.optional(),
-    timing: TIMING_SHAPE.optional(),
-    task: TASK_SHAPE.optional(),
-  },
-  async (args) => {
-    let result;
-    try {
-      result = nightstore.upsertRule(args);
-    } catch (err) {
-      return fail(`Pravidlo neuloženo: ${err.message}. Nic se nezměnilo.`);
-    }
-    onWrite('rules');
-    return ok(
-      `${result.before ? 'Upraveno' : 'Vytvořeno'}: (${result.rule.id}) ${describeFull(result.rule)}\n\n` +
-      `V příštích 7 dnech by vytvořilo:\n${previewLines(result.rule)}`,
-    );
-  },
-);
-
-const ruleDelete = tool(
-  'rule_delete',
-  'Smaž pravidlo nočního plánování. Úkoly, které už vytvořilo, zůstanou.',
-  { id: z.string().describe('Id pravidla z rules_list.') },
-  async ({ id }) => {
-    try {
-      const before = nightstore.deleteRule(id);
-      onWrite('rules');
-      return ok(`Smazáno pravidlo „${before.name}“.`);
-    } catch (err) {
-      return fail(`${err.message}. Nic se nezměnilo.`);
-    }
-  },
-);
-
-const rulePreview = tool(
-  'rule_preview',
-  'Ukaž, co by pravidlo vytvořilo v příštích dnech — uložené (id), nebo návrh ještě před uložením (name, trigger, timing, task).',
-  {
-    id: z.string().optional().describe('Id uloženého pravidla.'),
-    name: z.string().optional(),
-    trigger: TRIGGER_SHAPE.optional(),
-    timing: TIMING_SHAPE.optional(),
-    task: TASK_SHAPE.optional(),
-    days: z.number().int().min(1).max(31).optional().describe('Kolik dní dopředu (výchozí 7).'),
-  },
-  async ({ id, days, ...draft }) => {
-    let rule;
-    if (id) {
-      rule = nightstore.getRule(id);
-      if (!rule) return fail(`Pravidlo "${id}" neexistuje. Vypiš si je přes rules_list.`);
-    } else {
-      const parsed = RuleSchema.safeParse({ name: draft.name || 'Návrh', ...draft });
-      if (!parsed.success) return fail(`Návrh nedává smysl: ${explainIssues(parsed.error)}`);
-      rule = { id: 'draft', ...parsed.data };
-    }
-    return ok(`${describeRule(rule)}\n\nV příštích ${days || 7} dnech:\n${previewLines(rule, days || 7)}`);
-  },
-);
+/* The night routine's rules (rules_list, ruleset_upsert, rule_upsert, rule_delete,
+   rule_preview) are the night-and-morning plugin's tools: plugins/night-and-morning. */
 
 /* Unsure calendar events (app_calendar_tentative) and the calendar sync
    (app_calendar_sync) are the calendar plugin's tools: plugins/calendar. */
@@ -272,45 +109,7 @@ const rulePreview = tool(
 /* The phone's notifications (app_notifications) are the notifications plugin's tool:
    plugins/notifications. */
 
-/* ---- the morning checklist -------------------------------------------------- */
-
-function nextDay(date) {
-  const d = new Date(date + 'T12:00:00');
-  d.setDate(d.getDate() + 1);
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-}
-
-const morningAdd = tool(
-  'app_morning_add',
-  'Přidej položku do ranního checklistu (ranní obrazovka u postele). Bez `once` platí každé ráno ' +
-    'od příštího; s `once: true` jen na jedno, nejbližší ráno ("jen zítra"). Úkoly s termínem patří ' +
-    'do app_task_add, ne sem — sem jen to, co se dělá hned po probuzení.',
-  {
-    label: z.string().max(80).describe('Co udělat ráno, krátce: "Vzít léky", "Zalít kytky".'),
-    once: z.boolean().optional().describe('true = jen na příští ráno, pak zmizí.'),
-  },
-  async ({ label, once }) => {
-    const text = String(label || '').trim();
-    if (!text) return fail('Prázdná položka.');
-    const before = appstate.morningChecklist();
-    const list = { items: before.items.slice(), once: before.once.slice() };
-    const now = new Date();
-    if (once) {
-      if (list.once.length >= MAX_ITEMS) return fail('Jednorázových položek je už moc. Nic se nepřidalo.');
-      const date = nextDay(logicalDateOf(now));
-      const hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-      list.once.push({ key: newKey(), label: text, date, note: `Kacey přidala v ${hm} z konverzace` });
-      appstate.setSection('morning', list);
-      onWrite('morning', before);
-      return ok(`Přidáno jen na ráno ${date}: ${text}`);
-    }
-    if (list.items.length >= MAX_ITEMS) return fail(`Checklist má už ${MAX_ITEMS} položek. Nic se nepřidalo.`);
-    list.items.push({ key: newKey(), label: text });
-    appstate.setSection('morning', list);
-    onWrite('morning', before);
-    return ok(`Přidáno do ranního checklistu, platí od příštího rána: ${text}`);
-  },
-);
+/* The morning checklist (app_morning_add) is the night-and-morning plugin's tool. */
 
 /* ---- improving the app itself (selfupdate.js) ---------------------------- */
 
@@ -363,15 +162,12 @@ function makeUpgradeRequest(ctx) {
 
 export const APP_TOOLS = [
   appRead,
-  rulesList, rulesetUpsert, ruleUpsert, ruleDelete, rulePreview,
-  morningAdd,
 ];
 
 /** Fully-qualified names, for the allow-list in server.js. */
 export const APP_TOOL_NAMES = [
   'app_read',
-  'rules_list', 'ruleset_upsert', 'rule_upsert', 'rule_delete', 'rule_preview',
-  'app_morning_add', 'app_upgrade_request',
+  'app_upgrade_request',
 ].map((n) => `mcp__${APP_SERVER_NAME}__${n}`);
 
 /** `ctx.sessionId()` names the chat that asks for an improvement (the history marks it). */
@@ -385,7 +181,8 @@ export function makeAppServer(ctx = {}) {
       'týdenní rutina server „routine“: app_routine_paint, app_routine_erase, app_routine_hours, app_routine_alter; ' +
       'deník server „journal“: app_journal_add): ' +
       '(lístečky na ploše počítače má server „stickies“: app_sticky), ' +
-      'a pravidla nočního plánování (rules_*, rule_*), podle kterých se v noci samy zakládají úkoly. ' +
+      '(pravidla nočního plánování a ranní checklist má server „night-and-morning“: rules_list, ruleset_upsert, ' +
+      'rule_upsert, rule_delete, rule_preview, app_morning_add). ' +
       '(nejisté události a synchronizaci kalendářů má server „calendar“: app_calendar_tentative, app_calendar_sync). ' +
       'Před úpravou si přečti stav přes app_read. ' +
       'Novou funkci nebo změnu aplikace samotné předáš přes app_upgrade_request. ' +
