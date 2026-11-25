@@ -256,6 +256,13 @@ export function onServer(msg) {
       bus.emit('screen_lock', msg);
       break;
 
+    case 'watchers':
+    case 'watch_hit':
+      /* Hlídač zpráv: the list changed (here, on another page, or by Kacey),
+         or a watched person just wrote — flash and chime (ui/watchers.js). */
+      bus.emit(msg.type, msg);
+      break;
+
     case 'calendar_sync':
       /* A calendar sync started or ended — the night's, or Synchronizovat on
          any open page (calsync.js on the server, ui/calendar.js here). */

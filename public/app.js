@@ -30,6 +30,7 @@
        calendar.js    the month grid, the day lane, and the Today panel
        psheet.js      panels that become bottom sheets on a phone
        stickies.js    lístečky: sticky notes over every page, desktop only
+       watchers.js    hlídač zpráv: who to watch for, the flash when they write
 
      views/  one module per screen, all of them reading the same store
        main.js        the rail beside the chat
@@ -119,6 +120,7 @@ import { initRules } from './js/views/rules.js';
 import { initSidenav } from './js/ui/sidenav.js';
 import { initStickies } from './js/ui/stickies.js';
 import { initScreenLock } from './js/ui/screenlock.js';
+import { initWatchers } from './js/ui/watchers.js';
 import { initUpgrade } from './js/views/upgrade.js';
 import { initHistory } from './js/ui/history.js';
 import { initClock } from './js/core/clock.js';
@@ -200,6 +202,7 @@ initRules();
 initSidenav();
 initStickies();
 initScreenLock();     // the header's screen lock (its state comes from the server)
+initWatchers();       // hlídač zpráv: main's card, the flash and chime when someone writes
 if (!EMBED) { initActivity(); initVoicecast(); }
 initMiniPlayer();
 initSheets();

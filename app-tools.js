@@ -34,6 +34,7 @@ import * as nightstore from './nightstore.js';
 import * as eventflags from './eventflags.js';
 import * as calsync from './calsync.js';
 import * as notifications from './notifications.js';
+import * as watchers from './watchers.js';
 import * as routineDays from './routine-days.js';
 import * as gallery from './gallery.js';
 import * as whiteboard from './whiteboard.js';
@@ -1082,6 +1083,44 @@ const notificationsRead = tool(
   },
 );
 
+/* Hlídač zpráv (watchers.js): "dej vědět, až mi napíše Petr na Instagramu".
+   It ends with the first message; the phone rings and open pages flash. */
+const watchTool = tool(
+  'app_watch',
+  'Hlídač zpráv: když pánovi napíše vybraný člověk (nebo vlákno, třeba skupina) v jedné aplikaci, ' +
+  'zazní na telefonu krátké oznámení se zvukem a otevřená Kacey na počítači blikne a cinkne. ' +
+  'Hlídač skončí po první zprávě. "add" založí (who = jméno, přezdívka nebo název vlákna, jak ho ukazuje ' +
+  'oznámení; app = název aplikace — "Instagram", když pán neřekne jinou; "kdekoli" = jakákoli aplikace). ' +
+  '"list" ukáže hlídače, "pause"/"resume" vypne a zapne, "remove" smaže (podle id z "list"). ' +
+  'Jak se jmenuje vlákno, zjistíš přes app_notifications "dm", pokud si nejsi jistá.',
+  {
+    action: z.enum(['add', 'list', 'pause', 'resume', 'remove']),
+    who: z.string().max(80).optional(),
+    app: z.string().max(80).optional().describe('Např. "Instagram", "WhatsApp", "kdekoli". Výchozí Instagram.'),
+    id: z.string().max(40).optional(),
+  },
+  async ({ action, who, app, id }) => {
+    try {
+      if (action === 'list') {
+        const rows = watchers.list();
+        return ok(rows.length ? rows.map(watchers.describe).join('\n') : 'Žádný hlídač neběží.');
+      }
+      if (action === 'add') {
+        const target = watchers.resolveApp(app ?? 'Instagram', notifications.apps());
+        if (!target) return fail(`Aplikaci „${app}“ z telefonu neznám. Nic jsem nezaložila.`);
+        const w = watchers.add({ who, ...target, origin: 'kacey' });
+        return ok(`Hlídám: ${watchers.describe(w).slice(2)}. Až se ozve, telefon pípne a počítač blikne; pak hlídač skončí.`);
+      }
+      if (!id) return fail('Chybí id hlídače — zjisti ho přes "list".');
+      if (action === 'remove') { watchers.remove(id); return ok('Hlídač smazán.'); }
+      const w = watchers.setActive(id, action === 'resume');
+      return ok(`${w.active ? 'Zapnuto' : 'Vypnuto'}: ${watchers.describe(w).slice(2)}.`);
+    } catch (err) {
+      return fail(`${err.message} Nic se nezměnilo.`);
+    }
+  },
+);
+
 /* ---- the morning checklist -------------------------------------------------- */
 
 function nextDay(date) {
@@ -1448,7 +1487,7 @@ function matchesWords(fileName, words) {
 export const APP_TOOLS = [
   appRead, routinePaint, routineErase, routineHours, routineAlter, taskAdd, taskUpdate, taskList, taskTags, journalAdd, sticky,
   rulesList, rulesetUpsert, ruleUpsert, ruleDelete, rulePreview, calendarTentative, calendarSync,
-  notificationsRead, morningAdd, speechToText, voiceVolume,
+  notificationsRead, watchTool, morningAdd, speechToText, voiceVolume,
 ];
 
 /** Fully-qualified names, for the allow-list in server.js. */
@@ -1456,7 +1495,7 @@ export const APP_TOOL_NAMES = [
   'app_read', 'app_routine_paint', 'app_routine_erase', 'app_routine_hours', 'app_routine_alter',
   'app_task_add', 'app_task_update', 'app_task_list', 'app_task_tags', 'app_journal_add', 'app_sticky',
   'rules_list', 'ruleset_upsert', 'rule_upsert', 'rule_delete', 'rule_preview',
-  'app_calendar_tentative', 'app_calendar_sync', 'app_notifications', 'app_morning_add', 'app_upgrade_request',
+  'app_calendar_tentative', 'app_calendar_sync', 'app_notifications', 'app_watch', 'app_morning_add', 'app_upgrade_request',
   'app_gallery_save', 'app_gallery_search',
   'app_whiteboard_read', 'app_whiteboard_edit', 'app_whiteboard_manage', 'app_storage', 'app_stt',
   'app_voice_volume',
@@ -1476,6 +1515,7 @@ export function makeAppServer(ctx = {}) {
       'Nejisté události kalendáře označuje app_calendar_tentative. ' +
       'Synchronizaci kalendářů a pozvánky bez odpovědi obstarává app_calendar_sync. ' +
       'Oznámení z telefonu a zprávy z Instagramu čte app_notifications. ' +
+      '„Dej vědět, až mi napíše …“ je hlídač zpráv, app_watch. ' +
       'Rutina je tvar běžného týdne (opakující se bloky), NE konkrétní události — ' +
       'ty patří do kalendáře přes klaus-memory. Změna jen pro konkrétní den (nemoc, zrušený nebo posunutý trénink) ' +
       'je app_routine_alter, ne app_routine_paint — výchozí týden zůstane. Před úpravou si přečti stav přes app_read. ' +

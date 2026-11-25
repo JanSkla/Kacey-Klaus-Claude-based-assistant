@@ -55,6 +55,31 @@ export function playWakeChime() {
   });
 }
 
+/* Hlídač zpráv: someone the owner waits for just wrote. Two bright pings,
+   the second higher and twice — longer than the wake chime so it is not
+   mistaken for "I am listening", short enough not to be an alarm. `force`
+   is the Vyzkoušet button: a press asked for it, mute or not. */
+export function playWatchChime(force) {
+  if (state.muted && !force) return;
+  var ctx = uiAudio();
+  if (!ctx) return;
+  var now = ctx.currentTime;
+  [[1568, 0], [2093, 0.12], [2093, 0.26]].forEach(function (pair) {
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = pair[0];
+    var at = now + pair[1];
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(0.2, at + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.18);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(at);
+    osc.stop(at + 0.2);
+  });
+}
+
 /* The counterpart to the wake chime: same two notes, descending. Read as a
    matched pair, "we started" and "we finished" need no explanation. */
 export function playCloseChime() {

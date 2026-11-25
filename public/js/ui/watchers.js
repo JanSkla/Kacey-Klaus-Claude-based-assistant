@@ -1,0 +1,226 @@
+/* =========================================================================
+   HLÍDAČ ZPRÁV — "dej vědět, až mi napíše Petr na Instagramu".
+
+   The list lives on the server (watchers.js, /api/watchers); Kacey adds to
+   it by voice (app_watch), the card on the main screen shows it and can add,
+   switch off and delete. A watcher ends with the first message.
+
+   When one fires the server sends a `watch_hit` frame to every open page.
+   A page someone can see answers with a short flash of the whole window and
+   a chime; the phone rings on its own (the relay, Android). A page in a
+   background tab stays quiet — the toast is still there when it is back.
+   ========================================================================= */
+
+import * as bus from '../core/bus.js';
+import { $ } from '../core/dom.js';
+import { el, fill } from '../core/el.js';
+import { say } from './toast.js';
+import { go } from './router.js';
+import { playWatchChime } from '../voice/chime.js';
+
+var list = [];
+var apps = [{ package: 'com.instagram.android', app: 'Instagram' }];
+var loaded = false;
+var failed = false;
+var fresh = {};               // id → true while a just-fired row is washed in
+
+var FLASH_MS = 900;
+
+function pad(n) { return ('0' + n).slice(-2); }
+function clock(iso) {
+  var d = new Date(iso);
+  var t = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  var today = new Date();
+  if (d.toDateString() === today.toDateString()) return t;
+  today.setDate(today.getDate() - 1);
+  return (d.toDateString() === today.toDateString() ? 'včera ' : d.getDate() + '. ' + (d.getMonth() + 1) + '. ') + t;
+}
+function quote(text, max) {
+  var s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  return '„' + (s.length > max ? s.slice(0, max - 1) + '…' : s) + '“';
+}
+function where(w) { return w.package ? w.app : 'kdekoli'; }
+
+function active() { return list.filter(function (w) { return w.active && !w.fired_at; }).length; }
+
+/* ---- the card ------------------------------------------------------------ */
+
+function row(w) {
+  var hit = !!w.fired_at;
+  var cls = 'li.watch' + (hit ? '.is-hit' : w.active ? '' : '.is-off') + (fresh[w.id] ? '.is-new' : '');
+  var meta = hit
+    ? [where(w), w.hit && w.hit.text ? quote(w.hit.text, 60) : 'nová zpráva'].join(' · ')
+    : where(w) + ' · ' + (w.active ? 'hlídám od ' + clock(w.created_at) : 'vypnuto');
+
+  return el(cls, { 'data-id': w.id }, [
+    el('span.watch__dot', { 'aria-hidden': 'true' }),
+    el('span.watch__text', [el('b', hit && w.hit ? w.hit.who : w.who), el('em', meta)]),
+    hit
+      ? el('span.watch__state', { title: 'Hlídač skončil po první zprávě' }, 'zpráva ' + clock(w.fired_at))
+      : el('button.switch', {
+        type: 'button', 'aria-pressed': String(!!w.active),
+        'aria-label': (w.active ? 'Vypnout hlídání: ' : 'Zapnout hlídání: ') + w.who,
+        title: w.active ? 'Vypnout — zůstane v seznamu' : 'Zapnout',
+        onclick: function () { toggle(w); },
+      }, el('span.switch__knob')),
+    el('button.watch__x', {
+      type: 'button', 'aria-label': 'Smazat hlídač ' + w.who, title: 'Smazat',
+      onclick: function () { remove(w); },
+    }, '×'),
+  ]);
+}
+
+function render() {
+  var n = active();
+  $('watchMeta').textContent = n ? '· ' + n + ' ' + (n < 5 ? 'aktivní' : 'aktivních') : '';
+  $('watchCard').toggleAttribute('data-empty', loaded && !list.length);
+  if (failed && !list.length) {
+    fill($('watchList'), el('li.watchlist__empty', 'Hlídače se nenačetly — zkusím to znovu, až se připojím.'));
+    return;
+  }
+  if (!loaded) { fill($('watchList'), el('li.watchlist__empty', 'Načítám…')); return; }
+  fill($('watchList'), list.length
+    ? list.map(row)
+    : el('li.watchlist__empty', [
+      'Nikoho nehlídám. Řekni ', el('q', 'KC, dej vědět, až mi napíše Petr na Instagramu'), '.',
+    ]));
+}
+
+function fillApps() {
+  var sel = $('watchApp');
+  var keep = sel.value || 'Instagram';
+  fill(sel, apps.map(function (a) { return el('option', { value: a.app }, a.app); })
+    .concat(el('option', { value: 'kdekoli' }, 'Kdekoli — jakákoli aplikace')));
+  sel.value = keep;
+}
+
+/* ---- the wire ------------------------------------------------------------ */
+
+function api(method, url, body) {
+  return fetch(url, {
+    method: method,
+    headers: body ? { 'content-type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  }).then(function (r) {
+    return r.json().then(function (d) {
+      if (!r.ok || d.ok === false) throw new Error(d.error || 'Server neodpověděl.');
+      return d;
+    });
+  });
+}
+
+function take(d) {
+  if (Array.isArray(d.watchers)) list = d.watchers;
+  loaded = true; failed = false;
+  render();
+}
+
+function load() {
+  return api('GET', '/api/watchers').then(function (d) {
+    if (Array.isArray(d.apps) && d.apps.length) apps = d.apps;
+    fillApps();
+    take(d);
+  }).catch(function () { failed = true; loaded = true; render(); });
+}
+
+function offline() {
+  say('Jsi offline — hlídače změním, až se připojím.');
+}
+
+function create(who, app) {
+  return api('POST', '/api/watchers', { who: who, app: app }).then(function (d) {
+    take(d);
+    return d.watcher;
+  });
+}
+
+function toggle(w) {
+  if (!navigator.onLine) return offline();
+  var on = !w.active;
+  w.active = on; render();                    // answer the press at once
+  api('PATCH', '/api/watchers/' + encodeURIComponent(w.id), { active: on }).then(take)
+    .catch(function (e) { w.active = !on; render(); say(e.message); });
+}
+
+function remove(w) {
+  if (!navigator.onLine) return offline();
+  api('DELETE', '/api/watchers/' + encodeURIComponent(w.id)).then(function (d) {
+    take(d);
+    if (w.fired_at) return say('Hlídač smazán.');
+    say('Hlídač ' + w.who + ' smazán.', {
+      label: 'Vrátit',
+      run: function () { create(w.who, w.package ? w.app : 'kdekoli').catch(function (e) { say(e.message); }); },
+    });
+  }).catch(function (e) { say(e.message); });
+}
+
+/* ---- the add form -------------------------------------------------------- */
+
+function openAdd(open) {
+  $('watchAdd').hidden = !open;
+  $('watchAddBtn').setAttribute('aria-expanded', String(open));
+  $('watchAddBtn').hidden = open;
+  if (open) { $('watchWho').value = ''; $('watchWho').focus(); }
+}
+
+function submitAdd(ev) {
+  ev.preventDefault();
+  var who = $('watchWho').value.trim();
+  if (!who) { $('watchWho').focus(); return; }
+  if (!navigator.onLine) return offline();
+  var app = $('watchApp').value;
+  create(who, app).then(function (w) {
+    openAdd(false);
+    say('Hlídám ' + w.who + (w.package ? ' · ' + w.app : ' · kdekoli') + '. Až napíše, telefon pípne a tady to blikne.');
+  }).catch(function (e) { say(e.message); });
+}
+
+/* ---- the signal ---------------------------------------------------------- */
+
+var flashTimer = 0;
+export function flash() {
+  var f = $('watchFlash');
+  if (!f) return;
+  clearTimeout(flashTimer);
+  f.hidden = true;
+  void f.offsetWidth;                         // restart the animation on a second hit
+  f.hidden = false;
+  flashTimer = setTimeout(function () { f.hidden = true; }, FLASH_MS);
+}
+
+function hit(msg) {
+  var w = msg && msg.watcher;
+  if (!w) return;
+  fresh[w.id] = true;
+  setTimeout(function () { delete fresh[w.id]; render(); }, 2400);
+  var i = list.findIndex(function (x) { return x.id === w.id; });
+  if (i >= 0) list[i] = w; else list.unshift(w);
+  render();
+
+  // "If the screen is open": a page nobody can see does not blink or ring.
+  if (document.visibilityState === 'visible') { flash(); playWatchChime(false); }
+  var who = (w.hit && w.hit.who) || w.who;
+  var text = w.hit && w.hit.text ? ' — ' + quote(w.hit.text, 80) : '';
+  say(who + ' ti píše · ' + (w.hit && w.hit.app || where(w)) + text, null, function () { go('main'); });
+}
+
+export function initWatchers() {
+  if (!$('watchCard')) return;
+  $('watchAddBtn').addEventListener('click', function () { openAdd(true); });
+  $('watchAddCancel').addEventListener('click', function () { openAdd(false); });
+  $('watchAdd').addEventListener('submit', submitAdd);
+  $('watchAdd').addEventListener('keydown', function (e) { if (e.key === 'Escape') openAdd(false); });
+  $('watchTry').addEventListener('click', function () {
+    flash();
+    playWatchChime(true);
+    say('Takhle tě upozorním, až se někdo ozve. Telefon k tomu pípne vlastním oznámením.');
+  });
+
+  bus.on('watchers', function (msg) { if (Array.isArray(msg.watchers)) take(msg); });
+  bus.on('watch_hit', hit);
+  fillApps();
+  render();
+  load();
+  window.addEventListener('online', load);
+}

@@ -207,7 +207,7 @@ object Relay {
             }
             val body = JSONObject().put("device", Build.MODEL).put("items", items).put("removed", removed)
 
-            val code = try { post(Prefs.url(ctx) + "/api/notify", body.toString()) } catch (e: Exception) {
+            val (code, answer) = try { post(Prefs.url(ctx) + "/api/notify", body.toString()) } catch (e: Exception) {
                 Log.i(TAG, "kaceybody unreachable (${e.message}); ${batch.size}+ waiting")
                 Prefs.noteRelay(ctx, ok = false, error = "nedostupná")
                 retryLater(ctx)
@@ -225,6 +225,9 @@ object Relay {
                the queue. */
             if (code !in 200..299) Log.w(TAG, "server refused ${batch.size} items ($code); dropped")
             Prefs.noteRelay(ctx, ok = code in 200..299, error = if (code in 200..299) null else "odmítnuto $code")
+            /* Hlídač zpráv: a watched person was in this batch — the server
+               says so in the answer, and the phone rings for it (Watch.kt). */
+            if (code in 200..299) Watch.ring(ctx, answer)
             synchronized(lock) {
                 val f = File(ctx.filesDir, QUEUE)
                 val rest = f.readLines().drop(batch.size)
@@ -243,7 +246,8 @@ object Relay {
         main.postDelayed({ retryPending = false; flush(ctx) }, backoffMs)
     }
 
-    private fun post(url: String, json: String): Int {
+    /** The status code, and the body of a 2xx answer (it carries `alerts`). */
+    private fun post(url: String, json: String): Pair<Int, String?> {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"
@@ -252,7 +256,9 @@ object Relay {
             c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             c.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
-            return c.responseCode
+            val code = c.responseCode
+            val body = if (code in 200..299) try { c.inputStream.bufferedReader().use { it.readText() } } catch (e: Exception) { null } else null
+            return code to body
         } finally {
             c.disconnect()
         }

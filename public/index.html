@@ -296,6 +296,28 @@
       <button type="button" class="btn btn--block" id="askNext">Zeptat se<span class="phone-only"> na to</span></button>
     </section>
 
+    <!-- Hlídač zpráv (ui/watchers.js, watchers.js on the server): who Kacey
+         watches for, in which app; each ends with the first message. -->
+    <section class="card watchcard" id="watchCard" aria-labelledby="watchTitle">
+      <div class="card__head">
+        <h2 class="card__title card__title--meta" id="watchTitle">Hlídač zpráv <span class="card__meta" id="watchMeta"></span></h2>
+        <button type="button" class="link link--muted watchcard__try" id="watchTry" title="Ukázat, jak tě upozorním — bliknutí a zvuk">Vyzkoušet</button>
+        <button type="button" class="btn btn--sm" id="watchAddBtn" aria-expanded="false" aria-controls="watchAdd">+ Hlídat</button>
+      </div>
+      <form class="watchadd" id="watchAdd" autocomplete="off" hidden>
+        <label class="field field--tight watchadd__who"><span class="field__cap">KDO</span>
+          <input class="input" id="watchWho" type="text" maxlength="80" placeholder="Jméno nebo vlákno — „petr.k“, „Chata“" /></label>
+        <label class="field field--tight watchadd__app"><span class="field__cap">APLIKACE</span>
+          <select class="select" id="watchApp"></select></label>
+        <div class="watchadd__acts">
+          <button type="submit" class="btn btn--accent btn--sm">Hlídat</button>
+          <button type="button" class="btn btn--sm" id="watchAddCancel">Zrušit</button>
+        </div>
+        <p class="watchadd__note">Skončí po první zprávě. Telefon pípne, otevřená Kacey blikne.</p>
+      </form>
+      <ul class="watchlist" id="watchList" aria-live="polite"></ul>
+    </section>
+
   </div>
 </section>
 
@@ -1758,6 +1780,9 @@
   <span id="upSwitchText">Přepínám…</span>
   <span class="upswitch__note" id="upSwitchNote" hidden></span>
 </div>
+
+<!-- Hlídač zpráv: the short flash over everything when a watched person writes (ui/watchers.js). -->
+<div class="watchflash" id="watchFlash" aria-hidden="true" hidden></div>
 
 <div class="toast" id="toast" role="status" hidden>
   <span id="toastText"></span>

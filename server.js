@@ -37,6 +37,7 @@ import * as calsync from './calsync.js';
 import { ruleOffers, draftRuleFromExamples } from './nightplan.js';
 import { BRIEF_AUDIO_DIR, makeSdkRunner } from './dream.js';
 import * as notifications from './notifications.js';
+import * as watchers from './watchers.js';
 import * as monitor from './monitor.js';
 import * as routineDays from './routine-days.js';
 import * as gallery from './gallery.js';
@@ -1317,7 +1318,55 @@ app.post('/api/notify', express.json({ limit: '1mb' }), (req, res) => {
     });
   }
   if (out.fresh.length) log(`notify: ${out.fresh.length} new (${[...new Set(out.fresh.map((n) => n.app_label))].join(', ')})`);
-  res.json({ ok: true, stored: out.fresh.length, duplicate: out.duplicate, removed: out.removed });
+  /* Hlídač zpráv: a watcher that fired goes back to the phone in this very
+     answer (the relay rings for it), and to every open page as a flash. */
+  let alerts = [];
+  try { alerts = watchers.check(out.fresh); } catch (err) { log(`watchers: ${err.message}`); }
+  for (const a of alerts) {
+    broadcast({ type: 'watch_hit', watcher: a.watcher });
+    log(`watch: ${a.watcher.who} (${a.watcher.app}) fired`);
+  }
+  res.json({
+    ok: true, stored: out.fresh.length, duplicate: out.duplicate, removed: out.removed,
+    alerts: alerts.map(({ id, title, text }) => ({ id, title, text })),
+  });
+});
+
+/* Hlídač zpráv (watchers.js): the list on the main screen, and its switches. */
+watchers.onEvent((ev) => broadcast({ type: 'watchers', ...ev }));
+
+app.get('/api/watchers', (req, res) => {
+  res.json({ watchers: watchers.list(), apps: watchers.KNOWN_APPS.map(({ package: p, app: a }) => ({ package: p, app: a })) });
+});
+
+app.post('/api/watchers', express.json({ limit: '4kb' }), (req, res) => {
+  const b = req.body || {};
+  try {
+    const app_ = watchers.resolveApp(typeof b.app === 'string' ? b.app : '', notifications.apps());
+    if (!app_) return res.status(400).json({ ok: false, error: `Aplikaci „${b.app}“ z telefonu neznám.` });
+    const w = watchers.add({ who: b.who, ...app_, origin: 'page' });
+    res.json({ ok: true, watcher: w, watchers: watchers.list() });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.patch('/api/watchers/:id', express.json({ limit: '1kb' }), (req, res) => {
+  try {
+    const w = watchers.setActive(req.params.id, req.body?.active === true);
+    res.json({ ok: true, watcher: w, watchers: watchers.list() });
+  } catch (err) {
+    res.status(404).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/watchers/:id', (req, res) => {
+  try {
+    watchers.remove(req.params.id);
+    res.json({ ok: true, watchers: watchers.list() });
+  } catch (err) {
+    res.status(404).json({ ok: false, error: err.message });
+  }
 });
 
 const isoOrNull = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null);
