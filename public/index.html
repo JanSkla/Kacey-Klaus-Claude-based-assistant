@@ -196,6 +196,7 @@
     <button type="button" class="sidenav__item" data-go="gallery">Galerie<span class="sidenav__badge" id="navBadgeGallery"></span></button>
     <button type="button" class="sidenav__item" data-go="boards">Whiteboardy<span class="sidenav__badge" id="navBadgeBoards"></span></button>
     <button type="button" class="sidenav__item" data-go="storage">Úložiště<span class="sidenav__badge" id="navBadgeStorage"></span></button>
+    <button type="button" class="sidenav__item" data-go="watch">Hlídač zpráv<span class="sidenav__badge" id="navBadgeWatch"></span></button>
     <button type="button" class="sidenav__item" data-go="library">Knihovna deníku</button>
     <button type="button" class="sidenav__item" data-go="timer">Časovače</button>
     <button type="button" class="sidenav__item" data-go="brief">Ranní brief</button>
@@ -296,28 +297,37 @@
       <button type="button" class="btn btn--block" id="askNext">Zeptat se<span class="phone-only"> na to</span></button>
     </section>
 
-    <!-- Hlídač zpráv (ui/watchers.js, watchers.js on the server): who Kacey
-         watches for, in which app; each ends with the first message. -->
-    <section class="card watchcard" id="watchCard" aria-labelledby="watchTitle">
-      <div class="card__head">
-        <h2 class="card__title card__title--meta" id="watchTitle">Hlídač zpráv <span class="card__meta" id="watchMeta"></span></h2>
-        <button type="button" class="link link--muted watchcard__try" id="watchTry" title="Ukázat, jak tě upozorním — bliknutí a zvuk">Vyzkoušet</button>
-        <button type="button" class="btn btn--sm" id="watchAddBtn" aria-expanded="false" aria-controls="watchAdd">+ Hlídat</button>
-      </div>
-      <form class="watchadd" id="watchAdd" autocomplete="off" hidden>
-        <label class="field field--tight watchadd__who"><span class="field__cap">KDO</span>
-          <input class="input" id="watchWho" type="text" maxlength="80" placeholder="Jméno nebo vlákno — „petr.k“, „Chata“" /></label>
-        <label class="field field--tight watchadd__app"><span class="field__cap">APLIKACE</span>
-          <select class="select" id="watchApp"></select></label>
-        <div class="watchadd__acts">
-          <button type="submit" class="btn btn--accent btn--sm">Hlídat</button>
-          <button type="button" class="btn btn--sm" id="watchAddCancel">Zrušit</button>
-        </div>
-        <p class="watchadd__note">Skončí po první zprávě. Telefon pípne, otevřená Kacey blikne.</p>
-      </form>
-      <ul class="watchlist" id="watchList" aria-live="polite"></ul>
-    </section>
+  </div>
+</section>
 
+<!-- ================= HLÍDAČ ZPRÁV =================
+     Who Kacey watches for, in which app; each ends with the first message.
+     Started from the chat (the dialog #watchSheet) or + Hlídat here;
+     ui/watchers.js, watchers.js on the server. -->
+<section class="view view--wide" data-view="watch" hidden>
+  <section class="card watchcard" id="watchCard" aria-labelledby="watchTitle">
+    <div class="card__head">
+      <h2 class="card__title card__title--lg" id="watchTitle">Hlídač zpráv</h2>
+      <span class="muted" id="watchMeta"></span>
+      <button type="button" class="btn btn--accent btn--sm push phone-only" id="watchAddM">+ Hlídat</button>
+    </div>
+    <ul class="card__body card__body--scroll watchlist" id="watchList" aria-live="polite"></ul>
+  </section>
+
+  <div class="col col--rail">
+    <section class="card">
+      <h2 class="card__title card__title--bar">Akce</h2>
+      <div class="fnlist">
+        <button type="button" class="btn btn--accent btn--fn desk-only" id="watchAddBtn">+ Hlídat</button>
+        <button type="button" class="btn btn--fn" id="watchTry" title="Ukázat, jak tě upozorním — bliknutí a zvuk">Vyzkoušet upozornění</button>
+      </div>
+      <div class="card__foot card__foot--block">
+        <p class="muted-3">Z chatu</p>
+        <p class="muted">„KC, dej vědět, až mi napíše Petr na Instagramu“ — otevře se dialog, ty jen potvrdíš.</p>
+        <p class="muted-3">Když se ozve</p>
+        <p class="muted">Telefon pípne, otevřená Kacey blikne a cinkne. Hlídač pak skončí.</p>
+      </div>
+    </section>
   </div>
 </section>
 
@@ -1513,6 +1523,7 @@
       <button type="button" class="morelist__row" data-go="gallery" data-tab="gallery">Galerie <span class="morelist__meta" id="moreGalleryMeta"></span></button>
       <button type="button" class="morelist__row" data-go="boards" data-tab="boards">Whiteboardy <span class="morelist__meta" id="moreBoardsMeta"></span></button>
       <button type="button" class="morelist__row" data-go="storage" data-tab="storage">Úložiště <span class="morelist__meta" id="moreStorageMeta"></span></button>
+      <button type="button" class="morelist__row" data-go="watch" data-tab="watch">Hlídač zpráv <span class="morelist__meta" id="moreWatchMeta"></span></button>
       <button type="button" class="morelist__row" data-go="brief" data-tab="brief">Ranní brief</button>
       <button type="button" class="morelist__row" data-go="morning" data-tab="morning">Ráno <span class="morelist__meta" id="moreMorningMeta">checklist</span></button>
       <button type="button" class="morelist__row" data-go="rules" data-tab="rules">Pravidla <span class="morelist__meta" id="moreRulesMeta"></span></button>
@@ -1673,6 +1684,33 @@
      SICK DAYS — the routine cancelled over a range of dates.
      The default week stays; each day gets a whole-day cancel.
      ============================================================ -->
+<!-- ============================================================
+     HLÍDAT ZPRÁVY — starting a watcher. Opens in the chat when Kacey
+     is asked ("dej vědět, až mi napíše…", filled in by her), or from
+     + Hlídat on the Hlídač zpráv screen (ui/watchers.js).
+     ============================================================ -->
+<div class="sheet" id="watchSheet" hidden>
+  <form class="sheet__box sheet__box--narrow watchask" id="watchAdd" role="dialog" aria-modal="true" aria-labelledby="watchAskTitle" autocomplete="off">
+    <div class="sheet__head">
+      <h2 class="sheet__title" id="watchAskTitle">Hlídat zprávy</h2>
+      <span class="muted">skončí po první zprávě</span>
+      <button type="button" class="sheet__close push" id="watchAskClose" aria-label="Zavřít">×</button>
+    </div>
+    <div class="sheet__body watchask__body">
+      <p class="watchask__from" id="watchAskFrom" hidden>Připravila Kacey z chatu — zkontroluj a potvrď.</p>
+      <label class="field field--tight"><span class="field__cap">KDO</span>
+        <input class="input" id="watchWho" type="text" maxlength="80" placeholder="Jméno nebo vlákno — „petr.k“, „Chata“" /></label>
+      <label class="field field--tight"><span class="field__cap">APLIKACE</span>
+        <select class="select" id="watchApp"></select></label>
+      <p class="watchask__note">Až napíše, telefon pípne a otevřená Kacey blikne a cinkne.</p>
+    </div>
+    <div class="sheet__foot">
+      <button type="button" class="btn" id="watchAddCancel">Zrušit</button>
+      <button type="submit" class="btn btn--accent push">Hlídat</button>
+    </div>
+  </form>
+</div>
+
 <div class="sheet" id="sickPanel" hidden>
   <div class="sheet__box sheet__box--narrow" role="dialog" aria-modal="true" aria-labelledby="sickTitle">
     <div class="sheet__head">

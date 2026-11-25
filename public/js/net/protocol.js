@@ -258,8 +258,10 @@ export function onServer(msg) {
 
     case 'watchers':
     case 'watch_hit':
+    case 'watch_ask':
       /* Hlídač zpráv: the list changed (here, on another page, or by Kacey),
-         or a watched person just wrote — flash and chime (ui/watchers.js). */
+         a watched person just wrote — flash and chime — or Kacey was asked to
+         watch someone and this page opens the dialog for it (ui/watchers.js). */
       bus.emit(msg.type, msg);
       break;
 

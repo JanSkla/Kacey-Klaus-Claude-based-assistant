@@ -1332,7 +1332,8 @@ app.post('/api/notify', express.json({ limit: '1mb' }), (req, res) => {
   });
 });
 
-/* Hlídač zpráv (watchers.js): the list on the main screen, and its switches. */
+/* Hlídač zpráv (watchers.js): the list on its own screen, its switches, and
+   the chat's Hlídat zprávy dialog that starts one. */
 watchers.onEvent((ev) => broadcast({ type: 'watchers', ...ev }));
 
 app.get('/api/watchers', (req, res) => {

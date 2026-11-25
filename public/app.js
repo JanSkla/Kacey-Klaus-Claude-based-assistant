@@ -202,7 +202,7 @@ initRules();
 initSidenav();
 initStickies();
 initScreenLock();     // the header's screen lock (its state comes from the server)
-initWatchers();       // hlídač zpráv: main's card, the flash and chime when someone writes
+initWatchers();       // hlídač zpráv: its screen, the chat's dialog, the flash and chime when someone writes
 if (!EMBED) { initActivity(); initVoicecast(); }
 initMiniPlayer();
 initSheets();

@@ -1084,42 +1084,55 @@ const notificationsRead = tool(
 );
 
 /* Hlídač zpráv (watchers.js): "dej vědět, až mi napíše Petr na Instagramu".
-   It ends with the first message; the phone rings and open pages flash. */
-const watchTool = tool(
-  'app_watch',
-  'Hlídač zpráv: když pánovi napíše vybraný člověk (nebo vlákno, třeba skupina) v jedné aplikaci, ' +
-  'zazní na telefonu krátké oznámení se zvukem a otevřená Kacey na počítači blikne a cinkne. ' +
-  'Hlídač skončí po první zprávě. "add" založí (who = jméno, přezdívka nebo název vlákna, jak ho ukazuje ' +
-  'oznámení; app = název aplikace — "Instagram", když pán neřekne jinou; "kdekoli" = jakákoli aplikace). ' +
-  '"list" ukáže hlídače, "pause"/"resume" vypne a zapne, "remove" smaže (podle id z "list"). ' +
-  'Jak se jmenuje vlákno, zjistíš přes app_notifications "dm", pokud si nejsi jistá.',
-  {
-    action: z.enum(['add', 'list', 'pause', 'resume', 'remove']),
-    who: z.string().max(80).optional(),
-    app: z.string().max(80).optional().describe('Např. "Instagram", "WhatsApp", "kdekoli". Výchozí Instagram.'),
-    id: z.string().max(40).optional(),
-  },
-  async ({ action, who, app, id }) => {
-    try {
-      if (action === 'list') {
-        const rows = watchers.list();
-        return ok(rows.length ? rows.map(watchers.describe).join('\n') : 'Žádný hlídač neběží.');
+   It ends with the first message; the phone rings and open pages flash.
+   Needs the session: "add" does not start anything by itself — it opens the
+   Hlídat zprávy dialog on the page that asked (`ctx.send`, a `watch_ask`
+   frame), filled in, and the owner's Hlídat starts it. */
+function makeWatch(ctx) {
+  return tool(
+    'app_watch',
+    'Hlídač zpráv: když pánovi napíše vybraný člověk (nebo vlákno, třeba skupina) v jedné aplikaci, ' +
+    'zazní na telefonu krátké oznámení se zvukem a otevřená Kacey na počítači blikne a cinkne. ' +
+    'Hlídač skončí po první zprávě. "add" otevře pánovi v chatu dialog Hlídat zprávy, předvyplněný ' +
+    '(who = jméno, přezdívka nebo název vlákna, jak ho ukazuje oznámení; app = název aplikace — "Instagram", ' +
+    'když pán neřekne jinou; "kdekoli" = jakákoli aplikace); hlídat se začne, až ho pán potvrdí. ' +
+    '"list" ukáže hlídače, "pause"/"resume" vypne a zapne, "remove" smaže (podle id z "list"). ' +
+    'Přehled hlídačů má pán na vlastní obrazovce Hlídač zpráv. ' +
+    'Jak se jmenuje vlákno, zjistíš přes app_notifications "dm", pokud si nejsi jistá.',
+    {
+      action: z.enum(['add', 'list', 'pause', 'resume', 'remove']),
+      who: z.string().max(80).optional(),
+      app: z.string().max(80).optional().describe('Např. "Instagram", "WhatsApp", "kdekoli". Výchozí Instagram.'),
+      id: z.string().max(40).optional(),
+    },
+    async ({ action, who, app, id }) => {
+      try {
+        if (action === 'list') {
+          const rows = watchers.list();
+          return ok(rows.length ? rows.map(watchers.describe).join('\n') : 'Žádný hlídač neběží.');
+        }
+        if (action === 'add') {
+          const target = watchers.resolveApp(app ?? 'Instagram', notifications.apps());
+          if (!target) return fail(`Aplikaci „${app}“ z telefonu neznám. Dialog jsem neotevřela.`);
+          const name = String(who || '').trim();
+          if (!ctx?.send) {
+            const w = watchers.add({ who: name, ...target, origin: 'kacey' });
+            return ok(`Hlídám: ${watchers.describe(w).slice(2)}. Až se ozve, telefon pípne a počítač blikne; pak hlídač skončí.`);
+          }
+          ctx.send({ type: 'watch_ask', who: name, app: target.package ? target.app : 'kdekoli' });
+          return ok(`Pánovi se v chatu otevřel dialog Hlídat zprávy: ${name || '(kdo — doplní pán)'} · ` +
+            `${target.package ? target.app : 'kdekoli'}. Hlídat se začne, až ho potvrdí tlačítkem Hlídat — řekni mu to jednou větou.`);
+        }
+        if (!id) return fail('Chybí id hlídače — zjisti ho přes "list".');
+        if (action === 'remove') { watchers.remove(id); return ok('Hlídač smazán.'); }
+        const w = watchers.setActive(id, action === 'resume');
+        return ok(`${w.active ? 'Zapnuto' : 'Vypnuto'}: ${watchers.describe(w).slice(2)}.`);
+      } catch (err) {
+        return fail(`${err.message} Nic se nezměnilo.`);
       }
-      if (action === 'add') {
-        const target = watchers.resolveApp(app ?? 'Instagram', notifications.apps());
-        if (!target) return fail(`Aplikaci „${app}“ z telefonu neznám. Nic jsem nezaložila.`);
-        const w = watchers.add({ who, ...target, origin: 'kacey' });
-        return ok(`Hlídám: ${watchers.describe(w).slice(2)}. Až se ozve, telefon pípne a počítač blikne; pak hlídač skončí.`);
-      }
-      if (!id) return fail('Chybí id hlídače — zjisti ho přes "list".');
-      if (action === 'remove') { watchers.remove(id); return ok('Hlídač smazán.'); }
-      const w = watchers.setActive(id, action === 'resume');
-      return ok(`${w.active ? 'Zapnuto' : 'Vypnuto'}: ${watchers.describe(w).slice(2)}.`);
-    } catch (err) {
-      return fail(`${err.message} Nic se nezměnilo.`);
-    }
-  },
-);
+    },
+  );
+}
 
 /* ---- the morning checklist -------------------------------------------------- */
 
@@ -1487,7 +1500,7 @@ function matchesWords(fileName, words) {
 export const APP_TOOLS = [
   appRead, routinePaint, routineErase, routineHours, routineAlter, taskAdd, taskUpdate, taskList, taskTags, journalAdd, sticky,
   rulesList, rulesetUpsert, ruleUpsert, ruleDelete, rulePreview, calendarTentative, calendarSync,
-  notificationsRead, watchTool, morningAdd, speechToText, voiceVolume,
+  notificationsRead, morningAdd, speechToText, voiceVolume,
 ];
 
 /** Fully-qualified names, for the allow-list in server.js. */
@@ -1532,7 +1545,7 @@ export function makeAppServer(ctx = {}) {
       'z chatu uložit jako soubor, smazat, vrátit, otevřít. ' +
       'Který model přepisuje pánovo diktování (Whisper small, large v3, turbo nebo Parakeet), ukáže a přepne app_stt. ' +
       'Jak nahlas mluvíš ty sama („mluv tišeji“, „hlasitost na 40“), ukáže a nastaví app_voice_volume.',
-    tools: [...APP_TOOLS, makeUpgradeRequest(ctx), ...makeGalleryTools(ctx), ...makeWhiteboardTools(ctx), ...makeStorageTools(ctx)],
+    tools: [...APP_TOOLS, makeUpgradeRequest(ctx), ...makeGalleryTools(ctx), ...makeWhiteboardTools(ctx), ...makeStorageTools(ctx), makeWatch(ctx)],
   });
 }
 

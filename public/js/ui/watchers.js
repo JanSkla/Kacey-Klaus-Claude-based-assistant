@@ -1,9 +1,11 @@
 /* =========================================================================
    HLÍDAČ ZPRÁV — "dej vědět, až mi napíše Petr na Instagramu".
 
-   The list lives on the server (watchers.js, /api/watchers); Kacey adds to
-   it by voice (app_watch), the card on the main screen shows it and can add,
-   switch off and delete. A watcher ends with the first message.
+   The list lives on the server (watchers.js, /api/watchers) and has its own
+   screen, `watch`: switch off, delete, + Hlídat. A watcher is started in the
+   dialog #watchSheet — Kacey opens it in the chat when asked (app_watch, a
+   `watch_ask` frame, filled in), and the owner's Hlídat starts it. A watcher
+   ends with the first message.
 
    When one fires the server sends a `watch_hit` frame to every open page.
    A page someone can see answers with a short flash of the whole window and
@@ -73,8 +75,10 @@ function row(w) {
 
 function render() {
   var n = active();
-  $('watchMeta').textContent = n ? '· ' + n + ' ' + (n < 5 ? 'aktivní' : 'aktivních') : '';
-  $('watchCard').toggleAttribute('data-empty', loaded && !list.length);
+  var count = n ? n + ' ' + (n < 5 ? 'aktivní' : 'aktivních') : '';
+  $('watchMeta').textContent = count;
+  if ($('navBadgeWatch')) $('navBadgeWatch').textContent = n ? String(n) : '';
+  if ($('moreWatchMeta')) $('moreWatchMeta').textContent = count;
   if (failed && !list.length) {
     fill($('watchList'), el('li.watchlist__empty', 'Hlídače se nenačetly — zkusím to znovu, až se připojím.'));
     return;
@@ -83,7 +87,8 @@ function render() {
   fill($('watchList'), list.length
     ? list.map(row)
     : el('li.watchlist__empty', [
-      'Nikoho nehlídám. Řekni ', el('q', 'KC, dej vědět, až mi napíše Petr na Instagramu'), '.',
+      'Nikoho nehlídám. Řekni v chatu ', el('q', 'KC, dej vědět, až mi napíše Petr na Instagramu'),
+      ', nebo klepni na + Hlídat.',
     ]));
 }
 
@@ -155,13 +160,24 @@ function remove(w) {
   }).catch(function (e) { say(e.message); });
 }
 
-/* ---- the add form -------------------------------------------------------- */
+/* ---- the dialog: Hlídat zprávy ------------------------------------------- */
 
-function openAdd(open) {
-  $('watchAdd').hidden = !open;
-  $('watchAddBtn').setAttribute('aria-expanded', String(open));
-  $('watchAddBtn').hidden = open;
-  if (open) { $('watchWho').value = ''; $('watchWho').focus(); }
+/* `ask` is Kacey's `watch_ask` ({ who, app }) — she filled it in from the
+   chat, and says so; without it the dialog opens empty (+ Hlídat). */
+function openAdd(open, ask) {
+  var sheet = $('watchSheet');
+  if (!open) { sheet.hidden = true; return; }
+  fillApps();
+  var app = ask && ask.app ? ask.app : 'Instagram';
+  var sel = $('watchApp');
+  if (![].some.call(sel.options, function (o) { return o.value === app; })) {
+    sel.insertBefore(el('option', { value: app }, app), sel.firstChild);
+  }
+  sel.value = app;
+  $('watchWho').value = ask && ask.who ? ask.who : '';
+  $('watchAskFrom').hidden = !ask;
+  sheet.hidden = false;
+  if (ask && ask.who) sheet.querySelector('[type="submit"]').focus(); else $('watchWho').focus();
 }
 
 function submitAdd(ev) {
@@ -172,7 +188,8 @@ function submitAdd(ev) {
   var app = $('watchApp').value;
   create(who, app).then(function (w) {
     openAdd(false);
-    say('Hlídám ' + w.who + (w.package ? ' · ' + w.app : ' · kdekoli') + '. Až napíše, telefon pípne a tady to blikne.');
+    say('Hlídám ' + w.who + (w.package ? ' · ' + w.app : ' · kdekoli') + '. Až napíše, telefon pípne a tady to blikne.',
+      null, function () { go('watch'); });
   }).catch(function (e) { say(e.message); });
 }
 
@@ -202,15 +219,27 @@ function hit(msg) {
   if (document.visibilityState === 'visible') { flash(); playWatchChime(false); }
   var who = (w.hit && w.hit.who) || w.who;
   var text = w.hit && w.hit.text ? ' — ' + quote(w.hit.text, 80) : '';
-  say(who + ' ti píše · ' + (w.hit && w.hit.app || where(w)) + text, null, function () { go('main'); });
+  say(who + ' ti píše · ' + (w.hit && w.hit.app || where(w)) + text, null, function () { go('watch'); });
 }
 
 export function initWatchers() {
   if (!$('watchCard')) return;
+  var sheet = $('watchSheet');
   $('watchAddBtn').addEventListener('click', function () { openAdd(true); });
+  $('watchAddM').addEventListener('click', function () { openAdd(true); });
   $('watchAddCancel').addEventListener('click', function () { openAdd(false); });
+  $('watchAskClose').addEventListener('click', function () { openAdd(false); });
   $('watchAdd').addEventListener('submit', submitAdd);
-  $('watchAdd').addEventListener('keydown', function (e) { if (e.key === 'Escape') openAdd(false); });
+  sheet.addEventListener('click', function (ev) { if (ev.target === sheet) openAdd(false); });
+  // Capture phase, like the other sheets: Escape closes this, not the conversation.
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && !sheet.hidden) {
+      openAdd(false);
+      ev.stopImmediatePropagation();
+      ev.preventDefault();
+    }
+  }, true);
+  bus.on('watch_ask', function (msg) { openAdd(true, msg); });
   $('watchTry').addEventListener('click', function () {
     flash();
     playWatchChime(true);
