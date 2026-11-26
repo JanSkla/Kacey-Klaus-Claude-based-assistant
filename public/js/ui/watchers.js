@@ -17,7 +17,8 @@ import * as bus from '../core/bus.js';
 import { $ } from '../core/dom.js';
 import { el, fill } from '../core/el.js';
 import { say } from './toast.js';
-import { go } from './router.js';
+import { go, onEnter } from './router.js';
+import { isOnline } from '../net/protocol.js';
 import { playWatchChime } from '../voice/chime.js';
 
 var list = [];
@@ -80,7 +81,9 @@ function render() {
   if ($('navBadgeWatch')) $('navBadgeWatch').textContent = n ? String(n) : '';
   if ($('moreWatchMeta')) $('moreWatchMeta').textContent = count;
   if (failed && !list.length) {
-    fill($('watchList'), el('li.watchlist__empty', 'Hlídače se nenačetly — zkusím to znovu, až se připojím.'));
+    fill($('watchList'), el('li.watchlist__empty', isOnline()
+      ? ['Hlídače se nenačetly. ', el('button.link', { type: 'button', onclick: load }, 'Zkusit znovu')]
+      : 'Jsi offline — hlídače ukážu, až se připojím.'));
     return;
   }
   if (!loaded) { fill($('watchList'), el('li.watchlist__empty', 'Načítám…')); return; }
@@ -133,6 +136,11 @@ function offline() {
   say('Jsi offline — hlídače změním, až se připojím.');
 }
 
+/* The server's sentence, or a plain one when the request never got there. */
+function why(e) {
+  return e instanceof TypeError ? 'Spojení se přerušilo — nic se nezměnilo.' : e.message;
+}
+
 function create(who, app) {
   return api('POST', '/api/watchers', { who: who, app: app }).then(function (d) {
     take(d);
@@ -141,23 +149,23 @@ function create(who, app) {
 }
 
 function toggle(w) {
-  if (!navigator.onLine) return offline();
+  if (!isOnline()) return offline();
   var on = !w.active;
   w.active = on; render();                    // answer the press at once
   api('PATCH', '/api/watchers/' + encodeURIComponent(w.id), { active: on }).then(take)
-    .catch(function (e) { w.active = !on; render(); say(e.message); });
+    .catch(function (e) { w.active = !on; render(); say(why(e)); });
 }
 
 function remove(w) {
-  if (!navigator.onLine) return offline();
+  if (!isOnline()) return offline();
   api('DELETE', '/api/watchers/' + encodeURIComponent(w.id)).then(function (d) {
     take(d);
     if (w.fired_at) return say('Hlídač smazán.');
     say('Hlídač ' + w.who + ' smazán.', {
       label: 'Vrátit',
-      run: function () { create(w.who, w.package ? w.app : 'kdekoli').catch(function (e) { say(e.message); }); },
+      run: function () { create(w.who, w.package ? w.app : 'kdekoli').catch(function (e) { say(why(e)); }); },
     });
-  }).catch(function (e) { say(e.message); });
+  }).catch(function (e) { say(why(e)); });
 }
 
 /* ---- the dialog: Hlídat zprávy ------------------------------------------- */
@@ -184,13 +192,17 @@ function submitAdd(ev) {
   ev.preventDefault();
   var who = $('watchWho').value.trim();
   if (!who) { $('watchWho').focus(); return; }
-  if (!navigator.onLine) return offline();
+  if (!isOnline()) return offline();
   var app = $('watchApp').value;
+  var btn = $('watchAdd').querySelector('[type="submit"]');
+  if (btn.disabled) return;
+  btn.disabled = true;
   create(who, app).then(function (w) {
     openAdd(false);
     say('Hlídám ' + w.who + (w.package ? ' · ' + w.app : ' · kdekoli') + '. Až napíše, telefon pípne a tady to blikne.',
       null, function () { go('watch'); });
-  }).catch(function (e) { say(e.message); });
+  }).catch(function (e) { say(why(e)); })
+    .then(function () { btn.disabled = false; });
 }
 
 /* ---- the signal ---------------------------------------------------------- */
@@ -248,8 +260,15 @@ export function initWatchers() {
 
   bus.on('watchers', function (msg) { if (Array.isArray(msg.watchers)) take(msg); });
   bus.on('watch_hit', hit);
+  // Back from offline (or the server restarted): read the list again.
+  var away = false;
+  bus.on('conn', function (st) {
+    if (st === 'offline') { away = true; return; }
+    if (st !== 'online') return;
+    if (away || failed) { away = false; load(); }
+  });
+  onEnter('watch', load);
   fillApps();
   render();
-  load();
-  window.addEventListener('online', load);
+  load();                     // the badge in DALŠÍ and Víc, before anyone opens the screen
 }

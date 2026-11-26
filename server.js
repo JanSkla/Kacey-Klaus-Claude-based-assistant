@@ -1337,7 +1337,9 @@ app.post('/api/notify', express.json({ limit: '1mb' }), (req, res) => {
 watchers.onEvent((ev) => broadcast({ type: 'watchers', ...ev }));
 
 app.get('/api/watchers', (req, res) => {
-  res.json({ watchers: watchers.list(), apps: watchers.KNOWN_APPS.map(({ package: p, app: a }) => ({ package: p, app: a })) });
+  let seen = [];
+  try { seen = notifications.apps(); } catch (err) { log(`watchers: ${err.message}`); }
+  res.json({ ok: true, watchers: watchers.list(), apps: watchers.appChoices(seen) });
 });
 
 app.post('/api/watchers', express.json({ limit: '4kb' }), (req, res) => {

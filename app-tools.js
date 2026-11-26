@@ -1088,7 +1088,7 @@ const notificationsRead = tool(
    Needs the session: "add" does not start anything by itself — it opens the
    Hlídat zprávy dialog on the page that asked (`ctx.send`, a `watch_ask`
    frame), filled in, and the owner's Hlídat starts it. */
-function makeWatch(ctx) {
+export function makeWatch(ctx) {
   return tool(
     'app_watch',
     'Hlídač zpráv: když pánovi napíše vybraný člověk (nebo vlákno, třeba skupina) v jedné aplikaci, ' +

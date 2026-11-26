@@ -363,6 +363,29 @@ CREATE TABLE IF NOT EXISTS kacey_file (
   created_at   TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS kacey_file_created_idx ON kacey_file (created_at);
+
+/* Hlídač zpráv (watchers.js): "dej vědět, až mi napíše Petr na Instagramu".
+   One row per watcher; it fires once, on the first matching notification,
+   and its row stays a day after that ("zpráva 14:32"), then goes. The hit
+   is what the notification said — who, the app, the text (empty when the
+   notification was local_only). */
+CREATE TABLE IF NOT EXISTS kacey_watcher (
+  watcher_id   TEXT PRIMARY KEY,
+  who          TEXT NOT NULL,                     -- a name or a thread, as the owner said it
+  package      TEXT,                              -- NULL = any messaging app
+  app_label    TEXT NOT NULL,                     -- Instagram / Kdekoli
+  origin       TEXT NOT NULL DEFAULT 'page' CHECK (origin IN ('page','kacey')),
+  active       INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
+  fired_at     TEXT,
+  hit_who      TEXT,
+  hit_app      TEXT,
+  hit_text     TEXT,
+  hit_notif_id TEXT,
+  hit_posted_at TEXT,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS kacey_watcher_live_idx ON kacey_watcher (fired_at, active);
 `;
 
 export function now() { return new Date().toISOString(); }

@@ -1717,6 +1717,7 @@ body.is-hidden .watch__dot { animation: none; }
 }
 .watchflash[hidden] { display: none; }
 @keyframes watchFlash { 0% { opacity: 0; } 8%, 30% { opacity: 1; } 42% { opacity: 0; } 54%, 76% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .watchflash { animation: none !important; } }
 
 .cal__monthbtn { display: flex; align-items: baseline; gap: 8px; padding: 0; background: none; border: 0; color: var(--ink); font: inherit; cursor: default; }
 .cal__caret { display: none; font-size: 13px; color: var(--ink3); }
