@@ -22,6 +22,16 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.4 — 2026-12-22
+
+Ready for kaceybody:
+
+- KC 1.0.24 (hlídač zpráv), made on kaceybody after this branch started, is part
+  of Kacey 2: notifications 1.1.0. `POST /api/notify` answers `alerts` again, so
+  the Android app from 1.0.24 keeps ringing; `kacey_watcher` rows are imported.
+- `KACEY_PERSONA_PATH` naming a file that is gone (Kacey 1's `persona/kacey.md`)
+  now means `persona/core.md` with a warning, not the two-line built-in persona.
+
 ## KC 2.0.3 — 2026-12-22
 
 Found in the browser check of all screens:
@@ -111,6 +121,29 @@ one of them; the owner's data comes over by itself on the first start.
 - `npm test` runs every core and plugin test (`core/test/run-all.mjs`).
 - Not yet exercised on kaceybody (see
   [docs/redesign/PROGRESS.md](docs/redesign/PROGRESS.md)).
+
+## KC 1.0.24 — 2026-11-26
+
+**Oznámení — hlídač zpráv od vybraných lidí**
+- "KC, dej vědět, až mi napíše Petr na Instagramu": Kacey's new `app_watch`
+  opens the **Hlídat zprávy** dialog in the chat, filled in (who, the app —
+  Instagram unless another is said, or "kdekoli"); the owner's Hlídat starts
+  it. "Koho hlídáš?", pause, resume and delete work by voice too.
+- A watcher ends with the first message. When it fires, the phone posts its
+  own short notification with a sound on a new "Hlídač zpráv" channel (the
+  answer to the relay's `POST /api/notify` carries `alerts`; Watch.kt), and
+  every open Kacey page that can be seen flashes twice and chimes, with a
+  toast naming who wrote.
+- Its own screen **Hlídač zpráv** (DALŠÍ on the desktop, Víc on the phone,
+  with the active count): switch off, delete with Vrátit, + Hlídat,
+  Vyzkoušet upozornění. A fired watcher shows "zpráva 14:32" for a day.
+- Only a message counts in a messaging app (a like is not someone writing),
+  the name is matched at the start of a word, the owner's own replies never
+  fire, and a sensitive notification fires without its text.
+- Stored in a new table `kacey_watcher` (db.js); the draft's kv entry is
+  moved into it once. Routes `GET/POST /api/watchers`,
+  `PATCH/DELETE /api/watchers/:id`; frames `watchers`, `watch_hit`,
+  `watch_ask`. Tests: `test/watchers.mjs` (in `npm run test:notify`).
 
 ## KC 1.0.23 — 2026-11-06
 

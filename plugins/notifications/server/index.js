@@ -8,6 +8,9 @@
      the same paths, queries and JSON as Kacey 1;
    - frame `notifications` { fresh, removed, unread } (no sensitive text);
    - tool app_notifications (same name, schema, texts);
+   - hlídač zpráv (watch.js, Kacey 1.0.24): GET/POST /api/watchers, PATCH/DELETE
+     /api/watchers/:id, frames `watchers`, `watch_hit`, `watch_ask`, tool app_watch;
+     POST /api/notify answers `alerts` for the phone to ring (Android Watch.kt);
    - service notifications.v1 (README.md);
    - event notifications.changed { fresh, removed, unread, origin }.
 
@@ -18,7 +21,8 @@
 import express from 'express';
 
 import { makeStore, describe, INSTAGRAM } from './store.js';
-import { defineTool, INSTRUCTIONS } from './tool.js';
+import { defineTool, defineWatchTool, INSTRUCTIONS } from './tool.js';
+import { appChoices, makeWatchers, resolveApp } from './watch.js';
 
 export async function start(ctx) {
   const store = makeStore({
@@ -26,6 +30,8 @@ export async function start(ctx) {
     kv: ctx.kv,
     keepDays: () => Math.max(1, Number(ctx.settings.get('keepDays')) || 30),
   });
+
+  const watchers = makeWatchers({ db: ctx.db, onChange: (list) => ctx.frames.broadcast({ type: 'watchers', watchers: list }) });
 
   const announce = ({ fresh = [], removed = 0, origin = null } = {}) => {
     const unread = store.unreadCounts();
@@ -45,7 +51,15 @@ export async function start(ctx) {
     const out = store.ingest(body);
     if (out.fresh.length || out.removed) announce(out);
     if (out.fresh.length) ctx.log(`notify: ${out.fresh.length} new (${[...new Set(out.fresh.map((n) => n.app_label))].join(', ')})`);
-    return out;
+    /* Hlídač zpráv: a watcher that fired goes back to the phone in the answer
+       (the relay rings for it), and to every open page as a flash. */
+    let alerts = [];
+    try { alerts = watchers.check(out.fresh); } catch (err) { ctx.log(`watchers: ${err.message}`); }
+    for (const a of alerts) {
+      ctx.frames.broadcast({ type: 'watch_hit', watcher: a.watcher });
+      ctx.log(`watch: ${a.id} (${a.watcher.app}) fired`);
+    }
+    return { ...out, alerts };
   };
 
   const markRead = (sel = {}, { origin = null } = {}) => {
@@ -98,7 +112,10 @@ export async function start(ctx) {
       const msg = err?.issues ? err.issues.slice(0, 3).map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') : err.message;
       return res.status(400).json({ ok: false, error: msg });
     }
-    res.json({ ok: true, stored: out.fresh.length, duplicate: out.duplicate, removed: out.removed });
+    res.json({
+      ok: true, stored: out.fresh.length, duplicate: out.duplicate, removed: out.removed,
+      alerts: out.alerts.map(({ id, title, text }) => ({ id, title, text })),
+    });
   });
 
   const isoOrNull = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null);
@@ -155,8 +172,24 @@ export async function start(ctx) {
     }
   });
 
-  /* ---- Kacey's tool -------------------------------------------------------- */
+  /* ---- hlídač zpráv: the list on its own screen and the dialog that starts one ---- */
+  const watchRoute = (status, fn) => (req, res) => {
+    try { res.json({ ok: true, ...fn(req), watchers: watchers.list() }); }
+    catch (err) { res.status(status).json({ ok: false, error: err.message }); }
+  };
+  r.get('/api/watchers', watchRoute(500, () => ({ apps: appChoices(store.apps()) })));
+  r.post('/api/watchers', express.json({ limit: '4kb' }), watchRoute(400, (req) => {
+    const b = req.body || {};
+    const target = resolveApp(typeof b.app === 'string' ? b.app : '', store.apps());
+    if (!target) throw new Error(`Aplikaci „${b.app}“ z telefonu neznám.`);
+    return { watcher: watchers.add({ who: b.who, ...target, origin: 'page' }) };
+  }));
+  r.patch('/api/watchers/:id', express.json({ limit: '1kb' }), watchRoute(404, (req) => ({ watcher: watchers.setActive(req.params.id, req.body?.active === true) })));
+  r.delete('/api/watchers/:id', watchRoute(404, (req) => { watchers.remove(req.params.id); return {}; }));
+
+  /* ---- Kacey's tools ------------------------------------------------------- */
   defineTool(ctx, { store, markRead });
+  defineWatchTool(ctx, { store, watchers });
   ctx.tools.instructions(INSTRUCTIONS);
 
   ctx.health(() => {

@@ -1,5 +1,11 @@
 # Changelog — notifications
 
+## 1.1.0 — 2026-12-22
+
+- Hlídač zpráv (Kacey 1.0.24): "dej vědět, až mi napíše Petr na Instagramu". Screen `watch`, the
+  dialog Hlídat zprávy, tool `app_watch`, routes `/api/watchers`, frames `watchers` / `watch_hit` /
+  `watch_ask`; `POST /api/notify` answers `alerts` for the phone. Kacey 1's watchers are imported.
+
 ## 1.0.0
 
 - Ported from KC 1.0.23 (notifications.js, server.js /api/notify + /api/notifications*,

@@ -1,0 +1,26 @@
+<!-- Hlídač zpráv: who Kacey watches for, in which app; each ends with the first message.
+     Started from the chat (the dialog in watch-sheet.html) or + Hlídat here (client/watch.js). -->
+  <section class="card watchcard" id="watchCard" aria-labelledby="watchTitle">
+    <div class="card__head">
+      <h2 class="card__title card__title--lg" id="watchTitle">Hlídač zpráv</h2>
+      <span class="muted" id="watchMeta"></span>
+      <button type="button" class="btn btn--accent btn--sm push phone-only" id="watchAddM">+ Hlídat</button>
+    </div>
+    <ul class="card__body card__body--scroll watchlist" id="watchList" aria-live="polite"></ul>
+  </section>
+
+  <div class="col col--rail">
+    <section class="card">
+      <h2 class="card__title card__title--bar">Akce</h2>
+      <div class="fnlist">
+        <button type="button" class="btn btn--accent btn--fn desk-only" id="watchAddBtn">+ Hlídat</button>
+        <button type="button" class="btn btn--fn" id="watchTry" title="Ukázat, jak tě upozorním — bliknutí a zvuk">Vyzkoušet upozornění</button>
+      </div>
+      <div class="card__foot card__foot--block">
+        <p class="muted-3">Z chatu</p>
+        <p class="muted">„KC, dej vědět, až mi napíše Petr na Instagramu“ — otevře se dialog, ty jen potvrdíš.</p>
+        <p class="muted-3">Když se ozve</p>
+        <p class="muted">Telefon pípne, otevřená Kacey blikne a cinkne. Hlídač pak skončí.</p>
+      </div>
+    </section>
+  </div>

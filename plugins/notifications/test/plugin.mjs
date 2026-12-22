@@ -54,7 +54,7 @@ try {
   await test('runs; migrations recorded; Kacey 1 rows imported as they were', () => {
     assert.equal(skel.host.get('notifications')?.status, 'running', JSON.stringify(skel.host.get('notifications')?.error));
     const migs = skel.db.db.prepare(`SELECT name FROM core_migration WHERE plugin = 'notifications' ORDER BY name`).all().map((r) => r.name);
-    assert.deepEqual(migs, ['001_init.sql', '002_legacy.js']);
+    assert.deepEqual(migs, ['001_init.sql', '002_legacy.js', '003_watch.sql', '004_watch_legacy.js']);
     const rows = n().list();
     assert.deepEqual(rows.map((r) => r.id).sort(), ['nt_legacy001', 'nt_legacy002']);
     assert.equal(rows.find((r) => r.id === 'nt_legacy002').sensitive, true);
@@ -77,7 +77,7 @@ try {
         { package: 'com.bank', posted_at: T0 + 1, title: 'Banka', text: 'Váš ověřovací kód je 482913' },
       ] }),
     });
-    assert.deepEqual(await r.json(), { ok: true, stored: 2, duplicate: 0, removed: 0 });
+    assert.deepEqual(await r.json(), { ok: true, stored: 2, duplicate: 0, removed: 0, alerts: [] });
     const f = frames.find((x) => x.type === 'notifications');
     assert.ok(f, 'frame');
     assert.equal(f.fresh.length, 2);

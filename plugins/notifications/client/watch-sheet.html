@@ -1,0 +1,24 @@
+<!-- Hlídat zprávy: starting a watcher. Opened in the chat by Kacey (filled in), or by + Hlídat. -->
+<div class="sheet" id="watchSheet" hidden>
+  <form class="sheet__box sheet__box--narrow watchask" id="watchAdd" role="dialog" aria-modal="true" aria-labelledby="watchAskTitle" autocomplete="off">
+    <div class="sheet__head">
+      <h2 class="sheet__title" id="watchAskTitle">Hlídat zprávy</h2>
+      <span class="muted">skončí po první zprávě</span>
+      <button type="button" class="sheet__close push" id="watchAskClose" aria-label="Zavřít">×</button>
+    </div>
+    <div class="sheet__body watchask__body">
+      <p class="watchask__from" id="watchAskFrom" hidden>Připravila Kacey z chatu — zkontroluj a potvrď.</p>
+      <label class="field field--tight"><span class="field__cap">KDO</span>
+        <input class="input" id="watchWho" type="text" maxlength="80" placeholder="Jméno nebo vlákno — „petr.k“, „Chata“" /></label>
+      <label class="field field--tight"><span class="field__cap">APLIKACE</span>
+        <select class="select" id="watchApp"></select></label>
+      <p class="watchask__note">Až napíše, telefon pípne a otevřená Kacey blikne a cinkne.</p>
+    </div>
+    <div class="sheet__foot">
+      <button type="button" class="btn" id="watchAddCancel">Zrušit</button>
+      <button type="submit" class="btn btn--accent push">Hlídat</button>
+    </div>
+  </form>
+</div>
+<!-- The short flash over everything when a watched person writes. -->
+<div class="watchflash" id="watchFlash" aria-hidden="true" hidden></div>

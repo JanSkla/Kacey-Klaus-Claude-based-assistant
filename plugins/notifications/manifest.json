@@ -1,8 +1,8 @@
 {
   "id": "notifications",
   "name": "Oznámení z telefonu",
-  "version": "1.0.0",
-  "description": "Kopie oznámení z telefonu (přeposílá je aplikace Kacey na Androidu na /api/notify): uložená bez duplicit, zprávy z Instagramu po vláknech, přihlašovací kódy jen lokálně. Kacey je čte a shrnuje.",
+  "version": "1.1.0",
+  "description": "Kopie oznámení z telefonu (přeposílá je aplikace Kacey na Androidu na /api/notify): uložená bez duplicit, zprávy z Instagramu po vláknech, přihlašovací kódy jen lokálně. Kacey je čte a shrnuje. Hlídač zpráv: dá vědět, až napíše vybraný člověk.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
   "icon": "bell",
@@ -14,13 +14,13 @@
   "requires": [],
   "enhances": [],
 
-  "tools": ["app_notifications"],
+  "tools": ["app_notifications", "app_watch"],
   "builtinTools": [],
-  "frames": ["notifications"],
+  "frames": ["notifications", "watchers", "watch_hit", "watch_ask"],
   "clientFrames": [],
   "events": { "emits": ["notifications.changed"], "subscribes": [] },
   "jobs": [],
-  "routes": ["/api/notify", "/api/notifications"],
+  "routes": ["/api/notify", "/api/notifications", "/api/watchers"],
   "appSections": [],
   "settings": {
     "keepDays": {
@@ -30,7 +30,7 @@
     }
   },
   "surfaces": {
-    "views": [],
+    "views": [{ "id": "watch", "title": "Hlídač zpráv", "label": "hlídač zpráv", "nav": { "order": 64, "icon": "bell" } }],
     "blocks": [],
     "headerChips": [],
     "chatCards": [],

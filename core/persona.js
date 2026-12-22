@@ -131,8 +131,9 @@ export function composePersona({
 }
 
 /**
- * The core persona template from disk. An empty or unreadable file falls back
- * to config.js FALLBACK_PERSONA with a warning — Kacey still answers.
+ * The core persona template from disk. An empty or unreadable file falls back to
+ * persona/core.md with a warning (Kacey 1's settings name persona/kacey.md, which
+ * Kacey 2 does not have), and only then to config.js FALLBACK_PERSONA.
  * Default path: env KACEY_PERSONA_PATH when set (an owner's own file keeps
  * working; without {{PLUGINS}} the fragments are appended), else persona/core.md.
  */
@@ -145,9 +146,9 @@ export function loadCorePersona(file = process.env.KACEY_PERSONA_PATH || CORE_PE
   } catch (err) {
     warn(
       `[kacey] WARNING: could not load persona from ${file} (${err.message}). ` +
-        'Using the built-in default. Set KACEY_PERSONA_PATH to point at your own file.',
+        `Using ${path.resolve(file) === CORE_PERSONA_PATH ? 'the built-in default' : 'persona/core.md'}. Set KACEY_PERSONA_PATH to point at your own file.`,
     );
-    return FALLBACK_PERSONA;
+    return path.resolve(file) === CORE_PERSONA_PATH ? FALLBACK_PERSONA : loadCorePersona(CORE_PERSONA_PATH, { log, warn });
   }
 }
 

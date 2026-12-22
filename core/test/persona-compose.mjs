@@ -80,8 +80,13 @@ await test('empty core falls back to the built-in persona', () => {
   assert.equal(persona.composePersona({ coreTemplate: '', warn: () => {} }), config.FALLBACK_PERSONA);
 });
 
-await test('loadCorePersona: missing file -> fallback', () => {
-  assert.equal(persona.loadCorePersona(path.join(HERE, 'no-such-persona.md'), quiet), config.FALLBACK_PERSONA);
+await test("loadCorePersona: a missing file (Kacey 1's persona/kacey.md in the settings) -> persona/core.md, with a warning", () => {
+  const warnings = [];
+  const text = persona.loadCorePersona(path.join(HERE, '..', '..', 'persona', 'kacey.md'), { log: () => {}, warn: (m) => warnings.push(m) });
+  assert.equal(text, persona.loadCorePersona(persona.CORE_PERSONA_PATH, quiet));
+  assert.notEqual(text, config.FALLBACK_PERSONA);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /Using persona\/core\.md/);
 });
 
 await test('persona/core.md has {{PLUGINS}} before the hard rules, and renders clean', async () => {

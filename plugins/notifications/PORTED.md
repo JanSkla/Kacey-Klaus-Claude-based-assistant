@@ -36,3 +36,15 @@
 ## Open items
 
 - Oznámení / DMs screens and a sidenav badge (design first; docs/design-brief-notifications.md) — use client service notifications.v1.
+
+## KC 1.0.24 — hlídač zpráv (2026-12-22)
+
+| Kacey 1.0.24 | Kacey 2 |
+|---|---|
+| watchers.js, kacey_watcher | server/watch.js, migrations/003_watch.sql, 004_watch_legacy.js (rows as they were; the draft's kv entry `notify.watchers` is not read, 1.0.24 had already moved it) |
+| server.js /api/watchers*, `alerts` in /api/notify, frames | server/index.js |
+| app-tools.js makeWatch | server/tool.js defineWatchTool (`turn.send`) |
+| public/js/ui/watchers.js, index.html, styles.css, chime.js playWatchChime | client/watch.js, watch.html, watch-sheet.html, watch.css |
+| persona/kacey.md "Hlídač zpráv" | persona.md |
+| test/watchers.mjs | test/watch.mjs |
+| android NotificationRelay.kt, Watch.kt | taken over (one comment changed) |

@@ -709,6 +709,19 @@ dream.js's runner, cached until the unread set changes) and Kacey's
 `app_notifications` tool see only that it exists. Every new row is broadcast as a
 `notifications` frame with no text in it; a page fetches what it shows.
 
+**Hlídač zpráv** ([server/watch.js](plugins/notifications/server/watch.js), `p_notifications_watcher`): "dej vědět, až
+mi napíše Petr na Instagramu". Every batch `POST /api/notify` stores is checked
+against the watchers still waiting; the first matching message fires one and
+ends it. The alert goes back to the phone in the answer to that same POST
+(`alerts: [{ id, title, text }]`), and the relay posts a short audible
+notification on its own channel ([Watch.kt](android/app/src/main/java/cz/klaus/kacey/Watch.kt));
+open pages get a `watch_hit` frame and, if they can be seen, flash and chime
+([client/watch.js](plugins/notifications/client/watch.js)). In a messaging app only a
+`message` row counts; a `local_only` row fires without its text. Kacey's
+`app_watch` "add" never starts one by itself: it sends a `watch_ask` frame to
+the page that asked, which opens the filled-in dialog, and the owner confirms.
+A fired row stays a day, then goes.
+
 ### The photo gallery
 
 [gallery.js](gallery.js) keeps the photos: the file (and a 480px grid copy) in

@@ -7,13 +7,22 @@ secret notifications are `local_only` (shown, never given to any model).
 
 ## Routes (Kacey 1 paths, unchanged)
 
-- `POST /api/notify` `{ device?, items?: [...], removed?: [...] }` -> `{ ok, stored, duplicate, removed }` (FROZEN)
+- `POST /api/notify` `{ device?, items?: [...], removed?: [...] }` -> `{ ok, stored, duplicate, removed, alerts: [{ id, title, text }] }` (FROZEN; `alerts` since Kacey 1.0.24, the phone rings for them)
 - `GET /api/notifications?package&kind&unread&since&before&limit` -> `{ notifications, unread }`
 - `GET /api/notifications/apps?since` -> `{ apps, unread }`
 - `GET /api/notifications/threads?package&limit` -> `{ package, threads }`
 - `GET /api/notifications/thread?package&conversation&limit` -> `{ package, conversation, messages }`
 - `POST /api/notifications/read` `{ ids? | package? conversation? | all?, origin? }` -> `{ ok, changed, unread }`
 - `POST /api/notifications/summary` `{ scope: 'all'|'dm', force? }` -> `{ ok, scope, count, text, generated_at, cached }`
+
+- `GET /api/watchers` -> `{ watchers, apps }`; `POST` `{ who, app }`; `PATCH /api/watchers/:id` `{ active }`; `DELETE /api/watchers/:id` -> `{ ok, watcher?, watchers }`
+
+## Hlídač zpráv (server/watch.js, client/watch.js)
+
+A watcher is a name and an app (or any). The first matching message fires it and ends it; the row
+stays a day. In a known messenger only a `message` row counts, the owner's own replies never fire,
+a `local_only` row fires without its text. Frames: `watchers { watchers }`, `watch_hit { watcher }`,
+`watch_ask { who, app }` (to the page that asked). Tool `app_watch`: `add | list | pause | resume | remove`.
 
 ## Service `notifications.v1` (server)
 

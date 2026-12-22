@@ -9,11 +9,13 @@
 import { z } from 'zod';
 
 import { describe, INSTAGRAM } from './store.js';
+import { describe as describeWatcher, resolveApp } from './watch.js';
 
 const ok = (text) => ({ content: [{ type: 'text', text }] });
 const fail = (text) => ({ content: [{ type: 'text', text }], isError: true });
 
-export const INSTRUCTIONS = 'Oznámení z telefonu a zprávy z Instagramu čte app_notifications.';
+export const INSTRUCTIONS = 'Oznámení z telefonu a zprávy z Instagramu čte app_notifications. ' +
+  '„Dej vědět, až mi napíše …“ je hlídač zpráv, app_watch.';
 
 export function defineTool(ctx, { store, markRead }) {
   ctx.tools.define({
@@ -60,6 +62,56 @@ export function defineTool(ctx, { store, markRead }) {
         return ok(`Označeno jako přečtené: ${changed}.`);
       } catch (err) {
         return fail(`${err.message}. Nic se nezměnilo.`);
+      }
+    },
+  });
+}
+
+/* Hlídač zpráv (watch.js): "dej vědět, až mi napíše Petr na Instagramu". "add"
+   starts nothing by itself: it opens the Hlídat zprávy dialog on the page that
+   asked (a `watch_ask` frame), filled in, and the owner's Hlídat starts it. */
+export function defineWatchTool(ctx, { store, watchers }) {
+  ctx.tools.define({
+    name: 'app_watch',
+    description:
+      'Hlídač zpráv: když pánovi napíše vybraný člověk (nebo vlákno, třeba skupina) v jedné aplikaci, ' +
+      'zazní na telefonu krátké oznámení se zvukem a otevřená Kacey na počítači blikne a cinkne. ' +
+      'Hlídač skončí po první zprávě. "add" otevře pánovi v chatu dialog Hlídat zprávy, předvyplněný ' +
+      '(who = jméno, přezdívka nebo název vlákna, jak ho ukazuje oznámení; app = název aplikace — "Instagram", ' +
+      'když pán neřekne jinou; "kdekoli" = jakákoli aplikace); hlídat se začne, až ho pán potvrdí. ' +
+      '"list" ukáže hlídače, "pause"/"resume" vypne a zapne, "remove" smaže (podle id z "list"). ' +
+      'Přehled hlídačů má pán na vlastní obrazovce Hlídač zpráv. ' +
+      'Jak se jmenuje vlákno, zjistíš přes app_notifications "dm", pokud si nejsi jistá.',
+    schema: {
+      action: z.enum(['add', 'list', 'pause', 'resume', 'remove']),
+      who: z.string().max(80).optional(),
+      app: z.string().max(80).optional().describe('Např. "Instagram", "WhatsApp", "kdekoli". Výchozí Instagram.'),
+      id: z.string().max(40).optional(),
+    },
+    handler: async ({ action, who, app, id }, turn = {}) => {
+      try {
+        if (action === 'list') {
+          const rows = watchers.list();
+          return ok(rows.length ? rows.map(describeWatcher).join('\n') : 'Žádný hlídač neběží.');
+        }
+        if (action === 'add') {
+          const target = resolveApp(app ?? 'Instagram', store.apps());
+          if (!target) return fail(`Aplikaci „${app}“ z telefonu neznám. Dialog jsem neotevřela.`);
+          const name = String(who || '').trim();
+          if (typeof turn.send !== 'function') {
+            const w = watchers.add({ who: name, ...target, origin: 'kacey' });
+            return ok(`Hlídám: ${describeWatcher(w).slice(2)}. Až se ozve, telefon pípne a počítač blikne; pak hlídač skončí.`);
+          }
+          turn.send({ type: 'watch_ask', who: name, app: target.package ? target.app : 'kdekoli' });
+          return ok(`Pánovi se v chatu otevřel dialog Hlídat zprávy: ${name || '(kdo — doplní pán)'} · ` +
+            `${target.package ? target.app : 'kdekoli'}. Hlídat se začne, až ho potvrdí tlačítkem Hlídat — řekni mu to jednou větou.`);
+        }
+        if (!id) return fail('Chybí id hlídače — zjisti ho přes "list".');
+        if (action === 'remove') { watchers.remove(id); return ok('Hlídač smazán.'); }
+        const w = watchers.setActive(id, action === 'resume');
+        return ok(`${w.active ? 'Zapnuto' : 'Vypnuto'}: ${describeWatcher(w).slice(2)}.`);
+      } catch (err) {
+        return fail(`${err.message} Nic se nezměnilo.`);
       }
     },
   });
