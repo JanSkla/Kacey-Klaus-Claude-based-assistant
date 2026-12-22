@@ -43,7 +43,8 @@ The redesign is complete on this branch (2026-12-22). What is left needs the own
   (KC 1.0.24, hlídač zpráv) merged and ported, upgrade and way back rehearsed here on copies, `tools/migration-check.mjs`.
 - [x] Migration itself: [MIGRATION.md](MIGRATION.md), kaceybody runs KC 2.0.5 since 2026-12-23 00:09. The way back is the
   branch `kacey1` there. The owner has no physical access: no reboot.
-- [ ] After the switch: chat, voice, lights, player, calendar sync on the real host; the first night run; then `master` on GitHub.
+- [x] Tried on the real host by the owner after the switch (2026-12-23): "All works".
+- [ ] The first night run on Kacey 2 (04:00 at the latest) and the morning brief; after a few good days `master` on GitHub.
 
 ## Known gaps so far
 - Parity check (PARITY.md): 143 items — 78 ok, 1 fixed, 28 ok-untested, 28 needs-device, 5 changed, 3 dropped (owner decision), 0 missing. The frame proxy's two copies are now one core helper (`ctx.frameProxy`); the five changed items (app-state document, app_read prefix, protocol frame routing, deployment/versioning, layout-driven home) are by design. 28 ok-untested items have no automated test, mostly client UI (shell, router, theme, toast, orb, store) and core device code (screen.js, presence, device routes, TTS).
