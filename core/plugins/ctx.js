@@ -77,6 +77,9 @@ export function createCtx(host, rec) {
   const log = (...a) => host.log(`[${key}]`, ...a);
   const caps = new Set(host.effectiveCapabilities(rec));
   const can = (c) => caps.has(c);
+  /* A candidate asking for a capability the owner has not ticked yet runs
+     without it: it answers "nothing there" (host.loadCandidate, §8). */
+  const withheld = (c) => !!candidate && (host.candidateEntry(id)?.withhold || []).includes(c);
   const svc = host.platform || {};
   const isolate = (what, fn) => (...a) => {
     try {
@@ -108,7 +111,7 @@ export function createCtx(host, rec) {
     log,
     env(name) {
       if (!can('secrets')) throw new CapabilityError(key, 'secrets');
-      return process.env[name];
+      return withheld('secrets') ? undefined : process.env[name];
     },
     onStop(fn) { if (typeof fn === 'function') reg.stopFns.push(fn); },
     restartRequired(reason) { host.addRestartRequired(key, String(reason || 'změna vyžaduje restart')); },
@@ -172,6 +175,7 @@ export function createCtx(host, rec) {
 
   ctx.secrets = can('secrets') ? {
     get(name) {
+      if (withheld('secrets')) return undefined;
       const row = k.db.prepare('SELECT value FROM core_secret WHERE plugin = ? AND name = ?').get(id, String(name));
       if (row) return row.value;
       return host.isFirstParty(rec) ? process.env[name] : undefined;
@@ -288,6 +292,12 @@ export function createCtx(host, rec) {
       return host.restartFn(String(reason || key));
     },
   } : deniedProxy(key, 'system.restart');
+
+  /* v2.0 addition (self-build plugin lane, §8): candidates — hold, load after
+     the gate, accept, reject, run a job once. Capability "plugins.manage",
+     and only for a plugin that came with Kacey: never a candidate, an imported
+     plugin or one the lane itself built. */
+  ctx.plugins = can('plugins.manage') && !candidate && rec.source === 'bundled' ? host.managerApi(rec) : deniedProxy(key, 'plugins.manage');
 
   // ---- HTTP / WS --------------------------------------------------------------
   Object.defineProperty(ctx, 'routes', {
@@ -406,7 +416,7 @@ export function createCtx(host, rec) {
      night-and-morning) on(reason) / off(reason, { release }) / wake(reason) /
      status() / readLid() / setIdleMinutes(fn) — whatever the core injected. */
   ctx.screen = can('device.screen') ? (candidate ? dryStub('screen', svc.screen) : (svc.screen ?? null)) : deniedProxy(key, 'device.screen');
-  ctx.memoryDb = gate('memory.read', svc.memoryDb !== undefined ? svc.memoryDb : host.legacy);
+  ctx.memoryDb = withheld('memory.read') ? null : gate('memory.read', svc.memoryDb !== undefined ? svc.memoryDb : host.legacy);
   ctx.voice = candidate ? dryStub('voice', svc.voice) : (svc.voice ?? null);
   ctx.presence = svc.presence ? {
     get: (...a) => svc.presence.get?.(...a),

@@ -26,19 +26,23 @@ import {
   cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
-  dropNamespace, migratePlugin, namespaceTables, tablePrefix, makeGuard,
+  dropNamespace, migratePlugin, namespaceTables, tablePrefix, makeGuard, withoutForeignKeys,
 } from '../db.js';
 import { readZip, packDir, stripCommonRoot, unpackTo, KpzError, INSTALL_MARKER } from '../kpz.js';
 import { createCtx, toToolResult } from './ctx.js';
+import { restoreNamespace, treeHash } from './candidates.js';
 import { validateManifest, checkSetting, compareSemver, API_VERSION } from './manifest.js';
 
 const nowIso = () => new Date().toISOString();
 const START_TIMEOUT_MS = 30000;
 const STOP_TIMEOUT_MS = 10000;
 const MAX_FAILURES = 3;
+const CANDIDATES_KEY = 'candidates';            // core_kv: the approvals (candidates.js)
+const ACCEPTING_KEY = 'candidates.accepting';  // core_kv: an accept in progress (recoverAccept)
+const SKELETON_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const clashMessage = (other) => `id koliduje se jmenným prostorem pluginu ${other}`;
 
 // ---------------------------------------------------------------------------
@@ -74,7 +78,7 @@ function withTimeout(promise, ms, what) {
 }
 
 /** Hash of manifest + server/ shared/ migrations/ persona — what a reload must notice. */
-export function contentHash(dir, salt = '') {
+export function contentHash(dir, salt = '', parts = ['manifest.json', 'server', 'shared', 'migrations', 'persona.md']) {
   const h = createHash('sha1');
   h.update(salt);
   const walk = (abs, rel) => {
@@ -87,7 +91,7 @@ export function contentHash(dir, salt = '') {
       h.update(rel); h.update('\0'); h.update(readFileSync(abs)); h.update('\0');
     }
   };
-  for (const part of ['manifest.json', 'server', 'shared', 'migrations', 'persona.md']) walk(path.join(dir, part), part);
+  for (const part of parts) walk(path.join(dir, part), part);
   return h.digest('hex').slice(0, 12);
 }
 
@@ -184,6 +188,7 @@ export class PluginHost extends EventEmitter {
     }
     if (!candidate && existsSync(path.join(dir, INSTALL_MARKER))) { rec.source = 'imported'; rec.importedMarker = true; }
     rec.hash = contentHash(dir, key);
+    rec.rev = contentHash(dir, key, ['manifest.json', 'client', 'shared']); // what an open page must notice
     return rec;
   }
 
@@ -198,6 +203,7 @@ export class PluginHost extends EventEmitter {
         try { st = lstatSync(dir); } catch { continue; }
         if (!st.isDirectory() || st.isSymbolicLink()) continue;
         if (!existsSync(path.join(dir, 'manifest.json'))) continue;
+        if (candidate && !this.candidateAllowed(name, dir)) continue;
         out.push({ dir, candidate });
       }
     };
@@ -503,6 +509,10 @@ export class PluginHost extends EventEmitter {
   async startOne(rec, op = this.op()) {
     if (!rec.manifest) { this.markFailed(rec, rec.manifestError || 'neplatný manifest', false); return false; }
     if (rec.status === 'running') return true;
+    if (rec.candidate && !this.candidateAllowed(rec.id, rec.dir)) {
+      this.markFailed(rec, 'Kandidát neprošel kontrolou (nebo se od ní změnil) — nespouštím ho.', false);
+      return false;
+    }
     rec.clashWith = null;
     rec.clashWith = this.namespaceClash(rec);
     if (rec.clashWith) { this.markFailed(rec, clashMessage(rec.clashWith), false); return false; }
@@ -713,10 +723,15 @@ export class PluginHost extends EventEmitter {
     if (!rec) return { ok: false, status: 404, error: 'Plugin nenalezen' };
     const wasRunning = rec.status === 'running';
     if (wasRunning) await this.stopOne(rec, { keepEnabled: true });
+    if (rec.candidate && !this.candidateAllowed(rec.id, rec.dir)) {
+      this.markFailed(rec, 'Kandidát neprošel kontrolou (nebo se od ní změnil) — nespouštím ho.', false);
+      this.changed('reload');
+      return { ok: false, status: 409, error: rec.error };
+    }
     const fresh = this.readFolder(rec.dir, rec.candidate);
     Object.assign(rec, {
       manifest: fresh.manifest, manifestError: fresh.manifestError, warnings: fresh.warnings, rawManifest: fresh.rawManifest,
-      hash: fresh.hash, mod: null,
+      hash: fresh.hash, rev: fresh.rev, mod: null,
     });
     if (fresh.importedMarker && rec.source === 'bundled') rec.source = 'imported';
     rec.clashWith = null;
@@ -753,6 +768,91 @@ export class PluginHost extends EventEmitter {
   // candidates
   // -------------------------------------------------------------------------
 
+  /** The approval entry of a candidate ({ hash, withhold }), or null (candidates.js). */
+  candidateEntry(id) { return (this.kdb?.kvGet(CANDIDATES_KEY, {}) || {})[id] || null; }
+
+  setCandidateEntry(id, entry) {
+    const all = this.kdb.kvGet(CANDIDATES_KEY, {}) || {};
+    if (entry) all[id] = entry; else delete all[id];
+    this.kdb.kvSet(CANDIDATES_KEY, all);
+  }
+
+  /**
+   * May this candidate folder's code run now? Only while its files are exactly
+   * the approved ones. A folder nobody approved loads only where the skeleton
+   * was created without config.CANDIDATE_APPROVAL (the tests; server.js sets
+   * it unless KACEY_CANDIDATES=any, for hand-made candidates in development).
+   */
+  candidateAllowed(id, dir) {
+    const entry = this.candidateEntry(id);
+    if (!entry) return !this.config.CANDIDATE_APPROVAL;
+    if (!entry.hash) return false;
+    try { return treeHash(dir) === entry.hash; } catch { return false; }
+  }
+
+  /** Stop a candidate and keep its folder from loading while someone writes in it. Its data stays. */
+  holdCandidate(id) {
+    return this.serial(async () => {
+      this.setCandidateEntry(id, { hash: null });
+      const rec = this.get(`${id}@candidate`);
+      if (rec) {
+        await this.stopOne(rec, { keepEnabled: true });
+        this.records.delete(rec.key);
+        this.changed('candidate');
+      }
+      return { ok: true };
+    });
+  }
+
+  /**
+   * Approve exactly the files whose treeHash is `hash` and (re)start the
+   * candidate. withhold: capabilities it declares but does not get yet
+   * ('secrets', 'memory.read' — the owner has not ticked them). reseed: start
+   * again from a fresh copy of the live data (its applied migrations changed).
+   */
+  loadCandidate(id, { hash, withhold = [], reseed = false } = {}) {
+    return this.serial(async () => {
+      const key = `${id}@candidate`;
+      const dir = path.join(this.candidatesDir, id);
+      const old = this.get(key);
+      if (old) { await this.stopOne(old, { keepEnabled: true }); this.records.delete(key); }
+      this.setCandidateEntry(id, { hash: String(hash || ''), withhold });
+      if (!this.candidateAllowed(id, dir)) {
+        this.setCandidateEntry(id, { hash: null });
+        this.changed('candidate');
+        return { ok: false, status: 409, error: 'Soubory kandidáta se od kontroly změnily.' };
+      }
+      if (reseed) this.dropData(key, id, true);
+      const rec = this.adopt(this.readFolder(dir, true));
+      Object.assign(rec, { enabled: true, failures: 0, error: rec.manifestError });
+      this.records.set(key, rec);
+      const ok = this.started ? await this.startOne(rec) : true;
+      this.changed('candidate');
+      return { ok, error: rec.error };
+    });
+  }
+
+  /** What ctx.plugins gives the self-build plugin (capability plugins.manage). */
+  managerApi(rec) {
+    const summary = (key) => { const r = this.get(key); return r ? { ...this.summary(r), manifest: r.manifest, dir: r.dir } : null; };
+    return {
+      root: SKELETON_ROOT, pluginsDir: this.pluginsDir, candidatesDir: this.candidatesDir, dataDir: this.dataDir,
+      list: () => this.list(),
+      get: summary,
+      dependents: (id) => { const r = this.get(id); return r ? this.dependentsOf(r) : []; },
+      clash: (id) => this.namespaceClash({ id, candidate: false }),
+      treeHash,
+      entry: (id) => this.candidateEntry(id),
+      hold: (id) => this.holdCandidate(id),
+      load: (id, opts) => this.loadCandidate(id, opts),
+      reject: (id) => this.serial(() => this._rejectCandidate(id, { force: true })),
+      accept: (id, opts) => this.acceptCandidate(id, opts),
+      jobs: (id) => this.scheduler.list(`${id}@candidate`),
+      runJob: (id, name) => this.scheduler.runJob(`${id}@candidate`, name),
+      onChange: (fn) => { this.on('changed', fn); const off = () => this.off('changed', fn); rec.reg.offs.push(off); return off; },
+    };
+  }
+
   /** Seed p_<id>__cand_* from the live tables the first time a candidate starts. */
   seedCandidate(rec) {
     const k = this.kdb;
@@ -762,7 +862,7 @@ export class PluginHost extends EventEmitter {
     const live = namespaceTables(k, livePrefix, [candPrefix, ...this.foreignPrefixes({ id: rec.id, candidate: false }, { all: true }).filter((p) => p !== candPrefix)]);
     rec.seededEmpty = live.length === 0;
     const rename = (sql) => sql.replace(new RegExp(`\\b${livePrefix}`, 'g'), candPrefix);
-    k.transaction(() => {
+    withoutForeignKeys(k, () => k.transaction(() => {
       for (const t of live) {
         k.db.exec(rename(t.sql));
         k.db.exec(`INSERT INTO "${candPrefix}${t.name.slice(livePrefix.length)}" SELECT * FROM "${t.name}"`);
@@ -775,7 +875,7 @@ export class PluginHost extends EventEmitter {
       for (const kv of k.kvKeys(`${rec.id}:`)) k.kvSet(`${rec.key}:${kv.key.slice(rec.id.length + 1)}`, k.kvGet(kv.key));
       const s = k.kvGet(`settings:${rec.id}`);
       if (s) k.kvSet(`settings:${rec.key}`, s);
-    });
+    }));
   }
 
   dropData(key, id, candidate) {
@@ -795,57 +895,138 @@ export class PluginHost extends EventEmitter {
 
   rejectCandidate(id) { return this.serial(() => this._rejectCandidate(id)); }
 
-  async _rejectCandidate(id) {
+  /** force: also when no record is loaded (a held or half-written folder). */
+  async _rejectCandidate(id, { force = false } = {}) {
     const key = `${id}@candidate`;
     const rec = this.get(key);
-    if (!rec) return { ok: false, status: 404, error: 'Kandidát nenalezen' };
-    await this.stopOne(rec);
+    if (!rec && !force) return { ok: false, status: 404, error: 'Kandidát nenalezen' };
+    if (rec) await this.stopOne(rec);
     this.dropData(key, id, true);
-    rmSync(rec.dir, { recursive: true, force: true });
+    rmSync(path.join(this.candidatesDir, id), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     this.records.delete(key);
+    this.setCandidateEntry(id, null);
     this.kdb.db.prepare('DELETE FROM core_plugin WHERE id = ?').run(key);
     this.changed('candidate');
     return { ok: true };
   }
 
   /**
-   * Accept a candidate: snapshot, keep the live folder for rollback, copy the
-   * candidate over it, drop the candidate namespace, reload (migrate) the
-   * live plugin. Tests and the git commit are the self-build lane's job.
+   * Accept a candidate. The files are copied aside first and that copy is
+   * compared with the approved hash, so what goes live is what was approved.
+   * Then: snapshot, keep the live folder (plugin-versions/), swap, start the
+   * new version on the live data (its migrations run). Only when it starts is
+   * the candidate dropped; otherwise the previous folder and the plugin's rows
+   * from the snapshot come back and the candidate stays ({ rolledBack: true }).
+   * Files under data/plugins/<id>/ are not part of the snapshot.
    */
-  acceptCandidate(id) { return this.serial(() => this._acceptCandidate(id)); }
+  acceptCandidate(id, opts = {}) { return this.serial(() => this._acceptCandidate(id, opts)); }
 
-  async _acceptCandidate(id) {
+  async _acceptCandidate(id, { hash = null } = {}) {
     const key = `${id}@candidate`;
     const cand = this.get(key);
     if (!cand) return { ok: false, status: 404, error: 'Kandidát nenalezen' };
     if (!cand.manifest) return { ok: false, status: 400, error: cand.manifestError };
-    await this.stopOne(cand);
-    this.op().snapshot();
+    const entry = this.candidateEntry(id);
+    const want = hash || entry?.hash || null;
+    if (entry && !want) return { ok: false, status: 409, error: 'Kandidát ještě neprošel kontrolou.' };
     const liveDir = path.join(this.pluginsDir, id);
+    const aside = path.join(this.pluginsDir, `.accept-${id}`);
+    const clean = () => rmSync(aside, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    clean();
+    try {
+      cpSync(cand.dir, aside, { recursive: true, verbatimSymlinks: true });
+      if (want && treeHash(aside) !== want) throw new Error('soubory se od kontroly změnily');
+    } catch (e) {
+      clean();
+      return { ok: false, status: 409, code: 'HASH', error: `Kandidáta nejde přijmout: ${e.message}.` };
+    }
+    await this.stopOne(cand, { keepEnabled: true });
     let live = this.get(id);
-    let backup = null;
-    if (live) {
-      await this.stopOne(live, { keepEnabled: true });
-      backup = this.keepOldVersion(live);
+    if (live) await this.stopOne(live, { keepEnabled: true });
+    const undo = {
+      id, backup: null, snapshot: null, hadRow: !!this.row(id), hadFiles: existsSync(path.join(this.dataDir, 'plugins', id)),
+      live: live ? { enabled: live.enabled, source: live.source, granted: live.granted } : null,
+    };
+    try {
+      undo.snapshot = this.kdb.snapshot(this.backupsDir);
+      if (live) undo.backup = this.keepOldVersion(live);
+      this.kdb.kvSet(ACCEPTING_KEY, undo);
+    } catch (e) {
+      clean();
+      if (live?.enabled) await this.startOne(live);
+      await this.startOne(cand);
+      return { ok: false, status: 500, error: `Zálohu před přijetím se nepodařilo udělat (${e.message}) — nic se nezměnilo.` };
     }
-    rmSync(liveDir, { recursive: true, force: true });
-    cpSync(cand.dir, liveDir, { recursive: true });
-    rmSync(path.join(liveDir, INSTALL_MARKER), { force: true }); // accepted code is 'built'
+    let r;
+    try {
+      rmSync(liveDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      cpSync(aside, liveDir, { recursive: true });
+      rmSync(path.join(liveDir, INSTALL_MARKER), { force: true }); // accepted code is 'built'
+      if (!live) {
+        live = this.adopt(Object.assign(this.readFolder(liveDir, false), { source: 'built' }));
+        live.enabled = true;
+        this.records.set(id, live);
+        this.persist(live);
+      }
+      if (live.source === 'imported') live.source = 'built';
+      r = await this._reload(id);
+    } catch (e) { r = { ok: false, error: e.message }; }
+    clean();
+    if (!r.ok) {
+      await this._undoAccept(undo);
+      await this.startOne(cand);
+      this.changed('candidate');
+      return { ok: false, status: 500, rolledBack: true, error: r.error || 'nová verze nenaběhla', backup: undo.backup };
+    }
+    this.kdb.kvDelete(ACCEPTING_KEY);
     this.dropData(key, id, true);
-    rmSync(cand.dir, { recursive: true, force: true });
+    rmSync(cand.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     this.records.delete(key);
+    this.setCandidateEntry(id, null);
     this.kdb.db.prepare('DELETE FROM core_plugin WHERE id = ?').run(key);
-    if (!live) {
-      live = this.adopt(Object.assign(this.readFolder(liveDir, false), { source: 'built' }));
-      live.enabled = true;
-      this.records.set(id, live);
-      this.persist(live);
-    }
-    if (live.source === 'imported') { live.source = 'built'; }
-    const r = await this._reload(id);
     this.changed('candidate');
-    return { ok: r.ok, error: r.error, backup };
+    return { ok: true, error: r.error, backup: undo.backup, snapshot: undo.snapshot };
+  }
+
+  /** The previous folder, rows and core_plugin state of a plugin whose accept did not work out. */
+  restoreAccept(undo) {
+    const { id } = undo;
+    const liveDir = path.join(this.pluginsDir, id);
+    rmSync(liveDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    if (undo.backup) cpSync(undo.backup, liveDir, { recursive: true });
+    if (undo.snapshot && existsSync(undo.snapshot)) {
+      restoreNamespace(this.kdb, undo.snapshot, {
+        prefix: tablePrefix(id, false), key: id, exclude: this.foreignPrefixes({ id, candidate: false }, { all: true }),
+      });
+    }
+    if (!undo.live) {
+      if (!undo.hadRow) this.kdb.db.prepare('DELETE FROM core_plugin WHERE id = ?').run(id);
+      if (!undo.hadFiles) rmSync(path.join(this.dataDir, 'plugins', id), { recursive: true, force: true });
+    } else {
+      this.kdb.db.prepare('UPDATE core_plugin SET enabled = ?, source = ?, failures = 0, error = NULL WHERE id = ?')
+        .run(undo.live.enabled ? 1 : 0, undo.live.source, id);
+    }
+    this.kdb.kvDelete(ACCEPTING_KEY);
+  }
+
+  async _undoAccept(undo) {
+    const rec = this.get(undo.id);
+    if (rec) await this.stopOne(rec, { keepEnabled: true });
+    this.restoreAccept(undo);
+    if (!undo.live) { this.records.delete(undo.id); return; }
+    Object.assign(rec, undo.live, { failures: 0, error: null });
+    this.log(`[plugins] ${undo.id}: nová verze nenaběhla — vracím předchozí`);
+    await this._reload(undo.id);
+  }
+
+  /** Before discover(): the process died in the middle of an accept → the previous version comes back. */
+  recoverAccept() {
+    const undo = this.kdb.kvGet(ACCEPTING_KEY, null);
+    if (!undo?.id) return null;
+    this.log(`[plugins] přijetí ${undo.id} přerušil restart — vracím předchozí verzi`);
+    rmSync(path.join(this.pluginsDir, `.accept-${undo.id}`), { recursive: true, force: true });
+    this.restoreAccept(undo);
+    return undo.id;
   }
 
   keepOldVersion(rec) {
@@ -1015,6 +1196,7 @@ export class PluginHost extends EventEmitter {
         id: r.key,
         base: `/plugins/${r.key}/client/`,
         entry: existsSync(path.join(r.dir, 'client', 'index.js')) ? 'index.js' : null,
+        rev: r.rev,
         manifest: r.manifest,
         candidate: !!r.candidate,
         candidateOf: r.candidate ? r.id : null,

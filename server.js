@@ -88,6 +88,8 @@ const skeleton = await createSkeleton({
     // and puts the owner's profile into the night's reasoning pass.
     BRIEF_AUDIO_DIR, OWNER_PROFILE,
     // Nastavení → Oprávnění nástrojů: the core tools, and the built-ins no switch can open.
+    // Candidates load only after self-build's gate approved their files (SKELETON-API §8).
+    CANDIDATE_APPROVAL: process.env.KACEY_CANDIDATES !== 'any',
     coreTools: CORE_ALLOWED_TOOLS,
     refusedTools: CHAT_DISALLOWED_TOOLS,
     ...(process.env.KACEY_DB ? { KACEY_DB: process.env.KACEY_DB } : {}),

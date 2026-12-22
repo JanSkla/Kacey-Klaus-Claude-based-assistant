@@ -36,7 +36,7 @@ import { noteInteraction } from '../net/activity.js';
 import { castTranscript } from '../voice/voicecast.js';
 import { voiceInput, setDictationSink, dictationSink, addInputFilter } from '../core/voicehooks.js';
 import { addFiles } from '../ui/attachments.js';
-import { voice, ui, openModal, confirmSheet, collectTurnContext } from '../core/plugins.js';
+import { voice, ui, openModal, confirmSheet, collectTurnContext, surfaces } from '../core/plugins.js';
 import { makeLinePlayer, clockText as lineClockText, secondsFor as lineSecondsFor } from '../views/lineplayer.js';
 
 /** querySelectorAll as an array. `$` is by id (core/dom.js), as everywhere in Kacey. */
@@ -156,7 +156,9 @@ export var kit = {
   voiceInput: voiceInput, inputFilter: inputFilter, orb: orb, chatLog: chatLog,
   sendInterrupt: sendInterrupt, noteInteraction: noteInteraction, castTranscript: castTranscript,
   /* v2.0 addition (plugin night-and-morning). */
-  linePlayer: linePlayer
+  linePlayer: linePlayer,
+  /* v2.0 addition (self-build plugin lane): another plugin's blocks and views on this page. */
+  surfaces: surfaces
 };
 
 export default kit;

@@ -31,3 +31,7 @@ data/
 *.kacey-test.db
 core/test/.tmp/
 plugins/*/test/.tmp/
+
+# self-build: candidates being written or reviewed, and an accept in progress
+plugins/.candidates/
+plugins/.accept-*/

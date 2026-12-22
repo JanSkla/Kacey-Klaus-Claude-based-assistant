@@ -122,6 +122,7 @@ export async function createSkeleton({ app = null, broadcast = () => {}, sendTo 
       dbFacade.db = kdb.db;
       host.kdb = kdb;
       host.legacy = legacy;
+      host.recoverAccept();
       host.discover();
       await host.startAll();
       scheduler.start();

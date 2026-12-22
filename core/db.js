@@ -318,10 +318,24 @@ export function namespaceTables(k, prefix, exclude = []) {
     .filter((r) => !exclude.some((e) => r.name.startsWith(e)));
 }
 
+/**
+ * Run fn (synchronous) with foreign keys off, so tables that reference each
+ * other can be copied or dropped in any order. Inside an open transaction
+ * SQLite ignores the switch: the outer caller has to have made it.
+ */
+export function withoutForeignKeys(k, fn) {
+  const on = !!k.db.prepare('PRAGMA foreign_keys').get()?.foreign_keys;
+  if (!on || k.depth > 0) return fn();
+  k.db.exec('PRAGMA foreign_keys = OFF');
+  try { return fn(); } finally { k.db.exec('PRAGMA foreign_keys = ON'); }
+}
+
 /** DROP every table of a namespace (indexes go with them). */
 export function dropNamespace(k, prefix, exclude = []) {
   const tables = namespaceTables(k, prefix, exclude);
-  for (const t of tables) k.db.exec(`DROP TABLE IF EXISTS "${t.name.replace(/"/g, '""')}"`);
+  withoutForeignKeys(k, () => {
+    for (const t of tables) k.db.exec(`DROP TABLE IF EXISTS "${t.name.replace(/"/g, '""')}"`);
+  });
   return tables.map((t) => t.name);
 }
 

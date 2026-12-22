@@ -22,6 +22,10 @@ export function pluginsRouter(skel) {
   const host = skel.host;
   const r = express.Router();
   const json = express.json({ limit: '256kb' });
+  /* A candidate with an approval entry belongs to self-build's plugin lane:
+     its card holds the gate, the owner's ticks and the archive (§8). */
+  const laneOwns = (id) => !!host.candidateEntry(id);
+  const LANE_ONLY = { ok: false, status: 409, error: 'Tenhle kandidát se přijímá a zamítá na kartě sestavení.' };
 
   r.get('/api/plugins', (_req, res) => {
     res.json({ ok: true, plugins: host.list(), system: skel.systemInfo() });
@@ -117,10 +121,12 @@ export function pluginsRouter(skel) {
 
   r.post('/api/plugins/:id/accept', wrap(async (req, res) => {
     const id = String(req.params.id).replace(/@candidate$/, '');
+    if (laneOwns(id)) return reply(res, LANE_ONLY);
     reply(res, await host.acceptCandidate(id));
   }));
 
   r.delete('/api/plugins/:id', json, wrap(async (req, res) => {
+    if (/@candidate$/.test(req.params.id) && laneOwns(String(req.params.id).replace(/@candidate$/, ''))) return reply(res, LANE_ONLY);
     const deleteData = !!(req.body?.deleteData ?? (req.query.deleteData === '1' || req.query.deleteData === 'true'));
     reply(res, await host.uninstall(req.params.id, { deleteData }));
   }));

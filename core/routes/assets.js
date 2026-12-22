@@ -4,7 +4,9 @@
  * /plugins/<key>/client/* and /plugins/<key>/shared/* for every installed
  * plugin; '<id>@candidate' maps to plugins/.candidates/<id>/. Server code,
  * migrations and tests are never served. Cache: revalidate every time (ETag),
- * since plugins hot-reload.
+ * since plugins hot-reload. /plugins/<key>/~<rev>/client/* is the same file
+ * under a per-revision path: a reloaded plugin's nested modules resolve below
+ * it, so the browser imports them anew (core/plugins.js loadOne).
  */
 
 import express from 'express';
@@ -23,7 +25,7 @@ export function assetsMiddleware(skel) {
   };
 
   return (req, res, next) => {
-    const m = /^\/plugins\/([^/]+)\/(client|shared)(\/.*)$/.exec(req.path);
+    const m = /^\/plugins\/([^/]+)\/(?:~[0-9a-f]+\/)?(client|shared)(\/.*)$/.exec(req.path);
     if (!m) return next();
     let key;
     try { key = decodeURIComponent(m[1]); } catch { return next(); }

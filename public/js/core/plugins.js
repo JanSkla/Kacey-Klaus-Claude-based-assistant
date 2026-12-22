@@ -940,7 +940,10 @@ async function loadOne(info, bust) {
   var rec = recordFor(info);
   var k = makeK(info);
   if (!info.entry) { rec.status = 'running'; return rec; }
-  var url = info.base + info.entry + '?v=' + encodeURIComponent(((rec.manifest || {}).version || '0') + (bust ? '.' + bust : ''));
+  /* A candidate or a reloaded plugin is imported below its revision, so its
+     nested modules are fetched anew too (core/routes/assets.js). */
+  var from = info.rev && (bust || info.candidate) ? info.base.replace(/\/client\/$/, '/~' + info.rev + '/client/') : info.base;
+  var url = from + info.entry + '?v=' + encodeURIComponent(((rec.manifest || {}).version || '0') + (bust ? '.' + bust : ''));
   var mod;
   try { mod = await import(url); }
   catch (e) { rec.status = 'failed'; rec.error = String(e && e.message || e); fail(rec.id, 'import ' + url, e); return rec; }
@@ -988,7 +991,7 @@ async function doLoad() {
     var next = want.get(rec.id);
     var ver = ((rec.manifest || {}).version) || '';
     var nextVer = next && next.manifest ? next.manifest.version || '' : '';
-    if (!next || ver !== nextVer || (next.entry || null) !== (rec.info.entry || null)) dispose(rec);
+    if (!next || ver !== nextVer || (next.rev || '') !== (rec.info.rev || '') || (next.entry || null) !== (rec.info.entry || null)) dispose(rec);
   });
 
   var fresh = ordered(list.filter(function (p) { return !registry.plugins.has(keyOf(p)); }));
@@ -1014,6 +1017,15 @@ export async function loadPlugins() {
   })();
   return loading;
 }
+
+/* v2.0 addition (self-build plugin lane): what a plugin has on this page, for
+   showing it beside its candidate. The entries mount/unmount like the mesh's. */
+export var surfaces = Object.freeze({
+  blocks: function (key) { return Array.from(registry.blocks.values()).filter(function (b) { return b.plugin === key; }); },
+  views: function (key) { return Array.from(registry.views.values()).filter(function (v) { return v.plugin === key; }); },
+  record: function (key) { return registry.plugins.get(key) || null; },
+  onChange: function (fn) { bus.on('plugins:changed', fn); }
+});
 
 /** The registry record of one plugin (its status and error on this page). */
 export function pluginRecord(key) { return registry.plugins.get(key) || null; }
