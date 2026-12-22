@@ -272,6 +272,10 @@ different user than Kacey or under another socket name. Find it with
 
 ---
 
+## Kacey 1 -> Kacey 2
+
+The one-time move, with its checks and the way back: [redesign/MIGRATION.md](redesign/MIGRATION.md). No reboot.
+
 ## P3 and later — deploying a Kacey change
 
 Claude updates the files; you restart:

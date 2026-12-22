@@ -39,7 +39,10 @@ The redesign is complete on this branch (2026-12-22). What is left needs the own
 - [x] Self-build plugin lane (strict plugin coding agent, candidates side by side, accept) — KC 2.0.2, plugin self-build 1.1.0; SKELETON-API §8 as built
 - [x] Parity checklist against INVENTORY.md — `docs/redesign/PARITY.md` (2026-11-12): 143 items, none missing
 - [x] Browser check (2026-12-22): 17 screens at 875 / 1440 / 375 px without console errors or sideways overflow; tasks, checklists, timers, journal, gallery, boards, settings, layout editing, plugin off/on with dependents, data after a restart. Real model turns: one message used the tasks, checklist and layout tools; another picked the plugin lane by itself and a real build changed timers 1.0.1 → 1.0.2 up to accept and commit (in a scratch copy; a file changed after the check was refused, an unrelated edit stayed out of the commit). Five small flaws found and fixed in KC 2.0.3.
-- [ ] Migration to kaceybody and the check on the real device — only when the owner starts it. First: sync its git with origin (the check on 2026-12-22 needed a new Tailscale approval)
+- [x] Migration prepared (2026-12-22, KC 2.0.4): kaceybody read (nothing changed there), its three unpushed commits
+  (KC 1.0.24, hlídač zpráv) merged and ported, upgrade and way back rehearsed here on copies, `tools/migration-check.mjs`.
+- [ ] Migration itself: [MIGRATION.md](MIGRATION.md), phase by phase, only when the owner says so. Phase 1 (Node 22 and
+  the real data, beside the running Kacey 1) comes first. The owner has no physical access: no reboot.
 
 ## Known gaps so far
 - Parity check (PARITY.md): 143 items — 78 ok, 1 fixed, 28 ok-untested, 28 needs-device, 5 changed, 3 dropped (owner decision), 0 missing. The frame proxy's two copies are now one core helper (`ctx.frameProxy`); the five changed items (app-state document, app_read prefix, protocol frame routing, deployment/versioning, layout-driven home) are by design. 28 ok-untested items have no automated test, mostly client UI (shell, router, theme, toast, orb, store) and core device code (screen.js, presence, device routes, TTS).
