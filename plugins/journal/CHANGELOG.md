@@ -1,5 +1,10 @@
 # journal — changelog
 
+## 1.0.1 — 2026-11-12
+
+- The block `journal.today` is composed from `k.ui.card`; no visible change. CSS that
+  repeated the shared card is gone.
+
 ## 1.0.0 — 2026-11-09
 
 Ported from Kacey 1 (KC 1.0.23): the Deník view (typing, continuous dictation

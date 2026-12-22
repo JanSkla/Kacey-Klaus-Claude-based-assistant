@@ -1,5 +1,10 @@
 # weather — changelog
 
+## 1.0.1
+
+- The block `weather.now` is composed from `k.ui` (card, text, loading, empty); no
+  visible change. CSS that repeated the shared card is gone.
+
 ## 1.0.0 — ported from KC 1.0.23
 
 - Kacey 1 `weather.js` moved into the plugin: `shared/weather.js` (WMO codes in

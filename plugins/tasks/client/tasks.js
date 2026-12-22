@@ -25,7 +25,7 @@
    of hosts), not #todayTasks.
    ========================================================================= */
 
-import { $, el, fill, store, due, tasktags, go, onEnter, say, isPhone, openSheet, isOnline, submit, orbState, bus } from '/js/sdk/kit.js';
+import { $, el, fill, ui, store, due, tasktags, go, onEnter, say, isPhone, openSheet, isOnline, submit, orbState, bus } from '/js/sdk/kit.js';
 import { initRunWins, openRunWin, isRunWinOpen, refreshRunWins } from './runwins.js';
 import { MAX_ITEMS as MAX_LIST_ITEMS, newItemId } from '../shared/tasklist.js';
 
@@ -493,29 +493,22 @@ function isToday(t) {
 }
 
 /* The block tasks.today: every host it is mounted in (the home rail's slot,
-   layout cells). Each holds { list } — its .tasks-today__list. */
+   layout cells). Each holds { card } — its k.ui card. */
 var todayHosts = new Set();
 
 /** The today panel's card into `card`: head, list, the add form (adds for today). */
 export function mountToday(card) {
-  var input = el('input.input.tasks-today__input', { type: 'text', placeholder: 'Přidat úkol…', autocomplete: 'off', 'aria-label': 'Přidat úkol na dnešek' });
-  var list = el('div.card__body.card__body--scroll.tasks-today__list');
-  var form = el('form.card__foot.row.tasks-today__form', {
-    onsubmit: function (ev) {
-      ev.preventDefault();
-      // The today panel adds to today.
-      if (addTask(input.value, { due_at: logicalToday() })) input.value = '';
-    }
-  }, [input, el('button.btn', { type: 'submit' }, 'Přidat')]);
-  fill(card, [
-    el('div.card__head', [
-      el('h2.card__title', 'Dnešní úkoly'),
-      el('button.link.push', { type: 'button', 'data-go': 'tasks' }, 'Všechny úkoly')
-    ]),
-    list,
-    form
-  ]);
-  var entry = { card: card, list: list };
+  ui.card({
+    host: card, title: 'Dnešní úkoly', action: { label: 'Všechny úkoly', data: { go: 'tasks' } },
+    scroll: true, bodyClass: 'tasks-today__list', body: [],
+    // The today panel adds to today.
+    foot: ui.quickAdd({
+      class: 'card__foot tasks-today__form', inputClass: 'tasks-today__input',
+      placeholder: 'Přidat úkol…', label: 'Přidat úkol na dnešek',
+      onAdd: function (text) { return !!addTask(text, { due_at: logicalToday() }); }
+    })
+  });
+  var entry = { card: card };
   card.__tasksToday = entry;
   todayHosts.add(entry);
   paintToday(entry);
@@ -527,8 +520,10 @@ export function unmountToday(card) {
 
 function paintToday(entry) {
   var list = tasks().filter(function (t) { return isToday(t) && (showDone || !t.done); }).sort(byDue);
-  fill(entry.list, list.length ? list.map(function (t) { return taskRow(t, false); })
-                               : el('p.empty', 'Na dnešek nic. Přidej úkol níž, nebo řekni „KC, přidej …“.'));
+  entry.card.update({
+    body: list.length ? list.map(function (t) { return taskRow(t, false); })
+      : ui.empty('Na dnešek nic. Přidej úkol níž, nebo řekni „KC, přidej …“.')
+  });
 }
 
 export function renderToday() {

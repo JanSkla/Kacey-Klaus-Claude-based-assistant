@@ -16,7 +16,7 @@
      { open(id), search(q, tag), upload(files), shoot(), snapshot() }.
    ========================================================================= */
 
-import { el, fill, go } from '/js/sdk/kit.js';
+import { el, ui, go } from '/js/sdk/kit.js';
 import {
   initGallery, disposeGallery, load, onFrame, renderChatCard, openPhoto, openFromChat, showSearch,
   uploadFiles, shoot, pickFiles, snapshot, onListChange, fotek, dayLabel
@@ -57,21 +57,16 @@ export default async function register(k) {
         ]);
       }));
     } else {
-      body = el('p.muted-3.gallery-recent__empty', !s.loaded && s.stale ? 'Galerii se nepodařilo načíst.'
-        : s.loaded ? 'Galerie je zatím prázdná.' : 'Načítám…');
+      body = ui.empty({ inline: true, text: !s.loaded && s.stale ? 'Galerii se nepodařilo načíst.'
+        : s.loaded ? 'Galerie je zatím prázdná.' : 'Načítám…' });
     }
     var newest = list[0];
-    fill(host, el('section.card.gallery-recent', { 'data-plugin': 'gallery' }, [
-      el('div.card__head', [
-        el('h2.card__title', 'Galerie'),
-        el('span.muted.push', s.total ? fotek(s.total) + (newest ? ' · ' + dayLabel(newest.taken_at || newest.created_at) : '') : '')
-      ]),
-      el('div.gallery-recent__body', [body]),
-      el('div.card__foot.row', [
-        el('button.btn.btn--accent.btn--sm', { type: 'button', onclick: shoot }, 'Vyfotit'),
-        el('button.btn.btn--sm', { type: 'button', onclick: function () { go('gallery'); } }, 'Galerie')
-      ])
-    ]));
+    ui.card({
+      host: host, class: 'gallery-recent', data: { plugin: 'gallery' }, title: 'Galerie',
+      meta: el('span.muted.push', s.total ? fotek(s.total) + (newest ? ' · ' + dayLabel(newest.taken_at || newest.created_at) : '') : ''),
+      pad: true, body: body,
+      foot: [{ label: 'Vyfotit', kind: 'accent', onClick: shoot }, { label: 'Galerie', onClick: function () { go('gallery'); } }]
+    });
   }
 
   k.block({

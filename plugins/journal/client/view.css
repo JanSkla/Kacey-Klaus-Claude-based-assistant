@@ -114,8 +114,6 @@
 }
 
 /* ---- block journal.today (layout mesh) -------------------------------- */
-.journal-today { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.journal-today__body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 14px 10px; }
+.journal-today__body { overflow: auto; padding: 0 14px 10px; }
 .journal-today__line { margin: 0 0 6px; font-size: 14px; color: var(--ink2); }
 .journal-today__line b { color: var(--ink); font-weight: 600; }
-.journal-today .card__foot { gap: 8px; }

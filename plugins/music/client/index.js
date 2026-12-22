@@ -12,7 +12,7 @@
    Data: GET /p/music/status at start, then the `music.status` frame.
    ========================================================================= */
 
-import { el, fill, KIOSK } from '/js/sdk/kit.js';
+import { el, fill, ui, KIOSK } from '/js/sdk/kit.js';
 import { createMiniPlayer } from './miniplayer.js';
 
 var HOLD_EVERY_MS = 30000;
@@ -97,16 +97,15 @@ export default function register(k) {
     var meta = !mini.show ? 'Pluginy → Hudba' : track ? (track.artist || '') : (st ? 'kaceybody' : 'přehrávač neodpovídá');
     var foot = el('div.musicnow__foot');
     if (mini.show && track) {
-      foot.appendChild(el('button.btn.btn--sm', { type: 'button', onclick: function () { mini.toggle(); } }, st.playing ? 'Pauza' : 'Hrát'));
-      foot.appendChild(el('button.btn.btn--sm', { type: 'button', onclick: function () { mini.action('next'); } }, 'Dál'));
+      foot.appendChild(ui.button({ label: st.playing ? 'Pauza' : 'Hrát', size: 'sm', onClick: function () { mini.toggle(); } }));
+      foot.appendChild(ui.button({ label: 'Dál', size: 'sm', onClick: function () { mini.action('next'); } }));
     }
-    if (mini.show) foot.appendChild(el('button.btn.btn--sm', { type: 'button', onclick: openVisual }, 'Otevřít'));
-    fill(host, el('div.card', { 'data-plugin': 'music' }, [
-      el('div.card__head', [el('span.card__title', 'Hraje'),
-        el('span.card__meta', track ? (st.playing ? 'hraje' : 'pozastaveno') + (st.device ? ' · ' + st.device : '') : '')]),
-      el('div.musicnow__body', [el('p.musicnow__title', title), el('span.muted-3', meta)]),
-      foot
-    ]));
+    if (mini.show) foot.appendChild(ui.button({ label: 'Otevřít', size: 'sm', onClick: openVisual }));
+    ui.card({
+      host: host, data: { plugin: 'music' }, title: 'Hraje',
+      meta: el('span.card__meta', track ? (st.playing ? 'hraje' : 'pozastaveno') + (st.device ? ' · ' + st.device : '') : ''),
+      bare: true, body: [el('div.musicnow__body', [el('p.musicnow__title', title), el('span.muted-3', meta)]), foot]
+    });
   }
   k.block({
     id: 'now',

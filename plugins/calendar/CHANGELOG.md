@@ -1,5 +1,11 @@
 # calendar — changelog
 
+## 1.0.1 — 2026-11-12
+
+- The blocks `calendar.today` and `calendar.next` and the agenda rows are composed from
+  `k.ui` (card, row, button); no visible change. `.field__cap` moved to the shared
+  styles.css.
+
 ## 1.0.0 — 2026-11-09
 
 Ported from Kacey 1 (KC 1.0.23): the calendar view (month grid, week strip,

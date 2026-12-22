@@ -10,40 +10,37 @@
    forecast, e.g. the night run's or the T−5 rewrite's) and 'clock.day'.
    ========================================================================= */
 
-import { el, fill } from '/js/sdk/kit.js';
 import { weatherLine } from '../shared/weather.js';
 
 export default function register(k) {
+  var ui = k.ui;
   var mounted = new Set();
 
   function render(host, data, busy) {
     var w = data && data.weather;
     var place = (data && data.place) || '';
-    var refresh = el('button.btn.btn--sm.push', {
-      type: 'button',
-      disabled: busy || (data && data.enabled === false) ? true : null,
-      title: data && data.enabled === false ? 'Předpověď je vypnutá v nastavení pluginu.' : 'Stáhnout novou předpověď',
-      onclick: function () { refreshNow(host); }
-    }, busy ? 'Stahuji…' : 'Obnovit');
-
     var body;
-    if (!data) body = [el('p.muted-3', 'Načítám…')];
-    else if (data.error) body = [el('p.muted-3', data.error)];
-    else if (!w) body = [el('p.muted-3', data.enabled === false ? 'Předpověď je vypnutá.' : 'Předpověď na dnešek zatím nemám.')];
+    if (!data) body = ui.loading({ inline: true });
+    else if (data.error) body = ui.empty({ text: data.error, inline: true });
+    else if (!w) body = ui.empty({ text: data.enabled === false ? 'Předpověď je vypnutá.' : 'Předpověď na dnešek zatím nemám.', inline: true });
     else {
       body = [
-        w.temp_c != null ? el('p.big.num.weather__temp', w.temp_c + ' °C') : null,
-        el('p.muted.weather__sum', w.summary_day || weatherLine(w))
+        w.temp_c != null ? ui.text({ text: w.temp_c + ' °C', kind: 'big', class: 'num weather__temp' }) : null,
+        ui.text({ text: w.summary_day || weatherLine(w), class: 'weather__sum' })
       ];
     }
 
-    fill(host, el('section.card.weather', { 'data-plugin': 'weather' }, [
-      el('div.card__head', [
-        el('h2.card__title', ['Počasí', place ? el('span.card__meta', ' · ' + place) : null]),
-        refresh
-      ]),
-      el('div.card__body.weather__body', body)
-    ]));
+    ui.card({
+      host: host, fill: true, class: 'weather', data: { plugin: 'weather' },
+      title: 'Počasí', titleMeta: place ? ' · ' + place : null,
+      action: {
+        label: busy ? 'Stahuji…' : 'Obnovit', kind: 'plain', size: 'sm',
+        disabled: !!(busy || (data && data.enabled === false)),
+        tip: data && data.enabled === false ? 'Předpověď je vypnutá v nastavení pluginu.' : 'Stáhnout novou předpověď',
+        onClick: function () { refreshNow(host); }
+      },
+      pad: true, center: true, body: body
+    });
   }
 
   function load(host) {

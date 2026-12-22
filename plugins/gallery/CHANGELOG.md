@@ -1,5 +1,11 @@
 # gallery — changelog
 
+## 1.0.1 — 2026-11-12
+
+- The block `gallery.recent` and the chat card of a saved photo are composed from `k.ui`
+  (card, chatCard); no visible change. Three CSS rules that repeated the shared card are
+  gone.
+
 ## 1.0.0 — 2026-11-11
 
 Ported from Kacey 1 (KC 1.0.23): the Galerie view (grid of square tiles,

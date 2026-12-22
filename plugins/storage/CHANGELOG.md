@@ -1,5 +1,10 @@
 # storage — changelog
 
+## 1.0.1 — 2026-11-12
+
+- The block `storage.recent` is composed from `k.ui.card`; no visible change. CSS that
+  repeated the shared card is gone.
+
 ## 1.0.0 — 2026-11-11
 - Ported from Kacey 1 (KC 1.0.23): storage.js, server.js `/api/storage*`, app-tools.js
   `app_storage`, db.js `kacey_file`, public/js/views/storage.js, public/js/core/filekind.js

@@ -22,6 +22,20 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.1 — 2026-11-12
+
+**`k.ui` — shared building blocks for plugins.** 27 builders
+([public/js/sdk/ui.js](public/js/sdk/ui.js)) draw the DESIGN.md §3 components
+from plain data: card, list and row, setting with switch / stepper / slider /
+select, field, seg, chips, readout, stats, bar, chat card, empty / loading /
+error. `k.ui.render(spec, { on })` takes the same as data. A plugin composes its
+UI from them and writes CSS only for what they cannot say
+([SKELETON-API §5.5](docs/redesign/SKELETON-API.md)).
+
+- The layout blocks of ten plugins, two settings groups and two chat cards now
+  use them, with no visible change; each plugin's CHANGELOG has its part.
+- `/ui-kit.html` shows every building block in its states. It is not in the nav.
+
 ## KC 2.0.0 — 2026-11-12
 
 **Kacey 2 — a skeleton and plugins.** The monolith of KC 1.0.23 is rebuilt as a

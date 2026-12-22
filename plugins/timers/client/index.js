@@ -12,7 +12,7 @@
    store, owned by this plugin's server. Running timers are page-local.
    ========================================================================= */
 
-import { el, fill, mmss, store, currentView } from '/js/sdk/kit.js';
+import { el, ui, mmss, store, currentView } from '/js/sdk/kit.js';
 import { mountView, unmountView, render, onRender, startTimer, activeTimers, toggle, dispose } from './timers.js';
 
 var BLOCK_QUICK = [300, 600, 900, 1800];
@@ -42,16 +42,15 @@ export default async function register(k) {
         el('span.tmblock__left', mmss(t.left))
       ]);
     })) : el('p.muted-3.tmblock__list', 'Nic neběží.');
-    fill(host, el('section.card.tmblock', { 'data-plugin': 'timers' }, [
-      el('div.card__head', [
-        el('h2.card__title', 'Časovače'),
-        el('button.link.push', { type: 'button', onclick: function () { k.nav.go('timer'); } }, 'Otevřít')
-      ]),
-      body,
-      el('div.card__foot.row.tmblock__quick', BLOCK_QUICK.map(function (secs) {
-        return el('button.btn.btn--sm', { type: 'button', onclick: function () { startTimer(secs, ''); } }, (secs / 60) + ' min');
-      }))
-    ]));
+    ui.card({
+      host: host, class: 'tmblock', data: { plugin: 'timers' }, title: 'Časovače',
+      action: { label: 'Otevřít', onClick: function () { k.nav.go('timer'); } },
+      bare: true, body: body,
+      footClass: 'tmblock__quick',
+      foot: BLOCK_QUICK.map(function (secs) {
+        return { label: (secs / 60) + ' min', onClick: function () { startTimer(secs, ''); } };
+      })
+    });
   }
 
   var off = onRender(function () { if (k.alive()) hosts.forEach(function (h) { if (h.isConnected) paint(h); }); });

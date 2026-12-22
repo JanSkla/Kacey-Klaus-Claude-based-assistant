@@ -635,9 +635,10 @@ Rules:
 | `input` *update* | `kind`: `text` · `number` · `date` · `time` · `search` · … · `area` (`rows`), `value`, `placeholder`, `label`, `min`, `max`, `step`, `maxlength`, `required`, `disabled`, `onInput`, `onChange`, `onEnter`. A number is a number, or `null` when empty |
 | `field` *update* | `label`, `hint`, `error` + the props of `input`, or `control` (any control above). `.control` is the control |
 | `quickAdd` | `placeholder`, `label`, `button`, `kind`, `maxlength`, `onAdd(text)` — return `false` to keep the text. `.input` is the field |
-| `button` *update* | `label`, `kind`: `accent` · `outline` · `ghost` · `ok` · `danger` · `dangerghost` · `dangerfill` · `fn` · `link` · `muted`, `size`: `sm` · `lg`, `block`, `disabled`, `busy`, `pressed`, `submit`, `ariaLabel`, `href`, `onClick(ev)` |
+| `button` *update* | `label`, `kind`: `accent` · `outline` · `ghost` · `ok` · `danger` · `dangerghost` · `dangerfill` · `fn` · `plain` · `link` · `muted`, `size`: `sm` · `lg`, `block`, `disabled`, `busy`, `pressed`, `submit`, `ariaLabel`, `href`, `onClick(ev)` |
 | `actions` | `items` (button props or nodes), `size` — a row that wraps |
-| `text` *update* | `text`, `kind`: `muted` · `small` · `strong` · `big` · `clock` · `body` · `rule` |
+| `stack` | `children` — things under each other with a gap (in a sheet, a section; a `pad` body is one already) |
+| `text` *update* | `text`, `kind`: `muted` · `small` · `strong` · `big` · `clock` · `body` (a paragraph under settings) · `last` (what happened last) · `rule` |
 | `readout` *update* | `rows`: `{ label, value, tone }` or `[label, value, tone]`; tone `ok` · `warn` · `bad` |
 | `stats` *update* | `items`: `{ label, value, meta, tone }` — big numbers; tone `ok` · `bad` |
 | `bar` *update* | `value`, `max`, `label`, `grow` (inside a row) |

@@ -16,7 +16,7 @@
    (the store reloads and offers Vrátit zpět).
    ========================================================================= */
 
-import { el, fill, store, go } from '/js/sdk/kit.js';
+import { el, ui, store, go } from '/js/sdk/kit.js';
 import {
   initJournal, enterJournal, stopDictation, startDictation, newEntry, openEntry, entries, disposeJournal
 } from './journal.js';
@@ -60,20 +60,18 @@ export default function register(k) {
     }
     if (!lines.length) lines.push(el('p.muted-3.journal-today__line', 'Zatím žádný zápis.'));
 
-    fill(host, el('section.card.journal-today', { 'data-plugin': 'journal' }, [
-      el('div.card__head', [
-        el('h2.card__title', 'Deník'),
-        el('span.muted.push', all.length + ' zápisů')
-      ]),
-      el('div.journal-today__body', lines),
-      el('div.card__foot.row', [
-        el('button.btn.btn--accent.btn--sm', {
-          type: 'button',
-          onclick: function () { if (open) openEntry(open.id); else newEntry(); go('journal'); }
-        }, open ? 'Pokračovat' : 'Nový zápis'),
-        el('button.btn.btn--sm', { type: 'button', onclick: function () { go('library'); } }, 'Knihovna')
-      ])
-    ]));
+    ui.card({
+      host: host, fill: true, class: 'journal-today', data: { plugin: 'journal' }, title: 'Deník',
+      meta: el('span.muted.push', all.length + ' zápisů'),
+      bodyClass: 'journal-today__body', body: lines,
+      foot: [
+        {
+          label: open ? 'Pokračovat' : 'Nový zápis', kind: 'accent',
+          onClick: function () { if (open) openEntry(open.id); else newEntry(); go('journal'); }
+        },
+        { label: 'Knihovna', onClick: function () { go('library'); } }
+      ]
+    });
   }
 
   k.block({

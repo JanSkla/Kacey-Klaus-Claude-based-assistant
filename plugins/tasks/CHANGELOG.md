@@ -1,5 +1,9 @@
 # tasks — changelog
 
+## 1.0.2 — 2026-11-12
+
+- The block `tasks.today` is composed from `k.ui` (card, quickAdd); no visible change.
+
 ## 1.0.1 — 2026-11-12
 
 Fixed: editing the tags in the browser (rename, describe, add, delete, undo)

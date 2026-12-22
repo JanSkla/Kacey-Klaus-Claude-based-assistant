@@ -275,6 +275,11 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 .card__body { flex: 1; min-height: 0; }
 /* pad: text and controls straight in the body (lists bring their own padding). */
 .card__body--pad { overflow: hidden; padding: 10px 14px; }
+/* Controls and texts under each other (k.ui.stack, a card's padded body). */
+.stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.stack > .srow + .srow { margin-top: -10px; }
+.stack > .btn:not(.btn--block, .btn--fn), .stack > .link { align-self: flex-start; }
+.card__aside { margin: 0 0 0 auto; font-size: 13px; color: var(--ink2); }
 .card__body--center { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 .card__body--scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .card__foot { padding: 10px; border-top: 1px solid var(--line); }

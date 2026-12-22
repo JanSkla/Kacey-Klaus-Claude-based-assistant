@@ -70,7 +70,7 @@ export default function register(k) {
 
   function paint() {
     if (!groupHost || !groupHost.isConnected) return;
-    fill(groupHost, monitorView(el, monitor, busy, function (on) { setMonitor(on); }));
+    fill(groupHost, monitorView(k.ui, monitor, busy, function (on) { setMonitor(on); }));
   }
 
   function load() {

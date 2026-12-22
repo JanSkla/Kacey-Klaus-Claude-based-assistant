@@ -13,7 +13,7 @@
    `morning` (store.patch, PUT /api/app/morning — the plugin owns it).
    ========================================================================= */
 
-import { el, fill, store, say, go, checklist as cl } from '/js/sdk/kit.js';
+import { el, fill, ui, store, say, go, checklist as cl } from '/js/sdk/kit.js';
 import { night, onNight, runNightNow, saveSettings } from './nightapi.js';
 import { renderRows, addRow } from './checkedit.js';
 import { alive } from './host.js';
@@ -61,22 +61,18 @@ var NIGHT_ROWS = [
 function nightRow(row) {
   var s = nightSettings();
   var v = s[row.key];
-  var control = row.type === 'switch'
-    ? [
-        el('span.srow__state' + (v ? '.is-on' : ''), v ? 'zapnuto' : 'vypnuto'),
-        el('button.switch', {
-          type: 'button', 'aria-pressed': String(!!v), 'aria-label': 'Přepnout ' + row.name,
-          onclick: function () { setNight(row.key, !v); }
-        }, el('span.switch__knob'))
-      ]
-    : [el('span.srow__step', [
-        el('button.btn.btn--sm', { type: 'button', 'aria-label': 'Méně', onclick: function () { setNight(row.key, row.step(v, -1)); } }, '−'),
-        el('span.srow__value.num', row.show(v)),
-        el('button.btn.btn--sm', { type: 'button', 'aria-label': 'Více', onclick: function () { setNight(row.key, row.step(v, 1)); } }, '+')
-      ])];
   // "Záložní běh 04:00": the name carries the hour that is set.
   var name = row.key === 'fallback_on' ? row.name + ' ' + s.fallback : row.name;
-  return el('div.srow', [el('span.srow__text', [el('b', name), el('em', row.meta)])].concat(control));
+  if (row.type === 'switch') {
+    return ui.setting({
+      title: name, meta: row.meta, state: v ? 'zapnuto' : 'vypnuto', tone: v ? 'on' : null,
+      control: ui.switch({ on: !!v, label: 'Přepnout ' + row.name, onChange: function (on) { setNight(row.key, on); } })
+    });
+  }
+  return ui.setting({
+    title: name, meta: row.meta,
+    control: ui.stepper({ text: row.show(v), onStep: function (d) { setNight(row.key, row.step(v, d)); } })
+  });
 }
 
 /** "dnes", "včera" or "6. 10." */
@@ -187,15 +183,8 @@ function renderChecklistInto(m) {
 
 function renderOne(kind, m) {
   if (kind === 'settings') fill(m.rows, NIGHT_ROWS.map(nightRow));
-  else if (kind === 'status') {
-    fill(m.rows, stateRows().map(function (r) {
-      var attrs = {};
-      if (r[2] === 'warn') attrs['data-warn'] = '';
-      if (r[2] === 'bad') attrs['data-bad'] = '';
-      if (r[2] === 'ok') attrs['data-ok'] = '';
-      return el('div.readout__row', [el('dt', r[0]), el('dd', attrs, r[1])]);
-    }));
-  } else if (kind === 'checklist') renderChecklistInto(m);
+  else if (kind === 'status') m.rows.update({ rows: stateRows() });
+  else if (kind === 'checklist') renderChecklistInto(m);
 }
 
 function renderAll(kind) {
@@ -210,13 +199,13 @@ export function mountControl(kind, host) {
   var m = { host: host };
   if (kind === 'settings') {
     m.rows = el('div');
-    host.appendChild(el('div.nm-ctrl', [el('h3.subhead', 'Noc a ráno'), m.rows]));
+    host.appendChild(ui.section({ class: 'nm-ctrl', title: 'Noc a ráno', children: m.rows }));
   } else if (kind === 'status') {
-    m.rows = el('dl.readout');
-    host.appendChild(el('div.nm-ctrl', [
-      el('h3.subhead', 'Stav noci'), m.rows,
-      el('button.btn.btn--block.ctrl__runnight', { type: 'button', onclick: function () { runNow(false); } }, 'Spustit noční běh teď')
-    ]));
+    m.rows = ui.readout({});
+    host.appendChild(ui.section({ class: 'nm-ctrl', title: 'Stav noci', children: [
+      m.rows,
+      ui.button({ label: 'Spustit noční běh teď', block: true, class: 'ctrl__runnight', onClick: function () { runNow(false); } })
+    ] }));
   } else if (kind === 'checklist') {
     m.count = el('span.subhead__meta');
     m.rows = el('div.checkedit.checkedit--ctrl');
@@ -228,12 +217,11 @@ export function mountControl(kind, host) {
         say(label + ' přidáno do ranního checklistu · od zítřka', null, function () { go('morning'); });
       }
     });
-    host.appendChild(el('div.nm-ctrl', [
-      el('h3.subhead.subhead--row', ['Ranní checklist ', m.count,
-        el('button.link.push', { type: 'button', onclick: function () { go('morning'); } }, 'Jak to vypadá ráno')]),
-      m.rows, el('div', add),
-      el('p.srow__note.srow__note--sm', 'Změny platí od příštího rána; upravit to jde i přímo na ranní obrazovce. Kacey položku přidá i z konverzace — co má platit jen na jedno ráno, nese štítek „jen zítra“. „Projít návrhy od Kacey“ se přidá samo, když nějaké návrhy jsou.')
-    ]));
+    host.appendChild(ui.section({
+      class: 'nm-ctrl', title: 'Ranní checklist', meta: m.count,
+      action: { label: 'Jak to vypadá ráno', onClick: function () { go('morning'); } },
+      children: [m.rows, el('div', add), ui.text({ kind: 'body', class: 'srow__note--sm', text: 'Změny platí od příštího rána; upravit to jde i přímo na ranní obrazovce. Kacey položku přidá i z konverzace — co má platit jen na jedno ráno, nese štítek „jen zítra“. „Projít návrhy od Kacey“ se přidá samo, když nějaké návrhy jsou.' })]
+    }));
   }
   mounts[kind].push(m);
   renderOne(kind, m);

@@ -1,5 +1,10 @@
 # music — changelog
 
+## 1.0.1
+
+- The block `music.now` is composed from `k.ui` (card, button); no visible change, its
+  title is now a heading.
+
 ## 1.0.0 — ported from KC 1.0.23
 
 - The header mini player, the vinyl visual over the kiosk page and the ducker

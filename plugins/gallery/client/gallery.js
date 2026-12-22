@@ -22,7 +22,7 @@
    puts the photo into the composer through kit.composer.
    ========================================================================= */
 
-import { $, el, fill, go, currentView, say, composer } from '/js/sdk/kit.js';
+import { $, el, fill, ui, go, currentView, say, composer } from '/js/sdk/kit.js';
 
 var TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 var THUMB_EDGE = 480;          // the grid's copy
@@ -574,17 +574,12 @@ export function openFromChat(p) {
 }
 
 function chatSaved(p) {
-  return chatRow(el('div.gchat', [
-    el('button.gchat__thumb', { type: 'button', 'aria-label': 'Otevřít fotku', onclick: function () { openFromChat(p); } },
-      el('img', { src: p.thumb_url, alt: '' })),
-    el('div.gchat__body', [
-      el('p.gchat__kicker', 'ULOŽENO DO GALERIE'),
-      el('p.gchat__title', p.title),
-      el('p.gchat__caption', p.caption),
-      el('div.chips', (p.tags || []).slice(0, 6).map(function (t) { return el('span.chip', t); })),
-      el('button.btn.btn--sm.btn--outlineaccent.msg__act', { type: 'button', onclick: function () { openFromChat(p); } }, 'Otevřít v galerii')
-    ])
-  ]));
+  function open() { openFromChat(p); }
+  return chatRow(ui.chatCard({
+    kicker: 'ULOŽENO DO GALERIE', title: p.title, text: p.caption, chips: (p.tags || []).slice(0, 6),
+    image: { src: p.thumb_url }, thumbLabel: 'Otevřít fotku', onOpen: open,
+    actions: [{ label: 'Otevřít v galerii', onClick: open }]
+  }));
 }
 
 function chatHits(msg) {

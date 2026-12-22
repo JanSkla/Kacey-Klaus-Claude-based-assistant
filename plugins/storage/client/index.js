@@ -14,7 +14,7 @@
    - client service storage.v1: { open(id), upload(), snapshot() }.
    ========================================================================= */
 
-import { el, fill } from '/js/sdk/kit.js';
+import { el, ui as kitUi } from '/js/sdk/kit.js';
 import { createStorageView } from './view.js';
 import { size, souboru, when, FROM } from './util.js';
 import { viewOf } from '../shared/filekind.js';
@@ -51,20 +51,18 @@ export default async function register(k) {
         ]);
       }));
     } else {
-      body = el('p.muted-3.strecent__empty', s.failed ? 'Úložiště se nepodařilo načíst.'
-        : s.loaded ? 'Úložiště je prázdné.' : 'Načítám…');
+      body = kitUi.empty({ inline: true, text: s.failed ? 'Úložiště se nepodařilo načíst.'
+        : s.loaded ? 'Úložiště je prázdné.' : 'Načítám…' });
     }
-    fill(host, el('section.card.strecent', { 'data-plugin': 'storage' }, [
-      el('div.card__head', [
-        el('h2.card__title', 'Úložiště'),
-        el('span.muted.num.push', s.loaded && s.files.length ? souboru(s.files.length) + ' · ' + size(s.total_bytes) : '')
-      ]),
-      el('div.strecent__body', [body]),
-      el('div.card__foot.row', [
-        el('button.btn.btn--accent.btn--sm', { type: 'button', onclick: function () { if (ui) ui.upload(); } }, 'Nahrát soubory'),
-        el('button.btn.btn--sm', { type: 'button', onclick: function () { k.nav.go('storage'); } }, 'Úložiště')
-      ])
-    ]));
+    kitUi.card({
+      host: host, class: 'strecent', data: { plugin: 'storage' }, title: 'Úložiště',
+      meta: el('span.muted.num.push', s.loaded && s.files.length ? souboru(s.files.length) + ' · ' + size(s.total_bytes) : ''),
+      bodyClass: 'strecent__body', body: body,
+      foot: [
+        { label: 'Nahrát soubory', kind: 'accent', onClick: function () { if (ui) ui.upload(); } },
+        { label: 'Úložiště', onClick: function () { k.nav.go('storage'); } }
+      ]
+    });
   }
 
   k.block({

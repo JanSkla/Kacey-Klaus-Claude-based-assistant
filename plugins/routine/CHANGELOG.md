@@ -1,5 +1,9 @@
 # routine — changelog
 
+## 1.0.1 — 2026-11-12
+
+- The block `routine.today` is composed from `k.ui.card`; no visible change.
+
 ## 1.0.0 — 2026-11-09
 
 Ported from Kacey 1 (KC 1.0.23): the routine planner (the default week

@@ -35,7 +35,7 @@ Paused on 2026-11-12 after the parity checklist at 77% of the 5-hour usage windo
   and Pluginy got the core row (SKELETON-API.md §4.12, §10)
 
 ## To do, in this order (one agent per step, each ends in a commit)
-- [ ] Shared UI building blocks for plugins, `k.ui.*` (decision D7: the DESIGN.md §3 primitives; never built)
+- [x] Shared UI building blocks for plugins, `k.ui.*` (decision D7: the DESIGN.md §3 primitives) — `public/js/sdk/ui.js`, reference SKELETON-API §5.5, catalogue `/ui-kit.html`
 - [ ] Self-build plugin lane (strict plugin coding agent, candidates side by side, accept)
 - [x] Parity checklist against INVENTORY.md — `docs/redesign/PARITY.md` (2026-11-12): 143 items, none missing
 - [ ] Browser check, real-host check on kaceybody

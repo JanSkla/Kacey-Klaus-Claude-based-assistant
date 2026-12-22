@@ -11,7 +11,7 @@
    from a conversation, a card under her words says which, and opens it.
    ========================================================================= */
 
-import { $, el, fill, bus, say, isOnline } from '/js/sdk/kit.js';
+import { $, el, fill, ui, bus, say, isOnline } from '/js/sdk/kit.js';
 import { colorOf, bbox, fold, linkEnds } from '../shared/board.js';
 import { openBoard, duplicateBoard, newBoard, currentBoardId } from './whiteboard.js';
 
@@ -241,15 +241,12 @@ function chatEdited(msg) {
   var open = function () { openBoard(b.id); };
   return el('div.wbchat', [
     el('p.msg__who', 'Kacey'),
-    el('div.gchat.gchat--board', [
-      el('button.gchat__thumb.wbtile__frame', { type: 'button', 'aria-label': 'Otevřít whiteboard', onclick: open }, boardDrawing(b.preview)),
-      el('div.gchat__body', [
-        el('p.gchat__kicker', 'WHITEBOARD · UPRAVENO'),
-        el('p.gchat__title', b.name),
-        el('p.gchat__caption', (parts.length ? 'Na ploše jsem ' + parts.join(', ') + '. ' : '') + 'Teď na ní je ' + objektu(b.counts.items) + '.'),
-        el('button.btn.btn--sm.btn--outlineaccent.msg__act', { type: 'button', onclick: open }, 'Otevřít whiteboard')
-      ])
-    ])
+    ui.chatCard({
+      class: 'gchat--board', kicker: 'WHITEBOARD · UPRAVENO', title: b.name,
+      text: (parts.length ? 'Na ploše jsem ' + parts.join(', ') + '. ' : '') + 'Teď na ní je ' + objektu(b.counts.items) + '.',
+      thumb: boardDrawing(b.preview), thumbClass: 'wbtile__frame', thumbLabel: 'Otevřít whiteboard', onOpen: open,
+      actions: [{ label: 'Otevřít whiteboard', onClick: open }]
+    })
   ]);
 }
 

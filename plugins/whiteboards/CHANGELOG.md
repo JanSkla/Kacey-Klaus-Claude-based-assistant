@@ -1,5 +1,11 @@
 # whiteboards — changelog
 
+## 1.0.2 — 2026-11-12
+
+- The block `whiteboards.recent` and the chat card of an edited board are composed from
+  `k.ui` (card, chatCard); no visible change. Three CSS rules that repeated the shared
+  card are gone.
+
 ## 1.0.1 — 2026-11-12
 
 The board's menu names the core settings view **Nastavení** (was Controller, KC 2.0.0).

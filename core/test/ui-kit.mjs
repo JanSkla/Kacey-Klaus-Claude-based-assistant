@@ -27,8 +27,8 @@ await test('card: head, body, foot in the shell\'s classes', () => {
   let went = 0;
   const c = ui.card({ title: 'Úložiště', meta: '3 soubory', body: ui.text('ahoj'), pad: true, foot: [{ label: 'Nahrát', kind: 'accent', onClick: () => went++ }, { label: 'Otevřít' }], class: 'x-recent', data: { plugin: 'x' } });
   assert.equal(c.outerHTML,
-    '<section class="card x-recent" data-plugin="x"><div class="card__head"><h2 class="card__title">Úložiště</h2><span class="muted push">3 soubory</span></div>' +
-    '<div class="card__body card__body--pad"><p class="muted">ahoj</p></div>' +
+    '<section class="card x-recent" data-plugin="x"><div class="card__head"><h2 class="card__title">Úložiště</h2><span class="card__aside">3 soubory</span></div>' +
+    '<div class="card__body card__body--pad stack"><p class="muted">ahoj</p></div>' +
     '<div class="card__foot row"><button class="btn btn--sm btn--accent" type="button">Nahrát</button><button class="btn btn--sm" type="button">Otevřít</button></div></section>');
   c.querySelector('.btn--accent').click();
   assert.equal(went, 1);

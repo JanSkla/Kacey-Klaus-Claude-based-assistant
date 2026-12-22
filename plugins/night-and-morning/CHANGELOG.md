@@ -1,5 +1,12 @@
 # Changelog — night-and-morning
 
+## 1.0.2
+
+- The controls Noc a ráno, Stav noci and Ranní checklist are composed from `k.ui`
+  (section, setting, switch, stepper, readout); no visible change, switches are now real
+  `role="switch"`. The setting row, readout and field rules moved to the shared
+  styles.css.
+
 ## 1.0.1
 - The night's calendar switches are the core setting `sources` (`ctx.coreSettings`, Nastavení → Zdroje dat); the core-provided `appsettings.v1` is gone (core cleanup, KC 2.0.0).
 

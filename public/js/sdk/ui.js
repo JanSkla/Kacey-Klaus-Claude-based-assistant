@@ -108,7 +108,7 @@ var SAFE_HREF = /^(https?:|mailto:|tel:|[/#?.])/i;
 /**
  * { label, kind, size: 'sm' | 'lg', block, onClick(ev), disabled, busy, pressed,
  *   submit, ariaLabel, href }. kind: accent (primary) · outline · ghost · ok ·
- * danger · dangerghost · dangerfill · fn (action list) · link · muted (link).
+ * danger · dangerghost · dangerfill · fn (action list) · plain · link · muted (link).
  * href makes the link kinds an <a>. update({ label, disabled, busy, pressed }).
  */
 export function button(p) {
@@ -150,13 +150,19 @@ export function actions(p) {
   return base(el('div.row', buttons(p.items || [], { size: p.size })), p);
 }
 
+/** Things under each other with a gap: { children } — in a sheet, a section, beside a list. */
+export function stack(p) {
+  p = props(p, 'children');
+  return base(el('div.stack', [p.children]), p);
+}
+
 /* ---- texts and states ----------------------------------------------------- */
 
 var TEXT = {
-  body: 'p.srow__note', muted: 'p.muted', small: 'p.muted-3', strong: 'p.strong', big: 'p.big', clock: 'p.clock', rule: 'p.rule'
+  body: 'p.srow__note', last: 'p.srow__last', muted: 'p.muted', small: 'p.muted-3', strong: 'p.strong', big: 'p.big', clock: 'p.clock', rule: 'p.rule'
 };
 
-/** { text, kind: body | muted | small | strong | big | clock | rule }. update({ text }). */
+/** { text, kind: muted | small | strong | big | clock | body | last | rule }. update({ text }). */
 export function text(p) {
   p = Object.assign({}, props(p, 'text'));
   var node = base(el(TEXT[p.kind] || TEXT.muted), p);
@@ -233,7 +239,7 @@ export function card(p) {
     if (acts[0] && !textMeta && acts[0].classList) acts[0].classList.add('push');
     return el('div.card__head', [
       el('h2.card__title', [p.title, some(p.titleMeta) ? el('span.card__meta', [p.titleMeta]) : null]),
-      textMeta ? el('span.muted.push', [p.meta]) : p.meta,
+      textMeta ? el('span.card__aside', [p.meta]) : p.meta,
       acts
     ]);
   }
@@ -242,7 +248,7 @@ export function card(p) {
     if (p.bare) return inner;
     if (!inner.length && p.body === undefined && p.children === undefined) return [];
     if (!bodyEl) {
-      bodyEl = el('div.card__body' + (p.pad ? '.card__body--pad' : '') + (p.scroll ? '.card__body--scroll' : '') + (p.center ? '.card__body--center' : ''));
+      bodyEl = el('div.card__body' + (p.pad ? '.card__body--pad.stack' : '') + (p.scroll ? '.card__body--scroll' : '') + (p.center ? '.card__body--center' : ''));
       base(bodyEl, { class: p.bodyClass });
     }
     var top = bodyEl.scrollTop;
@@ -740,7 +746,7 @@ export function chatCard(p) {
 /* ---- a block as data -------------------------------------------------------------------- */
 
 var TYPES = {
-  button: button, actions: actions, text: text, empty: empty, loading: loading, error: error, card: card,
+  button: button, actions: actions, stack: stack, text: text, empty: empty, loading: loading, error: error, card: card,
   section: section, row: row, list: list, setting: setting, switch: switchEl, check: check, seg: seg,
   chips: chips, stepper: stepper, slider: slider, select: select, input: input, field: field,
   quickAdd: quickAdd, readout: readout, stats: stats, bar: bar, chatCard: chatCard

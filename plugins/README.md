@@ -30,7 +30,33 @@ plugins/.candidates/<id>/   self-build candidates, loaded as <id>@candidate
 - A plugin's data lives in kacey.db tables `p_<id>_*` and in
   `data/plugins/<id>/` (next to kacey.db), not in this folder.
 
-The folder is empty until the Kacey 1 features are ported (strangler: the
-Kacey 1 code in the repo root keeps serving every feature that has no plugin
-yet). `.gitkeep` keeps it in git meanwhile. Example plugins for tests are in
-`core/test/fixtures/plugins/`, not here.
+## The UI: `k.ui` first
+
+Build a block, a settings group or a chat card from the `k.ui` building blocks
+([SKELETON-API §5.5](../docs/redesign/SKELETON-API.md), all of them on
+`/ui-kit.html`). They carry the look, the states, the labels and the touch
+targets of [DESIGN.md §3](../DESIGN.md):
+
+```js
+export default function register(k) {
+  k.block('today', {
+    title: 'Voda dnes',
+    mount: function (host) {
+      k.ui.card({
+        host: host, title: 'Voda', meta: '1,2 l',
+        body: k.ui.bar({ value: 60, label: 'Vypito' }), pad: true,
+        foot: [{ label: 'Přidat sklenici', kind: 'accent', onClick: add }]
+      });
+    }
+  });
+}
+```
+
+- Keep what a builder returned and call `.update({ … })` when the data changes;
+  it keeps the focus. Do not rebuild the card.
+- Write your own DOM (`el()` from the kit) and CSS only for custom UI: a lane, a
+  canvas, a player. Use the tokens of DESIGN.md §2, never a literal colour or
+  size, and prefix your classes with something of your own.
+- A piece that two plugins need belongs in `k.ui`, not in both plugins.
+
+Example plugins for tests are in `core/test/fixtures/plugins/`, not here.

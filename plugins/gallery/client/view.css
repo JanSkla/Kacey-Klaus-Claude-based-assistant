@@ -130,10 +130,7 @@
 .msg--card > .gallery-chat { max-width: min(88%, 72ch); }
 
 /* Block gallery.recent: the newest photos as a strip of thumbnails. */
-.gallery-recent { display: flex; flex-direction: column; min-height: 0; }
-.gallery-recent__body { flex: 1; min-height: 0; overflow: hidden; padding: 10px 14px; }
 .gallery-recent__strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
-.gallery-recent__empty { margin: 0; font-size: 13px; }
 
 @media (max-width: 760px) {
   .msg--card > .gallery-chat { max-width: 100%; }

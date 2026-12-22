@@ -42,7 +42,7 @@
    ========================================================================= */
 
 import {
-  $, el, fill, hhmm as fmtMin, store, go, say, routineCats, routineDay as routineDayLib, due,
+  $, el, fill, ui, hhmm as fmtMin, store, go, say, routineCats, routineDay as routineDayLib, due,
   openSheet, closeSheet, isPhone, psheet, submit, clock
 } from '/js/sdk/kit.js';
 
@@ -1696,16 +1696,15 @@ export function mountTodayBlock(card) {
     agenda: el('div.card__body.card__body--scroll.phone-only.cal-today__agenda'),
     timeline: el('div.daytl.desk-only')
   };
-  card.classList.add('cal-today');
-  fill(card, [
-    el('div.card__head', [
+  ui.card({
+    host: card, class: 'cal-today',
+    head: [
       el('h2.card__title.card__title--meta', ['Dnes', entry.date, ' ', entry.meta]),
-      el('button.link', { type: 'button', 'data-go': 'calendar' }, 'Kalendář')
-    ]),
-    entry.agenda,
-    // The day as a lane: routine, events, timed tasks, the now line.
-    entry.timeline
-  ]);
+      ui.button({ label: 'Kalendář', kind: 'link', data: { go: 'calendar' } })
+    ],
+    // The timeline is the day as a lane: routine, events, timed tasks, the now line.
+    bare: true, body: [entry.agenda, entry.timeline]
+  });
   card.__calToday = entry;
   todayHosts.push(entry);
   paintToday(entry);
@@ -1752,16 +1751,15 @@ function renderAgendaInto(host) {
     var s = minutesOf(e.starts_at), en = e.ends_at ? minutesOf(e.ends_at) : s + 30;
     var running = !e.all_day && nowMin >= s && nowMin < en;
     var past = !e.all_day && nowMin >= en;
-    return el('button.rowbtn' + (running ? '.is-now' : '') + (past ? '.is-past' : '') + (unsure(e) ? '.is-tentative' : ''), {
-      type: 'button',
-      onclick: function () { selected = today; go('calendar'); }
-    }, [
-      el('span.rowbtn__time', e.all_day ? 'celý den' : clockOf(e.starts_at)),
-      el('span.rowbtn__title', [unsureMark(e), e.title || '(bez názvu)']),
-      el('span.rowbtn__meta', unsureWord(e) + (running
+    return ui.row({
+      now: running, past: past, class: unsure(e) ? 'is-tentative' : '',
+      time: e.all_day ? 'celý den' : clockOf(e.starts_at),
+      title: [unsureMark(e), e.title || '(bez názvu)'],
+      meta: unsureWord(e) + (running
         ? (en - nowMin) + ' min zbývá · ' + sourceOf(e)
-        : sourceOf(e) + (e.all_day ? '' : ' · ' + clockOf(e.starts_at) + '–' + clockOf(e.ends_at))))
-    ]);
+        : sourceOf(e) + (e.all_day ? '' : ' · ' + clockOf(e.starts_at) + '–' + clockOf(e.ends_at))),
+      onClick: function () { selected = today; go('calendar'); }
+    });
   }));
 }
 
@@ -1771,20 +1769,20 @@ var nextHosts = [];
 
 export function mountNextBlock(card) {
   var entry = { card: card, title: el('p.big'), meta: el('p.muted'), ask: null };
-  entry.ask = el('button.btn', {
-    type: 'button',
-    onclick: function () {
+  entry.ask = ui.button({
+    label: 'Zeptat se na to',
+    onClick: function () {
       var n = nextUp();
       if (!n) return;
       go('main');
       submit('Co potřebuju na "' + n.title + '"?');
     }
-  }, 'Zeptat se na to');
-  card.classList.add('cal-next');
-  fill(card, [
-    el('div.card__head', [el('h2.card__title', 'Další v kalendáři'), el('button.link.push', { type: 'button', 'data-go': 'calendar' }, 'Kalendář')]),
-    el('div.card__body.cal-next__body', [entry.title, entry.meta, entry.ask])
-  ]);
+  });
+  ui.card({
+    host: card, class: 'cal-next', title: 'Další v kalendáři',
+    action: { label: 'Kalendář', data: { go: 'calendar' } },
+    bodyClass: 'cal-next__body', body: [entry.title, entry.meta, entry.ask]
+  });
   card.__calNext = entry;
   nextHosts.push(entry);
   paintNext(entry);

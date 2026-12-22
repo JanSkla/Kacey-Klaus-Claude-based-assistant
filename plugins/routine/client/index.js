@@ -20,7 +20,7 @@
    POST /api/routine/alter, served by this plugin.
    ========================================================================= */
 
-import { el, fill, store, routineCats, routineDay, clock, hhmm } from '/js/sdk/kit.js';
+import { el, ui, store, routineCats, routineDay, clock, hhmm } from '/js/sdk/kit.js';
 import { initRoutine, disposeRoutine, openRoutine, blocksFor, dayIndexOfDate } from './planner.js';
 
 var CATS = routineCats.CATS;
@@ -84,7 +84,7 @@ export default async function register(k) {
         ])
       ]);
     });
-    fill(entry.list, rows.length ? rows : el('p.empty', 'Dnes nic natřeného. Rutinu namaluješ v plánovači.'));
+    entry.card.update({ body: rows.length ? rows : ui.empty('Dnes nic natřeného. Rutinu namaluješ v plánovači.') });
     entry.state.textContent = view.altered ? 'dnes upraveno' : '';
   }
 
@@ -96,20 +96,13 @@ export default async function register(k) {
   k.block({
     id: 'today',
     mount: function (host) {
-      // In a shell slot the host is the card itself; in a layout cell, a card inside it.
-      var card = host.classList.contains('card') ? host : host.appendChild(document.createElement('section'));
-      card.classList.add('card', 'rtoday');
-      var list = el('div.card__body.card__body--scroll.rtoday__list');
       var state = el('span.muted-3.rtoday__state');
-      fill(card, [
-        el('div.card__head', [
-          el('h2.card__title', 'Rutina dnes'),
-          state,
-          el('button.link.push', { type: 'button', onclick: function () { openRoutine(true); } }, 'Upravit rutinu')
-        ]),
-        list
-      ]);
-      var entry = { card: card, list: list, state: state };
+      var card = ui.card({
+        host: host, class: 'rtoday', title: 'Rutina dnes', meta: state,
+        action: { label: 'Upravit rutinu', onClick: function () { openRoutine(true); } },
+        scroll: true, bodyClass: 'rtoday__list', body: []
+      });
+      var entry = { card: card, state: state };
       card.__routineToday = entry;
       hosts.add(entry);
       paint(entry);

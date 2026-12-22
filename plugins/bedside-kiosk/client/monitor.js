@@ -33,7 +33,7 @@ export function whenWord(iso, now) {
 }
 
 /** The group's content: the switch row, the last change, the note. */
-export function monitorView(el, monitor, busy, onToggle) {
+export function monitorView(ui, monitor, busy, onToggle) {
   var m = monitor || {};
   var on = m.state === 'on';
   var usable = on || !!m.available;
@@ -43,17 +43,13 @@ export function monitorView(el, monitor, busy, onToggle) {
     : on ? 'plocha počítače je na obrazovce u postele' : 'obrazovka u postele jako druhý monitor PC';
   var last = !m.since ? '' : 'Naposledy: ' + (m.error ? m.error + ' · ' + whenWord(m.since).replace(/^v /, 'dnes ') : (on ? 'zapnuto ' : 'vypnuto ') + whenWord(m.since));
   return [
-    el('div.srow', [
-      el('span.srow__text', [el('b', 'Obrazovka u postele'), el('em', meta)]),
-      el('span.srow__state' + (on && !busy ? '.is-acc' : !usable && monitor ? '.is-planned' : ''), { 'aria-live': 'polite' },
-        busy ? '…' : on ? 'zapnuto' : usable ? 'vypnuto' : 'nenastaveno'),
-      el('button.switch' + (busy ? '.is-busy' : ''), {
-        type: 'button', 'aria-pressed': String(on), 'aria-label': 'Druhý monitor',
-        disabled: !usable || !!busy,
-        onclick: function () { onToggle(!on); }
-      }, el('span.switch__knob'))
-    ]),
-    last ? el('p.srow__last', last) : null,
-    el('p.srow__note', 'Obrazovka u postele rozšíří plochu počítače — obraz naběhne asi za 10 s. Ukončíš to tady, nebo na notebooku Ctrl+Alt+Shift+Q — pak se vrátí Kacey.')
+    ui.setting({
+      title: 'Obrazovka u postele', meta: meta, live: true,
+      state: busy ? '…' : on ? 'zapnuto' : usable ? 'vypnuto' : 'nenastaveno',
+      tone: on && !busy ? 'acc' : !usable && monitor ? 'planned' : null,
+      control: ui.switch({ on: on, label: 'Druhý monitor', disabled: !usable, busy: !!busy, onChange: function (v) { onToggle(v); } })
+    }),
+    last ? ui.text({ text: last, kind: 'last' }) : null,
+    ui.text({ kind: 'body', text: 'Obrazovka u postele rozšíří plochu počítače — obraz naběhne asi za 10 s. Ukončíš to tady, nebo na notebooku Ctrl+Alt+Shift+Q — pak se vrátí Kacey.' })
   ];
 }

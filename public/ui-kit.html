@@ -62,6 +62,8 @@ ui.card({
   body: ui.list({ items: Array.from({ length: 12 }, function (_, i) { return { key: i, title: 'Řádek ' + (i + 1) }; }) })
 });
 
+show('stack', ui.stack([ui.text('stack: věci pod sebou s mezerou,'), ui.button({ label: 'třeba v sheetu', size: 'sm' })]));
+
 /* ---- section, list, row, check ---- */
 show('section', [
   ui.section({ title: 'Jen titulek', children: ui.text({ text: 'obsah', kind: 'small' }) }),
@@ -130,7 +132,7 @@ show('readout · bar', [
 show('stats', ui.stats([{ label: 'Kroky', value: '8 214', meta: 'cíl splněn', tone: 'ok' }, { label: 'Spánek', value: '6 h 10', meta: 'málo', tone: 'bad' }, { label: 'Voda', value: 0, meta: 'dnes' }]), false);
 show('text', [
   ui.text({ text: 'big', kind: 'big' }), ui.text({ text: 'clock 12:30', kind: 'clock' }), ui.text({ text: 'strong', kind: 'strong' }), ui.text({ text: 'muted', kind: 'muted' }),
-  ui.text({ text: 'small', kind: 'small' }), ui.text({ text: 'body — delší odstavec v nastavení a pod kartou.', kind: 'body' }), ui.text({ text: 'rule — pod čarou', kind: 'rule' })
+  ui.text({ text: 'small', kind: 'small' }), ui.text({ text: 'body — delší odstavec v nastavení a pod kartou.', kind: 'body' }), ui.text({ text: 'last — naposledy: včera 23:12', kind: 'last' }), ui.text({ text: 'rule — pod čarou', kind: 'rule' })
 ]);
 
 /* ---- states ---- */

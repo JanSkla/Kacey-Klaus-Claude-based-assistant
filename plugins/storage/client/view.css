@@ -193,8 +193,7 @@ button.frow__name:hover { color: var(--acc); text-decoration: underline; }
 /* ==== Block storage.recent — the newest files (Kacey 2, 2026-11-11) [design: pending] =====
    A card: the count and bytes in the head, up to five rows (name · size · when · from),
    Nahrát soubory and Úložiště in the foot. A name that opens goes to the náhled. */
-.strecent { display: flex; flex-direction: column; min-height: 0; }
-.strecent__body { flex: 1; min-height: 0; overflow: hidden; padding: 6px 14px; }
+.strecent__body { overflow: hidden; padding: 6px 14px; }
 .strecent__list { list-style: none; margin: 0; padding: 0; }
 .strecent__row { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border-bottom: 1px solid var(--line); min-width: 0; }
 .strecent__row:last-child { border-bottom: 0; }
@@ -204,4 +203,3 @@ button.frow__name:hover { color: var(--acc); text-decoration: underline; }
 }
 .strecent__name:hover { color: var(--acc); text-decoration: underline; }
 .strecent__meta { font-size: 12px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.strecent__empty { margin: 0; font-size: 13px; }

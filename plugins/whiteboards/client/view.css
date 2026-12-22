@@ -327,14 +327,11 @@ body[data-view="board"] .top, body[data-view="board"] .sidenav, body[data-view="
 .msg--card > .wbchat { max-width: min(88%, 72ch); }
 
 /* Block whiteboards.recent: the newest boards as small drawings with their names. */
-.wb-recent { display: flex; flex-direction: column; min-height: 0; }
-.wb-recent__body { flex: 1; min-height: 0; overflow: hidden; padding: 10px 14px; }
 .wb-recent__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
 .wb-recent__tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; background: none; border: 0; color: var(--ink2); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .wb-recent__tile .wbtile__frame { aspect-ratio: 16 / 10; }
 .wb-recent__tile:hover .wbtile__frame { border-color: var(--acc); }
 .wb-recent__tile span.wb-recent__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wb-recent__empty { margin: 0; font-size: 13px; }
 
 @media (max-width: 760px) {
   .msg--card > .wbchat { max-width: 100%; }

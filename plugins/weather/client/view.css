@@ -3,11 +3,6 @@
    fit them into a block cell. Literals follow DESIGN.md §2 (10px 14px card
    padding, 13px meta, 20px .big). design: pending. */
 
-.weather { height: 100%; }
 .weather .card__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.weather__body {
-  display: flex; flex-direction: column; justify-content: center; gap: 4px;
-  padding: 10px 14px;
-}
 .weather__temp { line-height: 1.2; }
 .weather__sum { margin: 0; }

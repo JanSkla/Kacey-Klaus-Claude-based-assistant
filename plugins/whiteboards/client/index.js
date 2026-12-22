@@ -15,7 +15,7 @@
    - client service whiteboards.v1: { open(id), create(), current() }.
    ========================================================================= */
 
-import { el, fill, go } from '/js/sdk/kit.js';
+import { el, ui, go } from '/js/sdk/kit.js';
 import {
   initWhiteboard, disposeWhiteboard, enter as enterBoard, leave as leaveBoard, onFrame as boardFrame,
   openBoard, newBoard, currentBoardId, turnContextData
@@ -64,20 +64,18 @@ export default async function register(k) {
         ]);
       }));
     } else {
-      body = el('p.muted-3.wb-recent__empty', s.failed ? 'Whiteboardy se nepodařilo načíst.'
-        : s.loaded ? 'Zatím žádný whiteboard.' : 'Načítám…');
+      body = ui.empty({ inline: true, text: s.failed ? 'Whiteboardy se nepodařilo načíst.'
+        : s.loaded ? 'Zatím žádný whiteboard.' : 'Načítám…' });
     }
-    fill(host, el('section.card.wb-recent', { 'data-plugin': 'whiteboards' }, [
-      el('div.card__head', [
-        el('h2.card__title', 'Whiteboardy'),
-        el('span.muted.push', s.boards.length ? whiteboardu(s.boards.length) + ' · ' + when(s.boards[0].updated_at) : '')
-      ]),
-      el('div.wb-recent__body', [body]),
-      el('div.card__foot.row', [
-        el('button.btn.btn--accent.btn--sm', { type: 'button', onclick: function () { newBoard(); } }, 'Nový whiteboard'),
-        el('button.btn.btn--sm', { type: 'button', onclick: function () { go('boards'); } }, 'Všechny')
-      ])
-    ]));
+    ui.card({
+      host: host, class: 'wb-recent', data: { plugin: 'whiteboards' }, title: 'Whiteboardy',
+      meta: el('span.muted.push', s.boards.length ? whiteboardu(s.boards.length) + ' · ' + when(s.boards[0].updated_at) : ''),
+      pad: true, body: body,
+      foot: [
+        { label: 'Nový whiteboard', kind: 'accent', onClick: function () { newBoard(); } },
+        { label: 'Všechny', onClick: function () { go('boards'); } }
+      ]
+    });
   }
 
   k.block({
