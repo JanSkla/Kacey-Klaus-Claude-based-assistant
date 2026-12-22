@@ -41,9 +41,9 @@ The redesign is complete on this branch (2026-12-22). What is left needs the own
 - [x] Browser check (2026-12-22): 17 screens at 875 / 1440 / 375 px without console errors or sideways overflow; tasks, checklists, timers, journal, gallery, boards, settings, layout editing, plugin off/on with dependents, data after a restart. Real model turns: one message used the tasks, checklist and layout tools; another picked the plugin lane by itself and a real build changed timers 1.0.1 → 1.0.2 up to accept and commit (in a scratch copy; a file changed after the check was refused, an unrelated edit stayed out of the commit). Five small flaws found and fixed in KC 2.0.3.
 - [x] Migration prepared (2026-12-22, KC 2.0.4): kaceybody read (nothing changed there), its three unpushed commits
   (KC 1.0.24, hlídač zpráv) merged and ported, upgrade and way back rehearsed here on copies, `tools/migration-check.mjs`.
-- [ ] Migration itself: [MIGRATION.md](MIGRATION.md), phase by phase, only when the owner says so. Phase 1 (Node 22 and
-  the real data, beside the running Kacey 1) passed on 2026-12-22 with KC 2.0.5; next is phase 2, the backup. The owner
-  has no physical access: no reboot.
+- [x] Migration itself: [MIGRATION.md](MIGRATION.md), kaceybody runs KC 2.0.5 since 2026-12-23 00:09. The way back is the
+  branch `kacey1` there. The owner has no physical access: no reboot.
+- [ ] After the switch: chat, voice, lights, player, calendar sync on the real host; the first night run; then `master` on GitHub.
 
 ## Known gaps so far
 - Parity check (PARITY.md): 143 items — 78 ok, 1 fixed, 28 ok-untested, 28 needs-device, 5 changed, 3 dropped (owner decision), 0 missing. The frame proxy's two copies are now one core helper (`ctx.frameProxy`); the five changed items (app-state document, app_read prefix, protocol frame routing, deployment/versioning, layout-driven home) are by design. 28 ok-untested items have no automated test, mostly client UI (shell, router, theme, toast, orb, store) and core device code (screen.js, presence, device routes, TTS).

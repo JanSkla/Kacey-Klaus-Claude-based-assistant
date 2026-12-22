@@ -1,6 +1,8 @@
 # Kacey 1.0.24 -> Kacey 2 on kaceybody
 
-Written 2026-12-22. **Phase 1 is done and passed; kaceybody still runs Kacey 1.** Each phase needs the owner's go.
+Written 2026-12-22. **Phases 1 to 3 are done: kaceybody runs KC 2.0.5 since 2026-12-23 00:09.**
+Checked right after: 18 of 18 plugins, all 18 imported tables complete, 89 conversations, no errors in the log, lightsd
+connected, a phone notification arrived. Still open: the owner's try-out list in phase 3, the first night run, phase 4.
 
 The owner has no physical access to the machine. So: no reboot, no power-off, no package upgrade, and
 nothing that touches the network, SSH, Tailscale, lightsd, the kiosk or drivers. Only the Kacey
