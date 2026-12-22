@@ -450,7 +450,8 @@ k.turnContext(() => data)                       // sent with each user message u
 k.provide(name, api)  k.use(name)               // client-side services between plugin UIs
 k.settings.get/set(key)                         // device-scoped settings (localStorage)
 k.nav.go(viewId, params)  k.nav.current()  k.nav.onEnter(view, fn)  k.nav.onLeave(view, fn)
-k.ui.toast(text, opts)  k.ui.psheet  k.ui.sheet  k.ui.confirm(text)
+k.ui.card({...})  k.ui.list({...})  k.ui.setting({...}) ...   // the building blocks, §5.5
+k.ui.toast(text, opts)  k.ui.psheet  k.ui.sheet  k.ui.confirm(text)  k.ui.linePlayer
 k.voice.speak(text)  k.voice.lease(priority) ... (re-exports of the core voice services)
 ```
 **v2.0 additions (plugin tasks):**
@@ -599,6 +600,112 @@ storage plugin used it). The storage plugin reads its Kacey 1 bytes folder from
   remove, add/rename/remove page, reset to default) and the core agent tool
   `layout_edit` (same operations, undoable).
 - API: `GET /api/layouts/:role`, `PUT /api/layouts/:role`, `POST /api/layouts/:role/reset`.
+
+### 5.5 Building blocks: `k.ui`
+`public/js/sdk/ui.js` (also `import { ui } from '/js/sdk/kit.js'`, the same object).
+Compose a plugin's UI from these first; write CSS only for something they cannot say.
+They draw the components of DESIGN.md §3 with the shell's classes, so a block made of
+them looks right, works on a phone (44px targets) and with a keyboard without any CSS.
+See them all at `/ui-kit.html` (no session needed, not in the nav).
+
+Rules:
+- One plain object of props in, one element out. Text is always set as text. A child is
+  a node, a string, or an array of them.
+- Common props: `class`, `id`, `data: { key: value }` (→ `data-key`), `tip` (tooltip).
+- Callbacks are `on*`; a changed control passes its new value: `onChange(value)`.
+- The change is drawn at once. If `onChange` returns a promise that rejects or resolves
+  to `false`, the control goes back (a `switch` is busy meanwhile). Say why with a toast.
+- Where the table says *update*, `element.update({ …props })` changes only those props in
+  place and keeps the focus. Prefer it to building the block again.
+
+| Builder | Props |
+|---|---|
+| `card` *update* | `title`, `titleMeta`, `meta` (text on the right, or a node), `action` (button props; a link by default), `head` (instead of those), `sub`, `body` / `children`, `pad` (padding for text and controls; leave it out for lists, `stats`, `empty`), `scroll`, `center`, `bare`, `bodyClass`, `foot` (array of button props / nodes, or one node), `footClass`, `fill` (as high as the cell), `host` (the block's mount point; works in a shell slot too) |
+| `section` | `title`, `meta`, `action`, `children` — a titled group in settings or a long card |
+| `list` *update* | `items` (row props or nodes), `row(item, i)` → row props / node, `empty`. Give rows a `key` (or, with `row`, the items an `id`) |
+| `row` | `title`, `time` (above), `meta` (below), `leading`, `trailing`, `now`, `past`, `done`, `onClick(ev)`, `key` |
+| `check` *update* | `on`, `label`, `disabled`, `onChange(on)` — a task's square, usually a row's `leading` |
+| `setting` *update* | `title`, `meta`, `state` (a word), `tone`: `on` · `acc` · `planned`, `control`, `wide`, `live` |
+| `switch` *update* | `on`, `label`, `disabled`, `busy`, `onChange(on)` |
+| `seg` *update* | `options` (values or `{ value, label, tip, disabled }`), `value`, `label`, `disabled`, `onChange(value)` |
+| `chips` *update* | as `seg` + `multi` (value is an array), `kind`: `filter` · `tool`, an option's `count`. A single choice can be cleared (`null`) |
+| `stepper` *update* | `value`, `min`, `max`, `step`, `format(v)`, `label`, `disabled`, `onChange(v)`; or `text` + `onStep(-1 / 1)` with your own arithmetic |
+| `slider` *update* | `value`, `min`, `max`, `step`, `unit` / `format(v)`, `label`, `disabled`, `onInput(v)` while moving, `onChange(v)` when let go |
+| `select` *update* | `options`, `value`, `label`, `disabled`, `onChange(value)` |
+| `input` *update* | `kind`: `text` · `number` · `date` · `time` · `search` · … · `area` (`rows`), `value`, `placeholder`, `label`, `min`, `max`, `step`, `maxlength`, `required`, `disabled`, `onInput`, `onChange`, `onEnter`. A number is a number, or `null` when empty |
+| `field` *update* | `label`, `hint`, `error` + the props of `input`, or `control` (any control above). `.control` is the control |
+| `quickAdd` | `placeholder`, `label`, `button`, `kind`, `maxlength`, `onAdd(text)` — return `false` to keep the text. `.input` is the field |
+| `button` *update* | `label`, `kind`: `accent` · `outline` · `ghost` · `ok` · `danger` · `dangerghost` · `dangerfill` · `fn` · `link` · `muted`, `size`: `sm` · `lg`, `block`, `disabled`, `busy`, `pressed`, `submit`, `ariaLabel`, `href`, `onClick(ev)` |
+| `actions` | `items` (button props or nodes), `size` — a row that wraps |
+| `text` *update* | `text`, `kind`: `muted` · `small` · `strong` · `big` · `clock` · `body` · `rule` |
+| `readout` *update* | `rows`: `{ label, value, tone }` or `[label, value, tone]`; tone `ok` · `warn` · `bad` |
+| `stats` *update* | `items`: `{ label, value, meta, tone }` — big numbers; tone `ok` · `bad` |
+| `bar` *update* | `value`, `max`, `label`, `grow` (inside a row) |
+| `empty` | `text`, `inline` (in a padded body); with `title` (+ `actions`, `error`) the big empty state of a view |
+| `loading` | `text`, `inline` |
+| `error` | `text`, `inline`, `onRetry`, `retryLabel` |
+| `chatCard` | what a `k.chatCard` renderer returns: `kicker`, `title`, `text`, `image: { src, alt }` or `thumb`, `onOpen`, `thumbLabel`, `chips`, `children`, `actions` |
+| `render` | `render(spec, { on })` — the blocks from data, below |
+
+Beside them: `k.ui.toast(text, { action: { label, run }, open })`, `k.ui.sheet({ title, mount(body, close), actions, onClose, wide })`,
+`k.ui.confirm(text, { title, ok, cancel, danger })` → promise of a boolean, `k.ui.psheet.open(el, onClose)` / `.close()`,
+`k.ui.linePlayer`. A day lane is the calendar's client service (`calendar.v1` `renderDayTimeline`), not a building block.
+
+A complete block:
+```js
+export default function register(k) {
+  var card = null, glasses = [];
+
+  function paint() {
+    if (!card) return;
+    var ml = glasses.reduce(function (sum, g) { return sum + g.ml; }, 0);
+    card.update({
+      meta: (ml / 1000).toFixed(1).replace('.', ',') + ' l',
+      body: k.ui.list({
+        items: glasses, empty: 'Dnes ještě nic.',
+        row: function (g) {
+          return { title: g.ml + ' ml', time: g.at,
+            trailing: k.ui.button({ label: 'Smazat', kind: 'muted', onClick: function () { save('DELETE', g.id); } }) };
+        }
+      })
+    });
+  }
+  function save(method, path, body) {
+    return k.api.json(path, { method: method, body: body }).then(function (r) {
+      if (!r.ok) { k.ui.toast('Neuložilo se — ' + r.error); return; }
+      glasses = r.glasses; paint();
+    }, function () { k.ui.toast('Jsem offline — neuložilo se.'); });
+  }
+
+  k.block({
+    id: 'today',
+    mount: function (host) {
+      card = k.ui.card({
+        host: host, fill: true, scroll: true, title: 'Voda', body: k.ui.loading(),
+        foot: [{ label: '+ 250 ml', kind: 'accent', onClick: function () { save('POST', 'glasses', { ml: 250 }); } }]
+      });
+      k.api.json('glasses').then(function (r) { glasses = r.glasses || []; paint(); }, function () {
+        if (card) card.update({ body: k.ui.error({ text: 'Nenačetlo se.' }) });
+      });
+    },
+    unmount: function () { card = null; }
+  });
+}
+```
+(One copy at a time; a block that may be placed twice keeps its cards in a `Set`, as `plugins/timers` does.)
+
+The same from data, for a block that is only a layout of values. `type` names the
+builder; a callback is the name of a function in `on`, which gets the new value, or the
+object's own `arg`. An unknown type shows a muted line instead of failing:
+```js
+host.appendChild(k.ui.render({
+  type: 'card', title: 'Voda', pad: true,
+  children: [{ type: 'bar', value: 1.2, max: 2, label: 'Voda' }, { type: 'setting', title: 'Připomínat', control: { type: 'switch', on: true, onChange: 'remind' } }],
+  foot: [{ label: '+ 250 ml', kind: 'accent', onClick: 'drink', arg: 250 }]
+}, { on: { drink: drink, remind: remind } }));
+```
+Test: `core/test/ui-kit.mjs` (it fails when a block emits a class styles.css does not have, or
+is missing from the catalogue or this table).
 
 ## 6. Core HTTP API (new)
 ```

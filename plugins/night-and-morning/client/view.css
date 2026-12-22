@@ -187,9 +187,6 @@
 .rules__col { display: flex; flex-direction: column; gap: 14px; padding: 14px 16px; }
 .rules__col + .rules__col { border-left: 1px solid var(--line); }
 .rules__col .label { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .06em; color: var(--ink); }
-.field { display: flex; flex-direction: column; gap: 6px; }
-.field--inline { flex-direction: row; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; }
-.field--inline input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--acc); }
 .seg--fill .seg__opt { flex: 1 1 auto; min-height: 36px; }
 .seg--wrap { flex-wrap: wrap; }
 .tagstrip--field { padding: 0; }
@@ -257,10 +254,6 @@
 
 .origin { flex: 0 0 auto; padding: 1px 6px; font-size: 11px; letter-spacing: .08em; border: 1px solid var(--line2); color: var(--ink3); }
 
-.srow__state.is-on { color: var(--ok); }
-.srow__step { display: flex; align-items: center; gap: 6px; }
-.srow__value { min-width: 62px; text-align: center; font-size: 15px; }
-.readout dd[data-ok] { color: var(--ok); }
 .ctrl__runnight { margin-top: 12px; }
 
 /* Woken at night by the wake word (Claude Design 5c): the same surfaces and
@@ -423,7 +416,6 @@ html.is-nightwake body > :not(#takeoverLayer) { visibility: hidden; }
   .catpick { grid-template-columns: 1fr 1fr; }
   .catpick__opt { min-height: 44px; }
   .tagstrip--field .tag__x { width: 40px; height: 40px; }
-  .field--inline { min-height: 48px; }
   /* The panes' heads are the phone's headers (3f, 3g, 3h): the app header steps aside. */
   body[data-view="rules"] .top { display: none; }
   .rules__head { min-height: 52px; gap: 6px; padding: 0 12px 0 4px; background: var(--l1); }

@@ -121,7 +121,6 @@ button.rblock:hover { filter: brightness(1.3); }
 .routinebar__state.is-stale { color: var(--warn); }
 /* A field with an 11px caption over its control: the routine cards and the sick sheet. */
 .field--tight { gap: 4px; min-width: 0; }
-.field__cap { font-size: 11px; letter-spacing: .08em; color: var(--ink3); }
 .field--tight .input, .field--tight .select { width: 100%; }
 /* Category chips (+ Blok one, Nemoc / volno several): pressed is the accent wash. */
 .catpick.catpick--chips { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -36,7 +36,7 @@ import { noteInteraction } from '../net/activity.js';
 import { castTranscript } from '../voice/voicecast.js';
 import { voiceInput, setDictationSink, dictationSink, addInputFilter } from '../core/voicehooks.js';
 import { addFiles } from '../ui/attachments.js';
-import { voice, openModal, confirmSheet, collectTurnContext } from '../core/plugins.js';
+import { voice, ui, openModal, confirmSheet, collectTurnContext } from '../core/plugins.js';
 import { makeLinePlayer, clockText as lineClockText, secondsFor as lineSecondsFor } from '../views/lineplayer.js';
 
 /** querySelectorAll as an array. `$` is by id (core/dom.js), as everywhere in Kacey. */
@@ -132,7 +132,7 @@ export {
   due, tasktags, checklist, routineDay, routineCats, clock, voicevolume,
   askAside, isOnline, serverHas,
   submit, orbState,
-  voice, openModal, confirmSheet as confirm, collectTurnContext,
+  voice, ui, openModal, confirmSheet as confirm, collectTurnContext,
   voiceInput, noteInteraction, castTranscript
 };
 
@@ -140,6 +140,7 @@ export var kit = {
   el: el, append: append, fill: fill, hhmm: hhmm, mmss: mmss,
   $: $, $$: $$, t: t, state: state, MOCK: MOCK, KIOSK: KIOSK, EMBED: EMBED,
   store: store, bus: bus,
+  ui: ui,          // the building blocks, the same object as k.ui (sdk/ui.js, SKELETON-API §5.5)
   toast: toast, say: say, clearToast: clearToast,
   psheet: psheet, openModal: openModal, confirm: confirmSheet,
   router: router, go: go, onEnter: onEnter, onLeave: onLeave, onRoute: onRoute, currentView: currentView,

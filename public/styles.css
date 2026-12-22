@@ -260,6 +260,7 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 }
 .card--pad { padding: 12px 14px; flex: 0 0 auto; }
 .card--flush { min-height: 0; }
+.card--fill { height: 100%; }       /* a block as high as its cell */
 
 .card__head {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -272,6 +273,9 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 .card__title--meta { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card__meta { font-weight: 400; letter-spacing: 0; color: var(--ink3); }
 .card__body { flex: 1; min-height: 0; }
+/* pad: text and controls straight in the body (lists bring their own padding). */
+.card__body--pad { overflow: hidden; padding: 10px 14px; }
+.card__body--center { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 .card__body--scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .card__foot { padding: 10px; border-top: 1px solid var(--line); }
 .card__foot--block { display: block; padding: 12px 14px; }
@@ -352,6 +356,15 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 .select { cursor: pointer; }
 .prompt { min-height: 104px; resize: none; font-size: 13px; line-height: 1.6; color: var(--ink2); border-width: 1px 0; }
 
+/* A caption over its control (rules, the routine cards, the Termín sheet, k.ui.field). */
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field--inline { flex-direction: row; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; }
+.field--inline input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--acc); }
+.field__cap { font-size: 11px; letter-spacing: .08em; color: var(--ink3); }
+.field__err { font-size: 13px; color: var(--err); }
+textarea.input { line-height: 1.6; resize: vertical; }
+.input--num { flex: 0 0 auto; width: 84px; }
+
 .fnlist { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .fnlist--tight { gap: 4px; padding: 10px 14px; }
 
@@ -376,13 +389,13 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 /* toggle switch, used by the Nastavení (controller) and Pluginy rows */
 .switch { position: relative; width: 48px; height: 24px; flex: 0 0 48px; padding: 0; cursor: pointer; background: var(--l2); border: 1px solid var(--line2); }
 .switch__knob { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; background: var(--ink3); transition: left var(--motion); }
-.switch[aria-pressed="true"] { border-color: var(--acc); background: var(--acc-dim); }
-.switch[aria-pressed="true"] .switch__knob { left: 27px; background: var(--acc); }
+.switch:is([aria-pressed="true"], [aria-checked="true"]) { border-color: var(--acc); background: var(--acc-dim); }
+.switch:is([aria-pressed="true"], [aria-checked="true"]) .switch__knob { left: 27px; background: var(--acc); }
 .switch:disabled { cursor: not-allowed; background: none; border-style: dashed; }
 .switch:disabled .switch__knob { background: repeating-linear-gradient(135deg, var(--line2) 0 3px, transparent 3px 6px); }
 /* In flight (the second monitor answers in 4–5 s): dashed, but it keeps its fill and the knob where it was. */
 .switch.is-busy:disabled { cursor: wait; background: var(--l2); }
-.switch.is-busy[aria-pressed="true"]:disabled { background: var(--acc-dim); }
+.switch.is-busy:is([aria-pressed="true"], [aria-checked="true"]):disabled { background: var(--acc-dim); }
 .switch.is-busy:disabled .switch__knob { background: var(--line2); }
 
 /* =======================================================================
@@ -485,6 +498,15 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 .rowbtn.is-now .rowbtn__title { font-size: 17px; font-weight: 600; }
 .rowbtn.is-past .rowbtn__title { color: var(--ink3); }
 .rowbtn__meta { display: block; font-size: 13px; color: var(--ink2); margin-top: 2px; }
+/* k.ui.row: not clickable; and with something before or after the text (a check, a number, buttons). */
+.rowbtn--static { cursor: default; }
+.rowbtn--static:hover { background: none; }
+.rowbtn--static.is-now:hover { background: var(--l2); }
+.rowbtn.is-done .rowbtn__title { color: var(--ink3); text-decoration: line-through; }
+.listrow { display: flex; align-items: center; border-bottom: 1px solid #2e2e2e; }
+.listrow > .rowbtn { flex: 1; border-bottom: 0; }
+.listrow__lead { flex: none; display: flex; align-items: center; gap: 8px; padding-left: 14px; }
+.listrow__end { flex: none; display: flex; align-items: center; gap: 8px; padding-right: 14px; font-size: 13px; color: var(--ink2); }
 .empty { padding: 14px; font-size: 14px; color: var(--ink3); }
 
 .check {
@@ -598,6 +620,7 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 .readout dd { margin: 0; }
 .readout dd[data-warn] { color: var(--warn); }
 .readout dd[data-bad] { color: var(--err); }
+.readout dd[data-ok] { color: var(--ok); }
 
 .srow { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid #2e2e2e; }
 .srow__text { flex: 1; min-width: 0; }
@@ -606,6 +629,9 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 .srow__state { font-size: 13px; color: var(--ink2); min-width: 96px; text-align: right; }
 .srow__state.is-planned { color: var(--warn); }
 .srow__state.is-acc { color: var(--acc); }
+.srow__state.is-on { color: var(--ok); }
+.srow__step { display: flex; align-items: center; gap: 6px; }
+.srow__value { min-width: 62px; text-align: center; font-size: 15px; }
 .srow__last { margin: 10px 0 0; font-size: 13px; color: var(--ink3); }
 .srow__note { margin: 10px 0 0; max-width: 60ch; font-size: 14px; line-height: 1.6; color: var(--ink2); }
 
@@ -626,6 +652,9 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 .vol::-moz-range-progress { height: 6px; background: var(--acc); }
 .vol::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 0; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); }
 .vol:disabled { cursor: default; opacity: .45; }
+/* k.ui.slider: the bar and its number, where a row's switch would be. */
+.slider { display: flex; align-items: center; gap: 6px; flex: 0 1 300px; min-width: 0; }
+.slider .vol { flex: 1 1 auto; min-width: 80px; }
 
 
 .meter { display: flex; align-items: flex-end; gap: 3px; height: 28px; margin-top: 12px; }
@@ -1101,7 +1130,7 @@ body[data-view="morning"] .top, body[data-view="proposals"] .top { display: none
   /* controller */
   .switch { width: 52px; height: 28px; flex: 0 0 52px; }
   .switch__knob { top: 4px; left: 4px; width: 18px; height: 18px; transition: left 110ms cubic-bezier(.2, 0, .38, .9); }
-  .switch[aria-pressed="true"] .switch__knob { left: 28px; }
+  .switch:is([aria-pressed="true"], [aria-checked="true"]) .switch__knob { left: 28px; }
   .switch::after { content: ""; position: absolute; inset: -11px -3px; }
   .srow { gap: 12px; }
   .srow__state { font-size: 12px; white-space: nowrap; }
@@ -1255,6 +1284,21 @@ body[data-view="morning"] .top, body[data-view="proposals"] .top { display: none
   .galempty .btn { min-height: 48px; flex: 1; }
   .gchat { gap: 12px; padding: 10px 12px; }
   .gchat__thumb { width: 84px; height: 84px; }
+}
+
+/* ==== k.ui on a phone (js/sdk/ui.js): 44px to hit. The builders carry .touch, so
+   the hand-written .seg / .chip / .link / .vol of the screens keep their size. ======= */
+@media (max-width: 760px) {
+  .touch .seg__opt, .touch .chip { min-height: 44px; }
+  .link.touch { position: relative; }
+  .link.touch::after { content: ""; position: absolute; inset: -12px -8px; }
+  .vol.touch { height: 44px; }
+  .field--inline { min-height: 48px; }
+  /* A seg or a slider goes under the setting's text, full width. */
+  .srow--wide { flex-wrap: wrap; }
+  .srow--wide > .srow__text { flex: 1 1 60%; }
+  .srow--wide > .seg, .srow--wide > .slider { flex: 1 1 100%; }
+  .srow--wide > .seg .seg__opt { flex: 1 1 0; }
 }
 
 /* ==== Floating windows (.stickies layer, .sticky) — the lístečky look, shared by the

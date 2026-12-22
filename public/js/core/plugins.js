@@ -37,6 +37,8 @@ import {
   feedTTS, flushTTS, cancelSpeech, primeTTS, playClip, speechVolume, applySpeechVolume,
   useSpeechVolume, hasSynth, mediaVolumeWorks
 } from '../voice/tts.js';
+import * as blocks from '../sdk/ui.js';
+import { makeLinePlayer, clockText, secondsFor } from '../views/lineplayer.js';
 import { playWakeChime, playCloseChime, uiAudio, WAKE_CHIME_MS } from '../voice/chime.js';
 
 export var registry = {
@@ -448,6 +450,18 @@ export function confirmSheet(text, opts) {
   });
 }
 
+/* k.ui, and the kit's `ui`: the building blocks (sdk/ui.js, SKELETON-API §5.5) and the shell's own pieces. */
+export var ui = Object.freeze(Object.assign({}, blocks, {
+  toast: function (text, opts) {
+    opts = opts || {};
+    say(text, opts.action || null, opts.open || null);
+  },
+  psheet: { open: openSheet, close: closeSheet },
+  sheet: openModal,
+  confirm: confirmSheet,
+  linePlayer: { make: makeLinePlayer, clockText: clockText, secondsFor: secondsFor }
+}));
+
 /* ---- voice: what the core client voice offers ------------------------- */
 
 var leases = [];        // [{ priority, onRevoke, released }], the last is the holder
@@ -838,15 +852,7 @@ export function makeK(pluginInfo) {
 
     /* -- UI primitives -- */
 
-    ui: {
-      toast: function (text, opts) {
-        opts = opts || {};
-        say(text, opts.action || null, opts.open || null);
-      },
-      psheet: { open: openSheet, close: closeSheet },
-      sheet: openModal,
-      confirm: confirmSheet
-    },
+    ui: ui,
 
     voice: voice,
 

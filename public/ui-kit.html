@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kacey — stavební bloky (k.ui)</title>
+<!-- The catalogue of js/sdk/ui.js: every building block in its states, with the
+     app's own stylesheet and no session. For the Claude Design pass and for a
+     look after a change. Not in the nav. Docs: SKELETON-API.md §5.5. -->
+<link rel="stylesheet" href="styles.css">
+<style>
+  /* The page only: the app's body does not scroll, a catalogue does. */
+  body { display: block; overflow: auto; }
+  .kit { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--gap); align-items: start; }
+  .kit__head { padding: 10px 14px; }
+  .kit__cell { height: 288px; }
+</style>
+</head>
+<body>
+<div class="kit__head">
+  <h1 class="card__title card__title--lg">Stavební bloky · k.ui</h1>
+  <p class="muted">Aplikace má jen tmavý vzhled; mění se odstín akcentu.</p>
+  <div class="row" id="hue"></div>
+</div>
+<main class="kit" id="kit"></main>
+<p class="toast" id="log" role="status" hidden></p>
+<script type="module">
+import * as ui from './js/sdk/ui.js';
+
+var kit = document.getElementById('kit');
+var log = document.getElementById('log');
+var logTimer = 0;
+function said(what) {
+  return function (v) {
+    log.textContent = what + (v === undefined || v instanceof Event ? '' : ': ' + JSON.stringify(v));
+    log.hidden = false;
+    clearTimeout(logTimer);
+    logTimer = setTimeout(function () { log.hidden = true; }, 2400);
+  };
+}
+function later(ok) { return function () { return new Promise(function (done) { setTimeout(function () { done(ok); }, 1500); }); }; }
+/** One tile of the catalogue. */
+function show(name, body, pad) { kit.appendChild(ui.card({ title: name, body: body, pad: pad !== false })); }
+
+document.getElementById('hue').appendChild(ui.seg({
+  label: 'Odstín akcentu', value: 193, options: [{ value: 193, label: 'azur' }, { value: 145, label: 'zelená' }, { value: 35, label: 'jantar' }, { value: 285, label: 'fialová' }],
+  onChange: function (h) { document.documentElement.style.setProperty('--h', h); }
+}));
+
+/* ---- card ---- */
+kit.appendChild(ui.card({
+  title: 'card', titleMeta: ' · titleMeta', meta: 'meta', sub: 'sub — řádek pod hlavičkou', pad: true,
+  body: ui.text('body s pad: text a ovládání.'),
+  foot: [{ label: 'Hlavní', kind: 'accent', onClick: said('foot') }, { label: 'Vedlejší', onClick: said('foot') }]
+}));
+kit.appendChild(ui.card({ title: 'card · action', action: { label: 'Otevřít', onClick: said('action') }, pad: true, center: true, body: [ui.text({ text: '21 °C', kind: 'big' }), ui.text('polojasno')] }));
+var cell = document.createElement('div');
+cell.className = 'kit__cell';
+kit.appendChild(cell);
+ui.card({
+  host: cell, fill: true, scroll: true, title: 'card · host, fill, scroll', meta: '12 řádků',
+  body: ui.list({ items: Array.from({ length: 12 }, function (_, i) { return { key: i, title: 'Řádek ' + (i + 1) }; }) })
+});
+
+/* ---- section, list, row, check ---- */
+show('section', [
+  ui.section({ title: 'Jen titulek', children: ui.text({ text: 'obsah', kind: 'small' }) }),
+  ui.section({ title: 'S počtem', meta: '4 položky', action: { label: 'Upravit', onClick: said('section') }, children: ui.text({ text: 'obsah', kind: 'small' }) })
+]);
+show('list · row', ui.list({ items: [
+  { time: '09:00–10:00', title: 'Minulá', meta: 'past', past: true, onClick: said('row') },
+  { time: 'teď', title: 'Právě běží', meta: 'now', now: true, onClick: said('row') },
+  { title: 'Bez kliknutí', meta: 'div místo tlačítka' },
+  ui.row({ title: 'Hotový úkol', done: true, leading: ui.check({ on: true, label: 'Hotovo', onChange: said('check') }), onClick: said('row') }),
+  { title: 'Se sloty', meta: 'leading + trailing', leading: ui.check({ on: false, label: 'Hotovo', onChange: said('check') }), trailing: ['3 min', ui.button({ label: 'Pauza', size: 'sm', onClick: said('trailing') })] },
+  { title: 'Hodně dlouhý název řádku, který se na úzké kartě musí zalomit a nesmí nic vytlačit ven', onClick: said('row') }
+] }), false);
+show('list · prázdný', ui.list({ items: [], empty: 'Zatím nic. Přidej první položku.' }), false);
+
+/* ---- settings ---- */
+show('setting', [
+  ui.setting({ title: 'Přepínač', meta: 'switch', state: 'zapnuto', tone: 'on', control: ui.switch({ on: true, onChange: said('switch') }) }),
+  ui.setting({ title: 'Trvá to', meta: 'onChange vrací promise — busy', control: ui.switch({ on: false, onChange: later(true) }) }),
+  ui.setting({ title: 'Nepovede se', meta: 'vrátí se zpátky', control: ui.switch({ on: false, onChange: later(false) }) }),
+  ui.setting({ title: 'Nejde', meta: 'disabled', state: 'zatím není', tone: 'planned', control: ui.switch({ disabled: true }) }),
+  ui.setting({ title: 'Krokovač', meta: 'stepper', control: ui.stepper({ value: 60, min: 15, max: 180, step: 15, format: function (v) { return v + ' min'; }, onChange: said('stepper') }) }),
+  ui.setting({ title: 'Výběr', meta: 'select', control: ui.select({ options: [{ value: 'a', label: 'První' }, { value: 'b', label: 'Druhá' }], value: 'b', onChange: said('select') }) }),
+  ui.setting({ title: 'Volba', meta: 'seg — na telefonu pod textem', control: ui.seg({ options: ['den', 'týden'], value: 'den', onChange: said('seg') }) }),
+  ui.setting({ title: 'Posuvník', meta: 'slider', control: ui.slider({ value: 40, step: 5, unit: '%', onChange: said('slider') }) }),
+  ui.setting({ title: 'Číslo', meta: 'input number', state: 'mění se', tone: 'acc', control: ui.input({ kind: 'number', value: 20, min: 0, max: 100, onChange: said('input') }) })
+]);
+
+/* ---- buttons ---- */
+show('button · actions', [
+  ui.actions([{ label: 'výchozí', onClick: said('button') }].concat(['accent', 'outline', 'ghost', 'ok', 'danger', 'dangerghost', 'dangerfill'].map(function (k) { return { label: k, kind: k, onClick: said(k) }; }))),
+  ui.text('Velikosti a stavy'),
+  ui.actions([{ label: 'sm', size: 'sm' }, { label: 'lg', size: 'lg' }, { label: 'disabled', disabled: true }, { label: 'busy', busy: true }, { label: 'pressed', pressed: true }]),
+  ui.text('Odkazy'),
+  ui.actions([{ label: 'link', kind: 'link', onClick: said('link') }, { label: 'muted', kind: 'muted', onClick: said('muted') }, { label: 'href ↗', href: 'https://example.org' }]),
+  ui.text('Seznam akcí, celá šířka'),
+  ui.button({ label: 'fn', kind: 'fn', onClick: said('fn') }),
+  ui.button({ label: 'block', kind: 'accent', block: true, onClick: said('block') })
+]);
+
+/* ---- choices ---- */
+show('seg · chips', [
+  ui.actions([ui.seg({ label: 'Rozsah', options: [{ value: 1, label: 'Den' }, { value: 3, label: '3 dny' }, { value: 7, label: 'Týden' }, { value: 30, label: 'Měsíc', disabled: true }], value: 3, onChange: said('seg') })]),
+  ui.text('chips — jeden, nebo žádný'), ui.chips({ options: [{ value: 'p', label: 'práce', count: 4 }, { value: 'd', label: 'domov', count: 2 }], value: 'p', onChange: said('chips') }),
+  ui.text('filter, multi'), ui.chips({ kind: 'filter', multi: true, options: ['po', 'út', 'st', 'čt', 'pá'], value: ['po', 'st'], onChange: said('chips') }),
+  ui.text('tool, multi'), ui.chips({ kind: 'tool', multi: true, options: ['čte', 'píše'], value: ['čte'], onChange: said('chips') })
+]);
+
+/* ---- forms ---- */
+show('field · input · select · quickAdd', [
+  ui.field({ label: 'NÁZEV', placeholder: 'Jak se to jmenuje', hint: 'hint pod polem' }),
+  ui.field({ label: 'S CHYBOU', value: 'x', error: 'Aspoň tři znaky.' }),
+  ui.field({ label: 'DATUM', kind: 'date', value: '2026-11-12' }),
+  ui.field({ label: 'VÝBĚR', control: ui.select({ options: ['jedna', 'dvě'], value: 'dvě' }) }),
+  ui.field({ label: 'POZNÁMKA', kind: 'area', rows: 3, placeholder: 'Víc řádků' }),
+  ui.field({ label: 'VYPNUTÉ', value: 'nejde měnit', disabled: true }),
+  ui.text('quickAdd'), ui.quickAdd({ placeholder: 'Přidat položku…', onAdd: said('onAdd') })
+]);
+
+/* ---- data ---- */
+show('readout · bar', [
+  ui.readout([['BEZ TÓNU', 'hodnota'], ['OK', 'běží', 'ok'], ['WARN', 'neřízeno', 'warn'], ['BAD', 'selhal', 'bad']]),
+  ui.text('Hotovo 3 / 8'), ui.bar({ value: 3, max: 8, label: 'Hotovo' }),
+  ui.text('grow v řádku'), ui.actions([ui.bar({ value: 70, grow: true, label: 'Postup' }), '70 %'])
+]);
+show('stats', ui.stats([{ label: 'Kroky', value: '8 214', meta: 'cíl splněn', tone: 'ok' }, { label: 'Spánek', value: '6 h 10', meta: 'málo', tone: 'bad' }, { label: 'Voda', value: 0, meta: 'dnes' }]), false);
+show('text', [
+  ui.text({ text: 'big', kind: 'big' }), ui.text({ text: 'clock 12:30', kind: 'clock' }), ui.text({ text: 'strong', kind: 'strong' }), ui.text({ text: 'muted', kind: 'muted' }),
+  ui.text({ text: 'small', kind: 'small' }), ui.text({ text: 'body — delší odstavec v nastavení a pod kartou.', kind: 'body' }), ui.text({ text: 'rule — pod čarou', kind: 'rule' })
+]);
+
+/* ---- states ---- */
+show('loading · empty · error', [
+  ui.loading({ inline: true }), ui.empty({ text: 'Úložiště je prázdné.', inline: true }),
+  ui.error({ text: 'Předpověď se nenačetla.', inline: true, onRetry: said('retry') })
+]);
+show('empty s titulkem', ui.empty({ title: 'Zatím žádné fotky', text: 'Vyfoť něco, nebo přetáhni soubor.', actions: [{ label: 'Vyfotit', kind: 'accent', onClick: said('empty') }] }), false);
+show('empty s titulkem · error', ui.empty({ title: 'Nenačetlo se', text: 'Server neodpovídá.', error: true, actions: [{ label: 'Zkusit znovu', onClick: said('empty') }] }), false);
+
+/* ---- chat ---- */
+var PIC = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Cpath fill='gray' d='M0 0h4v4H0z'/%3E%3C/svg%3E";
+kit.appendChild(ui.chatCard({ kicker: 'ULOŽENO DO GALERIE', title: 'chatCard', text: 'Karta v konverzaci — k.chatCard.', image: { src: PIC, alt: '' }, onOpen: said('onOpen'), chips: ['les', 'podzim'], actions: [{ label: 'Otevřít', onClick: said('chatCard') }] }));
+kit.appendChild(ui.chatCard({ kicker: 'BEZ OBRÁZKU', title: 'chatCard', text: 'Jen text.' }));
+
+/* ---- data → blocks ---- */
+kit.appendChild(ui.render({
+  type: 'card', title: 'render(spec)', pad: true, action: { label: 'Historie', onClick: 'history' },
+  children: [
+    { type: 'readout', rows: [['VYPITO', '1,2 l', 'ok']] },
+    { type: 'bar', value: 1.2, max: 2, label: 'Voda' },
+    { type: 'setting', title: 'Připomínat', control: { type: 'switch', on: true, onChange: 'remind' } },
+    { type: 'hologram' }
+  ],
+  foot: [{ label: '+ 250 ml', kind: 'accent', onClick: 'drink', arg: 250 }]
+}, { on: { history: said('history'), remind: said('remind'), drink: said('drink') } }));
+
+window.kitReady = true;
+</script>
+</body>
+</html>
