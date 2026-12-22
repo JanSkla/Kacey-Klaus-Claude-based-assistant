@@ -527,7 +527,7 @@ function openCompare(ev) {
   go('upgrade');
 }
 
-/* Through Kacey's own origin (selfupdate.js previewHttp), so it works behind
+/* Through Kacey's own origin (server: ctx.frameProxy), so it works behind
    https and on a phone that cannot reach the preview's port. */
 function previewURL() {
   return '/preview/?embed=1#' + job.view;

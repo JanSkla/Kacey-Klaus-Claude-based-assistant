@@ -25,7 +25,6 @@ import express from 'express';
 
 import { sentence } from '../shared/format.js';
 import { diffLightsd } from './diff.js';
-import { makeFrameProxy } from './frameproxy.js';
 import { makeLightsdClient } from './lightsd.js';
 import { chipState, readState, shiftSunrise, SunriseError, sunriseMinutes } from './state.js';
 
@@ -166,8 +165,8 @@ export async function start(ctx) {
 
   /* lightsd, framed in the Lights view and opened on its own at /lights/ — on
      this origin, so a phone or a laptop on the https address reaches it too
-     (frameproxy.js). lightsd itself is only ever reached at its loopback URL. */
-  const proxy = makeFrameProxy({ prefix: '/lights', target: base, waiting: WAITING });
+     (ctx.frameProxy). lightsd itself is only ever reached at its loopback URL. */
+  const proxy = ctx.frameProxy({ prefix: '/lights', target: base, waiting: WAITING });
   // Express matches /lights and /lights/ alike; only the bare one is redirected.
   r.use('/lights', (req, res) => {
     if (req.originalUrl === '/lights' || req.originalUrl.startsWith('/lights?')) {

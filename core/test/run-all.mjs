@@ -86,9 +86,18 @@ if (!files.length) {
   console.log('[run-all] no test files found');
   process.exit(filter ? 1 : 0);
 }
+/* Files run side by side (each has its own process, temp dir and databases);
+   the report keeps the listing order. KACEY_TEST_JOBS=1 runs them one by one. */
+const JOBS = Math.max(1, Number(process.env.KACEY_TEST_JOBS) || Math.min(6, Math.floor(os.availableParallelism() / 2)));
+const slots = files.map(() => { let done; const p = new Promise((r) => { done = r; }); return { p, done }; });
+let next = 0;
+for (let j = 0; j < JOBS; j++) {
+  (async () => { while (next < files.length) { const i = next++; slots[i].done(await runOne(files[i])); } })();
+}
 let failed = 0;
-for (const f of files) {
-  const r = await runOne(f);
+for (let i = 0; i < files.length; i++) {
+  const f = files[i];
+  const r = await slots[i].p;
   const rel = path.relative(REPO, f).replace(/\\/g, '/');
   if (r.ok) console.log(`ok    ${rel} (${r.ms} ms)`);
   else {

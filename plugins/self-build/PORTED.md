@@ -8,7 +8,7 @@ hot accept) is the next roadmap step.
 | Kacey 1 | Kacey 2 |
 |---|---|
 | `selfupdate.js` (module globals, `kvGet/kvSet` on klaus.db `kacey_kv`) | `server/corelane.js` — `createCoreLane(deps)` factory; kv through `ctx.kv` (`job`, `last`, `sessions`) |
-| `frameproxy.js` (root; only selfupdate used it — lights has its own copy) | `server/frameproxy.js` (root file deleted) |
+| `frameproxy.js` (root) | `core/frameproxy.js`, reached as `ctx.frameProxy` (shared with lights) |
 | `config.js` `SELFUPDATE`, `UPGRADE_DIR`, `PREVIEW_PORT`, `UPGRADE_MODEL`, `UPGRADE_EFFORT`, `UPGRADE_RESTART_CMD`, `SERVICE_UNIT`, `UPGRADE_REPO` | `server/config.js` `readConfig()` — same env names, read via `ctx.env`. `PREVIEW` stays core (every plugin reads `ctx.config.PREVIEW`) |
 | `server.js` `/api/upgrade*` + `upgradeRoute`, `app.use('/preview')` | `server/index.js` routes (manifest routes `/api/upgrade`, `/preview`) |
 | `server.js` `/preview/` WS upgrade | `ctx.ws.upgrade('/preview/')` (1.0.1; until the core cleanup a server.js SHIM → `selfbuild.v1.previewUpgrade`) |

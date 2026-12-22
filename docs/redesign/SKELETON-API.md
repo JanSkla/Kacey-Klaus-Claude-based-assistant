@@ -313,6 +313,12 @@ collected from `k.turnContext()` providers; it reaches `turn.uiContext[<id>]`.
   the chat, everything else is destroyed. Released on stop; Inspect lists them as
   `WS <prefix>` among the live routes. The lights plugin's `/lights/` and the self-build
   plugin's `/preview/` use it. Test: `core/test/ws-upgrade.mjs`.
+- `ctx.frameProxy({ prefix, target, waiting }) -> { http, upgrade }` *(v2.0 addition)* —
+  another local app on its own port, served under a path of Kacey's origin (`core/frameproxy.js`):
+  `target()` returns its loopback URL, `waiting` is the 503 HTML page while it does not answer.
+  Mount `http` with `ctx.routes.use(prefix, …)` and `upgrade` with `ctx.ws.upgrade(prefix + '/', …)`.
+  The prefix rule is the one of `ws.upgrade`; a refused prefix throws. Used by lights and
+  self-build. Test: `core/test/frameproxy.mjs`.
 
 ### 4.10 Legacy app sections (compat adapter)
 Kacey 1's client store loads `GET /api/app` and writes `PUT /api/app/:section`

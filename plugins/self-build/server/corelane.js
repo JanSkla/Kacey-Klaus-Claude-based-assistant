@@ -46,8 +46,6 @@ import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import { z } from 'zod';
 
-import { makeFrameProxy } from './frameproxy.js';
-
 export const KV_JOB = 'job';
 export const KV_LAST = 'last';
 export const KV_SESSIONS = 'sessions';
@@ -801,17 +799,6 @@ ${output.slice(-6000)}`;
     try { child.kill(); } catch { /* gone */ }
   }
 
-  /* ---- the preview, through Kacey ------------------------------------------------------------
-     The comparison loads the preview at /preview/ on Kacey's own origin, not on
-     its port (frameproxy.js says why). The shim there is Kacey's, not the
-     branch's, so it works for whatever the branch has changed. */
-
-  const WAITING = '<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark">' +
-    '<body style="margin:0;display:grid;place-items:center;height:100vh;background:#161616;color:#9a9a9a;font:14px Consolas,monospace">' +
-    'Náhled ještě neběží.</body>';
-
-  const previewProxy = makeFrameProxy({ prefix: '/preview', target: () => `http://127.0.0.1:${cfg.previewPort}`, waiting: WAITING });
-
   /* ---- helpers ------------------------------------------------------------------------- */
 
   function need(stages) {
@@ -851,8 +838,7 @@ ${output.slice(-6000)}`;
     snapshot, current, sessionsWithUpgrade,
     request, cancel, start, refine, restorePrev, viewRev, approve, discard, switchNow,
     init, stop,
-    previewHttp: previewProxy.http,
-    previewUpgrade: previewProxy.upgrade,
+    previewUrl: () => `http://127.0.0.1:${cfg.previewPort}`,
     _test: { setAgent(fn) { testAgent = fn; }, restartPlan, git },
   };
 }

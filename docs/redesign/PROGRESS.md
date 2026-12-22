@@ -35,12 +35,13 @@ Paused on 2026-11-12 after the parity checklist at 77% of the 5-hour usage windo
   and Pluginy got the core row (SKELETON-API.md §4.12, §10)
 
 ## To do, in this order (one agent per step, each ends in a commit)
+- [ ] Shared UI building blocks for plugins, `k.ui.*` (decision D7: the DESIGN.md §3 primitives; never built)
 - [ ] Self-build plugin lane (strict plugin coding agent, candidates side by side, accept)
 - [x] Parity checklist against INVENTORY.md — `docs/redesign/PARITY.md` (2026-11-12): 143 items, none missing
 - [ ] Browser check, real-host check on kaceybody
 
 ## Known gaps so far
-- Parity check (PARITY.md): 143 items — 78 ok, 28 ok-untested, 28 needs-device, 6 changed, 3 dropped (owner decision), 0 missing. The 6 changed: only one wants work — the frame proxy exists as two diverged copies (lights, self-build) instead of one core helper; the other five (app-state document, app_read prefix, protocol frame routing, deployment/versioning, layout-driven home) are by design. 28 ok-untested items have no automated test, mostly client UI (shell, router, theme, toast, orb, store) and core device code (screen.js, presence, device routes, TTS).
+- Parity check (PARITY.md): 143 items — 78 ok, 1 fixed, 28 ok-untested, 28 needs-device, 5 changed, 3 dropped (owner decision), 0 missing. The frame proxy's two copies are now one core helper (`ctx.frameProxy`); the five changed items (app-state document, app_read prefix, protocol frame routing, deployment/versioning, layout-driven home) are by design. 28 ok-untested items have no automated test, mostly client UI (shell, router, theme, toast, orb, store) and core device code (screen.js, presence, device routes, TTS).
 - Nothing has run on kaceybody. Live microphone paths (dictation, wake word, barge-in), lightsd, nowplayingd and Moonlight were not exercised on a real device.
 - No real Google/TimeTree sync or write was run.
 - `npm test` passes in full (run-all 76/76: core and plugin tests, the two former Kacey 1 suites included). The flaky tasktags test was a real bug: two tasks added in the same millisecond got the same id and the second was silently dropped (also in Kacey 1). Fixed in 5e0cec0.

@@ -78,6 +78,10 @@ function defineRequestTool(ctx) {
   });
 }
 
+const WAITING = '<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark">' +
+  '<body style="margin:0;display:grid;place-items:center;height:100vh;background:#161616;color:#9a9a9a;font:14px Consolas,monospace">' +
+  'Náhled ještě neběží.</body>';
+
 export async function start(ctx) {
   const cfg = readConfig({ env: (n) => ctx.env(n), config: ctx.config, dir: ctx.dir });
 
@@ -128,9 +132,11 @@ export async function start(ctx) {
   // eslint-disable-next-line no-unused-vars
   r.use('/api/upgrade', (err, _req, res, _next) => res.status(err.status || 400).json({ error: err.message }));
 
-  /* The branch's preview, framed in the comparison on this origin. A preview
-     process never serves one of its own (cfg.enabled is false there). */
-  r.use('/preview', (req, res, next) => (cfg.enabled ? lane.previewHttp(req, res, next) : res.status(404).end()));
+  /* The branch's preview, framed in the comparison at /preview/ on this origin,
+     not on its port (core/frameproxy.js says why). A preview process never
+     serves one of its own (cfg.enabled is false there). */
+  const preview = ctx.frameProxy({ prefix: '/preview', target: lane.previewUrl, waiting: WAITING });
+  r.use('/preview', (req, res) => (cfg.enabled ? preview.http(req, res) : res.status(404).end()));
 
   /* ---- service, history, health ------------------------------------------- */
   ctx.services.provide('selfbuild.v1', {
@@ -143,7 +149,7 @@ export async function start(ctx) {
      /preview prefix). */
   ctx.ws.upgrade('/preview/', (req, socket, head) => {
     if (!cfg.enabled) { try { socket.destroy(); } catch { /* gone */ } return; }
-    lane.previewUpgrade(req, socket, head);
+    preview.upgrade(req, socket, head);
   });
 
   ctx.history.tags(() => {

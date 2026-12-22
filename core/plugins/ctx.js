@@ -18,6 +18,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { makeGuard, makePluginDb, tablePrefix } from '../db.js';
+import { makeFrameProxy } from '../frameproxy.js';
 import { checkSetting } from './manifest.js';
 
 export const CORE_FRAME_TYPES = ['toast', 'event', 'app_changed'];
@@ -342,6 +343,20 @@ export function createCtx(host, rec) {
       reg.upgrades.push(entry);
       return () => { const i = reg.upgrades.indexOf(entry); if (i >= 0) reg.upgrades.splice(i, 1); };
     },
+  };
+
+  /* v2.0 addition: a local app on its own port, served under a path of
+     Kacey's origin — { http, upgrade } for ctx.routes.use(prefix, …) and
+     ctx.ws.upgrade(prefix + '/', …). The prefix follows the same rule as
+     ws.upgrade: under /p/<id>/ or a declared manifest.routes prefix. */
+  ctx.frameProxy = ({ prefix, target, waiting = '' } = {}) => {
+    const at = String(prefix || '').replace(/\/+$/, '');
+    if (!at.startsWith('/') || typeof target !== 'function') throw new Error('frameProxy: čekám prefix "/…" a funkci target()');
+    const under = (pre) => at === pre.replace(/\/+$/, '') || at.startsWith(pre.endsWith('/') ? pre : `${pre}/`);
+    if (!under(`/p/${key}/`) && (candidate || !manifest.routes.some(under))) {
+      throw new Error(`frameProxy "${at}" není pod /p/${key}/ ani pod cestou z manifest.routes`);
+    }
+    return makeFrameProxy({ prefix: at, target, waiting });
   };
 
   ctx.appSection = (name, def) => {

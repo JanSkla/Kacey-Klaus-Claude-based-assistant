@@ -5,7 +5,7 @@
 |---|---|
 | lightsd.js (listener) | server/lightsd.js (poll on ctx.schedule.every, `onMode`, `last()`) + server/diff.js (pure diff) |
 | night.js listener + kv `lightsd.last` | plugin owns the listener; kv `last`; `lights.status` local event; night.js keeps a SHIM (`bindLightsService`, `onLightsStatus`) |
-| server.js `/lights` frame proxy | server/frameproxy.js (copy; root frameproxy.js stays for selfupdate's /preview), route prefix `/lights` |
+| server.js `/lights` frame proxy | `ctx.frameProxy` (core/frameproxy.js), route prefix `/lights` |
 | server.js `GET /api/lights/state` | plugin route (frozen URL), server/state.js |
 | server.js `POST /api/night/sunrise` body | `lights.v1.shiftSunrise`; the URL stays in server.js as a SHIM |
 | server.js upgrade `/lights/` | `ctx.ws.upgrade('/lights/')` (1.0.1; until the core cleanup a server.js SHIM → `lights.v1.proxyUpgrade`) |
