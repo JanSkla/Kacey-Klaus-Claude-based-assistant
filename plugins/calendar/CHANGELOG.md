@@ -1,5 +1,12 @@
 # calendar — changelog
 
+## 1.0.2 — 2026-12-22
+
+- When the calendar cannot be read, the home card and the blocks say "Kalendář teď nejde
+  načíst." instead of "Načítám kalendář…" for ever.
+- With the tasks plugin off, the day no longer shows the last tasks it knew; it repaints
+  when a plugin is switched on or off.
+
 ## 1.0.1 — 2026-11-12
 
 - The blocks `calendar.today` and `calendar.next` and the agenda rows are composed from

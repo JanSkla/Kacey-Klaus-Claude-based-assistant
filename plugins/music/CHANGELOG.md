@@ -1,5 +1,9 @@
 # music — changelog
 
+## 1.0.2 — 2026-12-22
+
+- The header player's "Otevřít" is no longer cut off (`.mini__play` grows with its label).
+
 ## 1.0.1
 
 - The block `music.now` is composed from `k.ui` (card, button); no visible change, its

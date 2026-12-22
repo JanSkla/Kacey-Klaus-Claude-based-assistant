@@ -56,7 +56,7 @@ var sheetOpen = psheet.isOpen;
    (without it, the store's copy, read-only), routine.v1 for the planner. */
 var K = null;
 function tasksSvc() { return K ? K.use('tasks.v1') : null; }
-function tasks() { var s = tasksSvc(); return s ? s.tasks() : (store.data.tasks || []); }
+function tasks() { var s = tasksSvc(); return s ? s.tasks() : []; }   // no plugin, no tasks: the store may still hold the old list
 function toggleTask(id) { var s = tasksSvc(); if (s) s.toggleTask(id); }
 function whenText(t) { var s = tasksSvc(); return s ? s.whenText(t) : ''; }
 
@@ -77,6 +77,7 @@ var month = null;          // 'YYYY-MM'; null = whatever the server calls curren
 var selected = null;       // 'YYYY-MM-DD' — the first day shown in the lane
 var span = 1;              // how many days the lane shows, 1..7
 var payload = null;        // the month the grid is showing
+var loadFailed = false;    // the last read failed: with nothing to show, the cards say so
 var payloads = {};         // every month fetched since the last refresh, by 'YYYY-MM'
 var fetching = {};         // months on their way
 var loading = false;
@@ -596,12 +597,16 @@ export async function refreshCalendar() {
   return showMonth(month);
 }
 
+/* What a card says before it has any calendar to show. */
+function noPayloadText() { return loadFailed ? 'Kalendář teď nejde načíst.' : 'Načítám kalendář…'; }
+
 async function showMonth(m) {
   if (loading) return;
   loading = true;
   try {
     var body = (m && payloads[m]) || await fetchMonth(m);
     payload = body;
+    loadFailed = false;
     month = body.month;
     if (!selected || (selected.slice(0, 7) !== month && addDays(selected, span - 1).slice(0, 7) !== month)) {
       selected = (body.today && body.today.slice(0, 7) === month) ? body.today : month + '-01';
@@ -616,6 +621,8 @@ async function showMonth(m) {
     render();
   } catch (err) {
     if ($('calMeta')) $('calMeta').textContent = 'Kalendář nelze načíst: ' + err.message;
+    loadFailed = true;
+    if (!payload) renderBlocks();
   } finally {
     loading = false;
   }
@@ -1572,7 +1579,7 @@ function plural(n, one, few, many) { return n + ' ' + (n === 1 ? one : n > 1 && 
 
 export function renderDayTimeline(host, o) {
   if (!host) return;
-  if (!payload) { fill(host, el('p.empty', 'Načítám kalendář…')); return; }
+  if (!payload) { fill(host, el('p.empty', noPayloadText())); return; }
   var top = function (m) { return Math.round((Math.max(o.start, Math.min(m, o.end)) - o.start) * o.pxh / 60); };
   host.style.setProperty('--tl-strip', o.strip + 'px');
   host.style.setProperty('--tl-gutter', o.gutter + 'px');
@@ -1734,7 +1741,7 @@ export function renderTodayAgenda() {
 
 function renderAgendaInto(host) {
   if (!host) return;
-  if (!payload) { fill(host, el('p.empty', 'Načítám kalendář…')); return; }
+  if (!payload) { fill(host, el('p.empty', noPayloadText())); return; }
 
   var today = payload.today;
   var events = eventsOn(today);
@@ -1799,7 +1806,7 @@ function paintNext(entry) {
   if (!entry.card.isConnected) return;
   var n = nextUp();
   entry.title.textContent = n ? n.title : 'Nic dalšího dnes';
-  entry.meta.textContent = n ? n.meta : (payload ? 'Kalendář je na dnešek prázdný.' : 'Načítám kalendář…');
+  entry.meta.textContent = n ? n.meta : (payload ? 'Kalendář je na dnešek prázdný.' : noPayloadText());
   entry.ask.disabled = !n;
 }
 
@@ -1902,6 +1909,8 @@ export function startCalendar(k) {
   // Kacey wrote the calendar (one of her calendar tools finished), or a
   // cemented routine day changed: net/protocol.js says so on the bus.
   k.events.on('calendar:refresh', function () { refreshCalendar(); });
+  // Tasks and the routine in the day come from other plugins: repaint when one goes or comes.
+  k.events.on('plugins:changed', function () { if (k.alive() && payload) render(); });
   listen(window, 'online', onConnectivity);
   listen(window, 'offline', onConnectivity);
   listen(window, 'mouseup', function () { dragAnchor = null; });

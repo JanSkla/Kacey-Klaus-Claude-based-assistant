@@ -23,7 +23,7 @@
 .mini__text b { font-weight: 600; }
 .mini__artist { color: var(--ink3); }
 .mini__play {
-  flex: none; width: 52px; border: 0; border-left: 1px solid var(--line2);
+  flex: none; min-width: 52px; padding: 0 8px; border: 0; border-left: 1px solid var(--line2);
   background: var(--acc); color: var(--on-acc); font-weight: 600; font-size: 13px; cursor: pointer;
 }
 .mini__play:hover { filter: brightness(1.12); }

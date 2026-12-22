@@ -22,6 +22,14 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.3 — 2026-12-22
+
+Found in the browser check of all screens:
+
+- Deleting a layout page goes to Domů instead of leaving the deleted page in the address.
+- Pluginy: a gap between a plugin's version and its first badge.
+- calendar 1.0.2, music 1.0.2 (see their changelogs).
+
 ## KC 2.0.2 — 2026-12-22
 
 **A new plugin, or a change to one, from the chat.** The self-build plugin

@@ -88,7 +88,7 @@ body[data-view="plugins"] .rbanner:not([data-st]) { display: none; }
 .plug__row { align-items: flex-start; }
 .plug__row .switch { margin-top: 2px; }
 .plug__row .srow__state { min-width: 0; padding-top: 2px; }
-.plug__name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
+.plug .plug__name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
 .plug__ver { font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
 .plug__badges { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .plug__badge { padding: 1px 6px; font-size: 12px; color: var(--ink2); border: 1px solid var(--line2); white-space: nowrap; }

@@ -1,7 +1,7 @@
 # Kacey 2 — port progress
 
-Branch `claude/kacey-architecture-redesign-67bb78` (not pushed, not deployed). Version **KC 2.0.0**.
-Paused on 2026-11-12 after the parity checklist at 77% of the 5-hour usage window (owner's stop is 70%). Next: the browser check of every plugin screen, after the reset (01:50 UTC on 2026-11-13). Migration prep and the kaceybody check come after that, only when the owner starts them.
+Branch `claude/kacey-architecture-redesign-67bb78` (not pushed, not deployed). Version **KC 2.0.3**.
+The redesign is complete on this branch (2026-12-22). What is left needs the owner: migration to kaceybody and the check on the real device, and a Claude Design pass over the `[design: pending]` entries.
 
 ## Done
 - [x] Decisions, inventory, Skeleton API contract (`docs/redesign/`)
@@ -38,7 +38,8 @@ Paused on 2026-11-12 after the parity checklist at 77% of the 5-hour usage windo
 - [x] Shared UI building blocks for plugins, `k.ui.*` (decision D7: the DESIGN.md §3 primitives) — `public/js/sdk/ui.js`, reference SKELETON-API §5.5, catalogue `/ui-kit.html`
 - [x] Self-build plugin lane (strict plugin coding agent, candidates side by side, accept) — KC 2.0.2, plugin self-build 1.1.0; SKELETON-API §8 as built
 - [x] Parity checklist against INVENTORY.md — `docs/redesign/PARITY.md` (2026-11-12): 143 items, none missing
-- [ ] Browser check, real-host check on kaceybody
+- [x] Browser check (2026-12-22): 17 screens at 875 / 1440 / 375 px without console errors or sideways overflow; tasks, checklists, timers, journal, gallery, boards, settings, layout editing, plugin off/on with dependents, data after a restart. Real model turns: one message used the tasks, checklist and layout tools; another picked the plugin lane by itself and a real build changed timers 1.0.1 → 1.0.2 up to accept and commit (in a scratch copy; a file changed after the check was refused, an unrelated edit stayed out of the commit). Five small flaws found and fixed in KC 2.0.3.
+- [ ] Migration to kaceybody and the check on the real device — only when the owner starts it. First: sync its git with origin (the check on 2026-12-22 needed a new Tailscale approval)
 
 ## Known gaps so far
 - Parity check (PARITY.md): 143 items — 78 ok, 1 fixed, 28 ok-untested, 28 needs-device, 5 changed, 3 dropped (owner decision), 0 missing. The frame proxy's two copies are now one core helper (`ctx.frameProxy`); the five changed items (app-state document, app_read prefix, protocol frame routing, deployment/versioning, layout-driven home) are by design. 28 ok-untested items have no automated test, mostly client UI (shell, router, theme, toast, orb, store) and core device code (screen.js, presence, device routes, TTS).

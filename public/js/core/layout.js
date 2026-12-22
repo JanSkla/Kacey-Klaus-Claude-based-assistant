@@ -884,7 +884,8 @@ function renderBar(lay, page) {
     onclick: function () {
       if (del.getAttribute('data-armed') === '1') {
         clearTimeout(confirmTimer);
-        applyLayoutOps({ op: 'removePage', page: page.id });
+        // The address must not keep pointing at the page that is gone.
+        applyLayoutOps({ op: 'removePage', page: page.id }).then(function (r) { if (r.ok) goPage('home'); });
         return;
       }
       del.setAttribute('data-armed', '1');
