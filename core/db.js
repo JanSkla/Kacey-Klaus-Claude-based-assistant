@@ -214,6 +214,12 @@ export function tablePrefix(id, candidate = false) {
 
 const GUARD_RE = /\b(kacey_\w+|core_\w+|p_\w+)/gi;
 
+/* One pass over the SQL, so that a quote inside a comment, or "--" inside a
+   quoted name, cannot hide what follows: strings, quoted names, comments. */
+const TOKEN_RE = /'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?\*\//g;
+const isComment = (s) => s.startsWith('--') || s.startsWith('/*');
+const withoutComments = (sql) => String(sql).replace(TOKEN_RE, (s) => (isComment(s) ? ' ' : s));
+
 /**
  * The table guard. Any SQL naming kacey_* / core_* or another plugin's p_*
  * throws. `forbidden()` returns prefixes that start with ours but belong to
@@ -222,11 +228,10 @@ const GUARD_RE = /\b(kacey_\w+|core_\w+|p_\w+)/gi;
 export function makeGuard(prefix, forbidden = () => [], who = prefix) {
   return (sql) => {
     /* Comments are not SQL: a migration saying where its data came from in
-       Kacey 1 ("-- was kacey_kv") must not trip the guard. String literals are
-       kept, so a quoted table name is still caught. The SQLite authorizer
+       Kacey 1 ("-- was kacey_kv") must not trip the guard. Strings and quoted
+       names are kept, so a quoted table name is still caught. The SQLite authorizer
        (withPluginAuthorizer) remains the real enforcement. */
-    const code = String(sql).replace(/'(?:[^']|'')*'|--[^\n]*|\/\*[\s\S]*?\*\//g, (s) => (s[0] === "'" ? s : ' '));
-    for (const m of code.matchAll(GUARD_RE)) {
+    for (const m of withoutComments(sql).matchAll(GUARD_RE)) {
       const n = m[1].toLowerCase();
       if (n.startsWith(prefix) && !forbidden().some((f) => n.startsWith(f))) continue;
       const err = new Error(`[${who}] SQL sahá mimo jmenný prostor pluginu: ${m[1]}`);
@@ -238,6 +243,7 @@ export function makeGuard(prefix, forbidden = () => [], who = prefix) {
 
 const PRAGMA_READ = new Set(['table_info', 'table_xinfo', 'index_list', 'index_info', 'index_xinfo', 'foreign_key_list']);
 const STATEMENT_RE = /\b(ATTACH|DETACH|VACUUM|PRAGMA)\b/i;
+const PRAGMA_CALL_RE = /^\s*PRAGMA\s+(\w+)\s*\(\s*(['"]?)(\w+)\2\s*\)\s*;?\s*$/i;
 
 function namespaceError(who, what) {
   const err = new Error(`[${who}] SQL sahá mimo jmenný prostor pluginu: ${what}`);
@@ -250,13 +256,15 @@ function namespaceError(who, what) {
  * ATTACH / DETACH (VACUUM INTO is an ATTACH too), any database other than
  * main/temp, and every PRAGMA except a read-only allow-list naming the
  * plugin's own tables. The lexical guard cannot see these (they name no
- * table). Without setAuthorizer (older Node) a lexical check stands in.
+ * table). Node 22 (kaceybody) has no setAuthorizer: there a check of the SQL
+ * text stands in, with the same allow-list.
  */
 export function withPluginAuthorizer(k, prefix, who, sql, fn) {
   const db = k.db;
   if (typeof db.setAuthorizer !== 'function') {
-    const bare = String(sql).replace(/'(?:[^']|'')*'/g, "''").replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, ' ');
-    const m = STATEMENT_RE.exec(bare);
+    const own = PRAGMA_CALL_RE.exec(withoutComments(sql));
+    if (own && PRAGMA_READ.has(own[1].toLowerCase()) && own[3].toLowerCase().startsWith(prefix)) return fn();
+    const m = STATEMENT_RE.exec(String(sql).replace(TOKEN_RE, ' '));
     if (m) throw namespaceError(who, m[0].toUpperCase());
     return fn();
   }

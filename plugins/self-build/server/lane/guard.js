@@ -65,7 +65,13 @@ function walk(base, parts, writing = false) {
     const next = path.join(at, parts[i]);
     let st = null;
     try { st = lstatSync(next); } catch { /* does not exist yet */ }
-    if (!st) return path.join(at, ...parts.slice(i));
+    if (!st) {
+      // Linux tells INDEX.js from index.js; Windows and macOS do not: refused everywhere.
+      let names = [];
+      try { names = readdirSync(at); } catch { /* the base itself does not exist yet */ }
+      if (names.some((n) => n.toLowerCase() === parts[i].toLowerCase())) refuse(`${parts[i]}: soubor existuje s jinou velikostí písmen.`);
+      return path.join(at, ...parts.slice(i));
+    }
     if (st.isSymbolicLink()) refuse(`${parts.slice(0, i + 1).join('/')} je odkaz.`);
     if (!readdirSync(at).includes(parts[i])) refuse(`${parts[i]}: soubor existuje s jinou velikostí písmen.`);
     if (i < parts.length - 1 && !st.isDirectory()) refuse(`${parts.slice(0, i + 1).join('/')} není složka.`);

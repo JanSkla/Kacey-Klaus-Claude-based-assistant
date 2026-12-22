@@ -1,5 +1,8 @@
 # Changelog — self-build
 
+## 1.1.1
+- A file whose name differs from an existing one only in case is refused on Linux too (`server/INDEX.js` next to `server/index.js`).
+
 ## 1.1.0
 - **The plugin lane** (SKELETON-API §8): a new plugin or a change to one, written by a strict agent, checked by a gate, run beside the live version, refined in rounds, accepted without a restart or rejected into an archive. View Sestavení, header chip, popup, tools `build_feedback` and `build_accept`.
 - `app_upgrade_request` gained `lane`, `plugin` and `new_plugin`; the core lane's popup says it changes the core.

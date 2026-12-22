@@ -22,6 +22,18 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.5 — 2026-12-22
+
+From the first test on kaceybody (Node 22, Linux):
+
+- Node 22 has no SQLite authorizer, so a check of the SQL text stands in there.
+  It refused a plugin reading its own table's columns, and a quote in a comment
+  could hide an ATTACH from it; both fixed. A quoted "--" no longer hides a
+  table name from the namespace guard.
+- self-build 1.1.1: a file whose name differs from an existing one only in case
+  is refused on Linux too.
+- `engines.node` is >=22.13, the first version with `node:sqlite` unflagged.
+
 ## KC 2.0.4 — 2026-12-22
 
 Ready for kaceybody:

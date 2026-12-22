@@ -1,7 +1,7 @@
 {
   "id": "self-build",
   "name": "Vylepšování aplikace",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Vylepšení aplikace z chatu: nový plugin nebo změnu napíše programátorský agent jako kandidáta, který běží vedle současné verze, dokud ho nepřijmeš; změny skeletonu jdou přes vlastní větev a náhled.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",

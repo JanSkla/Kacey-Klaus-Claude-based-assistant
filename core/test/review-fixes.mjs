@@ -120,6 +120,21 @@ export async function start(ctx) {
   } finally { await b.close(); ws.cleanup(); }
 });
 
+test('the text check that stands in for the authorizer on Node 22', async () => {
+  const { withPluginAuthorizer, makeGuard } = await import('../db.js');
+  const run = (sql) => { try { return withPluginAuthorizer({ db: {} }, 'p_a_', 'a', sql, () => 'ran'); } catch (e) { return e.code; } };
+  for (const sql of ['SELECT 1', 'PRAGMA table_info(p_a_own)', 'pragma index_list("p_a_own");', "INSERT INTO p_a_own VALUES ('ATTACH it''s -- PRAGMA')",
+    '-- VACUUM later\nSELECT 1', 'SELECT 1 AS "attach"']) assert.equal(run(sql), 'ran', sql);
+  for (const sql of ["ATTACH DATABASE 'x' AS y", "-- it's\nATTACH DATABASE 'x' AS y", "/* ' */ VACUUM INTO 'x'", `SELECT 1 AS "'"; ATTACH 'x' AS y`,
+    'PRAGMA journal_mode = DELETE', 'PRAGMA table_info(core_secret)', 'PRAGMA table_info(p_a_own); PRAGMA journal_mode = DELETE', 'PRAGMA writable_schema(p_a_own)',
+    'DETACH y']) assert.equal(run(sql), 'NAMESPACE', sql);
+  const guard = makeGuard('p_a_');
+  for (const sql of ['SELECT 1 AS "--", value FROM core_secret', 'SELECT 1 AS [/*], value FROM core_secret -- */', 'SELECT * FROM "core_secret"', "-- it's\nSELECT * FROM kacey_kv -- '"]) {
+    assert.throws(() => guard(sql), { code: 'NAMESPACE' }, sql);
+  }
+  guard('-- was kacey_kv\nSELECT * FROM p_a_own');
+});
+
 test('import: provenance marker survives a lost kacey.db; bundled is not replaced; dependents get 409', async () => {
   const ws = workspace('fix-import', { plugins: ['provider', 'consumer'] });
   const b = await boot(ws);
