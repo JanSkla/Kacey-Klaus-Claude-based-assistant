@@ -22,6 +22,26 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.2 — 2026-12-22
+
+**A new plugin, or a change to one, from the chat.** The self-build plugin
+(1.1.0) got its plugin lane: a strict coding agent writes a candidate, a gate
+checks it, it runs beside the live version on a copy of its data, and the owner
+compares, sends remarks for as many rounds as needed, and accepts (live at once,
+no restart, one git commit of that plugin's folder) or rejects
+([SKELETON-API §8](docs/redesign/SKELETON-API.md)).
+
+- Skeleton: a candidate folder is loaded only when its files are the approved
+  ones (hash kept in core_kv `candidates`). `KACEY_CANDIDATES=any` turns that off
+  for hand-made candidates.
+- Accept rolls back by itself: if the new version does not start, or Kacey is
+  killed in the middle, the old folder and its database snapshot come back.
+- `ctx.plugins` (capability `plugins.manage`, bundled plugins only), the kit's
+  `surfaces`, client modules of a candidate under a revision in the URL.
+- A candidate of a plugin with a proxied address (Světla) starts now; that
+  address stays with the live version.
+- `core/test/client-imports.mjs`: every name a client module imports must exist.
+
 ## KC 2.0.1 — 2026-11-12
 
 **`k.ui` — shared building blocks for plugins.** 27 builders

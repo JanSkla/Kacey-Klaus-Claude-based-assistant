@@ -310,6 +310,7 @@ function paintModal() {
     if (keys.indexOf('Oblast') === -1) rows.push(el('span.updlg__k', 'Oblast'), el('span', job.area));
     if (keys.indexOf('Platformy') === -1) rows.push(el('span.updlg__k', 'Platformy'), el('span', platforms(job.platforms)));
     (job.questions || []).forEach(function (q, i) { rows.push(el('span.updlg__k', q.key), el('span', ansText(i))); });
+    rows.push(el('span.updlg__k', 'Kde'), el('span', 'Jádro aplikace — vlastní větev, nakonec přepnutí celé verze'));
     rows.push(el('span.updlg__k', 'Větev'), el('code.updlg__branch', job.branch));
     node = dlg('div.updlg', { text: 'Vylepšení aplikace' },
       dlgHead({ text: 'VYLEPŠENÍ APLIKACE' }, job.title, '„' + job.request + '“', function () { closeModal(); }),
@@ -845,4 +846,5 @@ export function refresh() {
   }, function () {});
 }
 
-export { receiveUpgrade, noteVersion };
+/* The plugin lane (builds.js) draws its popup, notices and steps with the same pieces. */
+export { receiveUpgrade, noteVersion, dlg, dlgHead, dlgFoot, platforms, notice, systemLine, stepList };

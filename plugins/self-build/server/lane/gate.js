@@ -18,7 +18,7 @@
  */
 
 import { spawn } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -166,7 +166,11 @@ export function createGate({ plugins, log = () => {} }) {
       const pluginsDir = path.join(repo, 'plugins');
       cpSync(cand, path.join(pluginsDir, id), { recursive: true });
       const deps = needed(m);
-      for (const p of deps) cpSync(p.dir, path.join(pluginsDir, p.id), { recursive: true, filter: sourceFilter(p.dir) });
+      // The neighbours' sources lie beside it as they do in the repo: some tests read them.
+      for (const p of plugins.list().filter((x) => !x.candidate && x.id !== id)) {
+        const from = plugins.get(p.id)?.dir;
+        if (from) cpSync(from, path.join(pluginsDir, p.id), { recursive: true, filter: sourceFilter(from) });
+      }
 
       onStep('Spouštím testy');
       const testDir = path.join(pluginsDir, id, 'test');
@@ -203,9 +207,4 @@ export function createGate({ plugins, log = () => {} }) {
   }
 
   return { check };
-}
-
-/** The version of a plugin folder, or null. */
-export function versionIn(dir) {
-  try { return JSON.parse(readFileSync(path.join(dir, 'manifest.json'), 'utf8')).version || null; } catch { return null; }
 }

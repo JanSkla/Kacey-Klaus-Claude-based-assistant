@@ -29,7 +29,7 @@
 
 import { el, fill } from '../core/el.js';
 import * as bus from '../core/bus.js';
-import { registerView, onEnter, currentView } from '../ui/router.js';
+import { registerView, onEnter, currentView, go } from '../ui/router.js';
 import { say } from '../ui/toast.js';
 import { registry, loadPlugins, openModal } from '../core/plugins.js';
 import { mountCoreSettings } from './settings.js';
@@ -375,6 +375,8 @@ function row(p) {
   if (!p.candidate) {
     acts.push(el('a.link.plug__act', { href: '/api/plugins/' + pid(p) + '/export', download: p.id + '.kpz' }, 'Exportovat'));
   }
+  // A candidate is compared, accepted and rejected on self-build's card.
+  if (p.candidate && registry.views.has('builds')) acts.push(el('button.link.plug__act', { type: 'button', onclick: function () { go('builds'); } }, 'Porovnat a rozhodnout'));
   if (p.source && p.source !== 'bundled' && !p.core && !p.candidate) {
     acts.push(el('button.link.link--muted.plug__act', { type: 'button', onclick: function () { askUninstall(p, confirmBox); } }, 'Odinstalovat'));
   }

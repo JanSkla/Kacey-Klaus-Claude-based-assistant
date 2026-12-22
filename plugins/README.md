@@ -15,7 +15,7 @@ plugins/<id>/
   persona.md           the plugin's persona fragment (optional)
   test/*.mjs           plain node tests, run by `npm test` (core/test/run-all.mjs)
   README.md  CHANGELOG.md
-plugins/.candidates/<id>/   self-build candidates, loaded as <id>@candidate
+plugins/.candidates/<id>/   self-build candidates, loaded as <id>@candidate (not in git)
 ```
 
 - The skeleton (`core/skeleton.js`, started by `server.js`) discovers every
@@ -29,6 +29,24 @@ plugins/.candidates/<id>/   self-build candidates, loaded as <id>@candidate
   `client/` and `shared/` are.
 - A plugin's data lives in kacey.db tables `p_<id>_*` and in
   `data/plugins/<id>/` (next to kacey.db), not in this folder.
+
+## Plugins written by self-build
+
+Ask for a plugin in the chat and the self-build plugin's agent writes it here
+([SKELETON-API §8](../docs/redesign/SKELETON-API.md)). What its gate wants from a
+candidate, and what is good to keep in a plugin written by hand:
+
+- server code imports only its own files, `express`, `zod`, `ws` and the harmless
+  `node:` modules (`path`, `url`, `crypto`, `util`, `events`, `buffer`, …);
+  everything else goes through `ctx`. No `fs`, no `process.env`, no `eval`;
+- client code imports the kit, its own `client/` and `shared/`, nothing remote;
+- at least one `test/*.mjs`; every tool in the manifest is really defined;
+- a change raises `version`, and never edits a migration that is already live.
+
+A plugin that already has an exception (`fs` in `gallery`, say) keeps it when it is
+changed this way, but cannot get another one. A candidate folder made by hand is not
+loaded until the lane approves it; start Kacey with `KACEY_CANDIDATES=any` to load it
+anyway while developing.
 
 ## The UI: `k.ui` first
 

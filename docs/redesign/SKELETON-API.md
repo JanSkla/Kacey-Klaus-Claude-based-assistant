@@ -378,8 +378,17 @@ a wrong one throws) sent with the prompt as one user message of image blocks + t
 - `ctx.history.tags(() => ({ [sessionId]: label }))` — a tag beside a conversation in Historie
   konverzací; `skeleton.historyTags()` merges them (`{ [sessionId]: [labels] }`), the history route
   (`GET /api/chat/sessions`) sends `tags: [...]` per chat (Kacey 1's `upgrade: true` is gone).
-- Capabilities `system.restart` and `plugins.manage` are known (the latter is declared by self-build for
-  its coming plugin lane; no ctx member yet).
+- `ctx.plugins` — capability `plugins.manage`, and only for a plugin that came with Kacey (never a
+  candidate, an imported or a built one): `root, pluginsDir, candidatesDir, dataDir`, `list()`,
+  `get(key)` (summary + manifest + dir), `clash(id)`, `treeHash(dir)`, `entry(id)` (the approval),
+  `hold(id)` (stop the candidate; nothing of its folder is loaded), `load(id, { hash, withhold, reseed })`,
+  `accept(id, { hash })`, `reject(id)`, `jobs(id)` / `runJob(id, name)`, `onChange(fn)`. Used by the
+  plugin lane (§8). Test: `core/test/candidates.mjs`.
+- kit `surfaces` — `blocks(key)`, `views(key)`, `record(key)`, `onChange(fn)`, and `show(entry, host)
+  -> release()`: a block of any plugin or candidate mounted in `host`. A copy on a page is taken off
+  meanwhile and put back on release (many blocks keep one copy).
+- Client files of a candidate, and of a plugin reloaded on an open page, are served and imported under
+  `/plugins/<key>/~<rev>/client/…` so a new round never meets modules of the old one.
 - kit `chatLog.append(node)` (a plugin's own `<li>` at the end of the chat log, scrolled to) and
   `composer.text()` / `composer.setText(text)`; the client bus event `net:ready` also carries `version`
   (the server's release — the self-build client reloads into a switched version).
@@ -743,20 +752,71 @@ upgrade from the same author (then keep the old version for rollback), unpack to
 side effects, tools, routes, file list with sizes. Enabling an imported plugin
 requires the owner to tick its capabilities on the Plugins page.
 
-## 8. Self-build (plugin lane)
-See DECISIONS D9/D13. The strict plugin coding agent may only write under
-`plugins/.candidates/<id>/` (new or a copy of the live plugin), may only use the
-skeleton API, runs tests in a spawned node with a scrubbed env and a temp DB.
-The candidate is loaded as `<id>@candidate` in the live process: own data
-namespace `p_<id>__cand_*` seeded from the live plugin's tables, every declared
-side effect dry-run, scheduled jobs off unless "spustit teď". The owner compares
-old and candidate side by side (layout shows both blocks; views get an A/B
-toggle), gives feedback in the chat (a build-context chip) or on the build card,
-and accepts with an explicit button/phrase. Accept = tests pass → snapshot →
-copy candidate over the live plugin → migrate → hot swap → recycle chat sessions →
-`git add plugins/<id> && git commit`. Reject deletes the candidate folder and its
-namespace. The whole-app flow from Kacey 1 (selfupdate.js) remains as the **core
-lane** for skeleton changes and ends with the Restart button.
+## 8. Self-build (plugin lane) — as built
+DECISIONS D9, D12–D14. Code: `plugins/self-build/server/pluginlane.js` (jobs, rounds, accept, git),
+`server/lane/` (`guard.js`, `agent.js`, `check.mjs`, `smoke.mjs`, `gate.js`), `client/builds.js`; in the
+skeleton `core/plugins/candidates.js` and the candidate part of `host.js`.
+
+**The way of a build** (kv `builds`, stage in brackets). `app_upgrade_request` with `lane: "plugin"`
+(the default choice; `core` = the whole-app flow) opens a popup [confirm / questions]. The owner's click
+puts it in a FIFO queue [queued]; one agent runs at a time, the core lane's included. The agent writes in
+`plugins/.candidates/<id>/` [building] — a copy of the live plugin, or a bare manifest — while the
+candidate is **held**. The gate [checking]; its failures go back to the agent at most 3 times, then
+[failed]. The approved files load as `<id>@candidate` [review]: own namespace `p_<id>__cand_*` seeded from
+the live tables, side effects dry-run, jobs paused except "Spustit teď". The owner compares, writes a
+remark on the card or says it in the chat (`build_feedback` only puts it on the card; the button starts the
+round), goes back a round, rejects or accepts. [needs_hook]: the agent stopped because the skeleton lacks
+something; one click makes a core-lane request of it. [paused]: untouched for 14 days, data kept.
+
+**Approval.** core_kv `candidates` = `{ [id]: { hash, withhold } }`; `hash: null` = held. The host loads a
+candidate folder only when its files hash to the approved value — at boot, on a rescan, on a reload — so
+half-written or changed files never run. `withhold` lists capabilities a candidate does not get before
+it is accepted (`secrets` and `memory.read`, when they are new). `KACEY_CANDIDATES=any` switches approval off.
+
+**The agent's limits, in code.** No built-in tool of the SDK is on (`tools: []`); a PreToolUse hook and
+`canUseTool` refuse everything but the lane's own MCP tools: `list read search write edit remove check
+progress need_hook`. No settings, hooks or MCP servers are inherited, the env is filtered. 120 turns, 30
+minutes and 8 USD a run. Paths go through `guard.js`: no `..`, dot names, device names, streams, other
+spellings of an existing name; every step on the way is `lstat`ed and a link (or a hard link when writing)
+is refused; writing only the kinds of file a plugin is made of, inside its own candidate folder; reading
+only this document, DESIGN.md, plugins/README.md, the client kit and styles, the manifest rules, the test
+helpers and plugin sources. Ids follow the manifest rule; a taken, reserved or look-alike id and
+`self-build` itself are refused.
+
+**The gate**, on a copy whose hash is what gets approved: (1) `check.mjs` parses every file (acorn from
+Node) and refuses imports outside the short list, computed `import()`, `process.*`, `eval` / `Function` /
+`constructor`, network globals without `net`, `sendFile`, remote or inline scripts, calls to Kacey's own
+management routes, `core: true`, the capabilities `plugins.manage` / `system.restart` / `process.spawn`, a
+changed live migration, a version that is not higher; a finding the live version has in the same file is
+kept and shown, one more is refused; (2) clashes of tools, services, routes and views with the running
+plugins; (3) the plugin's own tests; (4) `smoke.mjs`: the candidate through the real PluginHost, accepted
+and stopped. 1, 3 and 4 run in separate node processes with a scrubbed env, temp databases and Node's
+`--permission` (reads: the copy and node_modules; writes: the temp folder; no child processes).
+
+**Accept** — only the button; `build_accept` in the chat opens the card and asks for it. Added
+capabilities have to be ticked. Copy aside → hash compared with the approved one → snapshot → the old folder
+to the backup → swap → migrate → start. A version that does not start, or a Kacey killed in the
+middle, ends with the old folder and the plugin's part of the snapshot back. Then the chat sessions
+recycle and `git commit --only -- plugins/<id>` runs in the checkout; nothing else is staged or
+committed, nothing is pushed. When the folder had uncommitted changes before, or git fails, the
+accept stands and the card says it is not committed. **Reject** archives the code in
+`<dataDir>/builds/archive/` (the last 20), then removes the folder and the namespace.
+
+**What this does not protect against.** The check is a guard rail, not a sandbox: a candidate is
+JavaScript in Kacey's own process, and code written to hide what it does can get past a static check.
+Read an exception the live version already has (`fs`, `child_process`, …) as "the agent may use it in that
+file", before acceptance too. An endless loop in a candidate stops Kacey as well. `ctx.llm` and speech
+synthesis are real for a candidate. Node's permission model does not cover the network, so a test can
+connect somewhere (it has nothing of the owner's to send). Files a plugin keeps under
+`data/plugins/<id>/` are not in the snapshot, so a rolled-back accept does not restore them.
+
+**Core lane.** The whole-app flow from Kacey 1 stays for the skeleton, the shell and shared styles; it ends
+with a restart. Both lanes refuse the Python sidecars, the Android app, the PWA manifest and the service worker.
+
+Routes: `GET /p/self-build/builds`, `POST /p/self-build/builds/:id/{start,cancel,feedback,refine,retry,back,
+restart,run-job,accept,reject,dismiss,core}`; frame `builds`. The generic
+`POST /api/plugins/:id/accept` and `DELETE` of a candidate answer 409 for one the lane owns.
+Tests: `plugins/self-build/test/{guard,pluginlane,corelane,plugin}.mjs`, `core/test/candidates.mjs`.
 
 ## 9. Tests
 - `core/test/*.mjs` — skeleton tests; `plugins/*/test/*.mjs` — plugin tests.

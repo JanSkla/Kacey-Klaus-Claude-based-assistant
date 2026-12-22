@@ -620,12 +620,18 @@ export function makeK(pluginInfo) {
         minSpan: def.minSpan || meta.minSpan || 3,
         prefSpan: def.prefSpan || meta.prefSpan || 4,
         rows: def.rows || meta.rows || 2,
+        at: new Map(),                                    // host -> opts of every mounted copy
+        live: live,
         mount: function (host, opts) {
           if (!live() || !def.mount) return;
+          entry.at.set(host, opts || {});
           if (def.css) injectCss(rec, def.css);
           return guard(pid, 'block ' + def.id + ' mount', function () { return def.mount(host, opts || {}); });
         },
         unmount: function (host) {
+          var had = entry.at.delete(host);
+          // Lent to the comparison (surfaces.show): what is mounted now is not this copy.
+          if (!had && entry.at.size) return;
           if (!def.unmount) return;
           return guard(pid, 'block ' + def.id + ' unmount', function () { return def.unmount(host); });
         }
@@ -1024,6 +1030,23 @@ export var surfaces = Object.freeze({
   blocks: function (key) { return Array.from(registry.blocks.values()).filter(function (b) { return b.plugin === key; }); },
   views: function (key) { return Array.from(registry.views.values()).filter(function (v) { return v.plugin === key; }); },
   record: function (key) { return registry.plugins.get(key) || null; },
+  /* Show a block in `host` and get back a function that takes it away again.
+     Many blocks keep one mounted copy: a copy already on a page is taken off
+     first and put back afterwards (the page is not on screen meanwhile). */
+  show: function (entry, host) {
+    var lent = Array.from(entry.at.entries());
+    lent.forEach(function (m) { entry.unmount(m[0]); m[0].replaceChildren(); });
+    entry.mount(host, { size: 'compare' });
+    var over = false;
+    return function () {
+      if (over) return;
+      over = true;
+      entry.unmount(host);
+      host.replaceChildren();
+      if (!entry.live()) return;
+      lent.forEach(function (m) { if (m[0].isConnected && !entry.at.has(m[0])) entry.mount(m[0], m[1]); });
+    };
+  },
   onChange: function (fn) { bus.on('plugins:changed', fn); }
 });
 

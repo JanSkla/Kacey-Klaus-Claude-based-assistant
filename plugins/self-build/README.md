@@ -1,7 +1,35 @@
 # self-build — Vylepšování aplikace
 
-Improving Kacey from the chat. Today this is the **core lane** only
-(DECISIONS D9/D13, SKELETON-API §8): Kacey 1's whole-app flow.
+Improving Kacey from the chat, in two lanes (DECISIONS D9/D13).
+`app_upgrade_request` says which: `lane: "plugin"` for a new plugin or a change to
+one (the default choice), `"core"` for what no plugin can hold. Neither touches the
+Python sidecars, the Android app, the PWA manifest or the service worker.
+
+## Plugin lane
+How it works, its limits and what they do not cover:
+[SKELETON-API §8](../../docs/redesign/SKELETON-API.md). From the owner's side: confirm
+the brief in the popup → the header chip shows the steps → the view **Sestavení**
+(`#builds`) shows the old and the new version side by side, the thread of rounds with
+a box for the next remark, and what the candidate newly asks for → tick it and
+**Přijmout**, or **Zamítnout**. "Upravovat v chatu" pins the build to the chat (chip
+"úprava: <název>", × ends it): what is said about it then lands on the card.
+
+| | |
+|---|---|
+| `server/pluginlane.js` | the jobs: queue, rounds, review, accept, git, restart recovery |
+| `server/lane/guard.js` | the paths the agent may read and write |
+| `server/lane/agent.js` | its tools and the SDK options |
+| `server/lane/check.mjs`, `smoke.mjs`, `gate.js` | the gate |
+| `client/builds.js` | popup, chip, the card with the comparison |
+
+Tools `build_feedback { text, plugin? }` and `build_accept { plugin? }` (opens the
+confirmation, never accepts). Frame `builds { enabled, builds }`. Routes
+`GET /p/self-build/builds`, `POST /p/self-build/builds/:id/<step>`. Job
+`idle-candidates` (04:10). kv `builds`; files `<dataDir>/builds/<job>/r<n>` (kept
+rounds) and `<dataDir>/builds/archive/` (rejected code).
+
+## Core lane
+Kacey 1's whole-app flow.
 
 1. The owner asks for a feature; Kacey calls `app_upgrade_request`
    (title, short, slug, request, bullets, area, platforms, `view` — one of the
@@ -23,10 +51,8 @@ Improving Kacey from the chat. Today this is the **core lane** only
    "applies after restart" banner with its Restart Kacey button.
 
 One job at a time, kept in kv `job` (a restart mid-step: drafting → failed,
-refining / finalizing / switching → review). **Plugin lane** (a strict agent
-writing `plugins/.candidates/<id>/`, the candidate side by side in the live
-process, hot accept) is the next step; the manifest already declares
-`plugins.manage` for it.
+refining / finalizing / switching → review). The plugin lane waits while this lane's
+agent works.
 
 ## Configuration (env, unchanged from Kacey 1)
 `KACEY_SELFUPDATE=off` (always off in a preview), `KACEY_UPGRADE_DIR`
@@ -63,9 +89,9 @@ sessionsWithUpgrade() -> string[]          // chats that asked for an improvemen
 ```
 
 ## Surfaces
-- header chip `job` — the job chip + step dropdown
+- header chip `job` — the job chip + step dropdown; header chip `build` — the plugin builds
 - overlay `dialogs` — the popup, the toasts, the switch screen
-- view `upgrade` — the comparison (no nav entry)
+- view `upgrade` — the comparison (no nav entry); view `builds` — Sestavení (no nav entry)
 - history: `ctx.history.tags` → "vylepšení"
 
 ## Data

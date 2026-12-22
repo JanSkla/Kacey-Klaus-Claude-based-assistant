@@ -1,5 +1,10 @@
 # Changelog — self-build
 
+## 1.1.0
+- **The plugin lane** (SKELETON-API §8): a new plugin or a change to one, written by a strict agent, checked by a gate, run beside the live version, refined in rounds, accepted without a restart or rejected into an archive. View Sestavení, header chip, popup, tools `build_feedback` and `build_accept`.
+- `app_upgrade_request` gained `lane`, `plugin` and `new_plugin`; the core lane's popup says it changes the core.
+- The core lane's agent can no longer write the Python sidecars, the Android app, the PWA manifest or the service worker.
+
 ## 1.0.1
 - The `/preview/ws` WebSocket goes through `ctx.ws.upgrade` (core cleanup, KC 2.0.0); `selfbuild.v1.previewUpgrade` and the server.js shim are gone.
 - Fixed: with `?mock=1` the page reloaded in a loop (the mock transport's made-up `ready` version differed from `/api/system`'s); the version check is off in mock mode.

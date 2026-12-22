@@ -132,7 +132,7 @@ export {
   due, tasktags, checklist, routineDay, routineCats, clock, voicevolume,
   askAside, isOnline, serverHas,
   submit, orbState,
-  voice, ui, openModal, confirmSheet as confirm, collectTurnContext,
+  voice, ui, openModal, confirmSheet as confirm, collectTurnContext, surfaces,
   voiceInput, noteInteraction, castTranscript
 };
 

@@ -80,8 +80,6 @@ sends `tags`. Test: `core/test/self-build-additions.mjs`.
 ## Open items
 - Not run against the real Agent SDK / a real coding run, a real preview process or a real
   merge + restart on kaceybody (the tests use a stand-in agent and a scratch repo).
-- `/preview/ws` still goes through the server.js SHIM until the skeleton routes WebSocket upgrades.
-- The plugin lane (DECISIONS D9/D13: strict agent in `plugins/.candidates/<id>/`, build-context chip,
-  `build_feedback` tool, FIFO queue, accept = tests → snapshot → hot swap → commit) — next roadmap step.
+- The plugin lane is new in 1.1.0 (nothing of it comes from Kacey 1): README.md, SKELETON-API §8.
 - No browser check of the chip / popup / comparison after the move (static checks only); the UI is
   `[design: pending]`.

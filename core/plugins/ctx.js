@@ -363,7 +363,10 @@ export function createCtx(host, rec) {
     const at = String(prefix || '').replace(/\/+$/, '');
     if (!at.startsWith('/') || typeof target !== 'function') throw new Error('frameProxy: čekám prefix "/…" a funkci target()');
     const under = (pre) => at === pre.replace(/\/+$/, '') || at.startsWith(pre.endsWith('/') ? pre : `${pre}/`);
-    if (!under(`/p/${key}/`) && (candidate || !manifest.routes.some(under))) {
+    const declared = manifest.routes.some(under);
+    // The declared path is the live plugin's: a candidate gets a proxy that only says it is waiting.
+    if (candidate && declared) return { http: (_req, res) => res.status(503).type('html').send(waiting), upgrade: (_req, socket) => socket.destroy() };
+    if (!under(`/p/${key}/`) && !declared) {
       throw new Error(`frameProxy "${at}" není pod /p/${key}/ ani pod cestou z manifest.routes`);
     }
     return makeFrameProxy({ prefix: at, target, waiting });
