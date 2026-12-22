@@ -1,6 +1,6 @@
 # Kacey 1.0.24 -> Kacey 2 on kaceybody
 
-Written 2026-12-22. **Nothing here has been run on kaceybody yet.** Each phase needs the owner's go.
+Written 2026-12-22. **Phase 1 is done and passed; kaceybody still runs Kacey 1.** Each phase needs the owner's go.
 
 The owner has no physical access to the machine. So: no reboot, no power-off, no package upgrade, and
 nothing that touches the network, SSH, Tailscale, lightsd, the kiosk or drivers. Only the Kacey
@@ -13,7 +13,7 @@ Kacey fails to start, the machine stays reachable and the way back below works o
 |---|---|
 | Checkout | `~/Kacey/Kacey-Klaus-Claude-based-assistant`, `master` at 4f20fc7 (KC 1.0.24), 3 commits never pushed. They are merged into this branch, so the host can fast-forward |
 | Service | `kacey.service`, system unit, `Restart=always`; a restart needs the owner's sudo password |
-| Node | v22.22.1 (this branch was tested on v24.15.0 only) |
+| Node | v22.22.1 (tested there in phase 1; developed on v24.15.0) |
 | Data | `/var/lib/kacey/klaus.db`, 31 MB, 24,863 notifications; `data/` about 21 MB; 57 GB free |
 | `/etc/kacey.env` | needs no edit. `KACEY_PERSONA_PATH` names Kacey 1's file, which is gone: Kacey 2 warns and uses `persona/core.md` |
 | npm packages | same as Kacey 1, no `npm ci` |
@@ -27,24 +27,31 @@ writes Kacey 1's `kacey_*` tables, which is what makes the way back possible.
 - Back to 1.0.24 on the same database: every answer as before, apart from free disk space.
 - `tools/migration-check.mjs` on a database with rows in every Kacey 1 table: all found.
 
-## Phase 1 — check on kaceybody, Kacey 1 keeps running
+## Phase 1 — check on kaceybody, Kacey 1 keeps running (done 2026-12-22, KC 2.0.5)
 
-1. Push this branch to GitHub (the branch, not `master`).
-2. On the host, a second folder beside the live one:
+A second folder (`git worktree`) beside the live one, every command inside `bwrap`: no network, and the
+disk read-only except that folder. This matters there: the real lightsd, nowplayingd and the screen are
+on the ports and paths Kacey uses by default, so **never run `npm test` on kaceybody without it**.
 
-   ```
-   cd ~/Kacey/Kacey-Klaus-Claude-based-assistant
-   git fetch origin
-   git worktree add --detach ~/Kacey/kacey2-check origin/claude/kacey-architecture-redesign-67bb78
-   ln -s "$PWD/node_modules" ~/Kacey/kacey2-check/node_modules
-   cd ~/Kacey/kacey2-check
-   nice -n 19 npm test
-   nice -n 19 node --no-warnings tools/migration-check.mjs /var/lib/kacey/klaus.db
-   ```
+- `npm test` on Node 22.22.1: 83 of 83. The first run failed 2, fixed in KC 2.0.5 (see CHANGELOG).
+- `tools/migration-check.mjs` on a fresh copy of the real `klaus.db`: `Všechno je na místě.` All 18
+  plugins, first start in about 5 s, 24,876 notifications, 103 tasks, 89 conversations.
+- Not covered by it: `data/` (stored files, brief audio), voice, lights, player, memory server, calendar sync.
+- Removed afterwards: the folder, the copy and the script. `kacey.service` was not restarted.
 
-   The second command works on a temporary copy, on 127.0.0.1, cut off from lights, music, voice and the model.
-3. **Go on only if** all tests pass and the check ends with `Všechno je na místě.`
-4. `rm ~/Kacey/kacey2-check/node_modules` (the link), then `git worktree remove ~/Kacey/kacey2-check` from the live checkout.
+To repeat it (after more changes to this branch):
+
+```
+LIVE=~/Kacey/Kacey-Klaus-Claude-based-assistant; CHK=~/Kacey/kacey2-check
+cd $LIVE && git fetch origin claude/kacey-architecture-redesign-67bb78 && git worktree add --detach $CHK FETCH_HEAD
+ln -s $LIVE/node_modules $CHK/node_modules
+node --no-warnings -e "new (require('node:sqlite').DatabaseSync)('/var/lib/kacey/klaus.db',{readOnly:true}).exec(\"VACUUM INTO '$CHK/real-copy.db'\")"
+box() { nice -n 19 bwrap --die-with-parent --unshare-net --unshare-pid --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --tmpfs $HOME \
+  --ro-bind $LIVE/node_modules $LIVE/node_modules --ro-bind $LIVE/.git $LIVE/.git --bind $CHK $CHK --chdir $CHK "$@"; }
+box env KACEY_TEST_JOBS=3 npm test
+box node --no-warnings tools/migration-check.mjs $CHK/real-copy.db
+rm $CHK/real-copy.db $CHK/node_modules && git worktree remove $CHK
+```
 
 ## Phase 2 — backup
 
@@ -64,6 +71,7 @@ Check: the backup is about 31 MB, and `/var/lib/kacey/kacey.db` does not exist y
 ## Phase 3 — switch (about a minute without Kacey)
 
 ```
+git fetch origin
 git merge --ff-only origin/claude/kacey-architecture-redesign-67bb78
 ```
 
@@ -76,7 +84,7 @@ sudo systemctl restart kacey.service
 Checks:
 
 ```
-curl -s http://127.0.0.1:8082/api/health       # "version":"2.0.4"
+curl -s http://127.0.0.1:8082/api/health       # "version":"2.0.5"
 curl -s http://127.0.0.1:8082/api/plugins | grep -o '"status":"[a-z]*"' | sort | uniq -c     # 18 running
 journalctl -u kacey.service -n 80 --no-pager    # "převzato" lines, no "selhal"
 ```

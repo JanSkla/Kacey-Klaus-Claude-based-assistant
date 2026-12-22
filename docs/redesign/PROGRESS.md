@@ -42,7 +42,8 @@ The redesign is complete on this branch (2026-12-22). What is left needs the own
 - [x] Migration prepared (2026-12-22, KC 2.0.4): kaceybody read (nothing changed there), its three unpushed commits
   (KC 1.0.24, hlídač zpráv) merged and ported, upgrade and way back rehearsed here on copies, `tools/migration-check.mjs`.
 - [ ] Migration itself: [MIGRATION.md](MIGRATION.md), phase by phase, only when the owner says so. Phase 1 (Node 22 and
-  the real data, beside the running Kacey 1) comes first. The owner has no physical access: no reboot.
+  the real data, beside the running Kacey 1) passed on 2026-12-22 with KC 2.0.5; next is phase 2, the backup. The owner
+  has no physical access: no reboot.
 
 ## Known gaps so far
 - Parity check (PARITY.md): 143 items — 78 ok, 1 fixed, 28 ok-untested, 28 needs-device, 5 changed, 3 dropped (owner decision), 0 missing. The frame proxy's two copies are now one core helper (`ctx.frameProxy`); the five changed items (app-state document, app_read prefix, protocol frame routing, deployment/versioning, layout-driven home) are by design. 28 ok-untested items have no automated test, mostly client UI (shell, router, theme, toast, orb, store) and core device code (screen.js, presence, device routes, TTS).
