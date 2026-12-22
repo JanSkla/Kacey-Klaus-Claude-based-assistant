@@ -86,6 +86,8 @@ export function httpError(status, message) { const e = new Error(message); e.sta
 /* ---- the coding agent's rules ---------------------------------------------------- */
 
 const READ_TOOLS = ['Read', 'Glob', 'Grep'];
+/* Out of bounds for self-build in either lane (DECISIONS D9). */
+export const OFF_LIMITS = /^(voicelab|android)(\/|$)|^public\/(manifest\.webmanifest|sw\.js)$/i;
 const WRITE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
 /* Shell commands the agent may run without asking: checks and tests. Anything
    else (installs, git history, network) is refused by canUseTool below. */
@@ -108,6 +110,7 @@ You work in a git worktree on its own branch; the running app is untouched until
 
 Hard rules:
 - Touch only files inside the current folder. No new npm dependencies, no build step.
+- Out of bounds: voicelab/ (the Python sidecars), android/, public/manifest.webmanifest, public/sw.js.
 - Never run git commands that change history (commit, checkout, reset, merge, branch) — the host commits.
 - All user-facing copy is Czech, in the app's voice.
 - Report progress with the mcp__kacey-upgrade__progress tool: first call it with your plan as 2–4 short
@@ -173,6 +176,10 @@ export function createCoreLane(deps = {}) {
 
   /** Session ids that asked for an improvement — the history marks them. */
   function sessionsWithUpgrade() { return kv.get(KV_SESSIONS, []) || []; }
+  function markSession(sessionId) {
+    const marked = sessionsWithUpgrade();
+    if (sessionId && !marked.includes(sessionId)) kv.set(KV_SESSIONS, [...marked, sessionId].slice(-200));
+  }
 
   function viewList() {
     try { return (viewsOf() || []).filter((v) => v && v.id); } catch { return [{ id: 'main', title: 'Chat' }]; }
@@ -211,10 +218,7 @@ export function createCoreLane(deps = {}) {
       createdAt: new Date().toISOString(), approvedAt: null, error: null, restart: null,
       sessionId: sessionId || null,
     };
-    if (sessionId) {
-      const marked = sessionsWithUpgrade();
-      if (!marked.includes(sessionId)) kv.set(KV_SESSIONS, [...marked, sessionId].slice(-200));
-    }
+    markSession(sessionId);
     emit();
     log(`request "${job.title}" → ${job.branch} (${job.stage})`);
     return {
@@ -586,6 +590,7 @@ ${output.slice(-6000)}`;
           if (WRITE_TOOLS.includes(name)) {
             const p = input.file_path || input.notebook_path;
             const rel = path.relative(dir, path.resolve(dir, String(p || '')));
+            if (OFF_LIMITS.test(rel.split(path.sep).join('/'))) return { behavior: 'deny', message: 'Sidecary, Android a manifest/service worker PWA jsou mimo dosah vylepšení.' };
             if (p && inside(p) && !rel.split(path.sep).includes('node_modules')) return { behavior: 'allow', updatedInput: input };
             return { behavior: 'deny', message: 'Zapisovat jde jen do souborů téhle větve (ne node_modules, ne .git).' };
           }
@@ -835,7 +840,8 @@ ${output.slice(-6000)}`;
   }
 
   return {
-    snapshot, current, sessionsWithUpgrade,
+    snapshot, current, sessionsWithUpgrade, markSession,
+    agentBusy: () => !!job && ['drafting', 'refining', 'finalizing'].includes(job.stage),
     request, cancel, start, refine, restorePrev, viewRev, approve, discard, switchNow,
     init, stop,
     previewUrl: () => `http://127.0.0.1:${cfg.previewPort}`,

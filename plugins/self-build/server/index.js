@@ -6,20 +6,24 @@
  * marks), app-tools.js (app_upgrade_request + setUpgradeHandler + VIEW_NAMES),
  * config.js (SELFUPDATE, UPGRADE_*, PREVIEW_PORT …), frameproxy.js.
  *
- * Today this is the CORE LANE only (DECISIONS D9): the whole-app flow — a git
- * worktree on kaceyFeature/<slug>, a coding agent, a live preview of the
- * branch on PORT+10 framed at /preview/, compare, refine, approve, switch =
- * merge + the core restart. The PLUGIN LANE (a strict plugin coding agent
- * writing plugins/.candidates/<id>/, candidates side by side, hot accept)
- * comes next: the manifest already declares `plugins.manage` for it, and the
- * job model keeps a `lane` free (every job here is lane 'core').
+ * Two lanes (DECISIONS D9). The PLUGIN LANE (pluginlane.js, SKELETON-API §8)
+ * is the usual one: a strict coding agent writes a new plugin or a change to
+ * one as a candidate, a gate checks it, it runs beside the live version, the
+ * owner compares, comments and accepts it without a restart. The CORE LANE
+ * (corelane.js) is for the skeleton and the shell: a git worktree on
+ * kaceyFeature/<slug>, a live preview of the branch on PORT+10 framed at
+ * /preview/, compare, refine, approve, switch = merge + the core restart.
  *
  *   routes   /api/upgrade, /api/upgrade/{start,cancel,refine,restore,rev,approve,discard,switch}
  *            /preview/*  (the branch's preview through Kacey's origin; its
  *            WebSocket /preview/ws through ctx.ws.upgrade)
+ *            /p/self-build/builds, /p/self-build/builds/:id/{start,cancel,feedback,refine,
+ *            retry,back,restart,run-job,accept,reject,dismiss,core}  (the plugin lane)
+ *   tools    build_feedback, build_accept (both only fill the card: the owner confirms there)
  *   tool     app_upgrade_request (its `view` enum = the view registry, rebuilt
  *            when plugins come and go)
  *   frame    upgrade  { enabled, job, last, switching? }
+ *   frame    builds   { enabled, builds: [...] }  (the plugin lane)
  *   service  selfbuild.v1  (README.md)
  *   history  ctx.history.tags: the chats that asked for an improvement → "vylepšení"
  */
@@ -29,8 +33,10 @@ import { z } from 'zod';
 
 import { readConfig } from './config.js';
 import { createCoreLane } from './corelane.js';
+import { createPluginLane } from './pluginlane.js';
 
 let lane = null;
+let builds = null;
 
 /** The views app_upgrade_request may target: the registry minus this plugin's own comparison. */
 function targetViews(ctx) {
@@ -50,9 +56,17 @@ function defineRequestTool(ctx) {
       'Pán chce NOVOU FUNKCI nebo ZMĚNU APLIKACE samotné (obrazovky, ovládání, chování Kacey jako programu) — ' +
       '„přidej funkci…“, „chci, aby úkoly šly třídit…“, „předělej kalendář…“. Neslouží pro data (přidat úkol, ' +
       'změnit rutinu, zapsat do deníku) — na ta máš jiné nástroje. Otevře pánovi okno se zadáním; po potvrzení ' +
-      'změnu navrhne programátorský agent na vlastní větvi a pán ji porovná vedle běžící verze. ' +
+      'změnu navrhne programátorský agent a pán ji porovná vedle běžící verze. ' +
+      'Dvě dráhy (lane): "plugin" je VÝCHOZÍ — nový plugin, nebo změna existujícího; běží hned vedle současné verze a ' +
+      'přijímá se bez restartu. "core" jen pro to, co plugin neumí: skeleton, chat, navigace, rozložení, společný vzhled. ' +
+      'Mimo dosah obou jsou hlasové sidecary v Pythonu, aplikace pro Android a manifest či service worker PWA — ' +
+      'tam nástroj nevolej a řekni to. ' +
       'Otázky (questions) přidej jen tehdy, když rozsah nejde rozumně odhadnout — nejvýš tři, každá s výchozí volbou.',
     schema: {
+      lane: z.enum(['plugin', 'core']).describe('"plugin", kdykoli to plugin unese; "core" jen pro skeleton a společný rám aplikace'),
+      plugin: z.string().min(2).max(31).optional().describe('lane plugin: id měněného pluginu, nebo ASCII id nového ("piti-vody"). Existující: ' +
+        pluginList(ctx).map((p) => `${p.id} = ${p.name}`).join(', ')),
+      new_plugin: z.boolean().optional().describe('true = vznikne nový plugin s tímhle id'),
       title: z.string().min(3).max(80).describe('Název vylepšení česky, „Oblast — co“: "Úkoly — třídění podle skupin"'),
       short: z.string().min(3).max(40).describe('Krátký název do čipu a karty: "Úkoly — skupiny"'),
       slug: z.string().min(2).max(40).describe('ASCII pro název větve: "ukoly-skupiny"'),
@@ -72,9 +86,62 @@ function defineRequestTool(ctx) {
     },
     handler: async (args, turn) => {
       if (!lane || !lane.snapshot().enabled) return 'Vylepšování aplikace tu není zapnuté. Řekni to pánovi jednou větou.';
-      const r = lane.request(args, turn?.sessionId || null);
+      const sessionId = turn?.sessionId || null;
+      // Without a lane (an older chat): a named plugin means the plugin lane.
+      const plugin = args.lane ? args.lane === 'plugin' : !!(args.plugin || args.new_plugin);
+      const r = plugin ? builds.request(args, sessionId) : lane.request(args, sessionId);
+      if (plugin && r.ok) lane.markSession(sessionId);
       return r.text;
     },
+  });
+}
+
+/** The plugins a change can be asked for: live, without this one. */
+function pluginList(ctx) {
+  try { return ctx.plugins.list().filter((p) => !p.candidate && p.id !== ctx.id); } catch { return []; }
+}
+
+/** The build the owner has pinned to the chat ("úprava: …"), or null. */
+function pinned(ctx, turn) {
+  const id = turn?.uiContext?.[ctx.id]?.build;
+  return (typeof id === 'string' && builds?.get(id)) || null;
+}
+
+function defineBuildTools(ctx) {
+  const find = (args, turn) => {
+    const open = builds.snapshot().filter((b) => !['done', 'confirm', 'questions'].includes(b.stage));
+    if (args.plugin) return open.find((b) => b.pluginId === args.plugin) || null;
+    const pin = pinned(ctx, turn);
+    return pin ? open.find((b) => b.id === pin.id) || null : open.length === 1 ? open[0] : null;
+  };
+  const NONE = 'Nevím, ke kterému sestavení to patří. Zeptej se pána, nebo přidej plugin (id).';
+  const act = (fn) => { try { return fn(); } catch (err) { return err.message; } };
+  ctx.tools.define({
+    name: 'build_feedback',
+    description: 'Předá připomínku k rozpracovanému pluginu (kandidátovi) na jeho kartu: „ten graf udělej větší“, „přidej tlačítko zpět“. ' +
+      'Nic nespustí — úpravu potvrdí pán na kartě.',
+    schema: {
+      text: z.string().min(3).max(2000).describe('Připomínka pánovými slovy, úplná a srozumitelná sama o sobě'),
+      plugin: z.string().optional().describe('id pluginu, když není jasné, o které sestavení jde'),
+    },
+    handler: async (args, turn) => act(() => {
+      const b = find(args, turn);
+      if (!b) return NONE;
+      builds.feedback(b.id, args.text);
+      return `Připomínka je na kartě sestavení „${b.short}“. Řekni pánovi jednou větou, ať ji tam potvrdí — do té doby se nic neděje.`;
+    }),
+  });
+  ctx.tools.define({
+    name: 'build_accept',
+    description: 'Jen když pán VÝSLOVNĚ řekne, že kandidáta přijímá („přijmi to“, „ber to“). Otevře na kartě potvrzení; ' +
+      'přijetí samo neprovede. Nikdy ho nevolej z vlastního úsudku, že je hotovo.',
+    schema: { plugin: z.string().optional().describe('id pluginu, když není jasné, o které sestavení jde') },
+    handler: async (args, turn) => act(() => {
+      const b = find(args, turn);
+      if (!b) return NONE;
+      builds.askAccept(b.id);
+      return 'Na kartě čeká potvrzení. Řekni pánovi jednou větou, ať přijetí potvrdí tlačítkem.';
+    }),
   });
 }
 
@@ -89,13 +156,31 @@ export async function start(ctx) {
     cfg,
     kv: ctx.kv,
     log: (...a) => ctx.log('[core lane]', ...a),
-    broadcast: (frame) => ctx.frames.broadcast(frame),
+    broadcast: (frame) => { ctx.frames.broadcast(frame); builds?.pump(); },
     views: () => targetViews(ctx),
     restart: (reason) => ctx.system.restart(reason),
     restartRequired: (text) => ctx.restartRequired(text),
   });
   const mine = lane;
   ctx.onStop(() => mine.stop());
+
+  const buildsFrame = () => ({ enabled: cfg.enabled, builds: builds ? builds.snapshot() : [] });
+  builds = createPluginLane({
+    cfg,
+    kv: ctx.kv,
+    plugins: ctx.plugins,
+    log: (...a) => ctx.log('[plugin lane]', ...a),
+    changed: () => ctx.frames.broadcast({ type: 'builds', ...buildsFrame() }),
+    coreBusy: () => mine.agentBusy(),
+    coreRequest: (spec, sessionId) => mine.request(spec, sessionId),
+    // Tests only: a scripted stand-in for the coding agent.
+    agent: process.env.KACEY_TEST === '1' ? globalThis.kaceyBuildAgent : null,
+  });
+  const mineBuilds = builds;
+  ctx.onStop(() => mineBuilds.stop());
+  // A candidate that crashed, was switched off, or came back: the card says so.
+  ctx.plugins.onChange(() => mineBuilds.refresh());
+  ctx.schedule.daily('04:10', () => mineBuilds.pauseIdle(), 'idle-candidates');
 
   /* ---- the tool ---------------------------------------------------------- */
   ctx.tools.instructions('Novou funkci nebo změnu aplikace samotné předáš přes app_upgrade_request ' +
@@ -105,6 +190,13 @@ export async function start(ctx) {
   // (open chats pick it up at their next turn — the session is recycled anyway).
   ctx.events.on('plugin.enabled', () => defineRequestTool(ctx));
   ctx.events.on('plugin.disabled', () => defineRequestTool(ctx));
+  defineBuildTools(ctx);
+  ctx.turn.context((turn) => {
+    const b = pinned(ctx, turn);
+    if (!b || !cfg.enabled) return '';
+    return `Pán má v chatu připnuté sestavení „${b.short}“ (plugin ${b.pluginId}, stav ${b.stage}). Co říká k jeho vzhledu nebo chování, ` +
+      'předej nástrojem build_feedback; nic z toho nedělej sama a o přijetí nerozhoduj. Na ostatní odpovídej normálně.';
+  });
 
   /* ---- routes (Kacey 1 server.js, unchanged paths and answers) ----------- */
   const r = ctx.routes;
@@ -119,6 +211,34 @@ export async function start(ctx) {
       res.status(err.status || 500).json({ error: err.message });
     }
   };
+  /* The plugin lane. Every step is the owner's own click on the card. */
+  const buildRoute = (fn) => async (req, res) => {
+    if (!cfg.enabled) return res.status(404).json({ ok: false, error: 'Vylepšování aplikace je vypnuté.' });
+    try {
+      const out = await fn(String(req.params.id || ''), req.body || {});
+      return res.json({ ok: true, ...(out && out.archived !== undefined ? { archived: out.archived } : {}), ...buildsFrame() });
+    } catch (err) {
+      if (!err.status) ctx.log(`builds: ${err.stack || err.message}`);
+      return res.status(err.status || 500).json({ ok: false, error: err.message });
+    }
+  };
+  r.get('/builds', (_req, res) => res.json({ ok: true, ...buildsFrame() }));
+  const step = (name, fn) => r.post(`/builds/:id/${name}`, upJson, buildRoute(fn));
+  step('start', (id, b) => builds.start(id, { answers: b.answers, note: b.note }));
+  step('cancel', (id) => builds.cancel(id));
+  step('feedback', (id, b) => { if (b.text) builds.feedback(id, b.text); else builds.dropFeedback(id); });
+  step('refine', (id, b) => builds.refine(id, { text: b.text }));
+  step('retry', (id) => builds.retry(id));
+  step('back', (id) => builds.back(id));
+  step('restart', (id) => builds.restart(id));
+  step('run-job', (id, b) => builds.runJob(id, b.name));
+  step('accept', (id, b) => builds.accept(id, { ticks: Array.isArray(b.ticks) ? b.ticks.map(String) : [] }));
+  step('reject', (id) => builds.reject(id));
+  step('dismiss', (id) => builds.dismiss(id));
+  step('core', (id) => builds.toCore(id));
+  // eslint-disable-next-line no-unused-vars
+  r.use('/builds', (err, _req, res, _next) => res.status(err.status || 400).json({ ok: false, error: err.message }));
+
   r.get('/api/upgrade', (_req, res) => res.json(lane.snapshot()));
   r.post('/api/upgrade/start', upJson, upgradeRoute((b) => lane.start({ answers: b.answers, note: b.note })));
   r.post('/api/upgrade/cancel', upJson, upgradeRoute(() => lane.cancel()));
@@ -164,14 +284,16 @@ export async function start(ctx) {
       ok: true,
       detail: `${cfg.enabled ? 'zapnuto' : cfg.preview ? 'vypnuto (náhled)' : 'vypnuto (KACEY_SELFUPDATE=off)'}; ` +
         `větve v ${cfg.upgradeDir}; náhled na :${cfg.previewPort}; ` +
-        (s.job ? `úloha „${s.job.short}“ (${s.job.stage})` : 'žádná úloha'),
+        (s.job ? `úloha „${s.job.short}“ (${s.job.stage})` : 'žádná úloha') + `; sestavení pluginů: ${builds.snapshot().map((b) => `${b.pluginId} (${b.stage})`).join(', ') || 'žádné'}`,
     };
   });
 
   lane.init();
+  if (cfg.enabled) mineBuilds.init().catch((err) => ctx.log(`plugin lane: ${err.message}`));
   ctx.log(`core lane ${cfg.enabled ? 'on' : 'off'} (repo ${cfg.repo}, preview :${cfg.previewPort})`);
 }
 
 export async function stop() {
   lane = null;
+  builds = null;
 }
