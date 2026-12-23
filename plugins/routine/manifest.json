@@ -1,7 +1,7 @@
 {
   "id": "routine",
   "name": "Rutina",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Týdenní rutina (výchozí týden natřený po 15 minutách, vstávání a spánek) a rutina na konkrétní dny: změny jen pro jeden den, dny nemoci, přesuny a zapsaná historie hotových dnů. Poskytuje routine.v1.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
@@ -36,5 +36,5 @@
   "hostServices": [],
   "sideEffects": [],
   "devices": ["phone", "desktop", "kiosk", "bubble"],
-  "design": "pending"
+  "design": "synced"
 }

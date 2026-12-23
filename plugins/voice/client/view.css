@@ -29,7 +29,7 @@
 .vw__bar .bar__fill { background: var(--ink3); }
 .vw__bar .bar__fill[data-hit="true"] { background: var(--ink); }
 .vw__test .muted-3 { margin-top: 6px; }
-.vw__test [data-hit], .vw .is-match { color: var(--ink); font-weight: 600; }
+.vw__test [data-hit] { color: var(--ink); font-weight: 600; }
 .vw__rec { display: flex; align-items: center; gap: 12px; min-height: 18px; }
 .vw__level { flex: 1; height: 6px; background: linear-gradient(to right, var(--ink) calc(var(--lvl, 0) * 100%), transparent 0); }
 

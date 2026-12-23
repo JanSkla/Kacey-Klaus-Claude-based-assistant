@@ -1,5 +1,9 @@
 # Changelog — notifications
 
+## 1.1.4 — 2026-12-23
+
+- Návrh „Signál“ dokončený, plugin je označený jako synced.
+
 ## 1.1.3 — 2026-12-23
 
 - Nový vzhled Signál: stránka a okna ve společném rozložení.

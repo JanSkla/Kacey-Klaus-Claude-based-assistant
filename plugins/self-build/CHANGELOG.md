@@ -1,5 +1,9 @@
 # Changelog — self-build
 
+## 1.1.5 — 2026-12-23
+
+- Návrh „Signál“ dokončený, plugin je označený jako synced.
+
 ## 1.1.4 — 2026-12-23
 
 - Nový vzhled Signál: stránky Vylepšení a Porovnání, okna a štítek v liště.

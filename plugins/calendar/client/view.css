@@ -129,11 +129,6 @@
 .nowline::after { content: ""; position: absolute; left: 36px; right: 0; top: -1px; height: 2px; background: var(--ink); }
 .nowline span { position: absolute; left: 0; top: -8px; width: 36px; height: 16px; background: var(--pri); color: var(--on-pri); font-family: var(--pix); font-size: 15px; font-weight: 600; line-height: 16px; text-align: center; }
 
-.eblock__check {
-  display: inline-grid; place-items: center; width: 13px; height: 13px; margin-right: 6px; vertical-align: -1px;
-  border: 1px solid var(--line2); background: var(--l2); font-size: 10px; line-height: 1; color: var(--on-ok);
-}
-[aria-pressed="true"] > .eblock__check, [aria-pressed="true"] > p > .eblock__check { background: var(--ok); border-color: var(--ok); }
 .unsure {
   display: inline-grid; place-items: center; width: 15px; height: 15px; margin-right: 6px; vertical-align: 1px;
   border: 1px dotted var(--warn); color: var(--warn); font-size: 11px; font-weight: 600; line-height: 1;

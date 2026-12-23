@@ -1,7 +1,7 @@
 {
   "id": "journal",
   "name": "Deník",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Deník: jeden zápis po druhém, psaný nebo průběžně diktovaný („konec“ ukončí), ukládá se sám; rozepsané zápisy, otázka na Kacey k zápisu, knihovna všech zápisů s hledáním, štítky a exportem. Kacey ukládá zápis jen na požádání.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
@@ -41,5 +41,5 @@
   "hostServices": [],
   "sideEffects": [],
   "devices": ["phone", "desktop", "kiosk", "bubble"],
-  "design": "pending"
+  "design": "synced"
 }

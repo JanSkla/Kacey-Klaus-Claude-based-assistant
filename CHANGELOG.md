@@ -22,6 +22,14 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.16 — 2026-12-23
+
+Nový vzhled „Signál“, krok 7 ze 7: úklid a závěrečná kontrola.
+
+- Styly, které po starém vzhledu nic nepoužívá, jsou pryč.
+- Dokumentace (DESIGN.md, PARITY.md) odpovídá tomu, co v aplikaci opravdu je.
+- Všechny pluginy mají návrh označený jako hotový.
+
 ## KC 2.0.15 — 2026-12-23
 
 Nový vzhled „Signál“, krok 6 ze 7: aplikace v telefonu (1.1).

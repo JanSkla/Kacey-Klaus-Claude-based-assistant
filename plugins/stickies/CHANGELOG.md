@@ -1,5 +1,9 @@
 # Changelog — stickies
 
+## 1.0.3 — 2026-12-23
+
+- Návrh „Signál“ dokončený, plugin je označený jako synced.
+
 ## 1.0.2 — 2026-12-23
 
 - Nový vzhled „Signál“ (KC 2.0.14). Lístečky vypadají jako ostatní okna, smazání všech se potvrzuje v červeném okně.

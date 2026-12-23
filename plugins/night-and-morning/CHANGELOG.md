@@ -1,5 +1,9 @@
 # Changelog — night-and-morning
 
+## 1.0.7 — 2026-12-23
+
+- Návrh „Signál“ dokončený, plugin je označený jako synced.
+
 ## 1.0.6 — 2026-12-23
 
 - Vzhled Signál: okna a nastavení podle nového návrhu.

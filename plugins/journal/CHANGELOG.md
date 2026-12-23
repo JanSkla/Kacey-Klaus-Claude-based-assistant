@@ -1,5 +1,9 @@
 # journal — changelog
 
+## 1.0.7 — 2026-12-23
+
+- Návrh „Signál“ dokončený, plugin je označený jako synced.
+
 ## 1.0.6 — 2026-12-23
 
 - Nový vzhled „Signál“: blok na stránce Domů bez rámečku, nadpis a řádky.

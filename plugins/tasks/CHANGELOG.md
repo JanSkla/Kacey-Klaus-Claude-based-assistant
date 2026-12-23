@@ -1,5 +1,9 @@
 # tasks — changelog
 
+## 1.0.6 — 2026-12-23
+
+- Návrh „Signál“ dokončený, plugin je označený jako synced.
+
 ## 1.0.5 — 2026-12-23
 
 - Nový vzhled „Signál“ (KC 2.0.14). Seznamy na stránce mají rámeček a stín stejný jako lístečky.

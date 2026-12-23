@@ -366,7 +366,7 @@ in styles.css and in its builder together. The calendar's `renderAgenda` and the
 
 ## 4. Layout patterns
 
-**Shell.** `body` is a flex column with `--gap` padding: `.top` (46px) → `.views` (flex 1: `.sidenav` 172px on desktop, then the view) → `.tabbar` (phone only). Body never scrolls; cards scroll inside themselves (`.card__body--scroll`). All views are in the DOM at once; routing flips `hidden`.
+**Shell.** On the web the menu (`.sidenav`) stands on the left at full height, beside it `.top` and the view; ≤1100px the menu is icons only. On a phone: `.top`, the view, `.tabbar`. Body never scrolls; cards scroll inside themselves (`.card__body--scroll`). All views are in the DOM at once; routing flips `hidden`.
 
 **View templates** ([styles.css:143-146](public/styles.css:143)):
 
@@ -382,10 +382,10 @@ At ≤760px every view becomes one scrolling flex column; per-view `order` rules
 
 **Common compositions**
 
-- **Primary card + rail**: main content in a `.card`, right `.col--rail` with a stat `.card--pad` and an **Akce** `.fnlist` — the screen's own actions. Navigation is the sidebar's (desktop) or the tab bar's (phone); no rail carries a back button or links to other screens.
+- **Primary card + rail**: main content on the left, right a `.sidecol` with the screen's own actions, the main one first. Navigation is the sidebar's (desktop) or the tab bar's (phone); no rail carries a back button or links to other screens.
 - **List card**: `.card__head` (title, `.muted` count, `.push` action) → `.card__body--scroll` list → `form.card__foot.row` with `.input` + submit `.btn`.
-- **List + detail**: calendar — month grid card beside the day-lane card; selecting a `.day` repaints the lane. Event detail edits inline (`.eventedit`) rather than in a modal.
-- **Modal flow**: `.sheet` > `.sheet__box[role=dialog]` with head (title + `.sheet__close.push`), optional `.sheet__bar`s, scrollable `__body`, `__foot` with primary `.btn--accent.push`. Backdrop click and Escape (capture phase) close. Phone: full-screen, except `--sheetbottom`.
+- **List + detail**: calendar — month grid card beside the day-lane card; selecting a `.day` repaints the lane. An event or a block opens in a window (`k.ui.sheet`).
+- **Modal flow**: `.sheet` > `.sheet__box[role=dialog]` with a coloured bar (title + `.sheet__close`), scrollable `__body`, `__foot` with the main button first. Backdrop click and Escape (capture phase) close. Phone: full-screen, except `--sheetbottom`.
 - **Destructive confirm**: never a browser `confirm()`. A red window (`k.ui.confirm` with `danger`), its red answer first. A note asks in a strip of its own.
 - **Forms**: `<form class="… row">`, `.input` flex-grows, submit is the rightmost `.btn` (`--accent` when it's the view's main action).
 - **Current-item highlight**: `--l2` fill and 2px `--ink` on the left (`.lines > .is-current`, `.histrow.is-current`, the menu); what is being read aloud on the morning screen is filled with `--acc` (`.mline.is-current`), to be seen from a metre away.
@@ -395,7 +395,7 @@ At ≤760px every view becomes one scrolling flex column; per-view `order` rules
 
 ## 5. Conventions
 
-**Naming.** BEM-ish: block `.card`, element `.card__head`, modifier `.card--pad`. State: `.is-*` (`is-now`, `is-done`, `is-past`, `is-current`, `is-short`), or ARIA attributes when the state is semantic (`aria-pressed`, `aria-current`, `aria-expanded`). Data flags from telemetry use `data-*`. IDs are camelCase and exist only for JS lookup.
+**Naming.** BEM-ish: block `.card`, element `.card__head`, modifier `.btn--accent`. State: `.is-*` (`is-now`, `is-done`, `is-past`, `is-current`, `is-short`), or ARIA attributes when the state is semantic (`aria-pressed`, `aria-current`, `aria-expanded`). Data flags from telemetry use `data-*`. IDs are camelCase and exist only for JS lookup.
 
 **Files.**
 - New markup for a view goes in [public/index.html](public/index.html) inside its `.view` section; dynamic parts are rendered by `el()` in the view module in `public/js/views/`.
@@ -473,87 +473,28 @@ At ≤760px every view becomes one scrolling flex column; per-view `order` rules
 
 ## 7. Inconsistencies and debt
 
-**Hardcoded values that should be tokens**
-- `#2e2e2e` row divider (7 uses, now also `.lanecol`) sits between `--l1` and `--l2` with no token.
-- `#3a3a3a` in `.cell.is-mark` duplicates `--l3`.
-- On-colour literals `#0b2a14` (×2), `#1d2a20`, `#160203`; `.link:hover` uses `#fff` (not `--ink`).
-- Sleep hatch colours `#1c1c1c`/`#232323`/`#242424`, defined twice with different stripe widths (6px lane, 4px grid).
-- No font-size, spacing (beyond `--gap`), shadow, z-index or breakpoint tokens. 18 distinct font sizes.
-- Three shadow alphas (.35/.4/.5) for the same `0 2px 6px` shadow.
-- `.bar__fill` repeats `--motion`'s easing with 150ms instead of using a token.
-- Routine category colours ([routine-cats.js](public/js/core/routine-cats.js)) and calendar source colours ([calendar.js:83](plugins/calendar/client/calendar.js:83)) are separate JS palettes that share three hexes (`#d2a106`, `#ee5396`, `#a56eff`), so a source and a category can look identical.
-- Unicode as icons: `.eblock__check` ✓ (same glyph as `.check`). The launcher's ✓/✗ status text is gone.
+Rewritten 2026-12-23 after the redesign; the older notes were about markup that is gone.
 
-**Inline styles in JS that bypass CSS**
-- Positions computed per item stay inline by necessity (`top`/`height` of lane blocks, `left`/`width` of `.grid__label` and `.noteedit`, `left` of `.eventedit--col`); only geometry, never colour tokens — except category/source colours, which are data (§2).
-- journal.js marks the current session with inline `border-color`/`color: var(--acc)` instead of a state class.
-- library.js empty state uses inline `grid-column:1/-1;padding:28px` on `.entry`.
-- timers.js sets bar colour and a `900ms linear` transition inline.
-- controller.js uses inline `display:contents` wrapper.
+**Values**
+- Colours in the CSS are tokens, except the black shades behind windows and the opening screen. Font sizes, spacing (beyond `--gap`), z-index and breakpoints have no tokens.
+- Routine category colours ([routine-cats.js](public/js/core/routine-cats.js)) and calendar source colours ([calendar.js](plugins/calendar/client/calendar.js)) are data, in two separate palettes, so a source and a category can look alike.
+- Android repeats the page's colours in [colors.xml](android/app/src/main/res/values/colors.xml); nothing checks that they still match.
 
-**Dead or orphaned**
+**Leftovers**
 - `--amp` (orb.js) is written every frame but no CSS reads it.
-- Classes set but unstyled: `.msg--preamble`, `.miczone__note`, `.btn--x` (only styled inside `.timercard .row`).
-- Many `…[hidden] { display:none }` rules are redundant with the global `[hidden]` rule.
+- The rules editor's `summary()` and the server's `describeRule()` say the same words in two places. The night plugin's controls mirror its `NIGHT_DEFAULTS` by hand.
+- The setting `memory` (Sekce paměti) is read nowhere on the server yet.
 
-**Duplicate / near-duplicate components**
-- The rules editor's `summary()` and the server's `describeRule()` say the same words in two places (the server one is Node-only: zod, crypto).
-- The night plugin's controls mirror its `NIGHT_DEFAULTS` by hand.
-- Pill-like buttons: `.chip`, `.chip--filter`, `.allday`, `.vw__mode`, `.preset` all differ slightly in padding and border.
-- Close/remove buttons: `.sheet__close`, `.toast__x`, `.attach__x`, `.vw__del`, `.tag__x` — five variants.
-- Segmented choices: `.seg__opt` (calendar range) and `.vw__mode` (voiceprint) do the same job with different sizes.
-- Two "tertiary delete" styles: `.btn--dangerghost` and `.vw__del`.
-- List rows with bottom divider: `.rowbtn`, `.task`, `.cyclestep`, `.srow`, `.readout__row` each re-declare padding + `#2e2e2e` border.
+**In the design, not in the app**
+- Travel time ("Vyraz ve 14:30"), an event's place, a focus clock that counts down, going through decided proposals again.
+- Between 761 and 1439px the design draws nothing; how the columns fold there is ours (§4).
 
-**Routine on dates (synced with Claude Design 2026-10-07 on desktop)**
-- **Phone layout not designed yet.** Kacey Phone App has no block editor, + Blok or sick sheet, and shows a dashed "Upraveno jen pro tento den · N změn" card (tapping it opens the planner) where the desktop has `.routinebar`; it overlays an added block 28px in from the left instead of `.rblock--a/--b`. The phone keeps the desktop's controls as bottom sheets until the next sync.
-- The design's multi-day columns are not clickable; here they open the block editor (functional superset, kept).
-- "Obnovit výchozí" has no Vrátit: the server deletes the day's overrides and they are not rebuilt client-side. "Vrátit všechny dny (N)" counts days, the design counts blocks.
-- A cancel's undo finds its new override by diffing the ids before and after (the server returns no id for a cancel).
-- The routine cards and the event editor still share `.eventedit` underneath; only the routine variants are designed.
-- `.rmark` is a fourth boxed glyph beside `.unsure` "?", `.eblock__check` ✓ and `.check`.
-- `.routinebar` is still its own strip next to `.legend` (the design keeps it so).
-
-**Kacey Desktop shell (built 2026-10-08, beyond the handoffs)**
-- The lights chip has no power toggle: Kacey only reads lightsd (lightsd.js), and the chip opens the Lights view instead. The design's toggle would make Kacey a second writer of the bulb.
-- Kalendář's badge is today's date (the design shows "17" on 17. 9.); it could as well be today's event count.
-- Task rows keep Spustit/Seznam + Focus: the design's single "Začít" leaves no way to start a checklist on a task without one.
-- `.view--home` at 1024px is tight: the state strip wraps "Další na řadě".
-
-**Still in the design, not built**
-- Proposals and the Dnes timeline: event location ("· Klinika Vinohrady") — klaus_memory stores no location.
-- The night view's backlight at minimum (screen.js has on/off, no dim level).
-- After a failed night run the morning plays nothing if the T−5 rewrite fails too; the design leaves open whether to fall back to yesterday's brief ("ze včerejších dat"). Not decided — reading yesterday's day aloud as today's could mislead.
-- Run errors as one phrase ("bez sítě"); the design's detail ("· Wi-Fi odpojená") needs the network state read at the moment of failure.
-- Night timeline: "hudba hrála do 03:40" (music never blocks sleep yet) and the design leaving the sunrise step out of 4c/4d (kept).
-- Nastavení (was Controller): counts for Lidé / Práce / Tělo a zdraví (klaus_memory facts have no such category; only Deník has a number, the journal plugin's entries). The core setting `memory` (Sekce paměti) is read nowhere on the server yet.
-- Phone task rows keep wrapping onto two lines: the design's row has one "Začít" button, ours keeps Spustit/Seznam + Focus (see above). The phone Brief keeps hiding the sunrise stepper (Night and Morning 4f is newer than Kacey Phone's −15/+15). The Víc sheet's read-only lights row (Kacey Phone) is not built: `.morelist` (Night and Morning 3j) replaced that sheet. The voiceprint's "uloženo (n)" is not shown; the transient note stays.
-- `.switch` stays 48×24 on desktop (the Night and Morning design draws 46×26); the phone uses the Kacey Phone 52×28.
-- The phone rule editor keeps Poznámka and Checklist, which the design leaves out.
-- The header's view label stays Czech (the design writes "journal mode", "daily brief"…).
-- Morning rewrite note: the design writes "zubař se posunul z 09:00 na 10:30"; the app says "Zubař z 09:00 na 10:30" / "nově …" / "odpadá …" — the title can be any gender, so no "se posunul/a/o". Several changes: "od noci N změny" + "Co se změnilo".
-- Many phone details (lights chip in the header, today panel inside the next card, planner footer, voiceprint copy).
-
-**Kacey Self-Update (built 2026-10-15)**
-- The design canvas's refine panel also has "+ Označit v náhledu" (a dashed "Místo 1" mark on the preview), Rozsah úpravy (Jen označené místo · Celá funkce · I telefon), Rychlé úpravy (Zjednodušit · Víc kompaktní) and "Hlasem: „KC, uprav to…“". The interactive prototype dropped them; not built.
-- 1c/1e's "Zobrazit log" / "Log" links are not built (the agent's actions go to the server log, `[upgrade]`).
-- The prototype draws chat bubbles without the accent edge and drops "turns" from the header stats; the app keeps both as they were.
-- `.msg--notice` lines live only in the open page: they are not in Kacey's conversation and are gone after a reload (the chip, the toast and the comparison come back from the server's job).
-- The comparison's new pane is the preview proxied at `/preview/` on Kacey's own origin, so it shares her localStorage (hue, preferences) with the page around it; a branch that changes those keys changes them for the running app too.
-
-**Phone**
-- The phone design's brief player has an icon-only ↺ restart and puts the clock under the bar; the app keeps "Od začátku" and wraps the row.
-- `.nextcard__toggle` is a real button on desktop too, where it toggles an attribute nothing reads.
-
-**Accessibility gaps**
-- Voiceprint sheet is `aria-modal="false"`; the other two are `true`.
-
-**Language**
-- `html lang="cs"` and view copy is hardcoded Czech in HTML/JS; only chrome strings go through i18n.js, so switching to English leaves most of the UI Czech.
-- Some static HTML is English regardless of language: `aria-label="Conversation"`, `"Start talking"`, readout keys (STATE, MODEL…), view label "main", "Idle", "Connecting…".
-
-**Separate design system**
-- voicelab/public/ uses its own tokens (`--panel`, `--accent: #5eead4`, `--radius: 12px`, Segoe UI), contradicting "monospace, no radii". Fine for a dev tool, but it is not the Kacey design.
+**Known limits**
+- "Obnovit výchozí" of a routine day has no Vrátit: the server deletes the day's overrides.
+- `.msg--notice` lines live only in the open page and are gone after a reload.
+- The self-build preview shares Kacey's origin and so her localStorage.
+- `html lang="cs"` and the view copy are Czech in the HTML/JS; only the shell's strings go through i18n.js.
+- voicelab/ is a developer's tool with a look of its own.
 
 ---
 
@@ -562,6 +503,7 @@ At ≤760px every view becomes one scrolling flex column; per-view `order` rules
 One line per feature that changes the UI. Newest first. Format: `YYYY-MM-DD — what changed (tokens / components / screens touched) [design: pending|synced]`.
 `pending` means Claude Design hasn't picked the change up yet; see [§0](#0-design-implementation-loop).
 
+- 2026-12-23 — **Signál 7/7 — úklid a kontrola** (KC 2.0.16): styles nothing uses any more are gone (`.fnlist`, `.tagstrip`, `.tag__x`, `.viewbar`, `.sheet__bar`, `.card--pad` and others), §4 and §7 rewritten to what is there, every plugin's `design` is `synced`. All 22 views checked at 390, 768, 1100 and 1440px. `[design: synced]`
 - 2026-12-23 — **Signál 6/7 — Android** (KC 2.0.15, app 1.1): the launcher screen, the page without a connection, the icon, the bubble's face and the tile in the new look, day and evening. The page tells the app its look (`KaceyNative.setTheme`); the app does the same sun sum (`Sun.kt`, `SunTest`). The row Bublina and the lede are gone, the bubble is the panel on top. `[design: synced]`
 - 2026-12-23 — **Signál 5/7, fifth part — Hudba, Plánovač rutiny, Lístečky** (KC 2.0.14; plugins music, routine, stickies, tasks). The mini player's dropped panel is the window Hraje, on the phone too (from the block); its settings are a switch and a slider. The planner is one window for the phone and the web: the week by hours, the chosen day by quarters, a block is named after picking it by a chip (the brush Poznámka is gone), works by finger, mouse and keyboard; Vymazat vše asks in a red window. The notes look like windows; deleting all of them asks in a red window. Gone: `.mini__drop` and its parts, `.grid`, `.cell`, `.weektotals`, `.wtrow`, `.daypick`, `.daypaint`, `.noteedit` of the planner, `.confirm`, `.dirty`, `.stickyall__drop`. `[design: synced]`
 - 2026-12-23 — **Signál 5/7, fourth part — Vylepšení a Porovnání** (KC 2.0.13; plugins self-build, music). Sestavení is now Vylepšení with a place in the menu: both ways of improving Kacey on one page, how far it is as a panel, the steps with times, the remarks, what was done before. Comparing is a page of its own for a plugin and for the whole app, with the same controls and the main buttons in the right column (docked on the phone). The brief is one window for both, its questions all at once with the usual answers chosen; closing it no longer throws the brief away. New window Nové vylepšení. The bar gives the page's name more room below 1000px. Gone: `.updlg`, `.upmodal`, `.updrop`, `.upsteps`, `.upbar`, `.uprevs`, `.uprefine`, `.uprestore`, `.upwhich`, `.upacts`, `.bcols`, `.upchip--build`. `[design: synced]`

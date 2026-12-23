@@ -1,5 +1,9 @@
 # Changelog — bedside-kiosk
 
+## 1.0.4 — 2026-12-23
+
+- Návrh „Signál“ dokončený, plugin je označený jako synced.
+
 ## 1.0.3 — 2026-12-23
 
 - Vzhled Signál: okna a nastavení podle nového návrhu.
