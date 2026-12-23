@@ -1,8 +1,8 @@
 # Kacey 2 — port progress
 
-**State 2026-12-23.** kaceybody runs KC 2.0.5 since 00:09 (confirmed by the owner; the first night run went through). The new look "Signál" is finished on the branch `claude/kacey-signal-redesign`, **KC 2.0.17**, app 1.1: not pushed, not deployed. How to put it there and back: [MIGRATION.md](MIGRATION.md), the last part. The state before it is the tag `kc-2.0.5-pred-redesignem`.
+**State 2026-12-23.** kaceybody runs the new look "Signál", **KC 2.0.17**, since 08:41 (branch `claude/kacey-signal-redesign`, on the host the branch `kacey-signal`); the owner has not confirmed it yet. The app 1.1 is not in the phone. How to go back to 2.0.5: [MIGRATION.md](MIGRATION.md), the last part. The state before it is the tag `kc-2.0.5-pred-redesignem`.
 
-Next: the owner's go-ahead for the upload; then a proposal for a natural voice conversation (proposal first, no code).
+Next: the owner tries it out; then their decisions on the voice conversation ([HLAS-NAVRH.md](HLAS-NAVRH.md), nothing is built).
 
 ## Done
 - [x] Decisions, inventory, Skeleton API contract (`docs/redesign/`)

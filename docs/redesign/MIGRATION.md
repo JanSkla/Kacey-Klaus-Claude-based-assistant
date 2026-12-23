@@ -131,7 +131,15 @@ mkdir -p /var/lib/kacey/kacey2-tried && mv /var/lib/kacey/kacey.db* /var/lib/kac
 Prepared 2026-12-23. No new npm packages, no database migration; on the server only
 `GET /api/place` was added (core/routes/settings.js), everything else is the page. Data stay
 readable by 2.0.5, so the way back loses nothing. The first night on Kacey 2 (04:00, 23 Dec)
-ran through with its brief. Not tried: this version on the host's Node 22.
+ran through with its brief.
+
+**Done 2026-12-23 08:41.** Tried first on the host's Node 22 in the bwrap sandbox on a copy of the
+data (18 plugins, 6 changed test files), then switched by the owner: 18 plugins running, log clean,
+data as in the backup (only 26 notifications older than 30 days were purged, as always). The way-back
+line was run before the switch, so the merge landed on `kacey-2.0.5`; put right at once: the host is on
+the branch `kacey-signal` (2.0.17), `kacey-2.0.5` and `master` are 2.0.5. After going back, do not run
+the line of step 2 again (it would move `kacey-2.0.5`); go forward with `git switch kacey-signal`
+and a restart.
 
 Do it after the morning screen is closed and not close to the night run.
 
