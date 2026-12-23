@@ -1,7 +1,8 @@
 # Kacey 2 — port progress
 
-Branch `claude/kacey-architecture-redesign-67bb78` (not pushed, not deployed). Version **KC 2.0.3**.
-The redesign is complete on this branch (2026-12-22). What is left needs the owner: migration to kaceybody and the check on the real device, and a Claude Design pass over the `[design: pending]` entries.
+**State 2026-12-23.** kaceybody runs KC 2.0.5 since 00:09 (confirmed by the owner; the first night run went through). The new look "Signál" is finished on the branch `claude/kacey-signal-redesign`, **KC 2.0.16**, app 1.1: not pushed, not deployed. How to put it there and back: [MIGRATION.md](MIGRATION.md), the last part. The state before it is the tag `kc-2.0.5-pred-redesignem`.
+
+Next: the owner's go-ahead for the upload; then a proposal for a natural voice conversation (proposal first, no code).
 
 ## Done
 - [x] Decisions, inventory, Skeleton API contract (`docs/redesign/`)

@@ -123,3 +123,50 @@ mkdir -p /var/lib/kacey/kacey2-tried && mv /var/lib/kacey/kacey.db* /var/lib/kac
 
 - Never tried with Kacey 2 on the real host: microphone and voice, lights, player, memory server, calendar sync.
 - A plugin runs inside Kacey's process: an endless loop in one stops Kacey until `kacey.service` is restarted.
+
+---
+
+# The new look "Signál": KC 2.0.5 -> 2.0.16 on kaceybody
+
+Prepared 2026-12-23. No new npm packages, no database migration; on the server only
+`GET /api/place` was added (core/routes/settings.js), everything else is the page. Data stay
+readable by 2.0.5, so the way back loses nothing. The first night on Kacey 2 (04:00, 23 Dec)
+ran through with its brief. Not tried: this version on the host's Node 22.
+
+Do it after the morning screen is closed and not close to the night run.
+
+**1. Preparation** (Claude, after the owner says so; Kacey keeps running). Here:
+
+```
+git push -u origin claude/kacey-signal-redesign
+```
+
+On kaceybody, in the app's folder:
+
+```
+git branch kacey-2.0.5                    # the way back
+node --no-warnings -e "new (require('node:sqlite').DatabaseSync)('/var/lib/kacey/kacey.db').exec(\"VACUUM INTO '/var/lib/kacey/kacey.db.bak-before-signal'\")"
+node --no-warnings -e "new (require('node:sqlite').DatabaseSync)('/var/lib/kacey/klaus.db').exec(\"VACUUM INTO '/var/lib/kacey/klaus.db.bak-before-signal'\")"
+git fetch origin
+git merge-base --is-ancestor HEAD origin/claude/kacey-signal-redesign && echo "can go forward"
+```
+
+**2. Switch** (the owner, from this PC, one line, about a minute without Kacey):
+
+```
+ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && sudo -v && git merge --ff-only origin/claude/kacey-signal-redesign && sudo systemctl restart kacey.service"
+```
+
+**3. Check:** `/api/health` says 2.0.16, 18 plugins running, no errors in the log. Reload every open
+page, the bedside screen too. Then: a chat message, "KC" and a spoken answer, lights, music with the
+window Hraje, the calendar sync, the morning screen, and in the evening whether the look changes with
+the sunset.
+
+**The way back** (the owner, one line; the data stay):
+
+```
+ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && sudo -v && git switch kacey-2.0.5 && sudo systemctl restart kacey.service"
+```
+
+**The phone** is separate: the installed app shows the new page at once; its own screens and icon
+change after `android/app/build/outputs/apk/debug/app-debug.apk` (1.1) is installed over it.
