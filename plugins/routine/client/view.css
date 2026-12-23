@@ -9,7 +9,7 @@
 .grid__heads { display: grid; }
 .grid__heads span { font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; padding-bottom: 4px; grid-column: span 4; }
 .grid__day { font-size: 13px; color: var(--ink2); }
-.grid__day.is-today { color: var(--acc); font-weight: 600; }
+.grid__day.is-today { color: var(--mark); font-weight: 600; }
 .grid__hours { font-size: 13px; color: var(--ink3); font-variant-numeric: tabular-nums; text-align: right; }
 .grid__row { position: relative; min-width: 0; }
 .grid__cells { display: grid; gap: 1px 0; border: 1px solid var(--line); margin-bottom: 4px; }
@@ -26,7 +26,7 @@
 .noteedit {
   position: absolute; z-index: 8; top: 48px; width: 300px;
   display: flex; flex-direction: column; gap: 6px; padding: 10px;
-  background: var(--l1); border: 1px solid var(--acc); border-left: 6px solid var(--acc);
+  background: var(--l1); border: 1px solid var(--mark); border-left: 6px solid var(--mark);
   box-shadow: 0 2px 6px rgb(0 0 0 / .5); font-size: 12px;
 }
 .noteedit .row { flex-wrap: nowrap; gap: 6px; }
@@ -38,7 +38,7 @@
 .noteedit__info .input { min-width: 0; }
 .cell.is-mark { border-right: 1px solid #3a3a3a; }
 .cell.is-asleep { cursor: not-allowed; background: repeating-linear-gradient(135deg, #1c1c1c 0 4px, #242424 4px 8px); }
-.cell.is-sel { outline: 1px solid var(--acc); outline-offset: -1px; }
+.cell.is-sel { outline: 1px solid var(--mark); outline-offset: -1px; }
 
 .weektotals { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 .weektotals > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 24px; }
@@ -73,7 +73,7 @@
   }
   .daypick__day span { display: block; }
   .daypick__day em { display: block; font-size: 11px; font-style: normal; color: var(--ink3); }
-  .daypick__day[aria-pressed="true"] { background: var(--acc-dim); border-color: var(--acc); color: var(--acc); }
+  .daypick__day[aria-pressed="true"] { background: var(--acc-dim); border-color: var(--mark); color: var(--mark); }
   .daypaint__lede { padding: 10px 0 0; font-size: 12px; line-height: 1.6; }
   .daypaint__lede b { color: var(--ink2); }
   .daypaint { display: flex; flex-direction: column; margin: 10px 0 0 52px; border: 1px solid var(--line); }

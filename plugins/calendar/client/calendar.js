@@ -121,14 +121,14 @@ function sourceOf(e) {
   return String(e.source || e.origin || 'jiné');
 }
 
-/* A stable colour per source. The first source takes the accent (it is the
-   personal one in every setup seen so far); the rest get fixed hues, so a
-   colour does not change meaning when a calendar is added. */
-var SOURCE_COLOURS = ['var(--acc)', '#78a9ff', '#08bdba', '#d2a106', '#ee5396', '#a56eff'];
+/* A stable colour per source. The first source is the text colour (it is the
+   personal one in every setup seen so far); the rest take the category hues,
+   so a colour does not change meaning when a calendar is added. */
+var SOURCE_COLOURS = ['var(--ink)', '#8E6CF0', '#1D9E92', '#D99A1C', '#E0609C', '#3F9E58'];
 var sourceOrder = [];
 
 function colourFor(source) {
-  if (source === TASKS) return 'var(--acc)';
+  if (source === TASKS) return 'var(--ink)';
   var i = sourceOrder.indexOf(source);
   if (i === -1) { sourceOrder.push(source); i = sourceOrder.length - 1; }
   return SOURCE_COLOURS[i % SOURCE_COLOURS.length];
@@ -920,7 +920,7 @@ function renderDay() {
       onclick: function () { openEvent(e, top(s)); }
     }, [
       el('p', [unsureMark(e), clockOf(e.starts_at) + '  ' + (e.title || '(bez názvu)')]),
-      el('em', { style: running ? 'color:var(--acc)' : '' },
+      el('em', { style: running ? 'color:var(--ink)' : '' },
         unsureWord(e) + sourceOf(e) + ' · ' + clockOf(e.starts_at) + '–' + clockOf(e.ends_at))
     ]));
   });

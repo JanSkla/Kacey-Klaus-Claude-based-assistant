@@ -9,7 +9,7 @@
        Sekce paměti, and Oprávnění nástrojů — the core tools (klaus-memory's
        and kacey-core's); a plugin's own tools are switched on Pluginy →
        Podrobnosti, its settings there too;
-     - this device's: reading aloud, the language, the accent hue, the
+     - this device's: reading aloud, the language, the look (Podle času / Den / Večer), the
        readouts (ui/telemetry.js fills them), the two actions.
 
    Plugins mount their rows into the view's block slots while they are on
@@ -27,6 +27,7 @@ import * as bus from '../core/bus.js';
 import * as store from '../core/store.js';
 import { onEnter, currentView } from '../ui/router.js';
 import { say } from '../ui/toast.js';
+import { onTheme, setThemeMode, themeSentence } from '../ui/theme.js';
 import { primeTTS, cancelSpeech, feedTTS, flushTTS } from '../voice/tts.js';
 
 /* The calendars Kacey 1 knew; /api/calendar/sources (the calendar plugin)
@@ -230,6 +231,16 @@ export function initSettings(restartSession) {
   var p = painter({ sources: $('ctrlSources'), memory: $('ctrlMemory'), tools: $('ctrlTools'), denied: $('ctrlDenied') });
   painters.push(p);
   p();
+
+  /* Vzhled: this device's. The sentence keeps up with the clock (ui/theme.js). */
+  var looks = $('themeSeg').querySelectorAll('[data-theme-mode]');
+  Array.prototype.forEach.call(looks, function (b) {
+    b.addEventListener('click', function () { setThemeMode(b.dataset.themeMode); });
+  });
+  onTheme(function (info) {
+    Array.prototype.forEach.call(looks, function (b) { b.setAttribute('aria-pressed', String(b.dataset.themeMode === info.mode)); });
+    $('themeSay').textContent = themeSentence(info);
+  });
 
   $('testVoice').addEventListener('click', function () {
     primeTTS();

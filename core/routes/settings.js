@@ -7,10 +7,16 @@
  *              its Inspect panel, POST /api/plugins/:id/tools)
  *     refused: built-ins refused by configuration (config.js
  *              CHAT_DISALLOWED_TOOLS) — no switch can change those
+ *   GET /api/place     { ok, name, lat, lon } — where Kacey lives: the weather
+ *     plugin's setting, read also while that plugin is off (the day and evening
+ *     look follow the sun there, public/js/ui/theme.js). Never sent anywhere.
  *   PUT /api/settings  { values: { key: value } }  -> { ok, values } | 400 { ok: false, errors }
  */
 
 import express from 'express';
+
+/** The weather plugin's defaults (plugins/weather/manifest.json). */
+const PLACE = { place: 'Praha', lat: 50.08, lon: 14.42 };
 
 const short = (full) => String(full).split('__').pop() || String(full);
 const server = (full) => (String(full).startsWith('mcp__') ? String(full).split('__')[1] : 'vestavěný');
@@ -24,6 +30,13 @@ export function settingsRouter(skel) {
       name: short(fullName), fullName, server: server(fullName), allowed: s.toolAllowed(fullName),
     }));
     res.json({ ok: true, schema: s.schema, values: s.all(), tools, refused: skel.config.refusedTools || [] });
+  });
+
+  r.get('/api/place', (_req, res) => {
+    const s = skel.db.kvGet('settings:weather', {}) || {};
+    const ok = Number.isFinite(s.lat ?? PLACE.lat) && Number.isFinite(s.lon ?? PLACE.lon);
+    const p = ok ? { ...PLACE, ...s } : PLACE;
+    res.json({ ok: true, name: String(p.place || PLACE.place), lat: p.lat, lon: p.lon });
   });
 
   r.put('/api/settings', express.json({ limit: '64kb' }), (req, res) => {

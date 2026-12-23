@@ -22,6 +22,20 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.6 — 2026-12-23
+
+The new look "Signál", step 1 of 7 (docs/redesign, DESIGN.md §2):
+
+- Two looks, day and evening. By default they follow the sun at the place set in the
+  weather plugin (read through the new `GET /api/place`, also while that plugin is off;
+  worked out in the app, no internet). Nastavení → Vzhled: Podle času, Den, Večer,
+  remembered per device. When the sun cannot be worked out, it is day.
+- The accent hue is gone: the dial, its presets, `kacey.hue` and `?hue=`. A saved hue
+  is ignored.
+- Fonts Instrument Sans and Handjet are part of the app (`public/fonts/`, OFL).
+- Shared pieces redrawn: buttons, links, chips, switches, checkboxes, fields, cards,
+  rows; `/ui-kit.html` shows both looks.
+
 ## KC 2.0.5 — 2026-12-22
 
 From the first test on kaceybody (Node 22, Linux):

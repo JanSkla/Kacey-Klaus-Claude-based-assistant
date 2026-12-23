@@ -99,7 +99,7 @@ function renderActive() {
       el('p.timercard__big', mmss(t.left)),
       el('span.bar', el('span.bar__fill', {
         style: 'width:' + Math.round(t.left / t.total * 100) + '%;' +
-               'background:' + (t.running ? 'var(--acc)' : 'var(--ink3)') + ';transition:width 900ms linear'
+               'background:' + (t.running ? 'var(--ink)' : 'var(--ink3)') + ';transition:width 900ms linear'
       })),
       el('span.row', [
         el('button.btn.btn--sm', { type: 'button', onclick: function () { toggle(t.id); } },

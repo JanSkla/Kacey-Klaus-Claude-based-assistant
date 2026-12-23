@@ -4,12 +4,14 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
-<meta name="theme-color" content="#161616" />
+<meta name="theme-color" content="#08080B" />
 <meta name="description" content="Kacey — voice-first assistant with long-term memory." />
 <title>Kacey</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icons/icon-192.png" />
 <link rel="apple-touch-icon" href="icons/icon-180.png" />
+<script src="js/theme-boot.js"></script>
+<link rel="preload" href="fonts/InstrumentSans.ttf" as="font" type="font/ttf" crossorigin />
 <link rel="stylesheet" href="styles.css" />
 <!-- Kacey 2: the plugin shell (Pluginy page, header chips, overlay and
      takeover layers) and the layout mesh (#page/<id>). -->
@@ -278,16 +280,15 @@
 
   <div class="col col--rail">
     <section class="card">
-      <h2 class="card__title card__title--bar">Barva akcentu</h2>
-      <div class="presets" id="huePresets">
-        <button type="button" class="preset" data-h="1"   style="--p:1">RED</button>
-        <button type="button" class="preset" data-h="33"  style="--p:33">AMBER</button>
-        <button type="button" class="preset" data-h="150" style="--p:150">JADE</button>
-        <button type="button" class="preset" data-h="193" style="--p:193">CYAN</button>
-        <button type="button" class="preset" data-h="225" style="--p:225">BLUE</button>
-        <button type="button" class="preset" data-h="285" style="--p:285">VIOLET</button>
+      <h2 class="card__title card__title--bar">Vzhled</h2>
+      <div class="card__foot card__foot--block">
+        <div class="seg" id="themeSeg" role="group" aria-label="Vzhled">
+          <button type="button" class="seg__opt" data-theme-mode="auto">Podle času</button>
+          <button type="button" class="seg__opt" data-theme-mode="day">Den</button>
+          <button type="button" class="seg__opt" data-theme-mode="evening">Večer</button>
+        </div>
+        <p class="muted" id="themeSay" aria-live="polite"></p>
       </div>
-      <p class="muted card__foot card__foot--block">Povrchy zůstávají neutrálně šedé — mění se jen akcent.</p>
     </section>
     <section class="card">
       <h2 class="card__title card__title--bar">Akce</h2>

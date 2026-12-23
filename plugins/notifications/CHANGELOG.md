@@ -1,5 +1,9 @@
 # Changelog — notifications
 
+## 1.1.1 — 2026-12-23
+
+- Colours and shared pieces of the new look "Signál" (KC 2.0.6): what the accent said in a line or a word is now `--mark`, literals became tokens. No change in function.
+
 ## 1.1.0 — 2026-12-22
 
 - Hlídač zpráv (Kacey 1.0.24): "dej vědět, až mi napíše Petr na Instagramu". Screen `watch`, the

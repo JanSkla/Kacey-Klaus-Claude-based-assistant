@@ -1,5 +1,9 @@
 # web-search — changelog
 
+## 1.0.1 — 2026-12-23
+
+- Colours and shared pieces of the new look "Signál" (KC 2.0.6): what the accent said in a line or a word is now `--mark`, literals became tokens. No change in function.
+
 ## 1.0.0 — 2026-11-11
 - Ported from KC 1.0.23 (Kacey 1: web.js, the web tracking in KaceySession,
   webOfTranscript in the history route, public/js/ui/websources.js,

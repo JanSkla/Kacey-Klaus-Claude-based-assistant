@@ -11,9 +11,9 @@
 .sttpick__seg { flex: 0 0 auto; }
 .sttpick__seg .seg__opt { white-space: nowrap; }
 .sttpick__seg .seg__opt:disabled { cursor: wait; opacity: .45; }
-.sttpick__seg .seg__opt[aria-pressed="true"]:disabled { opacity: 1; background: var(--acc-dim); border-color: var(--acc); color: var(--acc); }
+.sttpick__seg .seg__opt[aria-pressed="true"]:disabled { opacity: 1; background: var(--acc-dim); border-color: var(--mark); color: var(--mark); }
 .sttpick[data-st="ok"] .sttpick__state { color: var(--ok); }
-.sttpick[data-st="busy"] .sttpick__state { color: var(--acc); animation: pulseDot 1.4s infinite; }
+.sttpick[data-st="busy"] .sttpick__state { color: var(--mark); animation: pulseDot 1.4s infinite; }
 .sttpick[data-st="err"] .sttpick__state { color: var(--err); }
 
 /* Hlasitost Kacey (views/ttsvolume.js): − slider + and the number where the switch would be.
@@ -29,7 +29,7 @@
 /* Offline / server down: the meta line gets a --warn edge, like .runwin__off; the slider keeps working. */
 .ttsvol.is-off .srow__text em { padding-left: 8px; border-left: 2px solid var(--warn); }
 .ttsvol.is-new { animation: ttsvolNew 2.4s ease-out; }
-@keyframes ttsvolNew { 0%, 30% { box-shadow: inset 3px 0 0 var(--acc); background: var(--acc-dim); } 100% { box-shadow: inset 3px 0 0 transparent; } }
+@keyframes ttsvolNew { 0%, 30% { box-shadow: inset 3px 0 0 var(--mark); background: var(--acc-dim); } 100% { box-shadow: inset 3px 0 0 transparent; } }
 
 /* ---- voiceprint -------------------------------------------------------- */
 
@@ -39,15 +39,15 @@
   flex: 1 1 0; min-width: 0; font: inherit; font-size: 14px; font-weight: 600; letter-spacing: .04em;
   padding: 13px 10px; cursor: pointer; border: 1px solid var(--line2); background: var(--l2); color: var(--ink2);
 }
-.vw__mode[aria-pressed="true"] { border-color: var(--acc); background: var(--acc); color: var(--on-acc); }
+.vw__mode[aria-pressed="true"] { border-color: var(--mark); background: var(--acc); color: var(--on-acc); }
 .vw__rec { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 20px 6px; }
 .vw__recNote { font-size: 14px; color: var(--ink2); }
 .vw__level { flex: 1 1 60px; height: 6px; background: linear-gradient(to right, var(--acc) calc(var(--lvl, 0) * 100%), var(--l3) 0); }
 .vw__list { list-style: none; margin: 0; padding: 10px 20px; display: flex; flex-direction: column; gap: 6px; }
 .vw__item { display: flex; align-items: center; gap: 14px; padding: 11px 14px; background: var(--l2); border: 1px solid var(--line); }
-.vw__item[data-playing] { border-color: var(--acc); }
+.vw__item[data-playing] { border-color: var(--mark); }
 .vw__play { flex: 0 0 auto; width: 32px; height: 32px; display: grid; place-items: center; font: inherit; font-size: 13px; cursor: pointer; background: var(--l3); border: 1px solid var(--line2); color: var(--ink); }
-.vw__item[data-playing] .vw__play { background: var(--acc); border-color: var(--acc); color: var(--on-acc); }
+.vw__item[data-playing] .vw__play { background: var(--acc); border-color: var(--mark); color: var(--on-acc); }
 .vw__itemName { font-size: 14px; color: var(--ink3); }
 .vw__itemLen { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .vw__itemLive { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ink3); }
@@ -67,7 +67,7 @@
 .vw__score { margin: 8px 0 0; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink2); }
 .vw__score[data-hit] { color: var(--ok); }
 .vw__sens { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 20px; font-size: 13px; letter-spacing: .06em; color: var(--ink2); }
-.vw__sens input { flex: 1 1 160px; min-width: 0; accent-color: var(--acc); }
+.vw__sens input { flex: 1 1 160px; min-width: 0; accent-color: var(--mark); }
 .vw__foot { padding: 0 20px 8px; }
 
 /* The Controller's wake word test monitor (voice/wake-monitor.js). */

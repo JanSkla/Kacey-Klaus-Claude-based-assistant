@@ -3,7 +3,7 @@
 
    Only the shared furniture lives here — the orb, the log, the composer, the
    top-bar buttons. Elements belonging to exactly one panel (the voiceprint
-   sheet, the telemetry rails, the hue dial, the calendar) are looked up by
+   sheet, the telemetry rails, the calendar) are looked up by
    the module that owns them, so a panel can be read on its own.
 
    Safe to resolve at import time: app.js is a module script, which the browser

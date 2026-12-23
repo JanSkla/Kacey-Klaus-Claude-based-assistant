@@ -63,13 +63,15 @@ flowchart TD
 | Styles | [public/styles.css](public/styles.css), ordered by section: tokens → base → header → views/layout → cards → controls → chat → lists → journal → calendar → brief → timers → controller → runner/focus → sheets → voiceprint → toast → phone overrides |
 | DOM building | [public/js/core/el.js](public/js/core/el.js) — `el('tag#id.class', attrs, children)`. No `innerHTML` anywhere for user/model text |
 | Routing | [public/js/ui/router.js](public/js/ui/router.js) — flips `hidden` on `.view[data-view]`, mirrors to `location.hash`. Any `[data-go="view"]` navigates |
-| Theme | [public/js/ui/theme.js](public/js/ui/theme.js) — writes one number, `--h`, to `:root`; persisted in localStorage, `?hue=` overrides per load |
+| Theme | Two looks, day and evening: `<html data-theme>` set by [public/js/ui/theme.js](public/js/ui/theme.js) from the sun ([core/sun.js](public/js/core/sun.js), place from `GET /api/place` = the weather plugin's setting). Nastavení → Vzhled: Podle času / Den / Večer, saved per device (`kacey.theme`); `?theme=day\|evening` overrides one load; [theme-boot.js](public/js/theme-boot.js) in the head stops a flash of the other look |
 | Strings | Chrome strings in [public/js/core/i18n.js](public/js/core/i18n.js) (`cs-CZ`, `en-US`); view copy is hardcoded Czech in HTML/JS (see §7) |
-| Theme mode | Dark only (`<meta name="color-scheme" content="dark">`) |
+| Theme mode | Both looks are dark (`<meta name="color-scheme" content="dark">`) |
 
-Design principles stated in the stylesheet header: neutral greys, **one** accent,
-monospace throughout, **no border radii** (only round status dots), surfaces never
-take the hue.
+Design principles stated in the stylesheet header: almost black, white and **one**
+main colour; at most one big surface per screen in that colour (the most important
+thing); red only for overdue, errors and deleting; everything square, no shadows,
+glass or gradients (the floating sticky note is the exception). Links are told by an
+underline, not by a colour.
 
 **Installable.** [manifest.webmanifest](public/manifest.webmanifest) (standalone, `--bg` background and theme colour, icons in `public/icons/`: the `.top__mark` square in `--acc` at hue 193 on `--bg`) makes the page an installable app and an Android share target; [sw.js](public/sw.js) only catches shares and caches nothing.
 
@@ -83,74 +85,60 @@ applies to it.
 
 ## 2. Design tokens
 
-All tokens are defined in `:root` in [public/styles.css:13-44](public/styles.css:13).
-Rows marked *(literal)* are values used repeatedly but **not** tokenised yet.
+The day set is `:root`, the evening set `:root[data-theme="evening"]`, both at the top of
+[public/styles.css](public/styles.css). A plugin uses the names only, so it follows both looks.
 
 ### Colour
 
-| Token | Value | Usage |
-|---|---|---|
-| `--h` | `193` (set at runtime by theme.js) | The single hue. Presets: 1 RED, 33 AMBER, 150 JADE, 193 CYAN, 225 BLUE, 285 VIOLET |
-| `--bg` | `#161616` | Page background, input fields, phone dock |
-| `--l1` | `#242424` | Level 1 surface: header, cards, sheets, tab bar |
-| `--l2` | `#2f2f2f` | Level 2: buttons, bubbles, tiles, entries, hover rows, "current" row |
-| `--l3` | `#3a3a3a` | Level 3: hovered buttons, chips, user bubble, bar tracks |
-| `--line` | `#414141` | Default 1px borders and dividers |
-| `--line2` | `#565656` | Stronger borders: controls, inputs, sheet box |
-| `--ink` | `#f4f4f4` | Primary text |
-| `--ink2` | `#c6c6c6` | Secondary text, meta |
-| `--ink3` | `#9a9a9a` | Tertiary: timestamps, labels, disabled-looking, past items |
-| `--acc` | `hsl(var(--h) 88% 66%)` | The accent: primary buttons, focus ring, "now", pressed states, progress fill |
-| `--acc-dim` | `hsl(var(--h) 88% 66% / .16)` | Accent wash: pressed button/switch bg, listening strip, drop target |
-| `--acc-press` | `hsl(var(--h) 88% 76%)` | Pressed accent fill (`.btn--accent:active`); Android `acc_press` in `btn_accent.xml` |
-| `--on-acc` | `#161616` | Text on an accent fill |
-| `--ok` | `#42be65` | Connected, done checkbox, allowed tool, voiceprint hit |
-| `--ok-dim` | `rgb(66 190 101 / .14)` | Wash behind the "Nová verze připravena" chip |
-| `--warn` | `#f1c21b` | Mock badge, telemetry warnings, "planned" rows, "Ke schválení" chip |
-| `--warn-dim` | `rgb(241 194 27 / .12)` | Wash behind the "Ke schválení" chip |
-| `--err` | `#fa4d56` | Errors, destructive controls, overdue, system bubbles. Fixed — never derived from `--h` |
-| `--wb-bg` | `#0e0e0e` | The whiteboard's plane (darker than `--bg`, so `--l1` cards lift off it); the board tiles' frames |
-| `--wb-dot` | `#343434` | The whiteboard's grid: a 2px square dot every 24px of the board (`conic-gradient`), doubled apart when zoomed far out |
-| `#2e2e2e` *(literal)* | | Row divider inside lists (`.rowbtn`, `.task`, `.tick`, `.cyclestep`, `.readout__row`, `.srow`) |
-| `#0b2a14`, `#1d2a20` *(literal)* | | Text on `--ok` fill; done runner item bg |
-| `#160203` *(literal)* | | Text on `--err` fill (`.btn--dangerfill`) |
-| `#1c1c1c`/`#232323`/`#242424` *(literal)* | | Diagonal hatch for sleep hours (calendar lane, routine grid) |
+| Token | Day | Evening | Usage |
+|---|---|---|---|
+| `--bg`, `--l1` | `#08080B` | `#0B0A09` | The page; a card or a column is the page itself, divided by lines |
+| `--l2`, `--acc-dim` | `#15151A` | `#161615` | A surface: a field, a tile, the row that is on |
+| `--l3`, `--line` | `#2A2A32` | `#2C2B29` | A surface on a surface, the empty part of a bar; borders and dividers |
+| `--line2` | `#5C5C66` | `#63605A` | The edge of a control |
+| `--ink` | `#FFFFFF` | `#F4ECDD` | Text |
+| `--ink2`, `--ink3` | `#9A9AA6` | `#A5A198` | Secondary text (one grey; both names stay for the plugins) |
+| `--acc` | `#1414FF` | `#B34A12` | The main colour, **only as a fill**: too dark for text or a line on black |
+| `--acc-press` | `#3A3AFF` | `#CC5A1C` | Pressed main colour |
+| `--px1`, `--px2` | `#00E5FF`, `#FF2BD6` | `#FFA02E`, `#0B4A31` | The two pixel edges of the drawings (sun, moon) |
+| `--spark` | `#C6D2ED` | `#F4ECDD` | Kacey's little star, the loading squares |
+| `--err` | `#FF5A4F` | `#FF4242` | Overdue, errors, deleting |
+
+Said once for both looks: `--mark` (= `--ink`: "now", focus, a pressed edge — what the accent used to say
+in a line, a word or an outline), `--on-acc` (= `--ink`), `--pri` / `--on-pri` (the main button: `--ink` with its
+text in `--acc`), `--on-err`, `--ok` / `--on-ok` / `--ok-dim` / `--warn` / `--warn-dim` (no green or amber any
+more: `--ink` and `--l2`; a state is a word), `--wb-bg` / `--wb-dot` (the whiteboard's plane and dots).
 
 **Data colours** (JS literals, not tokens):
 
 | Where | Values |
 |---|---|
-| Routine categories, [routine-cats.js](public/js/core/routine-cats.js) | routine `#d2a106`, gym `#ee5396`, work `#009d9a`, study `#a56eff`, free `#24a148`, commute `#8d8d8d`. Alpha suffix `66` in the grid, `1f` in the calendar lane |
+| Routine categories, [routine-cats.js](public/js/core/routine-cats.js) | routine `#D99A1C`, gym `#E0609C`, work `#1D9E92`, study `#8E6CF0`, free `#3F9E58`, commute `#8d8d8d` (not in the Signál design, kept). Only a left strip or a small square. Alpha suffix `66` in the grid, `1f` in the calendar lane |
 | Class types, [routine-cats.js](public/js/core/routine-cats.js) `KINDS` | přednáška `#fddc69`, cvičení `#a7f0ba`, laboratoř `#a6c8ff` — light tints that read on any category colour |
-| Calendar sources, [calendar.js:83](plugins/calendar/client/calendar.js:83) | `var(--acc)`, `#78a9ff`, `#08bdba`, `#d2a106`, `#ee5396`, `#a56eff` (assigned by first-seen order) |
+| Calendar sources, [calendar.js:83](plugins/calendar/client/calendar.js:83) | `var(--ink)`, `#8E6CF0`, `#1D9E92`, `#D99A1C`, `#E0609C`, `#3F9E58` (assigned by first-seen order) |
 | Whiteboard colours, [shared/board.js](plugins/whiteboards/shared/board.js) `COLORS` | šedá `#8d8d8d`, žlutá `#d2a106`, zelená `#24a148`, tyrkysová `#009d9a`, modrá `#78a9ff`, fialová `#a56eff`, růžová `#ee5396`, červená `#fa4d56` — the two palettes above, named so Kacey can say them. A card's 4px edge and kicker; a rectangle's fill at 13 % and border at 65 % (`color-mix`) |
 
 ### Typography
 
 | Token | Value |
 |---|---|
-| `--mono` | `"Consolas", "SFMono-Regular", "Menlo", ui-monospace, monospace` — the only family |
-| Body | 15px / 1.5, `-webkit-font-smoothing: antialiased` |
-| Weights | 400 and 600 only (600 = every "bold") |
+| `--sans` | `"Instrument Sans", system-ui, sans-serif` — everything (400, 500, 600) |
+| `--pix` | `"Handjet", …` — big numbers, times, window titles in capitals (500, 600) |
+| `--mono` | the old name, = `--sans` |
+| Body | 13px / 1.4, `-webkit-font-smoothing: antialiased` |
 | Numbers | `font-variant-numeric: tabular-nums` on every clock, count and time (`.num` helper) |
 
-Size scale in use *(literals, no tokens)*:
+Both fonts are variable TTFs in [public/fonts/](public/fonts/) with their OFL licences; nothing is loaded from the internet.
 
 | px | Used for |
 |---|---|
-| 10–11 | Tab labels (10 at ≤360px) |
-| 12 | `.label`, `.preset`, tick times, badges, phone header view label |
-| 13 | Default small: `.card__title`, `.btn`, meta, `.muted`, `.chip` |
-| 14 | Inputs, `.btn--fn`, subheads, sheet/entry body |
-| 15 | Body, `.card__title--lg`, `.sheet__title`, row titles, `.btn--lg` |
-| 16 | Chat bubble, composer input (never below 16 on phone — iOS zoom) |
-| 17 | Current row title, entry `h3`, tile value, journal prose |
-| 18–20 | `.briefline` (current 20), `.big`, `.runitem__label` |
-| 28–34 | Phone runner title, `.clock--sm` 30, `.clock` 32, done timer 34 |
-| 40–64 | `.timercard__big`/`.runner__title` 40, `.focus__title` 44, `.focus__clock` 64 (52 phone) |
-
-Line heights: 1.5 body · 1.6 bubbles, prompt, brief lines, entry text · 1.65 sheet notes · 1.75 journal prose.
-Letter-spacing: `.04em` brand/titles-lg, `.06em` card/sheet titles, `.08em` `.label` and phone view label.
+| 11 | Meta, times, counts, `.label`, `.link`, `.field__cap` |
+| 12 | `.btn`, `.chip`, `.seg__opt`, `.muted` |
+| 13 | Body, titles of rows, cards and sections (600) |
+| 15 | `.card__title--lg` |
+| 16 | Inputs on the phone (never below — iOS zoom) |
+| 20 | The page's title in the top bar |
+| 40 / 58 | `.big`, `.clock` in Handjet |
 
 ### Spacing
 
@@ -282,11 +270,11 @@ in styles.css and in its builder together. The calendar's `.daytl` and the line 
 | `.chip` / `.chips` · `k.ui.chips` | Toggle pill | `--tool` (red/green left bar), `--filter` | `aria-pressed="true"` accent fill | `el('button.chip.chip--filter', { type: 'button', onclick: fn }, m.month)` ([calendar.js](plugins/calendar/client/calendar.js), months-with-events jump) |
 | `.seg` / `.seg__opt` · `k.ui.seg` | Segmented choice — joined buttons, one pressed | — | `aria-pressed="true"` accent fill | `<span class="seg" role="group"><button class="seg__opt" data-span="1" aria-pressed="true">Den</button>…` (calendar range) |
 | `.tag` / `.tagstrip` | Removable tag chip above the journal text; `__x` remove, `__input` inline add field | — | strip `hidden` when empty | — [journal.js](plugins/journal/client/journal.js) |
-| `.switch` · `k.ui.switch` | On/off toggle, 48×24 | `__knob` | `aria-pressed`, `:disabled` dashed + hatched knob (can't work here); `.is-busy:disabled` in flight: dashed, `cursor: wait`, keeps its fill, solid `--line2` knob where it was | `el('button.switch', {'aria-pressed': 'true'}, el('span.switch__knob'))` — [controller.js](public/js/views/controller.js) |
+| `.switch` · `k.ui.switch` | On/off toggle, 32×18 (phone 52×28) | `__knob` | `aria-pressed`, `:disabled` dashed + hatched knob (can't work here); `.is-busy:disabled` in flight: dashed, `cursor: wait`, keeps its fill, solid `--line2` knob where it was | `el('button.switch', {'aria-pressed': 'true'}, el('span.switch__knob'))` — [controller.js](public/js/views/controller.js) |
 | `.slider` · `k.ui.slider` | A value on a scale: native range in the look of `.vol`, with its value beside it | — | `:disabled`, `:focus-visible` | `k.ui.slider({ value: 40, min: 0, max: 100, label: 'Jas', onChange })` |
 | `.touch` | Added by the builders to links, chips, seg options and sliders: a 44px target on a phone, nothing on a desktop | — | — | — |
-| `.check` · `k.ui.check` | Task checkbox 18px | `--lg` 20px | `aria-pressed="true"` green; overdue red border | — [plugins/tasks/client/tasks.js](plugins/tasks/client/tasks.js) |
-| `.preset` / `.presets` | Hue swatch buttons | `style="--p:<hue>"` | `aria-current="true"` filled | — |
+| `.check` · `k.ui.check` | Task checkbox 16px | `--lg` 20px | `aria-pressed="true"` grey fill with a tick; overdue red border | — [plugins/tasks/client/tasks.js](plugins/tasks/client/tasks.js) |
+| `#themeSeg`, `#themeSay` | Nastavení → Vzhled: `.seg` Podle času · Den · Večer and the sentence "Teď je den. Večer začne se západem slunce, dnes v 16:02." | `aria-pressed` | [views/settings.js](public/js/views/settings.js) |
 | `.vw__mode` | Segmented choice | — | `aria-pressed` | — |
 | `.day` | Month-grid day; press and drag across days selects up to 7 | — | `.has-events`, `.is-past`, `.is-selected` (1-day range), `.is-inrange` (multi-day: accent border + `--acc-dim`), `.is-today`, `aria-pressed` | — [calendar.js](plugins/calendar/client/calendar.js) |
 | `.cell` | Routine paint cell | — | `.is-mark`, `.is-asleep`, `.is-sel` | — [plugins/routine/client/planner.js](plugins/routine/client/planner.js) |
@@ -622,6 +610,7 @@ At ≤1100px `--triple` drops the left stack. At ≤760px every view becomes one
 One line per feature that changes the UI. Newest first. Format: `YYYY-MM-DD — what changed (tokens / components / screens touched) [design: pending|synced]`.
 `pending` means Claude Design hasn't picked the change up yet; see [§0](#0-design-implementation-loop).
 
+- 2026-12-23 — **Signál, krok 1: barvy, den a večer, písma, společné prvky** (KC 2.0.6): the token block is replaced by two sets, day and evening, switched by the sun (`core/sun.js`, `ui/theme.js`, `GET /api/place`); the hue dial, its presets, `--h`, `kacey.hue` and `?hue=` are gone; new tokens `--mark`, `--pri`, `--on-pri`, `--on-err`, `--on-ok`, `--px1`, `--px2`, `--spark`, `--sans`, `--pix`; fonts Instrument Sans and Handjet in `public/fonts/`; `.btn`, `.link`, `.chip`, `.seg`, `.switch`, `.check`, `.input`, `.card`, `.rowbtn`, `.srow`, `.big`, `.clock` redrawn; calendar categories and sources in the design's colours; Nastavení → Vzhled [design: synced]
 - 2026-12-22 — **Hlídač zpráv jako součást pluginu notifications** (KC 2.0.4, notifications 1.1.0): Kacey 1.0.24's screen `watch`, the dialog Hlídat zprávy and `.watchflash` moved over as they were (nav order 64 in Další / Víc, the active count as its badge); the row divider uses `--line`, the just-fired wash is its own `watchNew`. No new tokens. [design: pending]
 - 2026-12-22 — **Opravy z kontroly v prohlížeči** (KC 2.0.3): `.mini__play` min-width 52 px + side padding instead of a fixed width ("Otevřít" was cut off); `.plug .plug__name` keeps its flex gap (version beside the badges); calendar cards get an error text "Kalendář teď nejde načíst." in `.empty` [design: pending]
 - 2026-12-22 — **Pluginy stavěné z chatu** (KC 2.0.2, plugin self-build 1.1.0 — the plugin lane): new view Sestavení (`builds`) from `k.ui` cards, the comparison `.bcmp` of a live and a candidate block or view, `.bcols`, the header chip `.upchip--build` with `.upchip__x`, the popup `.updlg` in one page for a plugin; the core popup says "Kde: Jádro aplikace"; a candidate's row in Pluginy got "Porovnat a rozhodnout". No new tokens. [design: pending]

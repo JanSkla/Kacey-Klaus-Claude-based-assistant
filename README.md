@@ -132,7 +132,7 @@ are used. Cloning a real person's voice would need that person's consent.
 | `public/index.html`  | The shell's markup, and the only place scripts are loaded     |
 | `public/app.js`      | Frontend entry point — boot and wiring, nothing else          |
 | `public/js/`         | The shell: `core/` `ui/` `voice/` `net/` `views/` `sdk/` (below) |
-| `public/styles.css`  | The shell's styling (`css/plugins.css`, `css/layout.css`: Pluginy and the layout mesh); one hue drives the whole palette |
+| `public/styles.css`  | The shell's styling (`css/plugins.css`, `css/layout.css`: Pluginy and the layout mesh); day and evening are two sets of the same tokens |
 | `docs/redesign/`     | Kacey 2: the decisions, the skeleton API, the inventory, the port's progress |
 | `ARCHITECTURE.md`    | How it all fits together, and the invariants that hold          |
 | `DESIGN.md`          | The UI's tokens, components and screens                        |

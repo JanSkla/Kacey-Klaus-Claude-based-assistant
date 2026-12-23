@@ -7,7 +7,7 @@
    public/styles.css until the stickies plugin is ported.
    ========================================================================= */
 
-.task { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #2e2e2e; }
+.task { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .groups .task { padding: 12px 0; }
 .task--overdue .check { border-color: var(--err); }
 .task__text { flex: 1; min-width: 0; }
@@ -18,7 +18,7 @@
 /* The due date: plain words in the today panel, a button in the full view. */
 .task__due { font: inherit; color: inherit; }
 button.task__due { background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted var(--line2); text-underline-offset: 3px; }
-button.task__due:hover, button.task__due[aria-expanded="true"] { color: var(--acc); }
+button.task__due:hover, button.task__due[aria-expanded="true"] { color: var(--mark); }
 button.task__due.is-empty { color: var(--ink3); }
 .task { flex-wrap: wrap; }
 .taskwhen { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0 2px 32px; }
@@ -28,10 +28,10 @@ button.task__due.is-empty { color: var(--ink3); }
   flex: 0 0 24px; width: 24px; align-self: stretch; padding: 0; font: inherit; font-size: 16px;
   color: var(--ink3); background: none; border: 0; cursor: grab; touch-action: none; user-select: none;
 }
-.task__grip:hover, .task__grip[aria-expanded="true"] { color: var(--acc); }
+.task__grip:hover, .task__grip[aria-expanded="true"] { color: var(--mark); }
 .task.is-dragging { position: relative; z-index: 5; background: var(--l2); box-shadow: 0 2px 6px rgb(0 0 0 / .5); }
 body.is-tagdrag, body.is-tagdrag * { cursor: grabbing !important; user-select: none; }
-.groups > .is-droptarget { background: var(--acc-dim); box-shadow: 0 0 0 6px var(--acc-dim); outline: 1px solid var(--acc); outline-offset: 6px; }
+.groups > .is-droptarget { background: var(--acc-dim); box-shadow: 0 0 0 6px var(--acc-dim); outline: 1px solid var(--mark); outline-offset: 6px; }
 .tasks__hint { margin: 2px 0 4px; font-size: 12px; }
 .groups > .tasks__none { grid-column: 1 / -1; margin: 0; }
 .tasks__drop { margin: 6px 0 0; padding: 14px; text-align: center; color: var(--ink3); border: 1px dashed var(--line); }
@@ -41,7 +41,7 @@ body.is-tagdrag, body.is-tagdrag * { cursor: grabbing !important; user-select: n
 .tasktag__cap { margin-right: 4px; font-size: 11px; letter-spacing: .08em; color: var(--ink3); }
 .tasktag .chip--filter { padding: 4px 10px; font-size: 13px; }
 /* A tag being renamed, in its group's head; and the cell that adds one. */
-.tagedit { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 6px; padding-bottom: 8px; border-bottom: 1px solid var(--acc); }
+.tagedit { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 6px; padding-bottom: 8px; border-bottom: 1px solid var(--mark); }
 .tagedit .input { flex: 1 1 160px; font-weight: 600; }
 .tagedit__acts { display: flex; gap: 8px; }
 .tagedit__cap { flex: 1 0 100%; font-size: 12px; letter-spacing: .08em; color: var(--ink3); }
@@ -55,7 +55,7 @@ body.is-tagdrag, body.is-tagdrag * { cursor: grabbing !important; user-select: n
   display: flex; gap: 8px; align-items: baseline; width: 100%; margin: 0 0 6px; padding: 6px 10px; cursor: pointer; text-align: left;
   font: inherit; font-size: 12px; line-height: 1.5; color: var(--ink2); background: var(--l2); border: 0; border-left: 3px solid var(--line2);
 }
-.taghint:hover { background: var(--l3); border-left-color: var(--acc); }
+.taghint:hover { background: var(--l3); border-left-color: var(--mark); }
 .taghint__cap { flex: none; font-size: 11px; letter-spacing: .08em; color: var(--ink3); }
 .taghint__text { min-width: 0; overflow-wrap: anywhere; }
 .taghint__toggle { white-space: nowrap; }
@@ -88,21 +88,21 @@ body[data-view="focus"] .top, body[data-view="focus"] .sidenav { display: none; 
   padding: 0 20px; text-align: left; cursor: pointer; font: inherit; color: var(--ink);
   background: var(--l2); border: 1px solid var(--line2);
 }
-.runitem.is-done { background: #1d2a20; border-color: var(--ok); }
+.runitem.is-done { background: var(--l2); border-color: var(--ok); }
 .runitem__box { width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center; font-size: 18px; font-weight: 600; border: 1px solid var(--line2); background: var(--l1); color: transparent; }
-.runitem.is-done .runitem__box { background: var(--ok); border-color: var(--ok); color: #0b2a14; }
+.runitem.is-done .runitem__box { background: var(--ok); border-color: var(--ok); color: var(--on-ok); }
 .runitem__label { font-size: 20px; }
 .runitem.is-done .runitem__label { color: var(--ink3); text-decoration: line-through; }
 .runitem__note { font-size: 14px; color: var(--ink2); margin-left: auto; }
 .focus { align-items: center; justify-content: center; gap: 0; padding: 40px 32px; }
 .focus__title { margin: 0; font-size: 44px; font-weight: 600; text-align: center; max-width: 24ch; text-wrap: pretty; }
-.focus__clock { margin: 40px 0 0; font-size: 64px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--acc); }
+.focus__clock { margin: 40px 0 0; font-size: 64px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--mark); }
 .focus .row { margin-top: 40px; }
 .task__warn { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 14px; color: var(--warn); }
 .task__warn::before { content: ""; width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--warn); }
 /* ---- small things: task origin, controller ---- */
 .task__origin { flex: none; display: flex; align-items: center; gap: 6px; align-self: flex-start; }
-.origin--kacey { border-color: var(--acc); color: var(--acc); }
+.origin--kacey { border-color: var(--mark); color: var(--mark); }
 .origin__why {
   flex: 0 0 32px; width: 32px; height: 32px; padding: 0; font: inherit; font-size: 14px; cursor: pointer;
   background: none; border: 1px solid transparent; color: var(--ink3);
@@ -129,7 +129,7 @@ body[data-view="focus"] .top, body[data-view="focus"] .sidenav { display: none; 
   .view[data-view="tasks"] .card--pad > .pairrow { grid-column: 1 / -1; }
   .view[data-view="tasks"] .card--pad > .bar { margin-top: 10px; }
   .view[data-view="tasks"] .card--pad > .muted { margin: 10px 0 0; }
-  .groups .task { min-height: 60px; padding: 8px 14px; border-bottom: 0; border-top: 1px solid #2e2e2e; }
+  .groups .task { min-height: 60px; padding: 8px 14px; border-bottom: 0; border-top: 1px solid var(--line); }
   .groups .task { flex-wrap: wrap; row-gap: 8px; }
   .groups .task__text { flex: 1 1 calc(100% - 56px); min-width: calc(100% - 56px); }
   .groups .task .btn { flex: 1 1 40%; min-height: 40px; }
@@ -202,7 +202,7 @@ body[data-view="focus"] .top, body[data-view="focus"] .sidenav { display: none; 
   .focus .row #focusLeave { min-height: 52px; }
 }
 @media (max-width: 760px) {
-  .tasks-today__list .task { min-height: 48px; padding: 6px 14px; gap: 12px; border-bottom: 0; border-top: 1px solid #2e2e2e; }
+  .tasks-today__list .task { min-height: 48px; padding: 6px 14px; gap: 12px; border-bottom: 0; border-top: 1px solid var(--line); }
 /* 3c: the task dock */
   .view[data-view="tasks"] .taskdock {
     position: sticky; bottom: 0; z-index: 5; margin: 12px -12px 0;
@@ -215,8 +215,8 @@ body[data-view="focus"] .top, body[data-view="focus"] .sidenav { display: none; 
     background: var(--l1); border: 1px solid var(--line); color: var(--ink2); cursor: pointer;
   }
   .taskdock__reply[hidden] { display: none; }
-  .taskdock__reply b { flex: none; font-weight: 600; color: var(--acc); }
-  .taskdock__chat { flex: none; color: var(--acc); }
+  .taskdock__reply b { flex: none; font-weight: 600; color: var(--mark); }
+  .taskdock__chat { flex: none; color: var(--mark); }
   .taskdock .composer { padding-left: 10px; }
   .taskdock .composer .btn { min-height: 44px; padding: 0 14px; font-size: 14px; font-weight: 600; }
 /* 3e: the Termín sheet */
@@ -240,10 +240,10 @@ body[data-view="focus"] .top, body[data-view="focus"] .sidenav { display: none; 
    lístečky's layer; its top edge and kicker take --acc (a list in progress, the runner's
    "Úkol probíhá"), not the note's žlutá. The runner's .runitem, smaller. Desktop only:
    the phone keeps the full-screen runner. */
-.runwin { --c: var(--acc); min-width: 280px; min-height: 240px; }
+.runwin { --c: var(--mark); min-width: 280px; min-height: 240px; }
 .runwin.is-complete { --c: var(--ok); }
 .runwin.is-flash { animation: runwinFlash 600ms cubic-bezier(.2, 0, .38, .9); }
-@keyframes runwinFlash { 0%, 40% { outline: 2px solid var(--acc); outline-offset: 2px; } 100% { outline: 2px solid transparent; outline-offset: 2px; } }
+@keyframes runwinFlash { 0%, 40% { outline: 2px solid var(--mark); outline-offset: 2px; } 100% { outline: 2px solid transparent; outline-offset: 2px; } }
 .runwin__count { font-size: 12px; color: var(--ink3); white-space: nowrap; }
 .runwin.is-complete .runwin__count { color: var(--ok); }
 .runwin__body { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 12px 10px; }

@@ -1,7 +1,7 @@
 {
   "id": "night-and-morning",
   "name": "Noc a ráno",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Usínání a spánek, noční plánování (D.R.E.A.M.): pravidla → úkoly, návrhy od Kacey, ranní brief s předem namluveným hlasem, ranní obrazovka s checklistem, noční pohled a časová osa noci. Poskytuje night.v1.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",

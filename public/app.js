@@ -24,7 +24,7 @@
        log.js         the transcript, the status line, the alert strip
        telemetry.js   the HUD rails
        labels.js      re-labelling the chrome when language or mute changes
-       theme.js       one hue drives the whole interface
+       theme.js       day and evening, by the sun
        attachments.js images on the way to Kacey: paste, paperclip, drop
        calendar.js    the month grid, the day lane, and the Today panel
        psheet.js      panels that become bottom sheets on a phone
@@ -37,7 +37,7 @@
         plugins/night-and-morning)
        settings.js    Nastavení (route `controller`): the core settings
                       (sources, memory sections, core tool permissions —
-                      /api/settings) and this device's voice, language, hue
+                      /api/settings) and this device's voice, language, look
 
      voice/  the speakers (the microphone is the voice plugin's)
        sentences.js   sentence boundaries — pure, no DOM, no state
@@ -137,7 +137,7 @@ if (EMBED) { state.muted = true; document.documentElement.classList.add('is-embe
    ======================================================================= */
 
 initAttachments();
-initTheme();           // restores the hue, wires the presets, paints once
+initTheme();           // day or evening, now and at the next switch
 
 /* The views. initRouter() goes last: routing to the opening view runs that
    view's enter hook, which renders — and it must find every listener already

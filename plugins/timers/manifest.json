@@ -1,7 +1,7 @@
 {
   "id": "timers",
   "name": "Časovače",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Kuchyňské časovače: rychlé délky, vlastní minuty a sekundy, pojmenované uložené časovače. Běžící časovače žijí jen ve stránce; doběhnutý časovač cinkne a ohlásí se.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",

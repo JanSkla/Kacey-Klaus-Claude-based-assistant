@@ -1,5 +1,9 @@
 # whiteboards — changelog
 
+## 1.0.3 — 2026-12-23
+
+- Colours and shared pieces of the new look "Signál" (KC 2.0.6): what the accent said in a line or a word is now `--mark`, literals became tokens. No change in function.
+
 ## 1.0.2 — 2026-11-12
 
 - The block `whiteboards.recent` and the chat card of an edited board are composed from

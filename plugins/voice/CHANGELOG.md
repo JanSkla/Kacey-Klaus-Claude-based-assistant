@@ -1,5 +1,9 @@
 # voice — changelog
 
+## 1.0.2 — 2026-12-23
+
+- Colours and shared pieces of the new look "Signál" (KC 2.0.6): what the accent said in a line or a word is now `--mark`, literals became tokens. No change in function.
+
 ## 1.0.1 — 2026-11-12
 - Kacey's persona fragment and the app_stt / app_voice_volume answers name **Nastavení** (the core view that was the Controller, KC 2.0.0).
 

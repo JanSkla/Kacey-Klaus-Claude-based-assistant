@@ -173,7 +173,7 @@ Three kinds, each with one home:
 | ---- | -------------- | --------- |
 | **Core settings** — which calendars the night sees, memory sections, the core tool switches | kacey.db core_kv `settings:core` (`core/settings.js`, `ctx.coreSettings`) | Nastavení (route `controller`), Pluginy → Kacey → Podrobnosti |
 | **A plugin's settings** — declared in its manifest with types and defaults | core_kv `settings:<id>` (`ctx.settings`) | Pluginy → the plugin → Podrobnosti → Nastavení; some plugins also draw their own (the night's rows on Nastavení) |
-| **This device's** — language, mute, hue, wake word, voice, window positions | the browser's localStorage | Nastavení (shell rows) and the plugins' "Na tomhle zařízení" groups |
+| **This device's** — language, mute, look, wake word, voice, window positions | the browser's localStorage | Nastavení (shell rows) and the plugins' "Na tomhle zařízení" groups |
 
 A plugin's tool switches are core_kv `tools.denied` (Pluginy → Podrobnosti).
 
@@ -320,7 +320,7 @@ panel, so a panel can be read on its own.
 | `log.js`          | The transcript, the status line, the alert strip         |
 | `telemetry.js`    | The HUD rails                                            |
 | `labels.js`       | Re-labelling the chrome when language or mute changes    |
-| `theme.js`        | One hue drives the whole interface                       |
+| `theme.js`        | Day and evening, by the sun (`core/sun.js`) or by hand      |
 | `voice-picker.js` | The voice select, and its fallback when XTTS is not running — plugins/voice/client since Kacey 2 |
 | `calendar.js` (plugins/calendar/client) | The calendar viewer — see [the day model](#the-calendar-day-model) for what the server hands it |
 
@@ -1072,7 +1072,7 @@ key and no memory database:
 | -------------------------- | ---------------------------------------------- |
 | `?mock=1`                  | A working UI, scripted replies                 |
 | `?mock=1&say=<text>`       | Auto-submits one turn on connect               |
-| `?hue=<0-359>`             | Override the theme for this load only          |
+| `?theme=day` / `evening`    | Override the look for this load only           |
 | `?openSettings=1`          | Open the dial on load                          |
 
 Type `/error`, `/offline` or `/long` in mock mode to exercise those branches.

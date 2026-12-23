@@ -8,9 +8,9 @@
 
 .cards { padding: 14px 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; align-content: start; }
 .entry { border: 1px solid var(--line); background: var(--l2); padding: 14px 16px; }
-.entry.is-unfinished { border-color: var(--acc); }
+.entry.is-unfinished { border-color: var(--mark); }
 .entry__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ink3); }
-.entry.is-unfinished .entry__when { color: var(--acc); }
+.entry.is-unfinished .entry__when { color: var(--mark); }
 .entry h3 { margin: 8px 0; font-size: 17px; font-weight: 600; }
 .entry p { margin: 0 0 10px; font-size: 14px; line-height: 1.6; text-wrap: pretty; }
 .entry__diag { color: var(--ink2); border-left: 3px solid var(--line2); padding-left: 10px; }
@@ -62,7 +62,7 @@
   .view[data-view="journal"] .col--rail > .card:last-child .fnlist { display: grid; grid-template-columns: 1fr 1fr; padding: 0; }
   .view[data-view="journal"] .col--rail > .card:last-child .btn--fn { justify-content: center; font-weight: 400; background: var(--l2); border: 1px solid var(--line2); color: var(--ink); }
   #jUnfinished { padding: 0; gap: 0; }
-  #jUnfinished .btn--fn { min-height: 56px; background: none; border: 0; border-top: 1px solid #2e2e2e; padding: 10px 14px; }
+  #jUnfinished .btn--fn { min-height: 56px; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 14px; }
 
   #jChatCard.is-psheet-open { height: calc(100% - 70px); }
   #jChatCard .card__body { flex: 1 1 auto; }
@@ -87,8 +87,8 @@
   .entry__foot .btn { min-height: 40px; }
 }
 
-#jUnfinished .is-current { border-color: var(--acc); }
-#jUnfinished .is-current .rowbtn__time { color: var(--acc); }
+#jUnfinished .is-current { border-color: var(--mark); }
+#jUnfinished .is-current .rowbtn__time { color: var(--mark); }
 .junfinished__empty { margin: 0; padding: 4px 2px; }
 .entry--empty { grid-column: 1 / -1; padding: 28px; }
 
@@ -98,7 +98,7 @@
   .view[data-view="journal"] .card--pad [data-dictate][aria-pressed="false"] .dot { background: var(--on-acc); }
   .view[data-view="journal"] .card--pad [data-dictate][aria-pressed="true"] { background: var(--l2); border: 1px solid var(--line2); color: var(--ink); }
   #jUnfinished .btn--fn { display: block; text-align: left; padding: 8px 14px; border-left: 4px solid transparent; }
-  #jUnfinished .is-current { border-left-color: var(--acc); border-top-color: #2e2e2e; }
+  #jUnfinished .is-current { border-left-color: var(--mark); border-top-color: var(--line); }
   #jUnfinished .rowbtn__time { font-size: 12px; }
   .junfinished__empty { padding: 12px 14px; font-size: 14px; }
 

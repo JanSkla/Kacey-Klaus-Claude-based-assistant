@@ -11,11 +11,11 @@
    ========================================================================= */
 
 export var CATS = {
-  routine: { label: 'Rutina', color: '#d2a106' },
-  gym:     { label: 'Pohyb',  color: '#ee5396' },
-  work:    { label: 'Práce',  color: '#009d9a' },
-  study:   { label: 'Studium', color: '#a56eff' },
-  free:    { label: 'Volno',  color: '#24a148' },
+  routine: { label: 'Rutina', color: '#D99A1C' },
+  gym:     { label: 'Pohyb',  color: '#E0609C' },
+  work:    { label: 'Práce',  color: '#1D9E92' },
+  study:   { label: 'Studium', color: '#8E6CF0' },
+  free:    { label: 'Volno',  color: '#3F9E58' },
   commute: { label: 'Cesta',  color: '#8d8d8d' }
 };
 

@@ -43,7 +43,7 @@ body { overflow: hidden; }
   transition: background var(--motion);
 }
 .mesh__page:hover { background: var(--l3); }
-.mesh__page[aria-pressed="true"] { background: var(--acc); border-color: var(--acc); color: var(--on-acc); font-weight: 600; }
+.mesh__page[aria-pressed="true"] { background: var(--acc); border-color: var(--mark); color: var(--on-acc); font-weight: 600; }
 
 .mesh__editbtn { color: var(--ink2); }
 .mesh__tools { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: var(--gap); align-items: center; }
@@ -141,7 +141,7 @@ body { overflow: hidden; }
   gap: 6px;
   padding: 8px;
   background: var(--l1);
-  border-bottom: 1px solid var(--acc);
+  border-bottom: 1px solid var(--mark);
 }
 .mesh__edtitle {
   margin: 0;

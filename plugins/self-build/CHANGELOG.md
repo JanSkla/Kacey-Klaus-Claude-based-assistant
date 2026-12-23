@@ -1,5 +1,9 @@
 # Changelog — self-build
 
+## 1.1.2 — 2026-12-23
+
+- Colours and shared pieces of the new look "Signál" (KC 2.0.6): what the accent said in a line or a word is now `--mark`, literals became tokens. No change in function.
+
 ## 1.1.1
 - A file whose name differs from an existing one only in case is refused on Linux too (`server/INDEX.js` next to `server/index.js`).
 

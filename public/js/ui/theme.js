@@ -1,130 +1,95 @@
 /* =========================================================================
-   THEME — one hue drives the whole interface, and the sheet that sets it.
+   THEME — day and evening ("Signál").
 
-   Everything visible is derived from a single CSS custom property, so the whole
-   look is one number. That number is persisted, overridable per-load with
-   ?hue=, and reachable by keyboard as well as by dragging the dial.
+   Two fixed sets of colours in styles.css, picked by <html data-theme>. From
+   sunrise to sunset it is day, otherwise evening; the place is the one in the
+   weather plugin's settings (GET /api/place, also while that plugin is off).
+   The choice Podle času / Den / Večer is this device's and always wins.
+
+   Only the look follows this. The lights, the alarm, the bedtime reminders and
+   the night run have their own clocks.
    ========================================================================= */
 
-import { LS_HUE } from '../core/state.js';
-import { $ } from '../core/dom.js';
+import { LS_THEME, LS_THEME_NOW, LS_PLACE } from '../core/state.js';
+import { MODES, PLACE, themeAt, validPlace } from '../core/sun.js';
 
-var DEFAULT_HUE = 193;
-var hue = DEFAULT_HUE;
+var mode = 'auto', place = PLACE, now = { theme: 'day', next: null, ok: true };
+var forced = null, timer = 0, fns = [], placeAt = 0;
+var HOUR = 3600000;
 
-var hueRing = $('hueRing'), hueKnob = $('hueKnob'), hueValue = $('hueValue');
-var sheet = $('settingsPanel'), settingsBtn = $('settings'), settingsClose = $('settingsClose');
+function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+function write(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* private mode */ } }
 
-/* The alert colour used to rotate away from the accent so a red accent would
-   not make errors look like ordinary readings. It is a fixed red now (see
-   --err in styles.css): rotating it turned destructive buttons green whenever
-   the accent was red, and a green "delete for good" is a worse failure than
-   the clash the rotation avoided. */
-
-function applyHue(h, persist) {
-  hue = ((Math.round(h) % 360) + 360) % 360;
+/* Work it out again and paint. Called at the switch itself and whenever the
+   clock may have jumped: waking up, a new day, coming back to the page. */
+export function refreshTheme() {
+  clearTimeout(timer);
+  now = themeAt(Date.now(), forced || mode, place);
   var root = document.documentElement;
-  root.style.setProperty('--h', String(hue));
-
-  if (hueKnob) hueKnob.style.transform = 'rotate(' + hue + 'deg) translateY(-75px)';
-  if (hueValue) hueValue.textContent = String(hue);
-  if (hueRing) {
-    hueRing.setAttribute('aria-valuenow', String(hue));
-    hueRing.setAttribute('aria-valuetext', 'odstín ' + hue);
-  }
-  Array.prototype.forEach.call(document.querySelectorAll('.preset'), function (b) {
-    if (Number(b.dataset.h) === hue) b.setAttribute('aria-current', 'true');
-    else b.removeAttribute('aria-current');
-  });
-  // keep the browser UI (address bar on mobile) in step with the theme
+  root.setAttribute('data-theme', now.theme);
   var meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', 'hsl(' + hue + ' 62% 3%)');
-
-  if (persist) { try { localStorage.setItem(LS_HUE, String(hue)); } catch (e) {} }
+  if (meta) meta.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim() || '#08080B');
+  if (!forced) write(LS_THEME_NOW, JSON.stringify({ theme: now.theme, until: now.next }));
+  // At most an hour ahead: a timer does not know about sleep or a changed clock.
+  timer = setTimeout(refreshTheme, now.next ? Math.min(HOUR, Math.max(1000, now.next - Date.now() + 500)) : HOUR);
+  fns.forEach(function (fn) { fn(themeInfo()); });
 }
 
-/* The knob sits at translateY(-75px) after rotate(hue), i.e. hue 0 points up.
-   Convert a pointer position to the same convention. */
-function angleFromEvent(ev) {
-  var r = hueRing.getBoundingClientRect();
-  var dx = ev.clientX - (r.left + r.width / 2);
-  var dy = ev.clientY - (r.top + r.height / 2);
-  return (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+export function themeInfo() { return { mode: mode, theme: now.theme, next: now.next, ok: now.ok, place: place }; }
+
+/* fn(info) now and after every change; returns an unsubscribe. */
+export function onTheme(fn) {
+  fns.push(fn); fn(themeInfo());
+  return function () { fns = fns.filter(function (f) { return f !== fn; }); };
 }
 
-function openSettings(open) {
-  if (!sheet) return;
-  sheet.hidden = !open;
-  settingsBtn.setAttribute('aria-expanded', String(open));
-  if (open && hueRing) hueRing.focus();
-  else if (settingsBtn) settingsBtn.focus();
+export function setThemeMode(m) {
+  mode = MODES.indexOf(m) === -1 ? 'auto' : m;
+  forced = null;
+  write(LS_THEME, mode);
+  refreshTheme();
 }
 
-/* ---- wiring ------------------------------------------------------------
-   Called once from app.js: restore, wire, paint. Order matters — the dial has
-   to be showing the hue that is actually applied. */
+/* "Teď je den. Večer začne se západem slunce, dnes v 16:02." */
+export function themeSentence(info, at) {
+  if (info.mode !== 'auto') return info.theme === 'day' ? 'Pořád den, ať je kolik chce.' : 'Pořád večer, ať je kolik chce.';
+  if (!info.ok || !info.next) return 'Západ slunce se nepodařilo spočítat, platí den. Místo se nastavuje u počasí.';
+  var n = new Date(info.next), t = at || new Date();
+  var when = (n.getDate() === t.getDate() ? 'dnes' : 'zítra') + ' v ' + n.getHours() + ':' + String(n.getMinutes()).padStart(2, '0');
+  return info.theme === 'day'
+    ? 'Teď je den. Večer začne se západem slunce, ' + when + '.'
+    : 'Teď je večer. Den začne s východem slunce, ' + when + '.';
+}
 
+function loadPlace() {
+  if (Date.now() - placeAt < 60000) return;
+  placeAt = Date.now();
+  fetch('/api/place').then(function (r) { return r.ok ? r.json() : null; }).then(function (p) {
+    if (!validPlace(p)) return;
+    place = p; write(LS_PLACE, JSON.stringify(p));
+    refreshTheme();
+  }).catch(function () { /* offline: the last known place */ });
+}
+
+function woke() { if (document.visibilityState !== 'hidden') { refreshTheme(); loadPlace(); } }
+
+/* Called once from app.js. */
 export function initTheme() {
-  if (hueRing) {
-    var dragging = false;
-
-    hueRing.addEventListener('pointerdown', function (ev) {
-      dragging = true;
-      hueRing.setPointerCapture(ev.pointerId);
-      applyHue(angleFromEvent(ev), false);
-      ev.preventDefault();
-    });
-    hueRing.addEventListener('pointermove', function (ev) {
-      if (dragging) applyHue(angleFromEvent(ev), false);
-    });
-    hueRing.addEventListener('pointerup', function (ev) {
-      if (!dragging) return;
-      dragging = false;
-      try { hueRing.releasePointerCapture(ev.pointerId); } catch (e) {}
-      applyHue(hue, true);                       // commit once, not on every move
-    });
-    hueRing.addEventListener('pointercancel', function () {
-      dragging = false; applyHue(hue, true);
-    });
-
-    hueRing.addEventListener('keydown', function (ev) {
-      var step = ev.shiftKey ? 10 : 1;
-      if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') { applyHue(hue + step, true); ev.preventDefault(); }
-      else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') { applyHue(hue - step, true); ev.preventDefault(); }
-      else if (ev.key === 'Home') { applyHue(DEFAULT_HUE, true); ev.preventDefault(); }
-    });
-  }
-
-  Array.prototype.forEach.call(document.querySelectorAll('.preset'), function (b) {
-    b.addEventListener('click', function () { applyHue(Number(b.dataset.h), true); });
+  try { localStorage.removeItem('kacey.hue'); } catch (e) { /* Kacey 1's accent hue: gone */ }
+  var saved = read(LS_THEME);
+  if (MODES.indexOf(saved) !== -1) mode = saved;
+  try { var p = JSON.parse(read(LS_PLACE) || 'null'); if (validPlace(p)) place = p; } catch (e) { /* a broken value */ }
+  // ?theme=day|evening for this load only (screenshots, a framed copy).
+  var q = /[?&]theme=(day|evening)\b/.exec(location.search);
+  if (q) forced = q[1];
+  refreshTheme();
+  loadPlace();
+  document.addEventListener('visibilitychange', woke);
+  window.addEventListener('pageshow', woke);
+  window.addEventListener('focus', woke);
+  window.addEventListener('storage', function (ev) {
+    if (ev.key !== LS_THEME) return;
+    mode = MODES.indexOf(ev.newValue) === -1 ? 'auto' : ev.newValue;
+    refreshTheme();
   });
-
-  if (settingsBtn) settingsBtn.addEventListener('click', function () { openSettings(sheet.hidden); });
-  if (settingsClose) settingsClose.addEventListener('click', function () { openSettings(false); });
-  if (sheet) {
-    sheet.addEventListener('click', function (ev) {
-      if (ev.target === sheet) openSettings(false);        // click the backdrop
-    });
-  }
-  /* Capture phase: Escape must close the panel instead of reaching the
-     interrupt handler registered on document. */
-  document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape' && sheet && !sheet.hidden) {
-      openSettings(false);
-      ev.stopImmediatePropagation();
-      ev.preventDefault();
-    }
-  }, true);
-
-  try {
-    var savedHue = parseInt(localStorage.getItem(LS_HUE), 10);
-    if (!isNaN(savedHue)) hue = savedHue;
-  } catch (e) { /* private mode */ }
-  // ?hue=<0-359> overrides for this load only — handy for screenshots and for
-  // sharing a look without touching someone else's saved preference.
-  var hueParam = /[?&]hue=(\d{1,3})/.exec(location.search);
-  if (hueParam) hue = Number(hueParam[1]);
-  applyHue(hue, false);
-  // ?openSettings=1 opens the dial on load, so a headless browser can capture it.
-  if (/[?&]openSettings=1/.test(location.search)) openSettings(true);
 }

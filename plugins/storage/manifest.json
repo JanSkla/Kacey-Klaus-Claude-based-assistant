@@ -1,7 +1,7 @@
 {
   "id": "storage",
   "name": "Úložiště",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Soubory mezi počítačem a telefonem: nahrát (až 4 GB, streamem), stáhnout, náhled obrázků, videa, zvuku, PDF a textu, smazat s Vrátit (do dne). Kacey vypíše, uloží text nebo fotku z chatu, smaže, vrátí a otevře.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",

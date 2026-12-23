@@ -6,14 +6,14 @@
 
 /* ---- the morning checklist editor (ui/checkedit.js) ----
    Controller: numbered rows with ↑ ↓ ×. Morning (1f): ⋮⋮ handle, big type. */
-.checkedit__row { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid #2e2e2e; }
+.checkedit__row { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .checkedit__num { width: 22px; flex: none; text-align: right; font-size: 12px; color: var(--ink3); }
 .checkedit__input {
   flex: 1; min-width: 0; padding: 7px 8px; font: inherit; font-size: 14px; color: var(--ink);
   background: none; border: 1px solid transparent;
 }
 .checkedit__input:hover { border-color: var(--line2); }
-.checkedit__input:focus { outline: none; border-color: var(--acc); background: var(--bg); }
+.checkedit__input:focus { outline: none; border-color: var(--mark); background: var(--bg); }
 .checkedit__badge { flex: none; padding: 1px 6px; font-size: 12px; color: var(--ink2); border: 1px solid var(--line2); white-space: nowrap; }
 .checkedit__arrow, .checkedit__x {
   width: 30px; height: 30px; flex: none; padding: 0; cursor: pointer;
@@ -25,13 +25,13 @@
 .checkedit__x:hover { color: var(--err); }
 .checkedit__add { display: flex; gap: 8px; margin-top: 10px; }
 .checkedit__add .input { padding: 8px 10px; }
-.checkedit__add .input:focus { outline: 2px solid var(--acc); outline-offset: -1px; }
+.checkedit__add .input:focus { outline: 2px solid var(--mark); outline-offset: -1px; }
 .checkedit__addbtn { padding: 0 14px; }
 
 /* The morning variant (1f): legible from bed. */
 .checkedit--morning .checkedit__row { min-height: 54px; gap: 8px; padding: 0; }
 .checkedit--morning .checkedit__row.is-dragging { background: var(--l2); }
-.checkedit--morning .checkedit__row.is-target { box-shadow: inset 0 2px 0 var(--acc); }
+.checkedit--morning .checkedit__row.is-target { box-shadow: inset 0 2px 0 var(--mark); }
 .checkedit__handle { width: 28px; flex: none; text-align: center; font-size: 18px; color: var(--ink3); cursor: grab; touch-action: none; user-select: none; }
 .checkedit__handle.is-off { visibility: hidden; }
 .checkedit--morning .checkedit__input { font-size: 19px; padding: 8px 10px; }
@@ -39,7 +39,7 @@
 .checkedit--morning .checkedit__x { width: 48px; height: 48px; font-size: 22px; color: var(--ink2); border: 1px solid var(--line2); }
 .checkedit--morning .checkedit__x:hover { color: var(--err); border-color: var(--err); }
 .checkedit__add--morning { margin-top: 10px; }
-.checkedit__add--morning .input { height: 52px; padding: 0 12px; font-size: 18px; border-color: var(--acc); }
+.checkedit__add--morning .input { height: 52px; padding: 0 12px; font-size: 18px; border-color: var(--mark); }
 .checkedit__add--morning .seg__opt { height: 52px; padding: 0 14px; font-size: 15px; }
 .checkedit__add--morning .checkedit__addbtn { height: 52px; padding: 0 18px; font-size: 16px; }
 
@@ -100,17 +100,17 @@
 }
 .checkitem:hover { background: var(--l3); }
 .checkitem--wide { grid-column: 1 / -1; }
-.checkitem.is-open { border-color: var(--acc); }
+.checkitem.is-open { border-color: var(--mark); }
 .checkitem__box {
   flex: 0 0 30px; width: 30px; height: 30px; display: grid; place-items: center;
   font-size: 18px; font-weight: 600; color: var(--on-acc); border: 2px solid var(--line2);
 }
-.checkitem.is-done .checkitem__box { background: var(--acc); border-color: var(--acc); }
+.checkitem.is-done .checkitem__box { background: var(--acc); border-color: var(--mark); }
 .checkitem__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .checkitem__label { font-size: 20px; }
 .checkitem.is-done .checkitem__label { color: var(--ink3); text-decoration: line-through; }
 .checkitem__sub { font-size: 14px; color: var(--ink2); }
-.checkitem__go { font-size: 22px; color: var(--acc); }
+.checkitem__go { font-size: 22px; color: var(--mark); }
 
 .morningdone { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 40px; text-align: center; }
 .morningdone p { margin: 0; }
@@ -134,7 +134,7 @@
 .propcard__due { margin: 10px 0 0; font-size: 22px; color: var(--ink2); }
 .propcard__due b { color: var(--ink); font-weight: 600; }
 .propcard__edit { display: flex; flex-direction: column; gap: 8px; }
-.propcard__nameinput { font-size: 34px; font-weight: 600; padding: 10px 14px; border-color: var(--acc); }
+.propcard__nameinput { font-size: 34px; font-weight: 600; padding: 10px 14px; border-color: var(--mark); }
 .propcard__edit .seg__opt { min-height: 48px; padding: 0 16px; font-size: 16px; }
 .propcard__edit .input--when { min-height: 48px; font-size: 18px; }
 .propcard__why { padding: 16px 20px; background: var(--l2); border: 1px solid var(--line); }
@@ -154,7 +154,7 @@
 /* The quietest of three: still a real button, one step below the default. */
 .btn--quiet { background: var(--l1); color: var(--ink2); }
 
-.propoffer { display: flex; align-items: center; gap: 20px; padding: 16px 20px; background: var(--l1); border: 1px solid var(--acc); }
+.propoffer { display: flex; align-items: center; gap: 20px; padding: 16px 20px; background: var(--l1); border: 1px solid var(--mark); }
 .propoffer__text { flex: 1; min-width: 0; }
 .propoffer__text b { display: block; font-size: 22px; font-weight: 600; }
 .propoffer__text em { display: block; margin-top: 4px; font-size: 16px; font-style: normal; color: var(--ink2); }
@@ -172,12 +172,12 @@
 .rules__nav { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .rules__sets { max-height: 45vh; }
 
-.ruleset { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #2e2e2e; cursor: pointer; }
+.ruleset { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); cursor: pointer; }
 .ruleset:hover { background: var(--l2); }
 .ruleset.is-current { background: var(--l2); }
 .ruleset__text { flex: 1; min-width: 0; }
 .ruleset__text b { display: block; font-size: 15px; font-weight: 400; }
-.ruleset.is-current .ruleset__text b { color: var(--acc); font-weight: 600; }
+.ruleset.is-current .ruleset__text b { color: var(--mark); font-weight: 600; }
 .ruleset__text em { display: block; font-size: 12px; font-style: normal; line-height: 1.45; color: var(--ink2); }
 .ruleset.is-invalid .ruleset__text em { color: var(--warn); }
 .ruleset__go { font-size: 16px; color: var(--ink3); }
@@ -191,7 +191,7 @@
 .seg--wrap { flex-wrap: wrap; }
 .tagstrip--field { padding: 0; }
 .tagstrip--field .tag { font-size: 13px; background: var(--l2); border: 1px solid var(--line2); color: var(--ink); }
-.input.is-missing { border-color: var(--acc); }
+.input.is-missing { border-color: var(--mark); }
 
 .catpick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .catpick__opt {
@@ -202,14 +202,14 @@
 .catpick__opt[aria-pressed="true"] { background: var(--l3); border: 2px solid var(--cat); font-weight: 600; }
 .catpick__sw { width: 12px; height: 12px; flex: 0 0 12px; background: var(--cat); }
 
-.ruleitems { border-top: 1px solid #2e2e2e; }
-.ruleitem { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid #2e2e2e; font-size: 14px; }
+.ruleitems { border-top: 1px solid var(--line); }
+.ruleitem { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .ruleitem__box { width: 14px; height: 14px; border: 1px solid var(--line2); }
 .ruleitem__label { flex: 1; min-width: 0; }
 
 .rules__pvlede { margin: 0; padding: 10px 14px 4px; }
 .preview7 { padding: 0 14px 10px; }
-.preview7__row { padding: 8px 0; border-bottom: 1px solid #2e2e2e; }
+.preview7__row { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .preview7__row b { display: block; font-size: 13px; font-weight: 600; }
 .preview7__row span { display: block; font-size: 13px; }
 .preview7__row em { display: block; font-size: 12px; font-style: normal; color: var(--ink3); }
@@ -221,7 +221,7 @@
   width: 20px; height: 20px; flex: none; display: grid; place-items: center; padding: 0; cursor: pointer;
   background: none; border: 2px solid var(--line2); font: inherit; font-size: 13px; font-weight: 600; color: var(--on-acc);
 }
-.tickbox[aria-pressed="true"] { background: var(--acc); border-color: var(--acc); }
+.tickbox[aria-pressed="true"] { background: var(--acc); border-color: var(--mark); }
 .rules__before .input--when { width: 78px; height: 34px; font-size: 15px; text-align: center; }
 .rules__beforeoff { width: 78px; height: 34px; display: grid; place-items: center; border: 1px solid var(--line); color: var(--ink3); }
 .rules__beforeoff[hidden] { display: none; }
@@ -268,18 +268,18 @@ html.is-nightwake body > :not(#takeoverLayer) { visibility: hidden; }
 .nightview { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: var(--bg); color: var(--ink2); }
 .nightview[hidden] { display: none; }
 .nightview__bar { flex: 0 0 52px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--line); }
-.nightview__mark { width: 14px; height: 14px; border: 2px solid var(--acc); box-sizing: border-box; }
+.nightview__mark { width: 14px; height: 14px; border: 2px solid var(--mark); box-sizing: border-box; }
 .nightview__dot { width: 9px; height: 9px; border-radius: 50%; background: var(--acc); margin-left: 4px; }
 .nightview__state { font-size: 15px; color: var(--ink3); }
 .nightview__short { display: none; }
 .nightview__clock { margin-left: auto; font-size: 20px; color: var(--ink3); font-variant-numeric: tabular-nums; }
 .nightview__body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; width: 100%; max-width: 720px; margin: 0 auto; padding: 24px; box-sizing: border-box; }
 .nightview__who { margin: 0; font-size: 15px; color: var(--ink3); }
-.nightview__who--kacey { margin-top: 8px; color: var(--acc); }
+.nightview__who--kacey { margin-top: 8px; color: var(--mark); }
 .nightview__said, .nightview__reply { margin: -12px 0 0; font-size: 28px; line-height: 1.4; color: var(--ink2); }
 .nightview__acts { display: flex; gap: 10px; margin-top: 18px; }
 .nightview__sleep, .nightview__more { height: 60px; font: inherit; background: transparent; cursor: pointer; }
-.nightview__sleep { padding: 0 28px; font-size: 18px; border: 1px solid var(--acc); color: var(--acc); }
+.nightview__sleep { padding: 0 28px; font-size: 18px; border: 1px solid var(--mark); color: var(--mark); }
 .nightview__more { padding: 0 24px; font-size: 16px; border: 1px solid var(--line2); color: var(--ink3); }
 
 /* ---- the night routine on the phone (Claude Design 1a–2d, 3f–3h) ---- */
@@ -309,7 +309,7 @@ html.is-nightwake body > :not(#takeoverLayer) { visibility: hidden; }
   .morning__count { font-size: 17px; }
   .morning__check .card__head { padding: 6px 6px 6px 14px; }
   .morning__check .card__title--lg { font-size: 14px; }
-  .morning__edit { min-height: 44px; padding: 0 12px; font-size: 13px; background: none; border: 0; color: var(--acc); }
+  .morning__edit { min-height: 44px; padding: 0 12px; font-size: 13px; background: none; border: 0; color: var(--mark); }
   .morning__check .segbar { height: 6px; gap: 3px; padding: 0 14px 10px; }
   .morning__todayhead { padding: 10px 14px; }
   .morning__todayhead .card__title--lg { font-size: 14px; }
@@ -317,7 +317,7 @@ html.is-nightwake body > :not(#takeoverLayer) { visibility: hidden; }
   .morning__todayhead .link { font-size: 13px; }
   .morning__today .daytl { flex: 0 0 440px; }
   /* The bar on a phone: "Ráno", a short state, "Na hlavní" as a link. */
-  .bleedbar__home { min-height: 44px; padding: 0 12px; margin-left: auto; background: none; border: 0; color: var(--acc); font-size: 13px; }
+  .bleedbar__home { min-height: 44px; padding: 0 12px; margin-left: auto; background: none; border: 0; color: var(--mark); font-size: 13px; }
   /* 1f as a bottom sheet. */
   .morning__editsheet { align-items: flex-end; padding: 52px 8px 8px; }
   .checkedit-box .sheet__head { padding: 6px 6px 6px 14px; }
@@ -365,7 +365,7 @@ html.is-nightwake body > :not(#takeoverLayer) { visibility: hidden; }
   .propoffer__text em { font-size: 13px; }
   .propoffer .btn { min-height: 48px; font-size: 15px; }
   /* 2am–2dm: a header of its own (← Návrhy · count · segments), the actions docked under the scroll. */
-  .bleedbar__back { width: 44px; height: 44px; padding: 0; background: none; border: 0; color: var(--acc); font-size: 18px; }
+  .bleedbar__back { width: 44px; height: 44px; padding: 0; background: none; border: 0; color: var(--mark); font-size: 18px; }
   .view[data-view="proposals"] .bleedbar { padding: 0 12px 0 4px; }
   .bleedbar__progress { gap: 8px; }
   .bleedbar__progress b { font-size: 14px; }
@@ -378,7 +378,7 @@ html.is-nightwake body > :not(#takeoverLayer) { visibility: hidden; }
   #pEditActs { grid-template-columns: 1fr; }
   #pEditActs .btn--accent { min-height: 56px; }
   .propoffer { display: contents; }
-  .propoffer__text { padding: 14px; background: var(--l1); border: 1px solid var(--acc); }
+  .propoffer__text { padding: 14px; background: var(--l1); border: 1px solid var(--mark); }
   .propoffer__acts { display: grid; grid-template-columns: 1fr; gap: 8px; }
   .propoffer__acts .btn--accent { min-height: 56px; font-size: 16px; }
   .propview__accepted { align-items: flex-start; font-size: 13px; }
@@ -423,7 +423,7 @@ html.is-nightwake body > :not(#takeoverLayer) { visibility: hidden; }
   .rules__sets .rules__head .top__mark { width: 12px; height: 12px; }
   .rules__head .card__title, .rules__title { font-size: 16px; font-weight: 600; letter-spacing: 0; }
   .rules__head .link { min-height: 44px; padding: 0 4px; font-size: 13px; }
-  .rules__back { width: 44px; height: 44px; padding: 0; background: none; border: 0; color: var(--acc); font-size: 18px; }
+  .rules__back { width: 44px; height: 44px; padding: 0; background: none; border: 0; color: var(--mark); font-size: 18px; }
   .rules__setname { font-size: 12px; color: var(--ink3); }
   .rules__voicehint { margin: 0; padding: 0 4px; font-size: 13px; line-height: 1.55; color: var(--ink3); }
   .rules__sets .ruleset__text em { font-size: 13px; }
@@ -467,14 +467,14 @@ html.is-nightwake body > :not(#takeoverLayer) { visibility: hidden; }
   .nightview__state::after { content: " ·"; }
   .nightview__body { flex: 0 0 auto; gap: 14px; max-width: none; padding: 0; }
   .nightview__said, .nightview__reply { margin: 0; font-size: 19px; line-height: 1.45; }
-  .nightview__reply { color: var(--acc); }
+  .nightview__reply { color: var(--mark); }
   .nightview__acts { margin-top: 12px; }
   .nightview__sleep { flex: 1; height: auto; min-height: 56px; font-size: 16px; }
 }
 
 /* ==== Rules residuals (Night and Morning 3.1 / 3.4, 2026-10-08) ==== */
-#rNewSetForm { padding: 8px 10px; border-bottom-color: #2e2e2e; }
-#rNewSetName { border-color: var(--acc); padding: 8px 10px; }
+#rNewSetForm { padding: 8px 10px; border-bottom-color: var(--line); }
+#rNewSetName { border-color: var(--mark); padding: 8px 10px; }
 #rNewSetForm .btn { padding: 0 12px; font-size: 13px; font-weight: 600; }
 @media (max-width: 760px) {
   #rAt { width: 80px; min-height: 44px; }

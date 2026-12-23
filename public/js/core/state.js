@@ -12,7 +12,11 @@ export var LS_LANG = 'kacey.lang';
 export var LS_MUTED = 'kacey.muted';
 export var LS_VOICE = 'kacey.voice';
 /* kacey.wake / kacey.wake.mode (the wake word) are the voice plugin's keys now (plugins/voice). */
-export var LS_HUE = 'kacey.hue';
+/* the look: 'auto' (follows the sun) | 'day' | 'evening'; what it was last time, for
+   js/theme-boot.js; and the place the sun is worked out for (ui/theme.js) */
+export var LS_THEME = 'kacey.theme';
+export var LS_THEME_NOW = 'kacey.theme.now';
+export var LS_PLACE = 'kacey.place';
 
 export var LANGS = ['cs-CZ', 'en-US'];
 

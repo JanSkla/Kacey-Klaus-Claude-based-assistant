@@ -2,17 +2,17 @@
 .presetgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
 .presetgrid .btn { font-size: 16px; font-weight: 600; padding: 18px 10px; }
 .savedgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
-.savedgrid .btn { justify-content: space-between; width: 100%; padding: 11px 14px; font-size: 14px; border-left: 4px solid var(--acc); }
+.savedgrid .btn { justify-content: space-between; width: 100%; padding: 11px 14px; font-size: 14px; border-left: 4px solid var(--mark); }
 .customtimer { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 18px; background: var(--l2); border: 1px solid var(--line); }
 .customtimer .input { flex: 1 1 180px; }
 
 .timercard { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; background: var(--l1); border: 1px solid var(--line); }
-.timercard.is-done { border-color: var(--acc); }
+.timercard.is-done { border-color: var(--mark); }
 .timercard__head { display: flex; align-items: baseline; gap: 10px; font-size: 14px; }
 .timercard__head b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 400; }
 .timercard__head em { font-size: 13px; font-style: normal; color: var(--ink3); }
 .timercard__big { margin: 0; font-size: 40px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.timercard.is-done .timercard__big { font-size: 34px; color: var(--acc); }
+.timercard.is-done .timercard__big { font-size: 34px; color: var(--mark); }
 .timercard .row .btn { flex: 1 1 auto; font-size: 13px; }
 .timercard .row .btn--x { flex: 0 0 auto; }
 .timercard .row .btn:nth-child(2), .timercard .row .btn:nth-child(3) { flex: 0 0 auto; padding: 9px 12px; }
@@ -26,7 +26,7 @@
 .tmblock__row { display: flex; align-items: baseline; gap: 10px; }
 .tmblock__row b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 400; font-size: 14px; }
 .tmblock__left { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.tmblock__row.is-done .tmblock__left { color: var(--acc); }
+.tmblock__row.is-done .tmblock__left { color: var(--mark); }
 .tmblock__row.is-paused .tmblock__left { color: var(--ink3); }
 .tmblock__quick { flex-wrap: wrap; gap: 6px; }
 

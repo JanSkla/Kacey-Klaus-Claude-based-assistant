@@ -7,6 +7,7 @@
 <!-- The catalogue of js/sdk/ui.js: every building block in its states, with the
      app's own stylesheet and no session. For the Claude Design pass and for a
      look after a change. Not in the nav. Docs: SKELETON-API.md §5.5. -->
+<script src="js/theme-boot.js"></script>
 <link rel="stylesheet" href="styles.css">
 <style>
   /* The page only: the app's body does not scroll, a catalogue does. */
@@ -19,8 +20,8 @@
 <body>
 <div class="kit__head">
   <h1 class="card__title card__title--lg">Stavební bloky · k.ui</h1>
-  <p class="muted">Aplikace má jen tmavý vzhled; mění se odstín akcentu.</p>
-  <div class="row" id="hue"></div>
+  <p class="muted">Vzhled Signál: den a večer. V aplikaci se přepínají podle slunce.</p>
+  <div class="row" id="look"></div>
 </div>
 <main class="kit" id="kit"></main>
 <p class="toast" id="log" role="status" hidden></p>
@@ -42,9 +43,9 @@ function later(ok) { return function () { return new Promise(function (done) { s
 /** One tile of the catalogue. */
 function show(name, body, pad) { kit.appendChild(ui.card({ title: name, body: body, pad: pad !== false })); }
 
-document.getElementById('hue').appendChild(ui.seg({
-  label: 'Odstín akcentu', value: 193, options: [{ value: 193, label: 'azur' }, { value: 145, label: 'zelená' }, { value: 35, label: 'jantar' }, { value: 285, label: 'fialová' }],
-  onChange: function (h) { document.documentElement.style.setProperty('--h', h); }
+document.getElementById('look').appendChild(ui.seg({
+  label: 'Vzhled', value: document.documentElement.dataset.theme, options: [{ value: 'day', label: 'den' }, { value: 'evening', label: 'večer' }],
+  onChange: function (t) { document.documentElement.dataset.theme = t; }
 }));
 
 /* ---- card ---- */

@@ -20,8 +20,8 @@
 }
 .day.has-events { background: var(--l2); }
 .day.is-past { color: var(--ink3); }
-.day.is-selected { border-color: var(--acc); }
-.day.is-inrange { border-color: var(--acc); background: var(--acc-dim); }
+.day.is-selected { border-color: var(--mark); }
+.day.is-inrange { border-color: var(--mark); background: var(--acc-dim); }
 .monthgrid { user-select: none; }
 .day.is-today { background: var(--acc); color: var(--on-acc); font-weight: 600; }
 .cal__meta { margin: 0; padding: 0 14px 4px; }
@@ -40,12 +40,12 @@
 .calsync__text { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.4; color: var(--ink3); font-variant-numeric: tabular-nums; }
 .calsync__state { color: var(--ink2); }
 .calsync[data-st="err"] .calsync__state { color: var(--err); }
-.calsync[data-st="busy"] .calsync__state { color: var(--acc); }
+.calsync[data-st="busy"] .calsync__state { color: var(--mark); }
 .calsync[data-st="off"] .calsync__state { color: var(--ink3); }
 .calsync[data-st="off"] .calsync__btn { opacity: .45; }
 .calsync__invites { color: var(--warn); }
 .calsync__btn:disabled { cursor: default; }
-.calsync[data-st="busy"] .calsync__btn { color: var(--acc); border-color: var(--acc); }
+.calsync[data-st="busy"] .calsync__btn { color: var(--mark); border-color: var(--mark); }
 .calsync[data-st="busy"] .calsync__btn svg { animation: calsyncSpin 1s linear infinite; }
 @keyframes calsyncSpin { to { transform: rotate(360deg); } }
 body.is-hidden .calsync__btn svg { animation: none; }
@@ -70,7 +70,7 @@ body.is-hidden .calsync__btn svg { animation: none; }
   background: var(--l2); border: 1px solid var(--line); color: var(--ink);
 }
 .lane { position: relative; min-width: 0; }
-.tick { position: absolute; left: 0; right: 0; height: 64px; border-top: 1px solid #2e2e2e; }
+.tick { position: absolute; left: 0; right: 0; height: 64px; border-top: 1px solid var(--line); }
 .tick--odd { border-top-color: transparent; }
 .tick span { position: absolute; left: -52px; top: -8px; width: 46px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink3); }
 .sleepband { position: absolute; left: 0; right: 0; overflow: hidden; background: repeating-linear-gradient(135deg, #1c1c1c 0 6px, #232323 6px 12px); }
@@ -88,7 +88,7 @@ body.is-hidden .calsync__btn svg { animation: none; }
    Hover brightens it rather than repainting it, so it keeps its category tint. */
 button.rblock { font: inherit; color: var(--ink); text-align: left; cursor: pointer; border: 0; }
 button.rblock:hover { filter: brightness(1.3); }
-.rblock.is-selected { box-shadow: inset 0 0 0 2px var(--acc); }
+.rblock.is-selected { box-shadow: inset 0 0 0 2px var(--mark); }
 /* The date diverges from its default week (core/routine-day.js). Cancelled or
    moved away: hollow, the edge dashed (inline, in the category colour), the
    name struck, the time line saying why. Added for the day only: a "+" before
@@ -113,11 +113,11 @@ button.rblock:hover { filter: brightness(1.3); }
 .routinebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid var(--line); }
 .routinebar__lead { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 8px; }
 .routinebar__dot { width: 8px; height: 8px; flex: none; border: 1px solid var(--ink3); }
-.routinebar__dot--acc { background: var(--acc); border-color: var(--acc); }
+.routinebar__dot--acc { background: var(--acc); border-color: var(--mark); }
 .routinebar__dot--past { background: var(--ink3); }
 .routinebar__dot--stale { background: var(--warn); border-color: var(--warn); }
 .routinebar__state { font-size: 13px; color: var(--ink2); }
-.routinebar__state.is-altered { color: var(--acc); }
+.routinebar__state.is-altered { color: var(--mark); }
 .routinebar__state.is-stale { color: var(--warn); }
 /* A field with an 11px caption over its control: the routine cards and the sick sheet. */
 .field--tight { gap: 4px; min-width: 0; }
@@ -125,7 +125,7 @@ button.rblock:hover { filter: brightness(1.3); }
 /* Category chips (+ Blok one, Nemoc / volno several): pressed is the accent wash. */
 .catpick.catpick--chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .catpick--chips .catpick__opt { min-height: 0; padding: 6px 10px; color: var(--ink2); }
-.catpick--chips .catpick__opt[aria-pressed="true"] { background: var(--acc-dim); border: 1px solid var(--acc); color: var(--ink); font-weight: 400; }
+.catpick--chips .catpick__opt[aria-pressed="true"] { background: var(--acc-dim); border: 1px solid var(--mark); color: var(--ink); font-weight: 400; }
 .catpick--chips .catpick__sw { width: 10px; height: 10px; flex: 0 0 10px; }
 .sheet__body.sickform { display: grid; gap: 16px; padding: 16px 20px; }
 .sickform__dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
@@ -140,14 +140,14 @@ button.rblock:hover { filter: brightness(1.3); }
 .daytl__chip {
   display: flex; align-items: center; gap: 8px; min-height: calc(var(--tl-fs) * 2 + 6px); padding: 0 10px;
   font: inherit; font-size: var(--tl-fs); text-align: left; cursor: pointer;
-  background: var(--l1); border: 1px dashed var(--line2); border-left: 4px solid var(--acc); color: var(--ink);
+  background: var(--l1); border: 1px dashed var(--line2); border-left: 4px solid var(--mark); color: var(--ink);
 }
 .daytl__chip b, .daytl__task b { flex: 1; min-width: 0; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .daytl__chip em, .daytl__task em { flex: none; font-size: calc(var(--tl-fs) - 1px); font-style: normal; color: var(--ink3); font-variant-numeric: tabular-nums; }
 .daytl__chip.is-done b, .daytl__task.is-done b { color: var(--ink3); text-decoration: line-through; }
 .daytl__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 8px 12px 0; }
 .daytl__lane { position: relative; margin-left: var(--tl-gutter); }
-.daytl__hour { position: absolute; left: calc(var(--tl-gutter) * -1); right: 0; border-top: 1px solid #2e2e2e; }
+.daytl__hour { position: absolute; left: calc(var(--tl-gutter) * -1); right: 0; border-top: 1px solid var(--line); }
 .daytl__hour span { position: absolute; left: 0; top: -9px; padding-right: 6px; background: var(--l1); font-size: max(11px, calc(var(--tl-fs) - 2px)); color: var(--ink3); font-variant-numeric: tabular-nums; }
 .daytl__rblock { position: absolute; left: 0; width: var(--tl-strip); overflow: hidden; padding: 4px 4px 0 6px; }
 .daytl__rblock.is-short { padding-top: 1px; }
@@ -165,16 +165,16 @@ button.rblock:hover { filter: brightness(1.3); }
 }
 .daytl__event:hover { filter: brightness(1.15); }
 .daytl__event.is-short { justify-content: center; padding: 0 10px; }
-.daytl__event.is-now { border-color: var(--acc); }
+.daytl__event.is-now { border-color: var(--mark); }
 .daytl__event.is-tentative { background: var(--l1); border: 2px dotted var(--line2); }
 .daytl__event b { display: flex; align-items: center; font-size: var(--tl-fs); font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .daytl__event em { display: block; font-size: calc(var(--tl-fs) - 1px); font-style: normal; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.daytl__event.is-now em { color: var(--acc); }
+.daytl__event.is-now em { color: var(--mark); }
 .daytl__taskwrap { position: absolute; left: calc(var(--tl-strip) + 6px); right: 0; z-index: 2; }
 .daytl__task {
   width: 100%; overflow: hidden; display: flex; align-items: center; gap: 8px; padding: 0 10px;
   text-align: left; font: inherit; font-size: var(--tl-fs); cursor: pointer; color: var(--ink);
-  background: var(--l1); border: 1px dashed var(--line2); border-left: 4px solid var(--acc);
+  background: var(--l1); border: 1px dashed var(--line2); border-left: 4px solid var(--mark);
 }
 .daytl__task b { font-weight: 600; }
 .daytl__task.is-late { border-left-color: var(--err); }
@@ -200,17 +200,17 @@ button.rblock:hover { filter: brightness(1.3); }
 .eblock.is-short em { display: none; }
 /* A task with a time: dashed, flatter than an event, its own checkbox.
    Tapping it ticks the task off. */
-.eblock--task { background: var(--l1); border: 1px dashed var(--line2); border-left: 4px solid var(--acc); box-shadow: none; }
+.eblock--task { background: var(--l1); border: 1px dashed var(--line2); border-left: 4px solid var(--mark); box-shadow: none; }
 .eblock--task.is-late { border-left-color: var(--err); }
 .eblock--task.is-done { opacity: .6; }
 .eblock--task.is-done p { text-decoration: line-through; color: var(--ink3); }
 .eblock__check {
   display: inline-grid; place-items: center; width: 13px; height: 13px; margin-right: 6px; vertical-align: -1px;
-  border: 1px solid var(--line2); background: var(--l2); font-size: 10px; line-height: 1; color: #0b2a14;
+  border: 1px solid var(--line2); background: var(--l2); font-size: 10px; line-height: 1; color: var(--on-ok);
 }
 [aria-pressed="true"] > .eblock__check, [aria-pressed="true"] > p > .eblock__check { background: var(--ok); border-color: var(--ok); }
-.allday--task, .colhead__allday--task { border-style: dashed; border-left: 4px solid var(--acc); }
-.colhead__allday--task { border: 1px dashed var(--line2); border-left: 3px solid var(--acc); }
+.allday--task, .colhead__allday--task { border-style: dashed; border-left: 4px solid var(--mark); }
+.colhead__allday--task { border: 1px dashed var(--line2); border-left: 3px solid var(--mark); }
 .allday--task.is-done, .colhead__allday--task.is-done { color: var(--ink3); text-decoration: line-through; }
 /* An unsure event ("?" — it might happen): dotted all round, flat, and a "?"
    before the title. Dotted, not dashed, so it never reads as a task. The left
@@ -272,7 +272,7 @@ button.rblock:hover { filter: brightness(1.3); }
 .colhead__day:hover { background: var(--l3); }
 .colhead__day span { font-size: 11px; letter-spacing: .06em; color: var(--ink3); }
 .colhead__day b { font-size: 16px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.colhead__day.is-today { background: var(--acc); border-color: var(--acc); color: var(--on-acc); }
+.colhead__day.is-today { background: var(--acc); border-color: var(--mark); color: var(--on-acc); }
 .colhead__day.is-today span { color: var(--on-acc); }
 .colhead__meta { font-size: 11px; color: var(--ink3); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .colhead__allday {
@@ -281,7 +281,7 @@ button.rblock:hover { filter: brightness(1.3); }
   background: var(--l2); border: 0; border-left: 3px solid var(--line2); color: var(--ink);
 }
 .lanecols { position: absolute; inset: 0; }
-.lanecol { position: relative; min-width: 0; border-left: 1px solid #2e2e2e; }
+.lanecol { position: relative; min-width: 0; border-left: 1px solid var(--line); }
 .rblock--col { padding: 3px 4px 0 8px; }
 .rblock--col b { font-size: 11px; }
 .eblock--col { left: 14px; right: 2px; z-index: 2; padding: 4px 6px; display: flex; flex-direction: column; }
@@ -337,7 +337,7 @@ button.rblock:hover { filter: brightness(1.3); }
   .weekday b { display: block; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .weekday i { display: block; width: 5px; height: 5px; margin: 3px auto 0; }
   .weekday i.has { background: var(--acc); }
-  .weekday.is-inrange { border-color: var(--acc); background: var(--l2); }
+  .weekday.is-inrange { border-color: var(--mark); background: var(--l2); }
   .weekday.is-today { background: var(--acc); color: var(--on-acc); }
   .weekday.is-today span { color: var(--on-acc); }
   .weekday.is-today i.has { background: var(--on-acc); }
@@ -348,7 +348,7 @@ button.rblock:hover { filter: brightness(1.3); }
   .cal__foot.is-psheet-open > * + * { margin-top: 12px; }
   #calSources { padding: 0; gap: 0; }
   #calSources .btn--fn {
-    min-height: 52px; font-size: 15px; background: none; border: 0; border-bottom: 1px solid #2e2e2e;
+    min-height: 52px; font-size: 15px; background: none; border: 0; border-bottom: 1px solid var(--line);
     padding: 0; gap: 12px; color: var(--ink);
   }
   #calSources .btn--fn[aria-pressed="false"] { color: var(--ink3); }
@@ -425,7 +425,7 @@ button.rblock:hover { filter: brightness(1.3); }
   .cal-today__agenda .rowbtn__time { font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
   .cal-today__agenda .rowbtn__title { flex: 1; min-width: 0; margin: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cal-today__agenda .rowbtn__meta { display: none; }
-  .cal-today__agenda .rowbtn.is-now { background: var(--l2); border-left-color: var(--acc); }
+  .cal-today__agenda .rowbtn.is-now { background: var(--l2); border-left-color: var(--mark); }
   .cal-today__agenda .rowbtn.is-now .rowbtn__title { font-size: 14px; font-weight: 600; }
 }
 
