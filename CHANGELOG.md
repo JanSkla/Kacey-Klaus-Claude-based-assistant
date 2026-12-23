@@ -22,6 +22,23 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.8 — 2026-12-23
+
+Nový vzhled „Signál“, krok 3 ze 7: Chat, Kalendář, Úkoly a Deník.
+
+- **Chat:** nahoře je panel s tím, co tě čeká, a se sluncem nebo měsícem. Kacey
+  mluví bez bubliny a její řádky uvádí hvězdička. Historie konverzací je na webu
+  vedle chatu, na telefonu má vlastní stránku s hledáním.
+- **Kalendář:** měsíc, synchronizace, zdroje a barvy jsou v postranním sloupci.
+  Událost i blok rutiny mají stejný tvar a otevřou se v okně. Úkoly jsou vidět
+  přímo v rozvrhu.
+- **Úkoly:** každý úkol je jeden řádek, termín, štítek i seznam se mění v okně.
+  Panel ukazuje, kolik je dnes hotovo. Přibylo Odložit (na zítra), pauza ve focusu
+  a okno „Vše hotovo“. Smazání hotových jde vrátit.
+- **Deník:** diktování a KC chat jsou vedle zápisu, štítky v okně. Knihovna je
+  seznam řádků s hledáním i v textu. Smazaný zápis jde vrátit. „Měsíční přehled“
+  se na něj rovnou zeptá Kacey.
+
 ## KC 2.0.7 — 2026-12-23
 
 Nový vzhled „Signál“, krok 2 ze 7: kostra aplikace.

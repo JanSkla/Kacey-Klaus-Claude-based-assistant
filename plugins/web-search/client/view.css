@@ -1,29 +1,20 @@
-/* web-search — moved from public/styles.css (KC 1.0.23), unchanged.
-   Where an answer from the web came from (client/websources.js): a quiet card
-   tucked under Kacey's bubble — her words keep the accent edge, the sources
-   do not. The shell's chat-card li carries data-card="web" (Kacey 1: li.msg--web). */
-.msg--card[data-card="web"] { max-width: min(78%, 64ch); width: 100%; margin-top: -10px; }
-.webchat { display: flex; flex-direction: column; gap: 6px; padding: 8px 14px 10px; background: var(--l1); border: 1px solid var(--line); border-left: 4px solid var(--line2); }
-.webchat__kicker { margin: 0; font-size: 12px; letter-spacing: .06em; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.webchat__list { list-style: none; margin: 0; padding: 0; }
+/* web-search: where an answer from the web came from (client/websources.js), a
+   window under Kacey's words. The shell's chat-card li carries data-card="web". */
+.webchat { background: var(--bg); border: 2px solid var(--ink); }
+.webchat__kicker { margin: 0; padding: 0 12px; background: var(--acc); border-bottom: 2px solid var(--ink); color: var(--on-acc); font-family: var(--pix); font-size: 19px; font-weight: 600; line-height: 28px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.webchat__list { list-style: none; margin: 0; padding: 0 12px; }
 .webchat__list li + li { border-top: 1px solid var(--line); }
-.webchat__src { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 6px 0; color: var(--ink); text-decoration: none; }
-.webchat__title { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.webchat__host { flex: none; max-width: 45%; font-size: 12px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.webchat__src:hover .webchat__title { color: var(--mark); text-decoration: underline; }
-.webchat__src:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+.webchat__src { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 34px; color: var(--ink); text-decoration: none; }
+.webchat__title { flex: 1; min-width: 0; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.webchat__host { flex: none; max-width: 45%; font-size: 11px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.webchat__src:hover .webchat__title { color: var(--ink2); }
 .webchat__src.is-failed .webchat__title { color: var(--ink3); }
 .webchat__src.is-failed .webchat__host { color: var(--err); }
-.webchat__empty { margin: 0; font-size: 13px; color: var(--ink3); }
-.webchat.is-err { border-left-color: var(--err); }
-.webchat.is-err .webchat__empty { color: var(--ink2); }
-.webchat__more { align-self: flex-start; font-size: 12px; }
+.webchat__empty { margin: 0; padding: 10px 12px; font-size: 12px; color: var(--ink2); }
+.webchat.is-err { border-color: var(--err); }
+.webchat.is-err .webchat__kicker { background: var(--err); border-color: var(--err); color: var(--on-err); }
+.webchat__more { margin: 8px 12px 12px; }
 
 @media (max-width: 760px) {
-  .msg--card[data-card="web"] { max-width: 88%; margin-top: -8px; }
-  .webchat { padding: 6px 12px 8px; }
-  .webchat__src { flex-direction: column; align-items: stretch; gap: 1px; min-height: 44px; justify-content: center; padding: 5px 0; }
-  .webchat__title { flex: none; }
-  .webchat__host { max-width: 100%; }
-  .webchat__more { min-height: 44px; }
+  .webchat__src { min-height: 44px; }
 }

@@ -42,6 +42,10 @@ function said(what) {
 }
 function later(ok) { return function () { return new Promise(function (done) { setTimeout(function () { done(ok); }, 1500); }); }; }
 /** One tile of the catalogue. */
+/* `panel` has its own colour, so it stands on its own. */
+function showPanel() {
+  kit.appendChild(ui.panel({ number: '2/5', title: 'hotovo dnes', text: '11 otevřených, 2 po termínu', value: 2, max: 5, sky: 64, actions: [{ label: 'Další', kind: 'accent', onClick: said('panel') }] }));
+}
 function show(name, body, pad) { kit.appendChild(ui.card({ title: name, body: body, pad: pad !== false })); }
 
 document.getElementById('look').appendChild(ui.seg({
@@ -144,8 +148,10 @@ show('field · input · select · quickAdd', [
 show('readout · bar', [
   ui.readout([['BEZ TÓNU', 'hodnota'], ['OK', 'běží', 'ok'], ['WARN', 'neřízeno', 'warn'], ['BAD', 'selhal', 'bad']]),
   ui.text('Hotovo 3 / 8'), ui.bar({ value: 3, max: 8, label: 'Hotovo' }),
-  ui.text('grow v řádku'), ui.actions([ui.bar({ value: 70, grow: true, label: 'Postup' }), '70 %'])
+  ui.text('grow v řádku'), ui.actions([ui.bar({ value: 70, grow: true, label: 'Postup' }), '70 %']),
+  ui.text('boxes'), ui.bar({ value: 2, max: 5, boxes: true, label: 'Hotovo dnes' })
 ]);
+showPanel();
 show('stats', ui.stats([{ label: 'Kroky', value: '8 214', meta: 'cíl splněn', tone: 'ok' }, { label: 'Spánek', value: '6 h 10', meta: 'málo', tone: 'bad' }, { label: 'Voda', value: 0, meta: 'dnes' }]), false);
 show('text', [
   ui.text({ text: 'big', kind: 'big' }), ui.text({ text: 'clock 12:30', kind: 'clock' }), ui.text({ text: 'strong', kind: 'strong' }), ui.text({ text: 'muted', kind: 'muted' }),
@@ -164,6 +170,13 @@ show('empty s titulkem · error', ui.empty({ title: 'Nenačetlo se', text: 'Serv
 var PIC = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Cpath fill='gray' d='M0 0h4v4H0z'/%3E%3C/svg%3E";
 kit.appendChild(ui.chatCard({ kicker: 'ULOŽENO DO GALERIE', title: 'chatCard', text: 'Karta v konverzaci — k.chatCard.', image: { src: PIC, alt: '' }, onOpen: said('onOpen'), chips: ['les', 'podzim'], actions: [{ label: 'Otevřít', onClick: said('chatCard') }] }));
 kit.appendChild(ui.chatCard({ kicker: 'BEZ OBRÁZKU', title: 'chatCard', text: 'Jen text.' }));
+
+show('sky, wave', [el('div', { style: 'display:flex;align-items:center;gap:24px;background:var(--acc);padding:12px' }, [ui.sky({ size: 96 }), ui.wave()])]);
+show('row s barvou', ui.list({ items: [
+  { time: '9:00', title: 'Hotové', meta: 'do 12:00', color: 'var(--ink3)', past: true, onClick: said('row') },
+  { time: '15:00', title: 'Teď na řadě', meta: 'za 40 minut', color: 'var(--ok)', now: true, onClick: said('row') },
+  { time: '17:30', title: 'Potom', meta: 'do 19:00', color: 'var(--mark)', onClick: said('row') }
+] }), false);
 
 /* ---- data → blocks ---- */
 kit.appendChild(ui.render({

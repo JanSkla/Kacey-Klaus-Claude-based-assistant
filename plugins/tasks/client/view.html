@@ -1,59 +1,38 @@
-<!-- tasks plugin — moved from public/index.html (KC 1.0.23). Inserted into <section class="view view--wide" data-view="tasks"> by the skeleton before mount. -->
-  <section class="card">
-    <div class="card__head">
-      <h2 class="card__title card__title--lg">Úkoly</h2>
-      <span class="muted" id="taskCounts">—</span>
-      <!-- By when or by tag (tasks.js setView); the phone's copy is in the summary card. -->
-      <span class="seg push" role="group" aria-label="Zobrazit úkoly">
-        <button type="button" class="seg__opt" data-task-view="time" aria-pressed="true">Podle termínu</button>
-        <button type="button" class="seg__opt" data-task-view="tag" aria-pressed="false">Podle štítků</button>
-      </span>
-      <button type="button" class="btn btn--sm" id="toggleDone">Skrýt hotové</button>
+<!-- tasks plugin: the list by when or by tag, the add line, what is done today. Inserted into
+     <section class="view view--wide" data-view="tasks"> by the shell. The windows (a new task,
+     its date, its tag, why it is here, the tags) are windows.js; the phone opens them from the
+     header's "+" and "⋯". -->
+  <section class="col tasks" aria-label="Úkoly">
+    <div class="tasks__band phone-only" data-done-today="band"></div>
+    <div class="tabs tasks__tabs" role="group" aria-label="Zobrazit úkoly">
+      <button type="button" class="tabs__tab" data-task-view="time" aria-pressed="true">Termín</button>
+      <button type="button" class="tabs__tab" data-task-view="tag" aria-pressed="false">Štítky</button>
+      <button type="button" class="tabs__act push" id="toggleDone">Skrýt hotové</button>
     </div>
-    <div class="card__body card__body--scroll groups" id="taskGroups"></div>
-    <form class="card__foot row desk-only" id="taskForm">
-      <input class="input" id="taskInput" type="text" placeholder="Přidat úkol — nebo řekni „KC, přidej …“" autocomplete="off" />
-      <select class="select input--when" id="taskTag" aria-label="Štítek — prázdný odhadne Kacey podle textu"></select>
-      <input class="input input--when" id="taskDate" type="date" aria-label="Termín — datum (prázdné = bez termínu)" title="Termín (prázdné = bez termínu)" />
-      <input class="input input--when" id="taskTime" type="time" step="300" aria-label="Termín — čas (s časem se úkol ukáže v kalendáři)" title="Čas (s časem se úkol ukáže v kalendáři)" />
+    <div class="tasks__groups" id="taskGroups"></div>
+    <form class="tasks__add desk-only" id="taskForm">
+      <input class="input" id="taskInput" type="text" placeholder="Přidat úkol, nebo řekni „KC, přidej“" aria-label="Přidat úkol" autocomplete="off" />
+      <select class="select" id="taskTag" aria-label="Štítek, prázdný vybere Kacey podle textu"></select>
+      <input class="input input--when" id="taskDate" type="date" aria-label="Datum" title="Termín, prázdné je bez termínu" />
+      <input class="input input--when" id="taskTime" type="time" step="300" aria-label="Čas" title="S časem se úkol ukáže i v kalendáři" />
       <button type="submit" class="btn btn--accent">Přidat</button>
     </form>
-    <!-- Phone: a task goes to Kacey as a chat turn; she parses the date (Kacey Phone 3c). -->
+    <!-- The phone: a task goes to Kacey as a chat turn; she reads the date out of it. -->
     <div class="taskdock phone-only">
-      <button type="button" class="taskdock__reply" id="taskReply" data-go="main" hidden><b>Kacey</b><span id="taskReplyText"></span><span class="taskdock__chat">Chat →</span></button>
+      <button type="button" class="taskdock__reply" id="taskReply" data-go="main" hidden><span class="star" aria-hidden="true"></span><span id="taskReplyText"></span><u>Chat</u></button>
       <form class="composer" id="taskAsk" autocomplete="off">
-        <input class="composer__input" id="taskAskInput" type="text" placeholder="Napiš Kacey… „zítra v 9 zavolat do banky“" enterkeyhint="send" aria-label="Úkol pro Kacey" />
-        <button type="submit" class="btn btn--accent">Odeslat</button>
+        <input class="composer__input" id="taskAskInput" type="text" placeholder="Přidat úkol, třeba zítra v 9 banka" enterkeyhint="send" aria-label="Úkol pro Kacey" />
+        <button type="submit" class="composer__go" id="taskSend" aria-label="Odeslat"><svg class="ic" viewBox="-9 -9 18 18" width="18" height="18" aria-hidden="true"><path d="M-6,0 L6,0 M1,-5 L6,0 L1,5"/></svg></button>
+        <button type="button" class="composer__go" id="taskMic" aria-pressed="false" aria-label="Mluvit"><svg class="ic" viewBox="-9 -9 18 18" width="18" height="18" aria-hidden="true"><path d="M-2.5,-7 L2.5,-7 L2.5,1 L-2.5,1 Z M-5.5,-1 L-5.5,4 L5.5,4 L5.5,-1 M0,4 L0,7.5"/></svg></button>
       </form>
-      <button type="button" class="btn btn--talk" id="taskMic" aria-pressed="false"><span class="dot" aria-hidden="true"></span><span id="taskMicLabel">Mluvit</span></button>
     </div>
   </section>
-  <!-- Phone: a task's date and time as a bottom sheet (Kacey Phone 3e). tasks.js openWhen() -->
-  <section class="card psheet phone-only" id="whenSheet" aria-label="Termín">
-    <div class="psheet__head"><h2 class="card__title card__title--bar" id="whenTitle">Termín</h2><button type="button" class="sheet__close push" data-psheet-close aria-label="Zavřít">×</button></div>
-    <div id="whenBody"></div>
-  </section>
 
-  <div class="col col--rail">
-    <section class="card card--pad">
-      <h2 class="card__title">Hotovo dnes</h2>
-      <p class="big" id="doneRatio">0 / 0</p>
-      <span class="bar"><span class="bar__fill" id="taskBar"></span></span>
-      <p class="muted phone-only" id="taskCountsM">—</p>
-      <span class="seg seg--fill phone-only taskview" role="group" aria-label="Zobrazit úkoly">
-        <button type="button" class="seg__opt" data-task-view="time" aria-pressed="true">Podle termínu</button>
-        <button type="button" class="seg__opt" data-task-view="tag" aria-pressed="false">Podle štítků</button>
-      </span>
-      <div class="pairrow phone-only">
-        <button type="button" class="btn" data-task-act="toggleDone">Skrýt hotové</button>
-        <button type="button" class="btn" data-task-act="clearDone">Smazat hotové</button>
-      </div>
-    </section>
-    <section class="card">
-      <h2 class="card__title card__title--bar">Akce</h2>
-      <div class="fnlist">
-        <button type="button" class="btn btn--fn" id="newTag">Nový štítek</button>
-        <button type="button" class="btn btn--fn" id="clearDone">Smazat hotové</button>
-      </div>
-    </section>
-  </div>
+  <aside class="col sidecol desk-only" aria-label="Hotovo dnes a štítky">
+    <div data-done-today="panel"></div>
+    <div class="lines">
+      <button type="button" class="rowbtn" id="newTag"><span class="rowbtn__title">Nový štítek</span></button>
+      <button type="button" class="rowbtn" id="editTags"><span class="rowbtn__title">Upravit štítky</span></button>
+      <button type="button" class="rowbtn" id="clearDone"><span class="rowbtn__title">Smazat hotové</span></button>
+    </div>
+  </aside>

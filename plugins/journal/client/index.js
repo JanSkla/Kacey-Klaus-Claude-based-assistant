@@ -3,8 +3,8 @@
    the journal + library sections of index.html).
 
    - views: journal (Deník — one entry at a time, typed or dictated; a
-     primary nav item, order 30), library (Knihovna deníku — every entry as
-     a card, search, tag filters, delete, Markdown export);
+     primary nav item, order 30), library (Knihovna deníku — a line per
+     entry, search, tag filters, delete, Markdown export);
    - block: today (Deník — the rozepsaný zápis / the last one, Nový zápis,
      Knihovna) for the layout mesh;
    - client service notes.v1 for other plugin UIs / the shell:
@@ -18,7 +18,7 @@
 
 import { el, ui, store, go } from '/js/sdk/kit.js';
 import {
-  initJournal, enterJournal, stopDictation, startDictation, newEntry, openEntry, entries, disposeJournal
+  initJournal, enterJournal, stopDictation, startDictation, newEntry, openEntry, entries, disposeJournal, openMenu
 } from './journal.js';
 import { initLibrary, renderLibrary } from './library.js';
 import { wordCount, whenLabel } from '../shared/journal.js';
@@ -26,7 +26,8 @@ import { wordCount, whenLabel } from '../shared/journal.js';
 export default function register(k) {
   var views = [
     k.view({
-      id: 'journal', template: './view.html', css: './view.css', className: 'view--triple',
+      id: 'journal', template: './view.html', css: './view.css', className: 'view--triple view--fit',
+      actions: [{ icon: 'more', label: 'Další volby deníku', onClick: openMenu }],
       enter: function () { enterJournal(); },
       // Leaving the view must let go of the microphone.
       leave: function () { stopDictation(); }
@@ -53,10 +54,10 @@ export default function register(k) {
     var last = all.length ? all[all.length - 1] : null;
     var lines = [];
     if (open) {
-      lines.push(el('p.journal-today__line', ['Rozepsané: ', el('b', open.title || 'Bez názvu'), ' · ' + wordCount(open.text) + ' slov']));
+      lines.push(el('p.journal-today__line', ['Rozepsané: ', el('b', open.title || 'Bez názvu'), ', ' + wordCount(open.text) + ' slov']));
     }
     if (last && last !== open) {
-      lines.push(el('p.journal-today__line', ['Poslední: ', el('b', last.title || 'Bez názvu'), ' · ' + whenLabel(last.created)]));
+      lines.push(el('p.journal-today__line', ['Poslední: ', el('b', last.title || 'Bez názvu'), ', ' + whenLabel(last.created)]));
     }
     if (!lines.length) lines.push(el('p.muted-3.journal-today__line', 'Zatím žádný zápis.'));
 

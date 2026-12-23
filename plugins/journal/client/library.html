@@ -1,26 +1,17 @@
-<section class="card">
-  <div class="card__head">
-    <h2 class="card__title card__title--lg">Knihovna deníku</h2>
-    <span class="muted" id="libCount">—</span>
-    <span class="chips push" id="libFilters"></span>
-  </div>
-  <div class="card__sub">
-    <input class="input" id="libQuery" type="text" placeholder="Hledat v zápisech…" autocomplete="off" />
-  </div>
-  <div class="card__body card__body--scroll cards" id="libEntries"></div>
+<!-- journal plugin: every entry, searchable, by tag. -->
+<section class="col jrlib" aria-label="Zápisy">
+  <label class="search"><svg class="ic" viewBox="-9 -9 18 18" width="18" height="18" aria-hidden="true"><path d="M-6,-6 L3,-6 L3,3 L-6,3 Z M3,3 L7,7"/></svg><input id="libQuery" type="search" placeholder="Hledat v zápisech" aria-label="Hledat v zápisech" autocomplete="off" /></label>
+  <div class="chips" id="libFilters" role="group" aria-label="Filtr"></div>
+  <div class="lines" id="libEntries"></div>
 </section>
-
-<div class="col col--rail">
-  <section class="card">
-    <h2 class="card__title card__title--bar">Akce</h2>
-    <div class="fnlist">
-      <button type="button" class="btn btn--accent btn--fn phone-only" id="libNew">Nová relace deníku</button>
-      <button type="button" class="btn btn--fn" id="libReport">Měsíční přehled<span class="desk-only"> vzorců</span></button>
-      <button type="button" class="btn btn--fn" id="libExport">Export</button>
-    </div>
-    <div class="card__foot card__foot--block">
-      <p class="muted-3">Tento měsíc</p>
-      <p class="muted" id="libMonthNote">—</p>
-    </div>
+<aside class="col sidecol" aria-label="Akce a tento měsíc">
+  <div class="pagedock">
+    <button type="button" class="btn btn--accent" id="libNew">Nový zápis</button>
+    <button type="button" class="btn" id="libReport">Měsíční přehled</button>
+    <button type="button" class="btn" id="libExport">Export</button>
+  </div>
+  <section>
+    <h2 class="sideh">Tento měsíc</h2>
+    <p class="muted-3" id="libMonthNote">—</p>
   </section>
-</div>
+</aside>

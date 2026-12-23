@@ -1,5 +1,9 @@
 # web-search — changelog
 
+## 1.0.2 — 2026-12-23
+
+- Nový vzhled „Signál“ (KC 2.0.8).
+
 ## 1.0.1 — 2026-12-23
 
 - Colours and shared pieces of the new look "Signál" (KC 2.0.6): what the accent said in a line or a word is now `--mark`, literals became tokens. No change in function.

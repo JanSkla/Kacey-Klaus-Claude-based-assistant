@@ -77,13 +77,12 @@
 .gcam__video, .gcam__shot { display: block; max-width: 100%; max-height: 70vh; }
 
 /* The gallery in the chat: a saved photo as a card, a search as a strip. */
-.gchat--hits { flex-direction: column; gap: 10px; }
-.gchat__strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.gchat__strip { padding: 10px 12px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .gchat__hit { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; background: none; border: 0; color: var(--ink2); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .gchat__hit img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--bg); border: 1px solid var(--line); }
 .gchat__hit:hover img { border-color: var(--mark); }
 .gchat__hit span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gchat--hits .link { align-self: flex-start; }
+.gchat--hits > .link { margin: 10px 12px 12px; }
 
 
 @media (max-width: 760px) {
@@ -127,12 +126,10 @@
 
 /* The chat card (the skeleton's li.msg--card holds it; Kacey 1 drew li.msg--gallery). */
 .gallery-chat { display: flex; flex-direction: column; gap: 4px; }
-.msg--card > .gallery-chat { max-width: min(88%, 72ch); }
 
 /* Block gallery.recent: the newest photos as a strip of thumbnails. */
 .gallery-recent__strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 
 @media (max-width: 760px) {
-  .msg--card > .gallery-chat { max-width: 100%; }
   .gallery-recent__strip { grid-template-columns: repeat(3, 1fr); }
 }

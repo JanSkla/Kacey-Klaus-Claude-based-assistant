@@ -141,3 +141,26 @@ export function toMarkdown(entries, now) {
   }).join('\n---\n\n');
   return '# Deník\n\n' + text;
 }
+
+/* ---- words for the screens ------------------------------------------------ */
+
+var DAYS = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota'];
+var DAYS_SHORT = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'];
+var MONTHS = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
+
+/** "úterý 22. prosince", with the year when it is not this one. */
+export function dayTitle(iso, now) {
+  var d = new Date(iso), n = now || new Date();
+  if (isNaN(d)) return '';
+  return DAYS[d.getDay()] + ' ' + d.getDate() + '. ' + MONTHS[d.getMonth()] + (d.getFullYear() !== n.getFullYear() ? ' ' + d.getFullYear() : '');
+}
+
+/** "ne 20. 12.", with the year when it is not this one. */
+export function shortDay(iso, now) {
+  var d = new Date(iso), n = now || new Date();
+  if (isNaN(d)) return '';
+  return DAYS_SHORT[d.getDay()] + ' ' + d.getDate() + '. ' + (d.getMonth() + 1) + '.' + (d.getFullYear() !== n.getFullYear() ? ' ' + d.getFullYear() : '');
+}
+
+/** Tags are kept in small letters and shown with a capital. */
+export function tagWord(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }

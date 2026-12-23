@@ -1,7 +1,7 @@
 {
   "id": "web-search",
   "name": "Internet",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Hledání na internetu a čtení stránek (WebSearch, WebFetch). Adresy Kacey nečte nahlas — zdroje ukáže kartou pod odpovědí, i v historii konverzací.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",

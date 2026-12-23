@@ -1,52 +1,60 @@
-<div class="col col--stack col--stack-auto">
-  <section class="card card--pad">
-    <h2 class="card__title">Diktování</h2>
-    <p class="clock" id="jClock">00:00</p>
-    <p class="muted" id="jRecState">Připraveno · řekni „konec“ pro ukončení</p>
-    <button type="button" class="btn phone-only" data-dictate><span class="dot" aria-hidden="true"></span><span data-dictate-label>Diktovat</span></button>
+<!-- journal plugin: the entry being written. On the web the dictation and KC chat on the left, the
+     entry in the middle, what else there is on the right. On the phone the entry with the earlier
+     ones under it; the rest is in the header's "⋯" (journal.js openMenu). -->
+<aside class="col sidecol jr__side" aria-label="Diktování a KC chat">
+  <section class="desk-only">
+    <h2 class="sideh">Diktování</h2>
+    <p class="clock jr__clock" id="jClock">00:00</p>
+    <p class="muted-3" id="jRecState" role="status"></p>
+    <button type="button" class="btn btn--accent" data-dictate><span data-dictate-label>Diktovat</span></button>
   </section>
-
-  <section class="card psheet" id="jChatCard" aria-label="KC chat">
-    <div class="psheet__head">
-      <h2 class="card__title card__title--bar">KC chat</h2>
-      <button type="button" class="sheet__close push phone-only" data-psheet-close aria-label="Zavřít">×</button>
+  <section class="psheet jr__chat" id="jChatCard" aria-label="KC chat">
+    <div class="psheet__head phone-only">
+      <h2 class="sheet__title">KC chat</h2>
+      <button type="button" class="sheet__close push" data-psheet-close aria-label="Zavřít">×</button>
     </div>
-    <div class="card__body card__body--scroll bubbles" id="jChat"></div>
-    <form class="card__foot row" id="jChatForm">
-      <input class="input" id="jChatInput" type="text" placeholder="Zeptej se KC…" autocomplete="off" />
+    <h2 class="sideh desk-only">KC chat</h2>
+    <div class="jr__log" id="jChat" role="log" aria-label="KC chat"></div>
+    <form id="jChatForm">
+      <label class="field"><span class="field__cap">Zeptej se Kacey na zápisy</span>
+        <input class="input" id="jChatInput" type="text" placeholder="Třeba co mě tento týden potěšilo" autocomplete="off" /></label>
       <button type="submit" class="btn">Zeptat</button>
     </form>
   </section>
-</div>
+</aside>
 
-<section class="card">
-  <div class="card__head">
-    <h2 class="card__title card__title--lg" id="jTitle">Deník</h2>
-    <span class="muted push" id="jSaved">neuloženo</span>
-    <button type="button" class="btn btn--accent btn--sm" id="jFinish">Dokončit</button>
+<section class="col jr" aria-label="Zápis">
+  <!-- The phone's dictation: the time, the wave or the words being said, Stop. -->
+  <div class="panel panel--band jr__band phone-only" id="jBand" hidden>
+    <span class="panel__n" id="jBandClock">00:00</span>
+    <span class="jr__wave" id="jBandWave"></span>
+    <span class="jr__heard" id="jHeard"></span>
+    <button type="button" class="btn btn--accent push" id="jBandStop">Stop</button>
   </div>
-  <div class="tagstrip" id="jTags" hidden></div>
-  <div class="card__body card__body--scroll prose" id="jBody">
-    <textarea class="prose__area" id="jText" spellcheck="false" placeholder="Mluv, nebo piš. Ukládá se samo."></textarea>
+  <div class="jr__head">
+    <h2 class="jr__title" id="jTitle">—</h2>
+    <span class="muted-3" id="jStats" role="status">0 slov</span>
+    <button type="button" class="btn btn--accent desk-only" data-finish>Dokončit zápis</button>
   </div>
-  <div class="card__foot row">
-    <p class="muted" id="jStats">0 slov</p>
-    <button type="button" class="btn push" id="jDictate" data-dictate><span class="dot" aria-hidden="true"></span><span id="jDictateLabel" data-dictate-label>Diktovat</span></button>
+  <div class="jr__tags" id="jTags"></div>
+  <textarea class="jr__text" id="jText" spellcheck="false" aria-label="Zápis" placeholder="Mluv, nebo piš. Ukládá se samo."></textarea>
+  <section class="jr__earlier phone-only">
+    <div class="jr__earlierhead"><h2>Dřívější zápisy</h2><button type="button" class="link" data-go="library">Knihovna</button></div>
+    <div class="lines" id="jEarlier"></div>
+  </section>
+  <div class="pagedock phone-only">
+    <button type="button" class="btn btn--accent" data-dictate><svg class="ic" viewBox="-9 -9 18 18" width="18" height="18" aria-hidden="true"><path d="M-2.5,-7 L2.5,-7 L2.5,1 L-2.5,1 Z M-5.5,-1 L-5.5,4 L5.5,4 L5.5,-1 M0,4 L0,7.5"/></svg><span data-dictate-label>Diktovat</span></button>
+    <button type="button" class="btn" data-finish>Dokončit zápis</button>
   </div>
 </section>
 
-<div class="col col--rail">
-  <section class="card">
-    <h2 class="card__title card__title--bar">Nedokončené</h2>
-    <div class="fnlist" id="jUnfinished"></div>
+<aside class="col sidecol desk-only" aria-label="Další zápisy">
+  <section>
+    <h2 class="sideh">Nedokončené</h2>
+    <div class="lines" id="jUnfinished"></div>
   </section>
-  <section class="card">
-    <h2 class="card__title card__title--bar">Akce</h2>
-    <div class="fnlist">
-      <button type="button" class="btn btn--fn phone-only" id="jChatOpen">KC chat</button>
-      <button type="button" class="btn btn--fn" id="jNew">Nová relace</button>
-      <button type="button" class="btn btn--fn" id="jTag">Otagovat zápis</button>
-      <button type="button" class="btn btn--fn phone-only" data-go="library">Knihovna deníku</button>
-    </div>
+  <section>
+    <h2 class="sideh">Akce</h2>
+    <div class="lines" id="jActions"></div>
   </section>
-</div>
+</aside>

@@ -306,8 +306,9 @@ export function row(p) {
   p = props(p, 'title');
   var slots = some(p.leading) || some(p.trailing);
   var main = el((p.onClick ? 'button' : 'div') + '.rowbtn' + (p.onClick ? '' : '.rowbtn--static') +
+    (p.color ? '.rowbtn--slot' : '') +
     (p.now ? '.is-now' : '') + (p.past ? '.is-past' : '') + (p.done ? '.is-done' : ''), {
-    type: p.onClick ? 'button' : null, onclick: p.onClick ? function (ev) { p.onClick(ev); } : null
+    type: p.onClick ? 'button' : null, style: p.color ? '--slot:' + p.color : null, onclick: p.onClick ? function (ev) { p.onClick(ev); } : null
   }, [
     some(p.time) ? el('span.rowbtn__time', [p.time]) : null,
     el('span.rowbtn__title', [p.title]),
@@ -439,7 +440,7 @@ function choice(node, p, spec, isOn, pick) {
         b.btn.addEventListener('click', function () { pick(b.o.value); });
       }
       b.o = o;
-      sync(b.btn, kids([o.label != null ? o.label : String(o.value), some(o.count) ? el('span.chip__count', ' ' + o.count) : null]));
+      sync(b.btn, kids([o.color ? el('i.swatch', { style: 'background:' + o.color, 'aria-hidden': 'true' }) : null, o.label != null ? o.label : String(o.value), some(o.count) ? el('span.chip__count', ' ' + o.count) : null]));
       if (o.tip != null) b.btn.setAttribute('title', o.tip);
       b.btn.disabled = !!(p.disabled || o.disabled);
       b.btn.setAttribute('aria-pressed', pressed(isOn(o.value)));
@@ -468,7 +469,7 @@ export function seg(p) {
 }
 
 /**
- * Pills: { options (as seg, + count), value (one, or an array with multi),
+ * Pills: { options (as seg, + count, color: a small square before the word), value (one, or an array with multi),
  * multi, kind: filter | tool, label, onChange(value) }. One of them: tapping
  * the lit one again clears it (null). update({ value, options, disabled }).
  */
@@ -707,20 +708,49 @@ export function stats(p) {
   return node.update({});
 }
 
-/** Progress: { value, max = 100, label, grow (inside a row) }. update({ value, max }). */
+/** Progress: { value, max = 100, label, grow (inside a row), boxes (a square for each of `max`, at most 24) }. update({ value, max }). */
 export function bar(p) {
   p = Object.assign({ max: 100, value: 0 }, props(p, 'value'));
   var fill = el('span.bar__fill');
-  var node = base(el('span.bar' + (p.grow ? '.bar--grow' : ''), { role: 'progressbar', 'aria-label': p.label, 'aria-valuemin': 0 }, fill), p);
+  var node = base(el('span.bar' + (p.grow ? '.bar--grow' : '') + (p.boxes ? '.bar--boxes' : ''), { role: 'progressbar', 'aria-label': p.label, 'aria-valuemin': 0 }, fill), p);
   node.update = function (patch) {
     Object.assign(p, props(patch, 'value'));
     var part = p.max > 0 ? Math.max(0, Math.min(1, Number(p.value) / p.max || 0)) : 0;
-    fill.style.width = Math.round(part * 1000) / 10 + '%';
+    if (p.boxes) {
+      var n = Math.min(24, Math.max(0, Math.round(p.max))), on = Math.round(part * n), squares = [];
+      for (var i = 0; i < n; i++) squares.push(el(i < on ? 'i.is-on' : 'i'));
+      sync(node, squares);
+    } else fill.style.width = Math.round(part * 1000) / 10 + '%';
     node.setAttribute('aria-valuemax', String(p.max));
     node.setAttribute('aria-valuenow', String(part * p.max));
     return node;
   };
   return node.update({});
+}
+
+/**
+ * The panel in the main colour: one big number and what it counts. { number,
+ * title, text, value, max (squares, `value` of them full), sky (px of the sun or
+ * the moon in the corner), children, actions, label }. update(patch).
+ */
+export function panel(p) {
+  p = Object.assign({}, p);
+  var node = base(el('section.panel', { 'aria-label': p.label || (typeof p.title === 'string' ? p.title : null) }), p);
+  var art = p.sky ? sky({ size: p.sky }) : null;
+  node.update = function (patch) {
+    Object.assign(p, patch || {});
+    sync(node, [
+      art,
+      some(p.number) ? el('span.panel__n', [p.number]) : null,
+      el('div.panel__text', [
+        some(p.title) ? el('b', [p.title]) : null,
+        some(p.text) ? el('span', [p.text]) : null,
+        p.max ? bar({ value: p.value, max: p.max, boxes: true, label: typeof p.title === 'string' ? p.title : null }) : null
+      ])
+    ].concat(kids(p.children), p.actions ? [el('div.row', buttons(p.actions))] : []).filter(Boolean));
+    return node;
+  };
+  return node.update();
 }
 
 /* ---- the chat ----------------------------------------------------------------------- */
@@ -736,14 +766,45 @@ export function chatCard(p) {
     type: p.onOpen ? 'button' : null, 'aria-label': p.onOpen ? p.thumbLabel || 'Otevřít' : null,
     onclick: p.onOpen ? function (ev) { p.onOpen(ev); } : null
   }, pic), { class: p.thumbClass }) : null;
-  return base(el('div.gchat', [thumb, el('div.gchat__body', [
+  return base(el('div.gchat', [
     some(p.kicker) ? el('p.gchat__kicker', [p.kicker]) : null,
-    some(p.title) ? el('p.gchat__title', [p.title]) : null,
-    some(p.text) ? el('p.gchat__caption', [p.text]) : null,
-    p.chips ? el('div.chips', p.chips.map(function (c) { return el('span.chip', [c]); })) : null,
-    p.children,
-    p.actions ? buttons(p.actions, { size: 'sm', kind: 'outline', class: 'msg__act' }) : null
-  ])]), p);
+    el('div.gchat__main', [thumb, el('div.gchat__body', [
+      some(p.title) ? el('p.gchat__title', [p.title]) : null,
+      some(p.text) ? el('p.gchat__caption', [p.text]) : null,
+      p.chips ? el('div.chips', p.chips.map(function (c) { return el('span.chip', [c]); })) : null,
+      p.children,
+      p.actions ? el('div.row', buttons(p.actions, { size: 'sm' })) : null
+    ])])
+  ]), p);
+}
+
+/* ---- pictures ---------------------------------------------------------------------------- */
+
+var SVG = 'http://www.w3.org/2000/svg';
+function skyPart(id) {
+  var svg = document.createElementNS(SVG, 'svg'), use = document.createElementNS(SVG, 'use');
+  svg.setAttribute('viewBox', '0 0 56 56');
+  svg.setAttribute('class', 'sky__' + id);
+  use.setAttribute('href', '/icons/sky.svg#' + id);
+  svg.appendChild(use);
+  return svg;
+}
+
+/**
+ * The pixel sky: the sun by day, the moon in the evening (the look decides, styles.css).
+ * { size } px, 196 when left out; it only decorates, so it is hidden from readers.
+ */
+export function sky(p) {
+  p = p || {};
+  return base(el('span.sky', { 'aria-hidden': 'true', style: p.size ? '--sky:' + p.size + 'px' : null }, [skyPart('sun'), skyPart('moon')]), p);
+}
+
+/** The listening wave: white pixels that move while the microphone is on. */
+export function wave(p) {
+  var bars = [4, 8, 16, 24, 12, 20, 8, 4, 12, 16, 24, 16, 8, 4, 12, 8, 4];
+  return base(el('span.wave', { 'aria-hidden': 'true' }, bars.map(function (h, i) {
+    return el('i', { style: 'height:' + h + 'px;animation-delay:' + (i % 5) * 120 + 'ms' });
+  })), p || {});
 }
 
 /* ---- a block as data -------------------------------------------------------------------- */
@@ -752,7 +813,7 @@ var TYPES = {
   button: button, actions: actions, stack: stack, text: text, empty: empty, loading: loading, error: error, card: card,
   section: section, row: row, list: list, setting: setting, switch: switchEl, check: check, seg: seg,
   chips: chips, stepper: stepper, slider: slider, select: select, input: input, field: field,
-  quickAdd: quickAdd, readout: readout, stats: stats, bar: bar, chatCard: chatCard
+  quickAdd: quickAdd, readout: readout, stats: stats, bar: bar, panel: panel, chatCard: chatCard, sky: sky, wave: wave
 };
 
 /**

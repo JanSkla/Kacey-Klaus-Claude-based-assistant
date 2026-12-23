@@ -324,7 +324,6 @@ body[data-view="board"] .top, body[data-view="board"] .sidenav, body[data-view="
    The chat card of a board edit: the skeleton's li.msg--card holds it (Kacey 1 drew
    li.msg--notice.msg--gallery, max-width min(88%, 72ch)). */
 .wbchat { display: flex; flex-direction: column; gap: 4px; }
-.msg--card > .wbchat { max-width: min(88%, 72ch); }
 
 /* Block whiteboards.recent: the newest boards as small drawings with their names. */
 .wb-recent__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
@@ -334,6 +333,5 @@ body[data-view="board"] .top, body[data-view="board"] .sidenav, body[data-view="
 .wb-recent__tile span.wb-recent__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 @media (max-width: 760px) {
-  .msg--card > .wbchat { max-width: 100%; }
   .wb-recent__list { grid-template-columns: repeat(2, 1fr); }
 }

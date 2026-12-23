@@ -1,119 +1,73 @@
 /* =========================================================================
-   journal plugin — styles moved from public/styles.css (KC 1.0.23): the
-   editor (prose area, side chat bubbles, the Nedokončené rail), the library
-   cards, and both views' phone layouts. DESIGN.md tokens only. The tag chips
-   (.tagstrip / .tag*) stay in public/styles.css: the tasks' tag field shares
-   them.
+   journal — the entry being written (journal.js), the library (library.js)
+   and the block journal.today. The windows are k.ui.sheet and .psheet: the
+   shell's styles. DESIGN.md tokens only.
    ========================================================================= */
 
-.cards { padding: 14px 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; align-content: start; }
-.entry { border: 1px solid var(--line); background: var(--l2); padding: 14px 16px; }
-.entry.is-unfinished { border-color: var(--mark); }
-.entry__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ink3); }
-.entry.is-unfinished .entry__when { color: var(--mark); }
-.entry h3 { margin: 8px 0; font-size: 17px; font-weight: 600; }
-.entry p { margin: 0 0 10px; font-size: 14px; line-height: 1.6; text-wrap: pretty; }
-.entry__diag { color: var(--ink2); border-left: 3px solid var(--line2); padding-left: 10px; }
-.entry__foot { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-.entry__diag { margin-bottom: 0; }
-.entry__foot .btn { padding: 5px 10px; background: var(--l3); }
-.entry__foot .btn:hover { background: var(--line); }
-
-.bubbles { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
-.bubbles .msg__bubble { padding: 10px 12px; font-size: 14px; }
-.bubbles .msg { max-width: 96%; }
-
-.prose { padding: 0; display: flex; }
-.prose__area {
-  min-width: 0; background: var(--bg); border: 1px solid var(--line2);
-  color: var(--ink); font: inherit; font-size: 14px; padding: 9px 10px;
-}
-.prose__area {
-  flex: 1; min-height: 0; resize: none; border: 0; background: transparent;
-  padding: 28px 36px; font-size: 17px; line-height: 1.75; color: var(--ink);
+.view[data-view="journal"] { grid-template-columns: 300px minmax(0, 1fr) 300px; }
+@media (max-width: 1100px) { .view[data-view="journal"] { grid-template-columns: 240px minmax(0, 1fr) 210px; } }
+@media (max-width: 900px) and (min-width: 761px) {
+  .view[data-view="journal"] { grid-template: minmax(0, 1fr) auto / 240px minmax(0, 1fr); }
+  .view[data-view="journal"] > aside:last-child { grid-column: 1 / -1; flex-direction: row; gap: 40px; border: 0; border-top: 1px solid var(--line); max-height: 200px; }
+  .view[data-view="journal"] > aside:last-child > section { flex: 1; }
 }
 
-@media (max-width: 760px) {
-  .view[data-view="journal"] > .col--stack,
-  .view[data-view="journal"] > .col--rail { display: contents; }
-  .view[data-view="journal"] .col--stack > .card--pad { order: 1; }
-  .view[data-view="journal"] > section.card { order: 2; }
-  .view[data-view="journal"] .col--rail > .card:last-child { order: 3; }
-  .view[data-view="journal"] .col--rail > .card:first-child { order: 4; }
+.jr__clock { margin: 2px 0 0; font-size: 44px; font-weight: 600; line-height: 44px; color: var(--ink); }
+.jr__side section > .muted-3 { margin: 4px 0 16px; font-size: 12px; line-height: 17px; }
+.jr__side [data-dictate] { align-self: flex-start; }
+@media (min-width: 761px) { .jr__chat { flex: 1; min-height: 0; display: flex; flex-direction: column; } }
+.jr__log { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 6px 0; }
+.jr__log:empty { display: none; }
+.jr__log .msg { max-width: 100%; }
+#jChatForm { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin: 0; }
+#jChatForm .field { align-self: stretch; }
 
-  .view[data-view="journal"] .card--pad {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center;
-  }
-  .view[data-view="journal"] .card--pad .card__title { display: none; }
-  .view[data-view="journal"] .card--pad .clock { font-size: 28px; line-height: 1.2; }
-  .view[data-view="journal"] .card--pad .muted { grid-column: 1; margin: 0; }
-  .view[data-view="journal"] .card--pad [data-dictate] { grid-column: 2; grid-row: 1 / span 2; min-height: 48px; }
-  .view[data-view="journal"] > section.card > .card__foot [data-dictate] { display: none; }
-  .view[data-view="journal"] > section.card > .card__head {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 0;
-  }
-  .view[data-view="journal"] > section.card > .card__head #jSaved { grid-column: 1; margin: 0; font-size: 12px; color: var(--ink3); }
-  .view[data-view="journal"] > section.card > .card__head #jFinish { grid-column: 2; grid-row: 1 / span 2; }
-  .view[data-view="journal"] #jFinish { min-height: 44px; padding: 0 16px; font-size: 14px; }
-  .prose__area { min-height: 300px; padding: 16px; font-size: 16px; line-height: 1.7; }
+.jr { gap: 12px; padding: 16px 24px 20px; }
+.jr__head { flex: none; display: flex; align-items: center; gap: 12px; min-height: 32px; }
+.jr__title { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; line-height: 20px; }
+.jr__head .muted-3 { font-size: 11px; white-space: nowrap; }
+.jr__tags { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.jr__tags .chip { min-height: 26px; padding: 0 10px; }
+.jr__add { padding: 0 6px; min-height: 26px; background: none; border: 0; font: inherit; font-size: 12px; color: var(--ink3); cursor: pointer; }
+.jr__add:hover { color: var(--ink); }
+.jr__text { flex: 1; min-height: 0; padding: 18px 20px; box-sizing: border-box; resize: none; background: var(--l1); border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 15px; line-height: 25px; }
+.jr__text:focus { border-color: var(--ink3); outline: 0; }
 
-  .view[data-view="journal"] .col--rail > .card:last-child { background: none; border: 0; }
-  .view[data-view="journal"] .col--rail > .card:last-child > .card__title { display: none; }
-  .view[data-view="journal"] .col--rail > .card:last-child .fnlist { display: grid; grid-template-columns: 1fr 1fr; padding: 0; }
-  .view[data-view="journal"] .col--rail > .card:last-child .btn--fn { justify-content: center; font-weight: 400; background: var(--l2); border: 1px solid var(--line2); color: var(--ink); }
-  #jUnfinished { padding: 0; gap: 0; }
-  #jUnfinished .btn--fn { min-height: 56px; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 14px; }
+.jrlib { gap: 8px; padding: 14px 24px 20px; overflow-y: auto; }
+.jrlib > * { flex: none; width: min(760px, 100%); }
+.jrlib .lines { margin-top: 4px; }
+.jrlib__find { display: block; margin-top: 2px; }
+.jrlib .link--danger { min-height: 32px; padding: 0 6px; }
 
-  #jChatCard.is-psheet-open { height: calc(100% - 70px); }
-  #jChatCard .card__body { flex: 1 1 auto; }
-  #jChatCard .card__foot { padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); flex-wrap: nowrap; }
-
-  .view[data-view="library"] { gap: 10px; }
-  .view[data-view="library"] > section.card { display: contents; }
-  .view[data-view="library"] .card__sub { order: 1; padding: 0; border: 0; }
-  .view[data-view="library"] .card__sub .input { width: 100%; background: var(--l1); }
-  .view[data-view="library"] > section.card > .card__head { order: 2; padding: 0; border: 0; flex-direction: column-reverse; align-items: stretch; }
-  .view[data-view="library"] > section.card > .card__head .card__title { display: none; }
-  .view[data-view="library"] #libFilters { margin: 0 -12px; padding: 0 12px; }
-  .view[data-view="library"] #libCount { margin: 0; }
-  .view[data-view="library"] .cards { order: 3; display: flex; flex-direction: column; gap: 10px; padding: 0; overflow: visible; }
-  .view[data-view="library"] > .col--rail { order: 4; }
-  .view[data-view="library"] .col--rail > .card { background: none; border: 0; }
-  .view[data-view="library"] .col--rail .card__title--bar { display: none; }
-  .view[data-view="library"] .col--rail .fnlist { display: grid; grid-template-columns: 1fr 1fr; padding: 0; }
-  .view[data-view="library"] .col--rail .fnlist .btn--accent { grid-column: 1 / -1; justify-content: center; }
-  .view[data-view="library"] .col--rail .fnlist .btn--fn:not(.btn--accent) { justify-content: center; font-size: 13px; }
-  .view[data-view="library"] .col--rail .card__foot { padding: 12px 0 0; border: 0; }
-  .entry__foot .btn { min-height: 40px; }
-}
-
-#jUnfinished .is-current { border-color: var(--mark); }
-#jUnfinished .is-current .rowbtn__time { color: var(--mark); }
-.junfinished__empty { margin: 0; padding: 4px 2px; }
-.entry--empty { grid-column: 1 / -1; padding: 28px; }
-
-@media (max-width: 760px) {
-  .view[data-view="journal"] .card--pad [data-dictate] { padding: 0 16px; font-size: 14px; font-weight: 600; gap: 8px; }
-  .view[data-view="journal"] .card--pad [data-dictate][aria-pressed="false"] { background: var(--acc); border: 0; color: var(--on-acc); }
-  .view[data-view="journal"] .card--pad [data-dictate][aria-pressed="false"] .dot { background: var(--on-acc); }
-  .view[data-view="journal"] .card--pad [data-dictate][aria-pressed="true"] { background: var(--l2); border: 1px solid var(--line2); color: var(--ink); }
-  #jUnfinished .btn--fn { display: block; text-align: left; padding: 8px 14px; border-left: 4px solid transparent; }
-  #jUnfinished .is-current { border-left-color: var(--mark); border-top-color: var(--line); }
-  #jUnfinished .rowbtn__time { font-size: 12px; }
-  .junfinished__empty { padding: 12px 14px; font-size: 14px; }
-
-  .view[data-view="library"] .entry { background: var(--l1); padding: 14px; }
-  .view[data-view="library"] .entry h3 { margin: 6px 0; }
-  .view[data-view="library"] .entry__when { font-size: 12px; }
-  .view[data-view="library"] .entry__foot { margin-top: 12px; }
-  .view[data-view="library"] .entry__foot .btn.push { min-height: 40px; padding: 0 14px; background: var(--l3); border: 1px solid var(--line2); }
-  .view[data-view="library"] .entry--empty { padding: 20px; }
-  .view[data-view="library"] .entry--empty h3 { font-size: 16px; }
-  .view[data-view="library"] .col--rail .card__foot--block p { display: inline; margin: 0; font-size: 13px; line-height: 1.6; }
-  .view[data-view="library"] .col--rail .card__foot--block p.muted-3::after { content: " · "; }
-}
-
-/* ---- block journal.today (layout mesh) -------------------------------- */
+/* ---- the block ------------------------------------------------------------ */
 .journal-today__body { overflow: auto; padding: 0 14px 10px; }
-.journal-today__line { margin: 0 0 6px; font-size: 14px; color: var(--ink2); }
+.journal-today__line { margin: 0 0 6px; color: var(--ink2); }
 .journal-today__line b { color: var(--ink); font-weight: 600; }
+
+@media (max-width: 760px) {
+  /* The side column is only its KC chat window here. */
+  .view[data-view="journal"] > .jr__side { display: contents; }
+  .jr { flex: 1; min-height: 0; gap: 0; padding: 0 14px; }
+  .jr__band { margin: 0 0 6px; }
+  .jr__band[hidden] { display: none; }
+  .jr__band .btn { min-height: 37px; padding: 0 16px; }
+  .jr__heard { flex: 1; min-width: 0; display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+  .jr__band[data-heard] .jr__heard { display: block; }
+  .jr__band[data-heard] .jr__wave { display: none; }
+  .jr__head { min-height: 30px; }
+  .jr__text { flex: none; order: 0; height: 266px; margin-top: 4px; padding: 12px; font-size: 16px; line-height: 23px; }
+  .jr__tags { order: 1; padding: 10px 0 0; }
+  .jr__tags .chip, .jr__add { position: relative; }
+  .jr__tags .chip::after, .jr__add::after { content: ""; position: absolute; inset: -9px -4px; }
+  .jr__earlier { order: 2; padding-top: 20px; }
+  .jr__earlierhead { display: flex; align-items: center; justify-content: space-between; min-height: 26px; }
+  .jr__earlierhead h2 { margin: 0; font-size: 11px; font-weight: 500; color: var(--ink3); }
+  .jr__earlierhead .link { position: relative; }
+  .jr__earlierhead .link::after { content: ""; position: absolute; inset: -14px; }
+  .jr > .pagedock { order: 3; }
+  .jr > .pagedock .btn { flex: 1; }
+  #jChatCard.is-psheet-open { max-height: calc(100% - 90px); }
+  #jChatCard > :not(.psheet__head) { margin-left: 14px; margin-right: 14px; }
+  #jChatForm { padding-bottom: 14px; }
+  .jrlib { padding: 0 14px 8px; overflow: visible; }
+}

@@ -87,4 +87,4 @@ used: `PYTHON_BIN`, `KLAUS_MEMORY_PYTHONPATH`, `KLAUS_CALENDARS`,
 
 View `calendar` (nav Kalendář, order 10, primary, badge = day of the month);
 blocks `calendar.today` (Dnes — agenda on a phone, day lane on a desktop) and
-`calendar.next` (Další v kalendáři); the sick-days sheet (`client/sick.html`).
+`calendar.next` (Další v kalendáři); the sick-days window (`openSick`).

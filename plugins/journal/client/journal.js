@@ -20,8 +20,8 @@
    dictation sink, the side chat through askAside.
    ========================================================================= */
 
-import { $, el, fill, state, store, currentView, say, openSheet, askAside, dictation } from '/js/sdk/kit.js';
-import { wordCount, derivedTitle, newId } from '../shared/journal.js';
+import { $, el, fill, ui, state, store, currentView, go, say, openSheet, askAside, dictation, isPhone } from '/js/sdk/kit.js';
+import { wordCount, derivedTitle, newId, allTags, dayTitle, shortDay, tagWord } from '../shared/journal.js';
 
 var k = null;              // the plugin's client ctx (index.js)
 var wired = false;
@@ -37,6 +37,7 @@ var saveTimer = 0;
 var interimText = '';
 var chat = [];
 var draft = null;          // a started session with nothing written in it yet
+var saved = '';            // what the line over the text says about saving
 var ownSink = false;       // the dictation sink is this view's (never clear somebody else's)
 
 /* ---- entries ------------------------------------------------------------ */
@@ -70,7 +71,7 @@ export function newEntry() {
     tags: [],
     unfinished: true
   };
-  chat = [{ who: 'Kacey', text: 'Nahrávám. Řekni „konec“, až budeš hotov.' }];
+  chat = [];
   renderAll();
   return draft;
 }
@@ -103,14 +104,14 @@ function saveText(text) {
   var hasWords = String(text || '').trim().length > 0;
 
   // Nothing written yet, and nothing stored yet: there is nothing to save.
-  if (!currentId && !hasWords) { $('jSaved').textContent = 'nová relace'; return; }
+  if (!currentId && !hasWords) { saved = ''; return; }
 
   clearTimeout(saveTimer);
   saveTimer = setTimeout(function () {
     if (!currentId) {
       if (!hasWords) return;
       commit(text);
-      renderUnfinished();
+      renderOthers();
     } else {
       writeEntries(entries().map(function (e) {
         return e.id === currentId
@@ -118,9 +119,10 @@ function saveText(text) {
           : e;
       }));
     }
-    $('jSaved').textContent = 'uloženo právě teď';
+    saved = 'uloženo';
+    paintStats();
   }, 600);
-  $('jSaved').textContent = 'ukládám…';
+  saved = 'ukládám';
 }
 
 /* ---- dictation ---------------------------------------------------------- */
@@ -187,7 +189,7 @@ function finish() {
     // Nothing was said. End the session rather than filing a blank entry.
     draft = null; currentId = null;
     renderAll();
-    say('Prázdný zápis — není co uložit.');
+    say('Prázdný zápis, není co uložit.');
     return;
   }
   clearTimeout(saveTimer);
@@ -200,7 +202,7 @@ function finish() {
         })
       : e;
   }));
-  say('Zápis dokončen · ' + wordCount(text) + ' slov.');
+  say('Zápis dokončen, ' + slov(text) + '.');
   renderAll();
 }
 
@@ -224,121 +226,134 @@ function renderChat() {
 
 /* ---- painting ----------------------------------------------------------- */
 
-function dictateButtons() {
+function inView(sel) {
   var root = document.querySelector('.view[data-view="journal"]');
-  return root ? root.querySelectorAll('[data-dictate]') : [];
+  return root ? [].slice.call(root.querySelectorAll(sel)) : [];
+}
+
+/** "1 slovo", "3 slova", "34 slov". */
+function slov(text) {
+  var n = wordCount(text);
+  return n + (n === 1 ? ' slovo' : n >= 2 && n <= 4 ? ' slova' : ' slov');
 }
 
 function paintClock() {
   if (!$('jClock')) return;
   var secs = dictating ? Math.floor((Date.now() - started) / 1000) : 0;
-  $('jClock').textContent = ('0' + Math.floor(secs / 60)).slice(-2) + ':' + ('0' + (secs % 60)).slice(-2);
+  $('jClock').textContent = $('jBandClock').textContent = ('0' + Math.floor(secs / 60)).slice(-2) + ':' + ('0' + (secs % 60)).slice(-2);
 }
 
 function paintRecState() {
   var note = $('jRecState');
   if (!note) return;
-  // Paused with words already written: say how to carry on.
-  if (!dictating) {
-    note.textContent = $('jText') && $('jText').value.trim() ? 'Pozastaveno · klepni na Pokračovat' : 'Připraveno · klepni na Diktovat nebo piš';
-  }
-  else if (interimText) { note.textContent = '… ' + interimText; }
-  else { note.textContent = 'Nahrávám · řekni „konec“ pro ukončení'; }
-
-  // Two of these: the editor's footer on desktop, the clock card on a phone.
-  var btns = dictateButtons();
-  for (var i = 0; i < btns.length; i++) {
-    btns[i].setAttribute('aria-pressed', String(dictating));
-    // With text already in the entry, dictating again carries on from it.
-    // The phone's clock card says it short: "Diktovat" / "Pauza".
-    var short = !!btns[i].closest('.card--pad');
-    btns[i].querySelector('[data-dictate-label]').textContent = short ? (dictating ? 'Pauza' : 'Diktovat')
-      : dictating ? 'Pauza diktování'
-      : ($('jText') && $('jText').value.trim() ? 'Pokračovat v diktování' : 'Diktovat');
-  }
+  var words = $('jText').value.trim();
+  note.textContent = !dictating ? (words ? 'Pozastaveno. Diktování naváže na text.' : 'Připraveno. Řekni „konec“ pro ukončení.')
+    : interimText ? interimText : 'Nahrávám. Řekni „konec“ pro ukončení.';
+  $('jBand').hidden = !dictating;
+  $('jBand').toggleAttribute('data-heard', !!interimText);
+  $('jHeard').textContent = interimText.length > 44 ? '…' + interimText.slice(-44).replace(/^\S*\s/, '') : interimText;
+  inView('[data-dictate]').forEach(function (b) {
+    b.setAttribute('aria-pressed', String(dictating));
+    b.querySelector('[data-dictate-label]').textContent = dictating ? 'Pauza' : 'Diktovat';
+  });
 }
 
 function paintStats() {
   var entry = activeEntry();
-  var text = $('jText').value;
-  $('jStats').textContent = wordCount(text) + ' slov' + (entry && !entry.unfinished ? ' · dokončeno' : ' · končí na „konec“');
-  $('jTitle').textContent = 'Deník' + (entry ? ' · ' + timeLabel(entry.created) + (entry.title ? ' · ' + entry.title : '') : '');
+  var when = entry ? entry.created : new Date().toISOString();
+  $('jStats').textContent = [slov($('jText').value), entry && !entry.unfinished && saved !== 'ukládám' ? 'dokončeno' : saved].filter(Boolean).join(', ');
+  $('jTitle').textContent = dayTitle(when);
+  $('jTitle').title = timeLabel(when) + (entry && entry.title ? ', ' + entry.title : '');
 }
 
 function timeLabel(iso) {
   var d = new Date(iso);
-  if (isNaN(d)) return '';
-  var today = new Date();
-  var sameDay = d.toDateString() === today.toDateString();
-  var clock = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-  return (sameDay ? 'dnes' : d.getDate() + '. ' + (d.getMonth() + 1) + '.') + ' ' + clock;
+  return isNaN(d) ? '' : 'začato v ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
 }
 
-function renderUnfinished() {
-  var list = entries().filter(function (e) { return e.unfinished; }).slice().reverse();
-  fill($('jUnfinished'), list.length ? list.map(function (e) {
-    return el('button.btn.btn--fn' + (e.id === currentId ? '.is-current' : ''), {
-      type: 'button',
-      onclick: function () { openEntry(e.id); }
-    }, [
-      el('span', [
-        el('span.rowbtn__time', timeLabel(e.created)),
-        el('span.rowbtn__title', (e.title || 'Bez názvu') + ' — ' + wordCount(e.text) + ' slov')
-      ])
-    ]);
-  }) : el('p.muted-3.junfinished__empty', 'Nic nedokončeného.'));
+/* Beside the entry: the unfinished ones (the web), the last few (the phone). */
+function renderOthers() {
+  function line(e) {
+    return ui.row({ key: e.id, title: e.title || 'Bez názvu', trailing: e.unfinished && isPhone() ? 'nedokončené' : shortDay(e.created),
+      tip: slov(e.text), onClick: function () { openEntry(e.id); } });
+  }
+  var others = entries().filter(function (e) { return e.id !== currentId; }).slice().reverse();
+  var open = others.filter(function (e) { return e.unfinished; });
+  fill($('jUnfinished'), open.length ? open.map(line) : el('p.muted-3', 'Nic dalšího nedokončeného.'));
+  fill($('jEarlier'), others.length ? others.slice(0, 5).map(line) : el('p.muted-3', 'Zatím žádný dřívější zápis.'));
+  fill($('jActions'), menuLines(false));
 }
+
+function entryWord(n) { return n + (n === 1 ? ' zápis' : n >= 2 && n <= 4 ? ' zápisy' : ' zápisů'); }
+
+/** What can be done from here: the column on the web, the "⋯" window on the phone. */
+function menuLines(phone, close) {
+  function line(title, fn, meta, trailing) {
+    return ui.row({ title: title, meta: meta, trailing: trailing, onClick: function () { if (close) close(); fn(); } });
+  }
+  var entry = activeEntry(), tags = (entry && entry.tags) || [], n = entries().length;
+  var open = phone ? entries().filter(function (e) { return e.unfinished && e.id !== currentId; }).slice(-3).reverse() : [];
+  return [
+    phone ? line('Zeptat se na zápisy', openChat, 'KC chat') : null,
+    line('Nový zápis', function () { stopDictation(); newEntry(); $('jText').focus(); }),
+    line(phone || tags.length ? 'Štítky zápisu' : 'Přidat štítek', openTags, null, tags.length ? String(tags.length) : null)
+  ].concat(open.map(function (e) { return line('Nedokončené: ' + (e.title || 'Bez názvu'), function () { openEntry(e.id); }); }),
+    [line('Knihovna deníku', function () { go('library'); }, null, entryWord(n))]);
+}
+
+/** The phone's "⋯". */
+export function openMenu() {
+  var win = ui.sheet({ title: 'Deník', mount: function (body, close) { fill(body, el('div.lines', menuLines(true, close))); } });
+  return win;
+}
+
+function openChat() { openSheet($('jChatCard')); renderChat(); $('jChatInput').focus(); }
 
 /* ---- tags ---------------------------------------------------------------
-   The entry's tags sit above the text as chips; the library filters on the
-   same list. Adding one opens a field in the strip rather than a browser
-   prompt, which would steal focus from dictation and look like an error. */
-
-var tagging = false;
+   Under the title as chips; pressing one, or "Přidat štítek", opens the
+   window with every tag the journal knows. The library filters by the same
+   ones. A tag given before the first word waits in the draft. */
 
 function setTags(tags) {
+  if (draft) { draft.tags = tags; renderTags(); renderOthers(); return; }
   writeEntries(entries().map(function (e) {
     return e.id === currentId ? Object.assign({}, e, { tags: tags }) : e;
   }));
 }
 
 function renderTags() {
-  var host = $('jTags');
-  var entry = activeEntry();
-  var tags = (entry && entry.tags) || [];
-  host.hidden = !tags.length && !tagging;
+  var entry = activeEntry(), tags = (entry && entry.tags) || [];
+  fill($('jTags'), tags.map(function (t) {
+    return el('button.chip', { type: 'button', title: 'Štítky zápisu', onclick: openTags }, tagWord(t));
+  }).concat(el('button.jr__add', { type: 'button', onclick: openTags }, 'Přidat štítek')));
+}
 
-  var nodes = tags.map(function (t) {
-    return el('span.tag', [
-      t,
-      el('button.tag__x', {
-        type: 'button', 'aria-label': 'Odebrat tag ' + t,
-        onclick: function () { setTags(tags.filter(function (x) { return x !== t; })); }
-      }, '×')
-    ]);
-  });
-
-  if (tagging) {
-    var input = el('input.input.tag__input', {
-      type: 'text', placeholder: 'nový tag…', 'aria-label': 'Nový tag', autocomplete: 'off',
-      onkeydown: function (ev) {
-        if (ev.key === 'Escape') { ev.stopPropagation(); tagging = false; renderTags(); }
-        if (ev.key !== 'Enter') return;
-        ev.preventDefault();
-        var tag = input.value.trim().toLowerCase();
-        tagging = false;
-        if (tag && tags.indexOf(tag) === -1) { setTags(tags.concat([tag])); say('Tag přidán · ' + tag); }
-        else renderTags();
-      },
-      // isConnected: a re-render removing the field must not read as the user leaving it.
-      onblur: function () { if (tagging && input.isConnected) { tagging = false; renderTags(); } }
-    });
-    nodes.push(input);
-    fill(host, nodes);
-    input.focus();
-    return;
+function openTags() {
+  if (!activeEntry()) newEntry();
+  function mine() { var e = activeEntry(); return (e && e.tags) || []; }
+  function toggle(t) {
+    var has = mine().indexOf(t) !== -1;
+    setTags(has ? mine().filter(function (x) { return x !== t; }) : mine().concat([t]));
+    paint();
   }
-  fill(host, nodes);
+  var chips = el('div.chips', { role: 'group', 'aria-label': 'Štítky' });
+  function paint() {
+    var on = mine(), known = allTags(entries(), 40);
+    fill(chips, on.filter(function (t) { return known.indexOf(t) === -1; }).concat(known).map(function (t) {
+      return el('button.chip', { type: 'button', 'aria-pressed': String(on.indexOf(t) !== -1), onclick: function () { toggle(t); } }, tagWord(t));
+    }));
+  }
+  var field = ui.field({ label: 'Nový štítek', maxlength: 40, onEnter: add });
+  function add() {
+    var t = field.control.value.trim().toLowerCase();
+    field.control.value = '';
+    if (t && mine().indexOf(t) === -1) toggle(t);
+    field.control.focus();
+  }
+  ui.sheet({ title: 'Štítky zápisu', mount: function (body, close) {
+    paint();
+    fill(body, [chips, field, el('div.row', [ui.button({ label: 'Přidat', onClick: add }), ui.button({ label: 'Hotovo', kind: 'accent', onClick: close })])]);
+  } });
 }
 
 function renderAll() {
@@ -346,8 +361,9 @@ function renderAll() {
   var entry = activeEntry();
   if (entry && document.activeElement !== $('jText')) $('jText').value = entry.text || '';
   if (!entry) $('jText').value = '';
-  $('jSaved').textContent = currentId ? 'uloženo' : 'nová relace';
-  paintStats(); paintClock(); paintRecState(); renderUnfinished(); renderChat(); renderTags();
+  if (saved !== 'ukládám') saved = currentId ? 'uloženo' : '';
+  paintStats(); paintClock(); paintRecState(); renderOthers(); renderChat(); renderTags();
+  if (k && k.viewNote) k.viewNote('journal', dayTitle(new Date().toISOString()));
 }
 
 /* ---- wiring ------------------------------------------------------------- */
@@ -362,21 +378,10 @@ export function initJournal(kctx) {
     paintStats();
   });
 
-  var dictateBtns = dictateButtons();
-  for (var i = 0; i < dictateBtns.length; i++) dictateBtns[i].addEventListener('click', toggleDictation);
-  // The side chat is a card beside the editor on desktop, a sheet on a phone.
-  $('jChatOpen').addEventListener('click', function () {
-    openSheet($('jChatCard'));
-    renderChat();
-    $('jChatInput').focus();
-  });
-  $('jFinish').addEventListener('click', finish);
-  $('jNew').addEventListener('click', function () { newEntry(); say('Nová relace deníku.'); });
-  $('jTag').addEventListener('click', function () {
-    if (!currentId) { say('Nejdřív něco napiš — tagovat jde až uložený zápis.'); return; }
-    tagging = true;
-    renderTags();
-  });
+  inView('[data-dictate]').forEach(function (b) { b.addEventListener('click', toggleDictation); });
+  inView('[data-finish]').forEach(function (b) { b.addEventListener('click', finish); });
+  $('jBandStop').addEventListener('click', stopDictation);
+  $('jBandWave').appendChild(ui.wave());
 
   $('jChatForm').addEventListener('submit', function (ev) {
     ev.preventDefault();

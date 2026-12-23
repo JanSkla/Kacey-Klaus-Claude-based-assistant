@@ -8,13 +8,13 @@
 
    Three things draw from the same fetched month:
      - the month grid, which says which days hold anything;
-     - the day lane, an hour-ruled column with the week's routine painted
-       underneath and the day's real events sitting on top of it;
+     - the day lane, the waking day fitted to the page, with the week's routine
+       and the day's real events in one column;
      - the "Today" panel on the main view.
 
    Tasks with a due date are drawn here too, from the store rather than the
-   server: one with a time as a dashed block in the lane, one with only a date
-   in the all-day strip. Tapping one ticks it off. They are a "source" of their
+   server: one with a time as a small box beside the events, one with only a
+   date above the hours. Tapping one ticks it off. They are a "source" of their
    own in Zdroje, so they can be switched off like any calendar.
 
    Kacey also writes the calendar through conversation, so net/protocol.js
@@ -22,12 +22,12 @@
    finishes; otherwise an open view would sit on rows that are no longer true.
 
    Kacey 2: the calendar plugin's client (plugins/calendar). Its markup is
-   view.html (the view) and sick.html (the sheet on <body>); the home rail's
+   view.html; its windows are k.ui.sheet. The home rail's
    "Dnes" panel is the block calendar.today, "Další v kalendáři" the block
    calendar.next. Imports only the kit and its own files.
 
    An event can be unsure (Kacey's own flag, `tentative` in the payload): it is
-   drawn dotted with a "?" before its title, and the editor settles it.
+   drawn dashed with a "?" after its title, and its window settles it.
 
    The routine under the events is the date's own, not just its weekday's: a
    block cancelled or moved for that day is drawn hollow, one added for it
@@ -43,7 +43,7 @@
 
 import {
   $, el, fill, ui, hhmm as fmtMin, store, go, say, routineCats, routineDay as routineDayLib, due,
-  openSheet, closeSheet, isPhone, psheet, submit, clock
+  openSheet, closeSheet, psheet, submit, clock
 } from '/js/sdk/kit.js';
 
 var CATS = routineCats.CATS, CATEGORY_KEYS = routineCats.CATEGORY_KEYS, KINDS = routineCats.KINDS;
@@ -58,20 +58,12 @@ var K = null;
 function tasksSvc() { return K ? K.use('tasks.v1') : null; }
 function tasks() { var s = tasksSvc(); return s ? s.tasks() : []; }   // no plugin, no tasks: the store may still hold the old list
 function toggleTask(id) { var s = tasksSvc(); if (s) s.toggleTask(id); }
-function whenText(t) { var s = tasksSvc(); return s ? s.whenText(t) : ''; }
 
 var DOW_SHORT = ['po', 'út', 'st', 'čt', 'pá', 'so', 'ne'];
-var DOW_LONG = ['pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota', 'neděle'];
 var MON = ['ledna', 'února', 'března', 'dubna', 'května', 'června',
            'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
 var MON_NOM = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen',
                'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
-
-/* One pixel-per-minute scale for the lane, and the padding around the waking
-   day. 64px an hour is the smallest that still fits a title and a time on a
-   half-hour block without clipping. */
-var PPM = 64 / 60;
-var PAD = 45;
 
 var month = null;          // 'YYYY-MM'; null = whatever the server calls current
 var selected = null;       // 'YYYY-MM-DD' — the first day shown in the lane
@@ -81,7 +73,6 @@ var loadFailed = false;    // the last read failed: with nothing to show, the ca
 var payloads = {};         // every month fetched since the last refresh, by 'YYYY-MM'
 var fetching = {};         // months on their way
 var loading = false;
-var pendingDelete = null;  // event_id awaiting its second tap
 var dragAnchor = null;     // the day a drag across the month grid started on
 var fetchedAt = 0;         // when the server last answered, for a page coming back
 var STALE_MS = 10 * 60000; // back after longer than this: fetch again, Kacey may have written
@@ -149,6 +140,7 @@ function unsureWhy(e) {
 function unsureMark(e) {
   return unsure(e) ? el('span.unsure', { title: unsureWhy(e), 'aria-label': unsureWhy(e) }, '?') : null;
 }
+/* The day timeline's edge (the morning screen). */
 function edge(width, e) {
   return 'border-left:' + width + 'px ' + (unsure(e) ? 'dotted ' : 'solid ') + colourFor(sourceOf(e));
 }
@@ -240,7 +232,7 @@ function markOpen(key) {
   openKey = key;
   var lane = $('dayLane');
   if (!lane) return;
-  lane.querySelectorAll('.rblock').forEach(function (n) {
+  lane.querySelectorAll('.lblock[data-rkey]').forEach(function (n) {
     var on = !!key && n.getAttribute('data-rkey') === key;
     n.classList.toggle('is-selected', on);
     n.setAttribute('aria-pressed', String(on));
@@ -265,11 +257,6 @@ function twinWord(r, withMonth) {
   return DOW_SHORT[dowOf(o.date)] + ' ' + p[2] + '.' + (withMonth ? ' ' + p[1] + '.' : '') + ' ' + fmtMin(o.slot_from * 15);
 }
 
-function rclass(r) {
-  return (GONE[r.state] ? '.is-cancelled' : '') + (r.src === 'added' ? '.is-added' : '') +
-    (r.src === 'added' && r.overlap === 'pending' ? '.is-overlap' : '');
-}
-
 /** The block's fill and edge: hollow and dashed once it is not happening. The
     added half of a side-by-side pair is filled stronger, so it reads as on top.
     A class's type (`r.kind`) is a tag over the top of the edge, `tag` px tall
@@ -287,91 +274,12 @@ function rpaint(r, width, color, strong, tag) {
 /** The tag's height for a block `px` tall: 8–16. */
 function tagH(px) { return Math.min(16, Math.max(8, px - 2)); }
 
-/** "+" before a block added for the day; a warn "!" while its overlap waits for Kacey. */
-function rmark(r) {
-  if (r.src !== 'added') return null;
-  if (r.overlap === 'pending') return el('span.rmark.rmark--warn', { 'aria-hidden': 'true' }, '!');
-  return el('span.rmark', { 'aria-hidden': 'true' }, '+');
-}
-
-/** The block's second line: its time, or what happened to it. */
-function rtimeLine(r, half) {
-  var cat = CATS[r.cat];
-  if (r.state === 'moved_out') { var to = twinWord(r, false); return to ? 'přesunuto → ' + to : 'přesunuto jinam'; }
-  if (r.state === 'cancelled') return 'zrušeno' + (r.reason ? ' · ' + r.reason : '');
-  if (half) return fmtMin(r.s);
-  var range = fmtMin(r.s) + '–' + fmtMin(r.e);
-  if (r.src === 'added') { var from = r.state === 'moved_in' ? twinWord(r, true) : ''; return range + (from ? ' · z ' + from : ' · jen dnes'); }
-  return range + (r.note ? ' · ' + cat.label : '');
-}
-
-/* An added block on top of a default one: the two are drawn side by side
-   ('--a' the default, '--b' the added), never one hiding the other. */
-function sideBySide(blocks) {
-  var out = {};
-  blocks.forEach(function (b, i) {
-    if (b.src !== 'added' || !b.overlap) return;
-    out[i] = '.rblock--b';
-    blocks.forEach(function (t, j) {
-      if (t.src === 'template' && isActive(t) && t.s < b.e && b.s < t.e) out[j] = '.rblock--a';
-    });
-  });
-  return out;
-}
-
-/** The routine blocks of one lane column (or the single-day lane), as buttons. */
-function routineNodes(day, b, col, narrow) {
-  var side = sideBySide(day.blocks);
-  var nodes = [];
-  day.blocks.forEach(function (r, i) {
-    if (r.e <= b.start || r.s >= b.end) return;
-    var cat = CATS[r.cat];
-    if (!cat) return;
-    var where = whereOf(r);
-    var half = side[i] || '';
-    var gone = !!GONE[r.state];
-    var label = r.note || cat.label;
-    var time = rtimeLine(r, !!half);
-    var key = blockKey(day, r);
-    var on = key === openKey;
-    var title = [label, rtimeLine(r, false), KINDS[r.kind] ? KINDS[r.kind].label : '', where, r.src === 'added' && r.overlap === 'pending' ? 'překryv čeká na Kacey' : '']
-      .filter(Boolean).join(' · ');
-    var ink = gone ? 'var(--ink3)' : (col !== undefined && r.src === 'added' && r.overlap === 'pending' ? 'var(--warn)' : cat.color);
-    var open = function () { openBlock(day, r, b.top(r.s), col); };
-    var attrs = {
-      type: 'button', title: title, 'aria-pressed': String(on), 'data-rkey': key,
-      style: 'top:' + b.top(r.s) + 'px;height:' + Math.max(b.height(r.s, r.e), col === undefined ? 18 : 6) + 'px;' +
-        rpaint(r, col === undefined && !half ? 6 : 4, cat.color, half === '.rblock--b',
-               col === undefined ? tagH(b.height(r.s, r.e)) : 14),
-      onclick: open
-    };
-    var cls = rclass(r) + half + (on ? '.is-selected' : '');
-    if (col === undefined) {
-      var tall = (r.e - r.s) >= 45;
-      nodes.push(el('button.rblock' + cls + (tall ? '' : '.is-short'), attrs, [
-        el('b', { style: 'color:' + ink }, [rmark(r), label]),
-        el('em', time),
-        // Where and with whom — a class from the timetable. Needs ~an hour of height.
-        // Two spans, so a phone can stack them in its narrow label strip.
-        where && !half && !gone && (r.e - r.s) >= 60
-          ? el('em.rblock__where', [r.room ? el('span', r.room) : null, r.who ? el('span', r.who) : null])
-          : null
-      ]));
-      return;
-    }
-    // A column has no room for the boxed mark: "+" and "!" lead the name as text.
-    var lead = r.src === 'added' ? (r.overlap === 'pending' ? '! ' : '+ ') : '';
-    nodes.push(el('button.rblock.rblock--col' + cls, attrs, (r.e - r.s) >= 45 && !narrow ? [
-      el('b', { style: 'color:' + ink }, lead + label),
-      // The room only: a column has no width for the teacher as well.
-      r.room && !half && !gone && (r.e - r.s) >= 75 ? el('em.rblock__where', r.room) : null
-    ] : null));
-  });
-  return nodes;
-}
-
-function coveredMin(day) {
-  return activeBlocks(day).reduce(function (a, r) { return a + (r.e - r.s); }, 0);
+/** What happened to a routine block, or its time: the second half of its line. */
+function rtimeLine(r) {
+  if (r.state === 'moved_out') { var to = twinWord(r, false); return to ? 'přesunuto na ' + to : 'přesunuto jinam'; }
+  if (r.state === 'cancelled') return 'zrušeno' + (r.reason ? ', ' + r.reason : '');
+  var from = r.state === 'moved_in' ? twinWord(r, true) : '';
+  return spanText(r.s, r.e) + (from ? ', z ' + from : '');
 }
 
 /* ---- tasks in the calendar ---------------------------------------------- */
@@ -387,46 +295,25 @@ function tasksOn(date) {
 function timedTasksOn(date) { return tasksOn(date).filter(function (x) { return x.p.time; }); }
 function dayTasksOn(date) { return tasksOn(date).filter(function (x) { return !x.p.time; }); }
 
-/** Something to mark the day with in the month grid or the week strip. */
-function dayHasAnything(date, rec) {
-  return (!!rec && rec.events.some(function (e) { return sourceEnabled(sourceOf(e)); })) ||
-    tasksOn(date).some(function (x) { return !x.t.done; });
+/** How much a day holds, for its little squares in the week strip and the month. */
+function dayCount(date, rec) {
+  return (rec ? rec.events.filter(function (e) { return sourceEnabled(sourceOf(e)); }).length : 0) +
+    tasksOn(date).filter(function (x) { return !x.t.done; }).length;
 }
 
 function tickTask(t) {
   toggleTask(t.id);
-  say((t.done ? 'Zpět mezi nehotové · ' : 'Hotovo · ') + t.label);
+  say((t.done ? 'Zpět mezi nehotové: ' : 'Hotovo: ') + t.label);
 }
 
-/** A timed task in the lane: dashed, with its own checkbox, `duration` tall. */
-function taskBlock(x, b, col, narrow) {
-  var t = x.t, s = x.p.minutes;
-  var en = Math.min(1440, s + (t.duration || 30));
-  var h = Math.max(b.height(s, en), col ? 22 : 38);
-  var tall = h >= (col ? 44 : 62);
-  var late = bucketOf(t) === 'overdue';
-  return el('button.eblock.eblock--task' + (col ? '.eblock--col' : '') + (tall ? '' : '.is-short') +
-            (t.done ? '.is-done' : '') + (late ? '.is-late' : ''), {
-    type: 'button', 'aria-pressed': String(!!t.done),
-    title: x.p.time + ' ' + t.label + ' · úkol · ' + (t.done ? 'klepnutím vrátíš' : 'klepnutím odškrtneš'),
-    style: 'top:' + b.top(s) + 'px;height:' + h + 'px' + (narrow ? ';left:6px' : ''),
+/** A task in the calendar: a small box and its name, never as tall as an event. */
+function taskMark(x, cls, attrs, bare) {
+  var t = x.t, late = bucketOf(t) === 'overdue';
+  return el('button.ltask' + (cls || '') + (t.done ? '.is-done' : '') + (late ? '.is-late' : ''), Object.assign({
+    type: 'button', 'aria-pressed': String(!!t.done), 'aria-label': 'Úkol ' + t.label,
+    title: (x.p.time ? x.p.time + ' ' : '') + t.label + (late ? ', po termínu' : '') + '. Klepnutím ' + (t.done ? 'vrátíš.' : 'odškrtneš.'),
     onclick: function () { tickTask(t); }
-  }, [
-    el('p', [el('span.eblock__check', { 'aria-hidden': 'true' }, t.done ? '✓' : ''),
-             (narrow ? '' : x.p.time + ' ') + t.label]),
-    tall ? el('em', 'úkol · ' + (late ? 'po termínu · ' : '') + whenText(t)) : null
-  ]);
-}
-
-/** A task with a date and no time, in the all-day strip or a column head. */
-function dayTaskChip(x, cls) {
-  var t = x.t;
-  return el('button.' + cls + '.' + cls + '--task' + (t.done ? '.is-done' : ''), {
-    type: 'button', 'aria-pressed': String(!!t.done),
-    title: t.label + ' · úkol · ' + (t.done ? 'klepnutím vrátíš' : 'klepnutím odškrtneš'),
-    onclick: function () { tickTask(t); }
-  }, [el('span.eblock__check', { 'aria-hidden': 'true' }, t.done ? '✓' : ''),
-      cls === 'allday' ? 'úkol · ' + t.label : t.label]);
+  }, attrs), [el('i.ltask__box', { 'aria-hidden': 'true' }), bare ? null : el('span', t.label)]);
 }
 
 /* ---- loading ------------------------------------------------------------ */
@@ -505,50 +392,45 @@ async function pollSync() {
   } catch (err) { /* offline: the next tick, or the reconnect, asks again */ }
 }
 
-function renderSync() {
-  if (!$('calSync')) return;
-  var s = sync || {};
-  var last = s.last;
+/** The sync as one line of a list: { title, meta, err, disabled }. */
+function syncLine() {
+  var s = sync || {}, last = s.last;
   var offline = navigator.onLine === false;
-  var st, state, meta = [];
+  var title = 'Synchronizovat teď', meta, err = false;
   if (s.running) {
-    st = 'busy';
-    state = 'Synchronizuji…';
-    meta.push(s.running.by === 'night' ? 'noční režim' : 'Google · TimeTree');
-    if (last && last.at) meta.push({ more: 'naposledy ' + whenWord(last.at) });
+    title = 'Synchronizuji…';
+    meta = s.running.by === 'night' ? 'běží noční synchronizace' : 'Google a TimeTree';
   } else if (offline) {
-    st = 'off';
-    state = 'Jsi offline';
-    meta.push(last && last.last_ok_at ? 'platí stav z ' + whenWord(last.last_ok_at)
-      : last && last.ok ? 'platí stav z ' + whenWord(last.at) : 'synchronizovat půjde po připojení');
+    var ok = last && (last.last_ok_at || (last.ok && last.at));
+    meta = 'jsi offline' + (ok ? ', platí stav z ' + whenWord(ok) : '');
   } else if (!last) {
-    st = 'never';
-    state = 'Zatím nesynchronizováno';
-    meta.push('poprvé v noci, nebo teď ručně');
+    meta = 'zatím neproběhla, poprvé v noci';
   } else if (!last.ok) {
-    st = 'err';
-    state = 'Synchronizace se nepovedla · ' + whenWord(last.at);
-    meta.push(last.error_cs || 'kalendář neodpověděl');
-    if (last.last_ok_at) meta.push({ more: 'platí stav z ' + whenWord(last.last_ok_at) });
+    err = true;
+    meta = 'nepovedla se ' + whenWord(last.at) + ', ' + (last.error_cs || 'kalendář neodpověděl') +
+      (last.last_ok_at ? '. Platí stav z ' + whenWord(last.last_ok_at) : '');
   } else {
-    st = 'ok';
-    state = 'Synchronizováno ' + whenWord(last.at);
-    meta.push(last.by === 'night' ? 'v noci' : 'ručně');
+    meta = 'naposledy ' + whenWord(last.at) + (last.invites ? ', ' + invitesWord(last.invites) : '');
   }
-  /* One small line: the state, then its details, each after a " · ". A
-     `more` detail is dropped on a phone, where the line has to stay short. */
-  var nodes = meta.map(function (m) {
-    return m.more ? el('span.calsync__more', ' · ' + m.more) : ' · ' + m;
-  });
-  if (!s.running && last && last.invites) {
-    nodes.push(' · ', el('span.calsync__invites', invitesWord(last.invites)));
-  }
-  $('calSync').setAttribute('data-st', st);
-  $('calSyncState').textContent = state;
-  fill($('calSyncMeta'), nodes);
-  var btn = $('calSyncBtn');
-  btn.disabled = !!s.running || offline;
-  btn.setAttribute('aria-label', s.running ? 'Synchronizuji…' : offline ? 'Offline — synchronizovat teď nejde' : 'Synchronizovat kalendáře');
+  return { title: title, meta: meta, err: err, disabled: !!s.running || offline };
+}
+
+function syncRow() {
+  var l = syncLine();
+  var row = ui.row({ title: l.title, meta: l.meta, class: l.err ? 'is-err' : '', onClick: runSync });
+  row.disabled = l.disabled;
+  return row;
+}
+
+function reload() { refreshCalendar(); say('Kalendář načten znovu.'); }
+
+function renderSync() {
+  var host = $('calSync');
+  if (!host) return;
+  var had = host.contains(document.activeElement);
+  fill(host, [syncRow(), ui.row({ title: 'Načíst znovu', onClick: reload })]);
+  if (had && host.firstChild && !host.firstChild.disabled) host.firstChild.focus({ preventScroll: true });
+  if (menuPaint) menuPaint();
 }
 
 async function runSync() {
@@ -620,7 +502,7 @@ async function showMonth(m) {
     sourceOrder = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
     render();
   } catch (err) {
-    if ($('calMeta')) $('calMeta').textContent = 'Kalendář nelze načíst: ' + err.message;
+    if ($('calMeta')) { $('calMeta').textContent = 'nejde načíst'; $('calMeta').title = err.message; }
     loadFailed = true;
     if (!payload) renderBlocks();
   } finally {
@@ -634,63 +516,63 @@ function renderMonth() {
   var host = $('calBody');
   if (!host || !payload) return;
 
-  var nodes = DOW_SHORT.map(function (d) { return el('span.monthgrid__dow', d.toUpperCase()[0]); });
+  var nodes = DOW_SHORT.map(function (d) { return el('span.monthgrid__dow', d); });
 
-  // Lead with blanks so the first day lands under the right weekday.
-  var lead = dowOf(payload.days[0].date);
-  for (var b = 0; b < lead; b++) nodes.push(el('span'));
-
-  /* Press on a day and drag across others to compare up to seven side by
+  /* Whole weeks: the days before the 1st and after the last belong to the
+     neighbours, grey, and take you there.
+     Press on a day and drag across others to compare up to seven side by
      side. The drag is mouse only; a tap (and Enter on a focused day, which
      fires click with no mousedown) shows that one day. Mid-drag nothing is
      rebuilt — markRange() only moves classes — because replacing the buttons
      under the pointer loses the mouseenter the next day was about to get. */
-  payload.days.forEach(function (d) {
-    var n = Number(d.date.slice(8));
-    var has = dayHasAnything(d.date, d);
-    var cls = '.day';
-    if (has) cls += '.has-events';
-    if (d.date === payload.today) cls += '.is-today';
-    else if (d.date < payload.today) cls += '.is-past';
-    nodes.push(el('button' + cls, {
-      type: 'button', 'data-date': d.date,
-      onmousedown: function (ev) {
-        if (ev.button !== 0) return;
-        ev.preventDefault();
-        dragAnchor = d.date;
-        showRange(d.date, 1);
-      },
-      onmouseenter: function () {
-        if (!dragAnchor) return;
-        var lo = d.date < dragAnchor ? d.date : dragAnchor;
-        var hi = d.date < dragAnchor ? dragAnchor : d.date;
-        // Seven at most: the far end follows the pointer, the anchor stays put.
-        if (daysBetween(lo, hi) > 6) { if (d.date > dragAnchor) hi = addDays(lo, 6); else lo = addDays(hi, -6); }
-        showRange(lo, daysBetween(lo, hi) + 1);
-      },
-      onclick: function (ev) {
-        if (ev.detail === 0) showRange(d.date, 1);
-        setMonthOpen(false);           // a phone folds the month away once you pick
-      }
-    }, String(n)));
-  });
+  var days = {};
+  payload.days.forEach(function (d) { days[d.date] = d; });
+  var first = mondayOf(payload.days[0].date);
+  var count = Math.ceil((daysBetween(first, payload.days[payload.days.length - 1].date) + 1) / 7) * 7;
+  for (var i = 0; i < count; i++) nodes.push(monthDay(addDays(first, i), days));
 
   fill(host, nodes);
   markRange();
 
-  $('calMonth').textContent = MON_NOM[Number(month.slice(5)) - 1] + ' ' + month.slice(0, 4);
-  $('calMeta').textContent = payload.monthEvents + ' událostí v měsíci · ' + payload.total + ' celkem';
+  var name = MON_NOM[Number(month.slice(5)) - 1] + ' ' + month.slice(0, 4);
+  $('calMonth').textContent = $('calMonthSheetTitle').textContent = name;
+  $('calMonthToggle').textContent = MON_NOM[Number(selected.slice(5, 7)) - 1] + ' ' + selected.slice(0, 4);
+  $('calMeta').textContent = plural(payload.monthEvents, 'událost', 'události', 'událostí');
+  $('calMeta').title = payload.total + ' celkem';
 
   /* Months that hold anything, so an empty stretch does not have to be clicked
      through one month at a time. */
   var others = (payload.monthsWithEvents || []).filter(function (m) { return m.month !== month; }).slice(-8);
   $('calJumpWrap').hidden = others.length === 0;
   fill($('calJump'), others.map(function (m) {
-    return el('button.chip.chip--filter', {
-      type: 'button',
-      onclick: function () { showMonth(m.month); }
-    }, monthChip(m.month) + ' (' + m.count + ')');
+    return ui.row({ title: monthName(m.month), trailing: plural(m.count, 'událost', 'události', 'událostí'), onClick: function () { showMonth(m.month); } });
   }));
+}
+
+function monthDay(date, days) {
+  var own = days[date];
+  return el('button.day' + (own && dayCount(date, own) ? '.has-events' : '') + (own ? '' : '.is-out') + (date === payload.today ? '.is-today' : ''), {
+    type: 'button', 'data-date': date, 'aria-label': due.dayWords(date),
+    onmousedown: function (ev) {
+      if (ev.button !== 0 || !own) return;
+      ev.preventDefault();
+      dragAnchor = date;
+      showRange(date, 1);
+    },
+    onmouseenter: function () {
+      if (!dragAnchor) return;
+      var lo = date < dragAnchor ? date : dragAnchor;
+      var hi = date < dragAnchor ? dragAnchor : date;
+      // Seven at most: the far end follows the pointer, the anchor stays put.
+      if (daysBetween(lo, hi) > 6) { if (date > dragAnchor) hi = addDays(lo, 6); else lo = addDays(hi, -6); }
+      showRange(lo, daysBetween(lo, hi) + 1);
+    },
+    onclick: function (ev) {
+      if (!own) moveTo(date, 1);
+      else if (ev.detail === 0) showRange(date, 1);
+      if (sheetOpen($('calMonthSheet'))) closeSheet();     // the phone's month window folds once you pick
+    }
+  }, String(Number(date.slice(8))));
 }
 
 function daysBetween(a, b) {
@@ -719,17 +601,8 @@ function showRange(start, n) {
 
 /* ---- the phone's week strip ----------------------------------------------
    A phone shows the week around the range instead of the whole month; the
-   month unfolds from its name in the header. Desktop never shows the strip. */
-
-function monthOpen() {
-  return $('calBody').closest('.view').getAttribute('data-month') === 'open';
-}
-
-function setMonthOpen(open) {
-  $('calBody').closest('.view').setAttribute('data-month', open ? 'open' : '');
-  $('calMonthToggle').setAttribute('aria-expanded', String(open));
-  $('calCaret').textContent = open ? '▴' : '▾';
-}
+   month opens in a window from its name. Up to three squares say how much a
+   day holds. Desktop never shows the strip. */
 
 function renderWeek() {
   var host = $('calWeek');
@@ -738,17 +611,15 @@ function renderWeek() {
   var nodes = [];
   for (var i = 0; i < 7; i++) {
     (function (date) {
-      var p = date.split('-').map(Number);
-      var rec = dayRecord(date);
-      var has = dayHasAnything(date, rec);
+      var n = Math.min(3, dayCount(date, dayRecord(date)));
       var inside = date >= selected && date <= last;
-      nodes.push(el('button.weekday' + (date === payload.today ? '.is-today' : '') + (inside ? '.is-inrange' : ''), {
-        type: 'button', 'aria-pressed': String(inside),
+      nodes.push(el('button.weekday' + (date === payload.today ? '.is-today' : '') + (inside ? '.is-inrange' : '') + (i > 4 ? '.is-weekend' : ''), {
+        type: 'button', 'aria-pressed': String(inside), 'aria-label': due.dayWords(date),
         onclick: function () { moveTo(span >= 5 ? mondayOf(date) : date, span); }
       }, [
         el('span', DOW_SHORT[i]),
-        el('b', String(p[2])),
-        el('i', { 'aria-hidden': 'true', class: has ? 'has' : '' })
+        el('b', String(Number(date.slice(8)))),
+        el('i', { 'aria-hidden': 'true' }, [n > 0 ? el('u') : null, n > 1 ? el('u') : null, n > 2 ? el('u') : null])
       ]));
     })(addDays(start, i));
   }
@@ -762,8 +633,8 @@ function renderSpans() {
   }
 }
 
-/* Each source's events, all time (GET /api/calendar/sources): "osobní · 41",
-   the same number as the Controller's. Until it answers, this month's. */
+/* Each source's events, all time (GET /api/calendar/sources): "osobní, 41 událostí",
+   the same number as in Nastavení. Until it answers, this month's. */
 var sourceTotals = null;
 
 function loadSourceTotals() {
@@ -775,358 +646,341 @@ function loadSourceTotals() {
   }).catch(function () { /* the month's counts stay */ });
 }
 
-function renderSources() {
-  var host = $('calSources');
-  if (!host || !payload) return;
-
+function sourceCounts() {
   var counts = {};
   payload.days.forEach(function (d) {
     d.events.forEach(function (e) { var s = sourceOf(e); counts[s] = (counts[s] || 0) + 1; });
   });
   if (sourceTotals) Object.keys(sourceTotals).forEach(function (s) { counts[s] = sourceTotals[s]; });
-  var names = Object.keys(counts).sort();
+  return counts;
+}
 
+var sourceRows = {};       // name -> { row, sw }: a switch keeps its node (and the focus) across repaints
+
+function renderSources() {
+  var host = $('calSources');
+  if (!host || !payload) return;
+  var counts = sourceCounts();
   // Tasks are always offered: a month with none can still get some.
-  counts[TASKS] = tasks().filter(function (t) { return (t.due_at || '').slice(0, 7) === month; }).length;
-  names.push(TASKS);
+  var names = Object.keys(counts).sort().concat([TASKS]);
+  var nTasks = tasks().filter(function (t) { return (t.due_at || '').slice(0, 7) === month; }).length;
 
-  fill(host, names.map(function (s) {
-    var on = sourceEnabled(s);
-    return el('button.btn.btn--fn', {
-      type: 'button', 'aria-pressed': String(on),
-      onclick: function () {
+  if (host.childNodes.length !== names.length || names.some(function (s) { return !sourceRows[s] || !host.contains(sourceRows[s].row); })) {
+    sourceRows = {};
+    fill(host, names.map(function (s) {
+      var sw = ui.switch({ on: sourceEnabled(s), label: s, onChange: function (on) {
         store.patch('calOn', function (prev) {
           var next = Object.assign({}, prev || {});
-          next[s] = !on;
+          next[s] = on;
           return next;
         });
         render();
-      }
-    }, [
-      el('i.swatch', { style: 'background:' + (on ? colourFor(s) : 'transparent') + ';border:1px solid ' + colourFor(s) }),
-      s + ' · ' + counts[s]
-    ]);
-  }));
+      } });
+      var name = s.charAt(0).toUpperCase() + s.slice(1);
+      sourceRows[s] = { sw: sw, row: ui.setting({ title: [el('i.swatch', { style: 'background:' + colourFor(s), 'aria-hidden': 'true' }), name], control: sw }) };
+      return sourceRows[s].row;
+    }));
+  }
+  names.forEach(function (s) {
+    sourceRows[s].sw.update({ on: sourceEnabled(s) });
+    sourceRows[s].row.update({ meta: s === TASKS ? plural(nTasks, 'úkol', 'úkoly', 'úkolů') + ' v měsíci' : plural(counts[s], 'událost', 'události', 'událostí') });
+  });
 }
 
-/** "říjen", or "říjen 2027" outside the shown year. */
-function monthChip(ym) {
-  var p = ym.split('-').map(Number);
-  return MON_NOM[p[1] - 1] + (String(p[0]) !== String(month).slice(0, 4) ? ' ' + p[0] : '');
+/** "Říjen", or "Říjen 2027" outside the shown year. */
+function monthName(ym) {
+  var p = ym.split('-').map(Number), n = MON_NOM[p[1] - 1];
+  return n.charAt(0).toUpperCase() + n.slice(1) + (String(p[0]) !== String(month).slice(0, 4) ? ' ' + p[0] : '');
 }
 
-/* ---- the day lane ------------------------------------------------------- */
+/* ---- the phone's "⋯": everything the side column holds on the web -------- */
 
-/* ---- the lane: one day, or up to seven side by side ---------------------- */
+var menuPaint = null;
 
-/** The lane's minute window: the waking day plus a margin, never clipping an event. */
+export function openMenu() {
+  if (!payload) { say(noPayloadText()); return; }
+  var then = function (fn) { return function () { hideCard(); fn(); }; };
+  openWindow({
+    title: 'Kalendář',
+    mount: function (body) {
+      menuPaint = function () {
+        var d = routineDay(selected), n = d.blocks.filter(function (x) { return x.state !== 'template'; }).length;
+        var on = Object.keys(sourceCounts()).concat([TASKS]).filter(sourceEnabled).length;
+        fill(body, el('div.lines', [
+          ui.row({ title: 'Vybrat den v měsíci', onClick: then(function () { openSheet($('calMonthSheet')); }) }),
+          ui.row({ title: 'Upravit rutinu', meta: 'výchozí týden', onClick: then(openPlanner) }),
+          ui.row({ title: 'Nemoc nebo volno', meta: 'zruší rutinu na pár dní', onClick: openSick }),
+          span === 1 && d.kind === 'live'
+            ? ui.row({ title: 'Obnovit výchozí rutinu', trailing: d.altered ? changeCount(n) : 'beze změn', onClick: d.altered ? then(resetRoutine) : null })
+            : null,
+          ui.row({ title: 'Zdroje kalendáře', trailing: on + (on === 1 ? ' zapnutý' : on > 1 && on < 5 ? ' zapnuté' : ' zapnutých'), onClick: then(function () { openSheet($('calSourcesSheet')); }) }),
+          syncRow(),
+          ui.row({ title: 'Načíst znovu', onClick: then(reload) })
+        ]));
+      };
+      menuPaint();
+    },
+    onClose: function () { menuPaint = null; }
+  });
+}
+
+/* ---- the lane: one day, or up to seven side by side ----------------------
+   The whole waking day fits the space there is; only a very low window makes
+   it scroll. The routine and the events share the lane: an event inside a
+   routine block lies on it, two at once stand side by side, and a task with a
+   time is a small box beside them. */
+
+/** The lane's minute window: the waking day in whole hours, never clipping an event. */
 function laneBounds(dates) {
   var routine = store.data.routine;
-  var start = Math.max(0, routine.wake - PAD), end = Math.min(1440, routine.sleep + PAD);
+  var start = Math.floor(routine.wake / 60) * 60, end = Math.ceil((routine.sleep + 30) / 60) * 60;
   dates.forEach(function (date) {
     eventsOn(date).forEach(function (e) {
       if (e.all_day) return;
       var s = minutesOf(e.starts_at);
       start = Math.min(start, Math.floor(s / 60) * 60);
-      // Same end as the block gets: one ending at midnight (or with no end) is
-      // drawn 30 minutes long, and the lane must reach that far.
-      var en = e.ends_at ? minutesOf(e.ends_at) : s + 30;
-      if (en <= s) en = s + 30;
-      end = Math.max(end, Math.ceil(en / 60) * 60);
+      end = Math.max(end, Math.ceil(endOf(e) / 60) * 60);
     });
     timedTasksOn(date).forEach(function (x) {
       start = Math.min(start, Math.floor(x.p.minutes / 60) * 60);
-      end = Math.max(end, Math.ceil((x.p.minutes + (x.t.duration || 30)) / 60) * 60);
+      end = Math.max(end, Math.ceil((x.p.minutes + 30) / 60) * 60);
     });
   });
   start = Math.max(0, start); end = Math.min(1440, Math.max(end, start + 120));
+  var wrap = $('laneWrap');
+  var room = wrap && wrap.clientHeight ? wrap.clientHeight - 26 : 640;
+  var ppm = Math.min(56 / 60, Math.max(26 / 60, room / (end - start)));
   return {
-    start: start, end: end,
-    top: function (m) { return Math.round((Math.max(m, start) - start) * PPM); },
-    height: function (a, b) { return Math.round((Math.min(b, end) - Math.max(a, start)) * PPM); }
+    start: start, end: end, ppm: ppm, px: Math.round((end - start) * ppm),
+    top: function (m) { return Math.round((Math.max(m, start) - start) * ppm); },
+    height: function (a, b) { return Math.round((Math.min(b, end) - Math.max(a, start)) * ppm); }
   };
 }
 
-/** Sleep hatching and hour rules — the furniture both lanes share. */
-function laneFrame(b, labelled) {
+/** Where a timed event ends; one with no end (or ending at midnight) is half an hour long. */
+function endOf(e) {
+  var s = minutesOf(e.starts_at), en = e.ends_at ? minutesOf(e.ends_at) : s + 30;
+  return en <= s ? s + 30 : en;
+}
+
+/** "9:00 až 12:00" */
+function spanText(s, e) { return clock9(s) + ' až ' + clock9(e); }
+
+/** The hours (every other one) and the hours of sleep, dotted. */
+function laneFrame(b) {
   var routine = store.data.routine;
-  var wake = routine.wake, sleep = routine.sleep;
   var nodes = [];
-  if (wake > b.start) {
-    nodes.push(el('div.sleepband', { style: 'top:0;height:' + Math.round((wake - b.start) * PPM) + 'px;border-bottom:1px solid var(--line)' },
-      labelled ? el('span', 'spánek do ' + fmtMin(wake)) : null));
+  for (var h = Math.ceil(b.start / 120) * 2; h < b.end / 60; h++) {
+    if (h % 2) continue;
+    nodes.push(el('div.tick', { style: 'top:' + b.top(h * 60) + 'px' }, b.top(h * 60) < 8 && h * 60 !== b.start ? null : el('span', h + ':00')));
   }
-  if (sleep < b.end) {
-    nodes.push(el('div.sleepband', { style: 'top:' + b.top(sleep) + 'px;height:' + Math.round((b.end - sleep) * PPM) + 'px;border-top:1px solid var(--line)' },
-      labelled ? el('span', 'spánek od ' + fmtMin(sleep)) : null));
+  if (routine.wake > b.start) {
+    nodes.push(el('div.sleepband', { style: 'top:0;height:' + b.top(routine.wake) + 'px' }, el('span', 'spánek do ' + clock9(routine.wake))));
   }
-  for (var h = Math.ceil(b.start / 60); h < b.end / 60; h++) {
-    nodes.push(el('div.tick' + (h % 2 ? '.tick--odd' : ''), { style: 'top:' + b.top(h * 60) + 'px' },
-      el('span', ('0' + h).slice(-2) + ':00')));
+  if (routine.sleep < b.end) {
+    nodes.push(el('div.sleepband', { style: 'top:' + b.top(routine.sleep) + 'px;height:' + (b.px - b.top(routine.sleep)) + 'px' }, el('span', 'spánek od ' + clock9(routine.sleep))));
   }
   return nodes;
 }
 
-function renderLane() {
-  if (!$('dayLane') || !payload || !selected) return;
-  /* An open editor survives the repaint (the minute tick, a store change);
-     without this it vanished under the pointer about to press its button. */
-  var editing = $('dayLane').querySelector('.eventedit');
-  if (span > 1) renderMulti(); else renderDay();
-  if (editing) $('dayLane').appendChild(editing);
-  renderRoutineBar();
-  fill($('routineLegend'), Object.keys(CATS).map(function (k) {
-    return el('span', [el('i', { style: 'background:' + CATS[k].color }), CATS[k].label]);
-  }).concat([el('span.legend__kinds', { title: 'Značka nahoře v boční čáře školního bloku' }, Object.keys(KINDS).map(function (k) {
-    return el('span', [el('i.legend__kind', { style: 'background:' + KINDS[k].color }), KINDS[k].label]);
-  }))]));
+/** Things that overlap stand side by side: sets i.col of i.of on each. */
+function columns(items) {
+  var group = [], ends = [], reach = -1;
+  function flush() { group.forEach(function (i) { i.of = ends.length; }); group = []; ends = []; reach = -1; }
+  items.sort(function (a, b) { return a.s - b.s || b.e - a.e; }).forEach(function (i) {
+    if (i.s >= reach) flush();
+    var c = 0;
+    while (ends[c] > i.s) c++;
+    ends[c] = i.ve; i.col = c; group.push(i); reach = Math.max(reach, i.ve);
+  });
+  flush();
+  return items;
 }
 
-function renderDay() {
-  var host = $('dayLane');
-  var events = eventsOn(selected);
-  var timed = events.filter(function (e) { return !e.all_day; });
-  var allDay = events.filter(function (e) { return e.all_day; });
+/** One day's column of the lane. `multi`: a narrow one among others. */
+function laneDay(date, b, multi) {
+  var today = payload.today, isToday = date === today, nowMin = nowMinutes();
+  var least = Math.ceil(18 / b.ppm);           // nothing is drawn lower than one line of text
+  var day = routineDay(date), next = isToday ? nextUp() : null;
+  var item = function (s, e, more) { return Object.assign({ s: s, e: e, ve: Math.max(e, s + least) }, more); };
 
-  var b = laneBounds([selected]);
-  var start = b.start, end = b.end, top = b.top, height = b.height;
-
-  host.style.height = Math.round((end - start) * PPM) + 'px';
-  $('dayCols').hidden = true;
-  $('dayAllDay').hidden = false;
-
-  var nodes = laneFrame(b, true);
-
-  // the date's routine, painted underneath
-  var rday = routineDay(selected);
-  nodes = nodes.concat(routineNodes(rday, b));
-
-  // the day's real events, on top
-  var nowMin = new Date().getHours() * 60 + new Date().getMinutes();
-  var isToday = selected === payload.today;
-
-  timed.forEach(function (e) {
-    var s = minutesOf(e.starts_at);
-    var en = e.ends_at ? minutesOf(e.ends_at) : s + 30;
-    if (en <= s) en = s + 30;
-    var h = Math.max(height(s, en), 38);
-    var tall = h >= 62;
-    var running = isToday && nowMin >= s && nowMin < en;
-    var past = isToday ? nowMin >= en : selected < payload.today;
-    nodes.push(el('button.eblock' + (tall ? '' : '.is-short') + (past ? '.is-past' : '') + (unsure(e) ? '.is-tentative' : ''), {
-      type: 'button',
-      style: 'top:' + top(s) + 'px;height:' + h + 'px;' + edge(4, e) +
-             (running && !unsure(e) ? ';border-color:var(--line2)' : ''),
-      onclick: function () { openEvent(e, top(s)); }
-    }, [
-      el('p', [unsureMark(e), clockOf(e.starts_at) + '  ' + (e.title || '(bez názvu)')]),
-      el('em', { style: running ? 'color:var(--ink)' : '' },
-        unsureWord(e) + sourceOf(e) + ' · ' + clockOf(e.starts_at) + '–' + clockOf(e.ends_at))
-    ]));
+  var blocks = columns(day.blocks.filter(function (r) { return CATS[r.cat] && r.e > b.start && r.s < b.end; })
+    .map(function (r) { return item(r.s, r.e, { r: r, gone: !!GONE[r.state] }); }));
+  var events = columns(eventsOn(date).filter(function (e) { return !e.all_day; })
+    .map(function (e) { return item(minutesOf(e.starts_at), endOf(e), { ev: e }); }));
+  // An event on a block leaves it its first line; one that would cover that line steps aside.
+  events.forEach(function (i) {
+    blocks.forEach(function (x) {
+      if (!(x.s < i.ve && i.s < x.ve)) return;
+      i.over = true;
+      if (b.top(i.s) - b.top(x.s) < 22) { i.aside = true; x.under = true; }
+    });
   });
 
-  var timedTasks = timedTasksOn(selected), dayTasks = dayTasksOn(selected);
-  timedTasks.forEach(function (x) { nodes.push(taskBlock(x, b, false, false)); });
+  // The tasks' boxes first: whatever they stand beside makes room for them.
+  var bottom = -1;
+  var marks = timedTasksOn(date).sort(function (a, c) { return a.p.minutes - c.p.minutes; }).map(function (x) {
+    var top = Math.min(b.px - 20, Math.max(b.top(x.p.minutes), bottom + 2));
+    bottom = top + 20;
+    return { top: top, node: taskMark(x, multi ? '.ltask--bare' : '', { style: 'top:' + top + 'px' }, multi) };
+  });
 
-  if (isToday && nowMin >= start && nowMin <= end) {
-    nodes.push(el('span.nowline', { style: 'top:' + top(nowMin) + 'px' }));
+  function draw(i) {
+    var top = b.top(i.s), h = Math.max(18, b.height(i.s, i.e) - 2);
+    var beside = marks.some(function (m) { return m.top < top + h && top < m.top + 20; });
+    var L = !i.over ? '0px' : multi ? '10px' : !i.aside ? '12px' : beside ? '24%' : '34%';
+    var R = beside && !multi && i.ev ? '46%' : '0px';
+    var room = '(100% - ' + L + ' - ' + R + ')';
+    var past = isToday ? i.e <= nowMin : date < today, on = isToday && i.s <= nowMin && !past;
+    var hot = !!(next && next.event && next.event === i.ev);
+    var small = h < 30, tiny = h < 16;
+    var spec, attrs = { type: 'button',
+      style: 'top:' + top + 'px;height:' + h + 'px;left:calc(' + L + ' + ' + room + ' * ' + i.col + ' / ' + i.of + ');width:calc(' + room + ' / ' + i.of + (i.of > 1 ? ' - 2px' : '') + ')' };
+    var name, meta, where = null, kind = null;
+    if (i.ev) {
+      var e = i.ev;
+      spec = '.lblock--event' + (unsure(e) ? '.is-tentative' : '');
+      attrs.style += ';--slot:' + colourFor(sourceOf(e));
+      name = (e.title || '(bez názvu)') + (unsure(e) ? ' ?' : '');
+      meta = hot ? inWords(i.s - nowMin) : on ? 'zbývá ' + lasting(i.e - nowMin) : spanText(i.s, i.e);
+      attrs.title = [name, spanText(i.s, i.e), unsure(e) ? unsureWhy(e) : '', sourceOf(e)].filter(Boolean).join(', ');
+      attrs.onclick = function () { openEvent(e); };
+    } else {
+      var r = i.r, cat = CATS[r.cat], key = blockKey(day, r);
+      var wait = r.src === 'added' && r.overlap === 'pending';
+      spec = (i.gone ? '.is-off' : '') + (r.src === 'added' ? '.is-added' : '') + (i.under && !multi ? '.is-under' : '') + (wait ? '.is-waiting' : '') + (key === openKey ? '.is-selected' : '');
+      attrs.style += ';--slot:' + cat.color;
+      attrs['data-rkey'] = key;
+      name = (wait ? '! ' : r.src === 'added' ? '+ ' : '') + (r.note || cat.label);
+      meta = rtimeLine(r);
+      where = i.gone || h < 44 ? null : multi ? r.room : [r.room, r.who].filter(Boolean).join(', ');
+      if (KINDS[r.kind] && !i.gone) kind = el('i.lblock__kind', { style: 'background:' + KINDS[r.kind].color, 'aria-hidden': 'true' });
+      attrs.title = [r.note || cat.label, meta, KINDS[r.kind] ? KINDS[r.kind].label : '', whereOf(r), wait ? 'překryv čeká na Kacey' : ''].filter(Boolean).join(', ');
+      attrs.onclick = function () { openBlock(day, r); };
+    }
+    return el('button.lblock' + spec + (past || i.gone ? '.is-past' : '') + (hot ? '.is-now' : '') + (small ? '.is-small' : '') + (tiny ? '.is-tiny' : '') +
+      (beside && multi ? '.has-mark' : ''), attrs, [
+      kind,
+      el('span.lblock__name', [name, where ? el('small', where) : null]),
+      multi || (beside && i.aside) ? null : el('span.lblock__meta', meta)
+    ]);
   }
 
+  return blocks.map(draw).concat(events.map(draw), marks.map(function (m) { return m.node; }));
+}
+
+function renderLane() {
+  var host = $('dayLane');
+  if (!host || !payload || !selected) return;
+  var dates = rangeDays(), multi = span > 1, today = payload.today;
+
+  // Above the hours: the days' names, what lasts all day, tasks with no time.
+  var grid = 'grid-template-columns:repeat(' + span + ',minmax(0,1fr))';
+  $('dayCols').hidden = !multi;
+  $('dayCols').setAttribute('style', grid);
+  fill($('dayCols'), !multi ? [] : dates.map(function (date) {
+    return el('button.colhead' + (date === today ? '.is-today' : ''), {
+      type: 'button', title: 'Otevřít jen tento den', onclick: function () { showRange(date, 1); }
+    }, DOW_SHORT[dowOf(date)] + ' ' + Number(date.slice(8)) + '.');
+  }));
+  var allDay = [], loose = [];
+  dates.forEach(function (date) {
+    eventsOn(date).filter(function (e) { return e.all_day; }).forEach(function (e) {
+      allDay.push(el('button.allday' + (unsure(e) ? '.is-tentative' : ''), {
+        type: 'button', style: '--slot:' + colourFor(sourceOf(e)), onclick: function () { openEvent(e); }
+      }, [el('span', (e.title || '(bez názvu)') + (unsure(e) ? ' ?' : '') + (multi ? ', ' + dateShort(date) : '')), el('em', 'celý den')]));
+    });
+    loose = loose.concat(dayTasksOn(date).map(function (x) { return taskMark(x, '.ltask--loose', multi ? { 'data-day': DOW_SHORT[dowOf(date)] } : null); }));
+  });
+  fill($('dayAllDay'), allDay.concat(loose.length ? [el('div.loosetasks', loose)] : []));
+
+  var b = laneBounds(dates);
+  host.style.height = b.px + 'px';
+  var nowMin = nowMinutes();
+  var nodes = laneFrame(b).concat([el('div.lanecols' + (span >= 5 ? '.lanecols--narrow' : ''), { style: grid }, dates.map(function (date) {
+    return el('div.lanecol', laneDay(date, b, multi));
+  }))]);
+  if (dates.indexOf(today) !== -1 && nowMin >= b.start && nowMin <= b.end) {
+    nodes.push(el('div.nowline', { style: 'top:' + b.top(nowMin) + 'px' }, el('span', clock9(nowMin))));
+  }
   fill(host, nodes);
 
-  fill($('dayAllDay'), allDay.map(function (e) {
-    return el('button.allday' + (unsure(e) ? '.is-tentative' : ''), {
-      type: 'button',
-      style: edge(4, e),
-      onclick: function () { openEvent(e, 0); }
-    }, [unsureMark(e), 'celý den · ' + (e.title || '(bez názvu)')]);
-  }).concat(dayTasks.map(function (x) { return dayTaskChip(x, 'allday'); })));
-
-  var p = selected.split('-').map(Number);
-  var nTasks = timedTasks.length + dayTasks.length;
-  $('dayLabel').textContent = DOW_LONG[dowOf(selected)] + ' ' + p[2] + '. ' + MON[p[1] - 1];
-  $('dayMeta').textContent = (events.length || nTasks)
-    ? [events.length ? events.length + ' událostí' : '', nTasks ? nTasks + ' úkolů' : '']
-        .filter(Boolean).join(' · ') + (isToday ? ' · teď ' + fmtMin(nowMin) : '')
-    : 'žádné události';
-
-  var covered = coveredMin(rday);
-  $('routineHours').textContent = 'Rutina pokrývá ' + (Math.round(covered / 6) / 10) +
-    ' h z tohoto dne. Události kalendáře sedí nahoře.';
+  var last = dates[dates.length - 1], sameMonth = last.slice(0, 7) === selected.slice(0, 7);
+  $('dayLabel').textContent = !multi ? due.dayWords(selected)
+    : Number(selected.slice(8)) + '.' + (sameMonth ? '' : ' ' + MON[Number(selected.slice(5, 7)) - 1]) + ' až ' + Number(last.slice(8)) + '. ' + MON[Number(last.slice(5, 7)) - 1];
+  renderRoutineBar();
 }
 
-/* Several days as columns on one shared hour ruler. At five or more columns
-   there is no room for words beside a time, so blocks drop to title only and
-   the routine loses its labels — the colour still says what it is. */
-function renderMulti() {
-  var host = $('dayLane');
-  var dates = rangeDays();
-  var narrow = span >= 5;
-  var b = laneBounds(dates);
-  var top = b.top, height = b.height;
-  var today = payload.today;
-  var nowMin = new Date().getHours() * 60 + new Date().getMinutes();
-  var total = 0, covered = 0;
+/* ---- the windows over the calendar ---------------------------------------- */
 
-  host.style.height = Math.round((b.end - b.start) * PPM) + 'px';
-  $('dayAllDay').hidden = true;
+var openWin = null;        // the window this plugin has open
 
-  var heads = [], cols = [];
-  dates.forEach(function (date, ci) {
-    var p = date.split('-').map(Number);
-    var events = eventsOn(date);
-    var timed = events.filter(function (e) { return !e.all_day; });
-    var allDay = events.filter(function (e) { return e.all_day; });
-    var wd = dowOf(date);
-    var isToday = date === today;
-    var timedTasks = timedTasksOn(date), dayTasks = dayTasksOn(date);
-    var count = events.length + timedTasks.length + dayTasks.length;
-    total += count;
+function openWindow(opts) {
+  hideCard();
+  var mine = ui.sheet(Object.assign({}, opts, { onClose: function () {
+    if (openWin === mine) openWin = null;
+    markOpen(null);
+    if (opts.onClose) opts.onClose();
+  } }));
+  openWin = mine;
+  return mine;
+}
 
-    heads.push(el('div.colhead', [
-      el('button.colhead__day' + (isToday ? '.is-today' : ''), {
-        type: 'button', title: 'Otevřít jen tento den',
-        onclick: function () { showRange(date, 1); }
-      }, [
-        el('span', DOW_SHORT[wd]),
-        el('b', p[2] + ((p[2] === 1 || ci === 0) && !narrow ? '. ' + MON[p[1] - 1].slice(0, 3) : '.'))
-      ]),
-      el('span.colhead__meta', count ? count + (narrow ? '' : ' položek') : '—'),
-      allDay.map(function (e) {
-        return el('button.colhead__allday' + (unsure(e) ? '.is-tentative' : ''), {
-          type: 'button', title: unsureWord(e) + (e.title || '(bez názvu)'),
-          style: edge(3, e),
-          onclick: function () { openEvent(e, 0, ci); }
-        }, [unsureMark(e), e.title || '(bez názvu)']);
-      }),
-      dayTasks.map(function (x) { return dayTaskChip(x, 'colhead__allday'); })
-    ]));
+function hideCard() {
+  if (openWin) openWin.close();
+}
 
-    var rday = routineDay(date);
-    covered += coveredMin(rday);
-    var nodes = routineNodes(rday, b, ci, narrow);
+function button(label, fn, kind) { return ui.button({ label: label, kind: kind, onClick: fn }); }
+function sentence(parts) { return parts.filter(Boolean).join(', ') + '.'; }
 
-    timed.forEach(function (e) {
-      var s = minutesOf(e.starts_at);
-      var en = e.ends_at ? minutesOf(e.ends_at) : s + 30;
-      if (en <= s) en = s + 30;
-      var h = Math.max(height(s, en), 22);
-      var tall = h >= 44;
-      var past = isToday ? nowMin >= en : date < today;
-      var title = e.title || '(bez názvu)';
-      nodes.push(el('button.eblock.eblock--col' + (tall ? '' : '.is-short') + (past ? '.is-past' : '') + (unsure(e) ? '.is-tentative' : ''), {
-        type: 'button',
-        title: clockOf(e.starts_at) + ' ' + title + ' · ' + unsureWord(e) + sourceOf(e),
-        style: 'top:' + top(s) + 'px;height:' + h + 'px;' + edge(3, e) +
-               (narrow ? ';left:6px' : ''),
-        onclick: function () { openEvent(e, top(s), ci); }
-      }, [
-        el('p', [unsureMark(e), (narrow ? '' : clockOf(e.starts_at) + ' ') + title]),
-        tall ? el('em', clockOf(e.starts_at) + (narrow ? '' : ' · ' + sourceOf(e))) : null
-      ]));
-    });
-
-    timedTasks.forEach(function (x) { nodes.push(taskBlock(x, b, true, narrow)); });
-
-    if (isToday && nowMin >= b.start && nowMin <= b.end) {
-      nodes.push(el('span.nowline', { style: 'top:' + top(nowMin) + 'px' }));
+/* An event: renaming, the question mark, deleting. Creating and moving stay in
+   the conversation, where Kacey can check the routine and the other calendars
+   first — which is the whole reason she has the tool. */
+function openEvent(e) {
+  var name = ui.field({ label: 'Název', value: e.title || '', onEnter: function () { save(); } });
+  function save() { writeEvent(e.event_id, 'update', { title: name.control.value }); }
+  var date = String(e.starts_at || selected).slice(0, 10);
+  if (!e.all_day) { var d = new Date(e.starts_at); date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  var hours = e.all_day ? 'celý den' : spanText(minutesOf(e.starts_at), endOf(e));
+  var pending = null;      // the delete waits for a second tap
+  var del = button('Smazat', function () {
+    if (!pending) {
+      del.update({ label: 'Opravdu smazat?' });
+      pending = setTimeout(function () { pending = null; del.update({ label: 'Smazat' }); }, 4000);
+      return;
     }
-    cols.push(el('div.lanecol', nodes));
-  });
+    clearTimeout(pending); pending = null;
+    writeEvent(e.event_id, 'delete');
+  }, 'danger');
 
-  var grid = 'grid-template-columns:repeat(' + span + ',minmax(0,1fr))';
-  var headHost = $('dayCols');
-  headHost.hidden = false;
-  fill(headHost, el('div.colheads__grid', { style: grid }, heads));
-  fill(host, laneFrame(b, false).concat([el('div.lanecols', { style: grid }, cols)]));
-
-  var first = dates[0].split('-').map(Number), lastD = dates[dates.length - 1].split('-').map(Number);
-  $('dayLabel').textContent = first[2] + '. ' + (first[1] !== lastD[1] ? MON[first[1] - 1] + ' ' : '') +
-    '– ' + lastD[2] + '. ' + MON[lastD[1] - 1];
-  $('dayMeta').textContent = span + ' dní · ' + total + ' položek';
-  $('routineHours').textContent = 'Rutina pokrývá ' + (Math.round(covered / 6) / 10) +
-    ' h v těchto dnech. Klepni na den nahoře a otevřeš jen ten.';
+  openWindow({ title: 'Událost', mount: function (body) {
+    fill(body, [
+      el('p.muted-3', sentence([due.dayWords(date), hours, unsure(e) ? unsureWhy(e) : '']) + ' Zdroj: ' + sourceOf(e) + '.'),
+      /* An invitation says where it is answered: in Google, not here. */
+      invited(e) ? el('p.muted', e.response === 'tentative'
+        ? 'Na pozvánku je odpověď „Možná“. Až ji v Google Kalendáři změníš na Ano, otazník po synchronizaci zmizí.'
+        : 'Pozvánka čeká na tvou odpověď. Přijmi ji v Google Kalendáři, otazník po synchronizaci zmizí.') : null,
+      e.tentative && e.tentative_note ? el('p.muted', e.tentative_note) : null,
+      name,
+      el('div.row', [
+        button('Uložit název', save, 'accent'),
+        /* Settling an unsure event (or making one unsure) is Kacey's own flag, so
+           it can happen here as well as in the conversation. An open invitation
+           is settled in Google, so it gets no button of its own. */
+        invited(e) && !e.tentative ? null : button(e.tentative ? 'Potvrdit' : 'S otazníkem', function () { writeEvent(e.event_id, 'tentative', { tentative: !e.tentative }); }),
+        button('Zeptat se na to', function () { askAbout(e.title); }),
+        del
+      ]),
+      el('p.muted-3', 'Vytvářet a přesouvat události jde v konverzaci, Kacey nejdřív zkontroluje rutinu a ostatní kalendáře.')
+    ]);
+  } });
 }
 
-/* ---- editing one event --------------------------------------------------
-   Renaming and deleting only. Creating and moving stay in the conversation,
-   where Kacey can check the routine and the other calendars first — which is
-   the whole reason she has the tool. */
-
-function openEvent(e, topPx, col) {
-  var lane = $('dayLane');
-  var existing = lane.querySelector('.eventedit');
-  if (existing) existing.remove();
-  markOpen(null);
-
-  var input = el('input.input', { type: 'text', value: e.title || '' });
-  // An all-day event has no hours to show ("00:00–00:00" says nothing).
-  var hours = e.all_day ? 'celý den' : clockOf(e.starts_at) + '–' + clockOf(e.ends_at);
-
-  /* Opens where the event is. In the column lane it sits over its own day,
-     pulled left when that day is near the right edge. */
-  var place = 'top:' + (topPx || 0) + 'px';
-  if (span > 1) place += ';left:clamp(0px, calc(' + ((col || 0) / span * 100) + '%), calc(100% - 340px))';
-
-  var box = el('div.card.card--pad.eventedit.eventedit--event' + (span > 1 ? '.eventedit--col' : ''), {
-    style: place
-  }, [
-    // A phone bottom sheet gets its own head (Kacey Phone).
-    isPhone() ? el('div.psheet__head', [
-      el('h2.sheet__title', 'Událost'),
-      el('button.sheet__close.push', { type: 'button', 'data-psheet-close': true, 'aria-label': 'Zavřít' }, '×')
-    ]) : null,
-    /* An unsure event leads with its "?" and says so; Kacey's reason (the
-       note) gets a line of its own under the head. An invitation says where
-       it is answered: in Google, not here. */
-    unsure(e)
-      ? el('p.label', [unsureMark(e), unsureWhy(e).toUpperCase() + ' · ' + hours.toUpperCase() + ' · ' + sourceOf(e).toUpperCase()])
-      : el('p.muted-3', hours + ' · ' + sourceOf(e)),
-    invited(e) ? el('p.muted', e.response === 'tentative'
-      ? 'Na pozvánku je odpověď „Možná“. Až ji v Google Kalendáři změníš na Ano, otazník po synchronizaci zmizí.'
-      : 'Pozvánka čeká na tvou odpověď. Přijmi ji v Google Kalendáři — otazník po synchronizaci zmizí.') : null,
-    e.tentative && e.tentative_note ? el('p.muted', e.tentative_note) : null,
-    input,
-    el('div.row', { style: 'margin-top:8px' }, [
-      el('button.btn.btn--accent.btn--sm', {
-        type: 'button',
-        onclick: async function () { await writeEvent(e.event_id, 'update', { title: input.value }); }
-      }, 'Uložit název'),
-      /* Settling an unsure event (or making one unsure) is Kacey's own flag, so
-         it can happen here as well as in the conversation. An open invitation
-         is settled in Google, so it gets no button of its own. */
-      invited(e) && !e.tentative ? null : el('button.btn.btn--sm' + (e.tentative ? '.btn--outlineaccent' : ''), {
-        type: 'button',
-        title: e.tentative ? 'Událost je jistá' : 'Zatím nejisté — v kalendáři tečkovaně',
-        onclick: function () { writeEvent(e.event_id, 'tentative', { tentative: !e.tentative }); }
-      }, e.tentative ? 'Potvrdit' : 'S otazníkem'),
-      el('button.btn.btn--sm.btn--dangerghost', {
-        type: 'button',
-        onclick: function (ev) {
-          var btn = ev.currentTarget;
-          if (pendingDelete !== e.event_id) {
-            pendingDelete = e.event_id;
-            btn.textContent = 'Opravdu smazat?';
-            btn.classList.add('btn--dangerfill');
-            setTimeout(function () {
-              if (pendingDelete === e.event_id) { pendingDelete = null; btn.textContent = 'Smazat'; btn.classList.remove('btn--dangerfill'); }
-            }, 4000);
-            return;
-          }
-          pendingDelete = null;
-          writeEvent(e.event_id, 'delete');
-        }
-      }, 'Smazat'),
-      el('button.btn.btn--sm.desk-only', {
-        type: 'button', onclick: function () { if (sheetOpen(box)) closeSheet(); else box.remove(); }
-      }, 'Zavřít')
-    ]),
-    el('p.muted-3.eventedit__note', 'Vytvářet a přesouvat události jde jen v konverzaci — Kacey nejdřív zkontroluje rutinu a ostatní kalendáře.')
-  ]);
-
-  lane.appendChild(box);
-  if (isPhone()) openSheet(box, function () { box.remove(); });
-  input.focus();
+/** The question the panel and the "Další v kalendáři" block ask, too. */
+function askAbout(title) {
+  hideCard();
+  go('main');
+  submit('Co potřebuju na "' + (title || 'tu událost') + '"?');
 }
 
 async function writeEvent(id, action, body) {
@@ -1138,8 +992,6 @@ async function writeEvent(id, action, body) {
     });
     var out = await res.json();
     if (!res.ok || out.ok === false) throw new Error(out.error || ('HTTP ' + res.status));
-    /* The card goes on the desktop too: renderLane keeps an open editor
-       across the repaint, so a deleted event's card used to stay behind. */
     hideCard();
     say(action === 'delete' ? 'Událost smazána.'
       : action === 'tentative' ? (body.tentative ? 'Zatím s otazníkem.' : 'Potvrzeno.')
@@ -1148,7 +1000,7 @@ async function writeEvent(id, action, body) {
   } catch (err) {
     // A fetch that never got an answer is a TypeError: offline, or the server is restarting.
     say(err instanceof TypeError || navigator.onLine === false
-      ? 'Jsi offline — událost teď změnit nejde. Karta zůstává otevřená.'
+      ? 'Jsi offline, událost teď změnit nejde. Okno zůstává otevřené.'
       : 'Nepovedlo se: ' + err.message);
   }
 }
@@ -1157,36 +1009,14 @@ async function writeEvent(id, action, body) {
    The same operations Kacey has (app_routine_alter), through the same server
    function. The default week is not touched; the planner still owns that. */
 
-/** The card over the lane (a bottom sheet on a phone). `cls` picks the routine
-    variants: '.eventedit--routine' (a block) and '.eventedit--add' (+ Blok). */
-function showCard(children, topPx, col, cls) {
-  var lane = $('dayLane');
-  var existing = lane.querySelector('.eventedit');
-  if (existing) existing.remove();
-  // Kept inside the lane: a block near midnight opens its card above itself.
-  var room = (parseInt(lane.style.height, 10) || 0) - (cls === '.eventedit--add' ? 280 : 300);
-  var place = 'top:' + Math.max(0, Math.min(topPx || 0, room)) + 'px';
-  if (span > 1) place += ';left:clamp(0px, calc(' + ((col || 0) / span * 100) + '%), calc(100% - 340px))';
-  var box = el('div.card.card--pad.eventedit' + (cls || '') + (span > 1 ? '.eventedit--col' : ''), { style: place }, children);
-  lane.appendChild(box);
-  if (isPhone()) openSheet(box, function () { box.remove(); markOpen(null); });
-  return box;
+function openPlanner() {
+  var r = K && K.use('routine.v1');
+  if (r && r.open) r.open(true);
+  else say('Plugin Rutina je vypnutý. Zapneš ho na stránce Pluginy.');
 }
 
-function hideCard() {
-  markOpen(null);
-  var box = $('dayLane') && $('dayLane').querySelector('.eventedit');
-  if (!box) return;
-  if (sheetOpen(box)) closeSheet(); else box.remove();
-}
-
-function button(cls, label, fn) {
-  return el('button.btn' + (cls || ''), { type: 'button', onclick: fn }, label);
-}
-
-/** A labelled field in the routine cards: an 11px caption over its control. */
-function field(caption, control) {
-  return el('label.field.field--tight', [el('span.field__cap', caption), control]);
+function resetRoutine() {
+  alterRoutine({ op: 'reset', dates: [selected] }, 'Výchozí rutina obnovena pro ' + dateShort(selected));
 }
 
 /** Ask Kacey in the conversation — overlaps and history are hers to decide
@@ -1209,6 +1039,11 @@ function overlapQuestion(day, r) {
   return 'V rutině se ' + dayWord(day.date) + ' překrývá ' + added.map(word).join(', ') +
     ' (přidané jen na ten den' + (added[0] && added[0].override_id ? ', #' + added[0].override_id : '') + ') s výchozím ' +
     under.map(word).join(', ') + '. Rozhodni, jestli ten výchozí blok na ten den zrušit, nebo nechat obojí.';
+}
+
+function blockQuestion(day, r) {
+  return 'Chci v rutině něco změnit ' + dayWord(day.date) + ': ' + (r.note || CATS[r.cat].label) + ' ' +
+    fmtMin(r.s) + '–' + fmtMin(r.e) + '. Zeptej se mě, co s tím.';
 }
 
 function historyQuestion(day, r) {
@@ -1271,7 +1106,7 @@ function liveWeek(date) {
 }
 
 function timeInput(mins) {
-  return el('input.input.input--when', { type: 'time', step: '900', value: fmtMin(Math.min(mins, 1439)) });
+  return ui.input({ kind: 'time', step: 900, value: fmtMin(Math.min(mins, 1439)) });
 }
 
 function minutesIn(input) {
@@ -1280,188 +1115,136 @@ function minutesIn(input) {
 }
 
 /** A tapped routine block: what can change about it on this one date. */
-function openBlock(day, r, topPx, col) {
-  var key = blockKey(day, r);
-  if (key === openKey) { hideCard(); return; }        // a second tap closes it
+function openBlock(day, r) {
   var cat = CATS[r.cat];
   var ds = dateShort(day.date);
   var gone = !!GONE[r.state];
   var label = r.note || cat.label;
   var mode = day.kind !== 'live' ? 'past' : gone ? 'cancelled' : r.src === 'added' ? 'added' : 'base';
-  var tag = day.kind === 'cemented' ? 'zapsáno' : mode === 'cancelled' ? 'zrušeno ' + ds :
-    mode === 'added' ? 'jen ' + ds : 'výchozí týden';
+  var kind = mode === 'past' ? '' : mode === 'cancelled' ? 'zrušeno ' + ds : mode === 'added' ? 'jen ' + ds : 'výchozí týden';
   var from = r.state === 'moved_in' ? twinWord(r, true) : '';
   var to = r.state === 'moved_out' ? twinWord(r, false) : '';
-  var sub = [to ? 'přesunuto na ' + to : r.reason, from ? 'přesunuto z ' + from : '', whereOf(r)].filter(Boolean).join(' · ');
+  var extra = [to ? 'přesunuto na ' + to : r.reason, from ? 'přesunuto z ' + from : '', KINDS[r.kind] ? KINDS[r.kind].label : '', r.room, r.who].filter(Boolean);
+  var close = function () { return button('Zavřít', hideCard); };
+  var ask = function (text) { return button('Zeptat se Kacey', function () { askKacey(text); }); };
+  var parts;
 
-  var body = el('div.eventedit__body');
-  var close = function () { return button('.push', 'Zavřít', hideCard); };
-  var back = function () { return button('.push', 'Zpět', base); };
-
-  function base() {
-    var acts = [];
-    if (mode === 'base') {
-      acts = [button('', 'Zrušit jen tento den', cancelStep), button('', 'Přesunout…', moveStep), close()];
-    } else if (mode === 'cancelled') {
-      acts.push(button('.btn--outlineaccent', 'Vrátit', function () {
-        alterRoutine({ op: 'remove', id: r.override_id }, 'Vráceno podle výchozího týdne.');
-      }));
-      if (r.group_kind === 'range' && r.group_id) {
-        var days = {};
-        (store.data.routine.overrides || []).forEach(function (o) { if (o.group_id === r.group_id) days[o.date] = true; });
-        var count = Object.keys(days).length;
-        if (count > 1) {
-          acts.push(button('', 'Vrátit všechny dny (' + count + ')', function () {
-            alterRoutine({ op: 'reset', group_id: r.group_id }, 'Rutina vrácena ve všech ' + count + ' dnech.');
-          }));
-        }
-      }
-      acts.push(close());
-    } else if (mode === 'added') {
-      if (r.overlap === 'pending') {
-        acts.push(button('', 'Nechat obojí', function () { alterRoutine({ op: 'keep_overlap', id: r.override_id }, 'Necháno obojí.'); }));
-        acts.push(button('.btn--outlineaccent', 'Zeptat se Kacey', function () { askKacey(overlapQuestion(day, r)); }));
-      }
-      acts.push(button('.btn--dangertext', 'Odebrat', function () {
-        alterRoutine({ op: 'remove', id: r.override_id }, label + ' odebráno' + (r.state === 'moved_in' ? ' — původní blok je zpátky.' : '.'));
-      }));
-      acts.push(close());
-    } else if (day.kind === 'cemented') {
-      acts = [button('.btn--outlineaccent', 'Zeptat se Kacey', function () { askKacey(historyQuestion(day, r)); }), close()];
-    } else {
-      acts = [close()];
-    }
-
-    var over = null;
-    if (mode === 'added' && r.overlap === 'pending') {
-      var under = day.blocks.filter(function (x) { return x.src === 'template' && isActive(x) && x.s < r.e && r.s < x.e; })[0];
-      if (under) {
-        over = el('div.eventedit__warn', [el('span.rmark.rmark--warn', { 'aria-hidden': 'true' }, '!'),
-          el('p', 'Padne přes ' + (under.note || CATS[under.cat].label) + ' ' + fmtMin(under.s) + '–' + fmtMin(under.e) +
-            '. Oba bloky zůstávají vedle sebe, dokud nerozhodneš — nebo se zeptej Kacey.')]);
-      }
-    }
-    var past = mode !== 'past' ? null : el('p.eventedit__text', day.kind === 'cemented'
-      ? 'Den je zapsaný v historii. Změnit ho může jen Kacey — z konverzace.'
-      : 'Tento den proběhl dřív, než se rutina začala zapisovat do historie.');
-    fill(body, [over, past, el('div.row', acts)]);
-  }
-
-  function cancelStep() {
-    var why = el('input.input', { type: 'text', maxlength: '120', placeholder: 'nemoc, výlet…' });
-    var apply = function () {
-      alterRoutine({ op: 'cancel', date: day.date, from: fmtMin(r.s), to: fmtMin(r.e), category: r.cat, reason: why.value.trim() || undefined },
-        label + ' zrušeno jen pro ' + ds, true, function () { showRange(day.date, 1); });
-    };
-    why.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') apply(); });
-    fill(body, [field('PROČ · NEPOVINNÉ', why), el('div.row', [button('.btn--accent', 'Zrušit ' + ds, apply), back()])]);
-    why.focus();
-  }
-
-  function moveStep() {
+  if (mode === 'base') {
+    var why = ui.field({ label: 'Proč ho rušíš (nepovinné)', placeholder: 'nemoc, výlet', maxlength: 120, onEnter: cancel });
     var week = liveWeek(day.date);
-    var pick = week.filter(function (d) { return d !== day.date; })[0] || day.date;
-    var target = el('select.select', week.map(function (d) {
-      return el('option', { value: d, selected: d === pick }, dayWord(d));
-    }));
-    var s = timeInput(r.s), e = timeInput(r.e);
+    var target = ui.field({ label: 'Den', control: ui.select({ options: week.map(function (d) { return { value: d, label: dayWord(d) }; }), value: day.date }) });
+    var s = ui.field({ label: 'Od', control: timeInput(r.s) }), e = ui.field({ label: 'Do', control: timeInput(r.e) });
     // Moving the start keeps the length, like dragging the block would.
-    s.addEventListener('change', function () {
-      var m = minutesIn(s);
-      if (!isNaN(m)) e.value = fmtMin(Math.min(1439, m + (r.e - r.s)));
+    s.control.addEventListener('change', function () {
+      var m = minutesIn(s.control);
+      if (!isNaN(m)) e.control.value = fmtMin(Math.min(1439, m + (r.e - r.s)));
     });
-    fill(body, [
-      el('div.eventedit__grid', [field('DEN', target), field('OD', s), field('DO', e)]),
-      el('div.row', [button('.btn--accent', 'Přesunout', function () {
-        if (!(minutesIn(e) > minutesIn(s))) { say('Konec musí být po začátku.'); return; }
-        var p = target.value.split('-').map(Number);
-        alterRoutine({ op: 'move', date: day.date, from: fmtMin(r.s), to: fmtMin(r.e), category: r.cat,
-                       to_date: target.value, new_from: s.value, new_to: e.value },
-          label + ' přesunuto na ' + DOW_SHORT[dowOf(target.value)] + ' ' + p[2] + '. ' + s.value, true,
-          function () { showRange(target.value, 1); });
-      }), back()])
-    ]);
-    target.focus();
+    parts = [
+      why,
+      el('div.row', [button('Zrušit jen tento den', cancel, 'accent'), ask(blockQuestion(day, r))]),
+      el('h3.sideh', 'Přesunout'),
+      el('div.fieldrow', [target, s, e]),
+      el('div.row', [button('Přesunout', move), button('Upravit výchozí týden', function () { hideCard(); openPlanner(); })])
+    ];
+  } else if (mode === 'cancelled') {
+    var days = {};
+    if (r.group_kind === 'range' && r.group_id) {
+      (store.data.routine.overrides || []).forEach(function (o) { if (o.group_id === r.group_id) days[o.date] = true; });
+    }
+    var count = Object.keys(days).length;
+    parts = [el('div.row', [
+      button('Vrátit', function () { alterRoutine({ op: 'remove', id: r.override_id }, 'Vráceno podle výchozího týdne.'); }, 'accent'),
+      count > 1 ? button('Vrátit všechny dny (' + count + ')', function () {
+        alterRoutine({ op: 'reset', group_id: r.group_id }, 'Rutina vrácena ve všech ' + count + ' dnech.');
+      }) : null,
+      close()
+    ])];
+  } else if (mode === 'added') {
+    var wait = r.overlap === 'pending';
+    var under = wait && day.blocks.filter(function (x) { return x.src === 'template' && isActive(x) && x.s < r.e && r.s < x.e; })[0];
+    parts = [
+      under ? el('p.warnbox', 'Padne přes ' + (under.note || CATS[under.cat].label) + ' ' + spanText(under.s, under.e) +
+        '. Oba bloky zůstávají vedle sebe, dokud nerozhodneš, nebo se zeptej Kacey.') : null,
+      el('div.row', [
+        wait ? button('Nechat obojí', function () { alterRoutine({ op: 'keep_overlap', id: r.override_id }, 'Necháno obojí.'); }, 'accent') : null,
+        wait ? ask(overlapQuestion(day, r)) : null,
+        button('Odebrat', function () {
+          alterRoutine({ op: 'remove', id: r.override_id }, label + ' odebráno' + (r.state === 'moved_in' ? ', původní blok je zpátky.' : '.'));
+        }, 'danger'),
+        close()
+      ])
+    ];
+  } else {
+    parts = [
+      el('p.muted', day.kind === 'cemented' ? 'Minulý blok už může změnit jen Kacey v konverzaci.'
+        : 'Tento den proběhl dřív, než se rutina začala zapisovat do historie.'),
+      el('div.row', [day.kind === 'cemented' ? ask(historyQuestion(day, r)) : null, close()])
+    ];
   }
 
-  base();
-  showCard([
-    el('p.label.eventedit__head', [el('span.rswatch' + (gone ? '.rswatch--hollow' : ''), { 'aria-hidden': 'true', style: '--cat:' + cat.color }),
-      (cat.label + ' · ' + fmtMin(r.s) + '–' + fmtMin(r.e) + ' · ' + tag).toUpperCase()]),
-    el('p.eventedit__name' + (gone ? '.is-gone' : ''), label),
-    sub ? el('p.eventedit__sub', sub) : null,
-    body,
-    el('p.eventedit__foot', mode === 'past' ? 'Výchozí týden upravíš v Plánovači rutiny.' : 'Platí jen pro ' + ds + ' Výchozí týden se nemění.')
-  ], topPx, col, '.eventedit--routine');
-  markOpen(key);
+  function cancel() {
+    alterRoutine({ op: 'cancel', date: day.date, from: fmtMin(r.s), to: fmtMin(r.e), category: r.cat, reason: why.control.value.trim() || undefined },
+      label + ' zrušeno jen pro ' + ds, true, function () { showRange(day.date, 1); });
+  }
+  function move() {
+    var d = target.control.value, a = s.control, z = e.control;
+    if (!(minutesIn(z) > minutesIn(a))) { say('Konec musí být po začátku.'); return; }
+    alterRoutine({ op: 'move', date: day.date, from: fmtMin(r.s), to: fmtMin(r.e), category: r.cat, to_date: d, new_from: a.value, new_to: z.value },
+      label + ' přesunuto na ' + dayWord(d) + ' ' + a.value, true, function () { showRange(d, 1); });
+  }
+
+  openWindow({ title: mode === 'past' ? 'Zapsáno v historii' : 'Blok rutiny', mount: function (body) {
+    fill(body, [
+      el('h3.sideh' + (gone ? '.is-gone' : ''), label),
+      el('p.muted-3', sentence([due.dayWords(day.date), spanText(r.s, r.e)]) + ' ' + sentence([cat.label, kind].concat(extra))),
+      parts,
+      mode === 'past' ? null : el('p.muted-3', 'Platí jen pro ' + ds + ' Výchozí týden se nemění.')
+    ]);
+  } });
+  markOpen(blockKey(day, r));
 }
 
-/** Category chips — one pressed (+ Blok) or several (Nemoc / volno). */
-function catChips(host, isOn, onPick) {
-  fill(host, CATEGORY_KEYS.map(function (k) {
-    return el('button.catpick__opt', {
-      type: 'button', 'aria-pressed': String(isOn(k)), style: '--cat:' + CATS[k].color,
-      onclick: function () { onPick(k); }
-    }, [el('span.catpick__sw', { 'aria-hidden': 'true' }), CATS[k].label]);
-  }));
-}
-
-/** Where minute `m` sits in the single-day lane, for placing the add card. */
-function laneTopOf(m) {
-  var b = laneBounds([selected]);
-  return b.top(Math.max(b.start, Math.min(m, b.end)));
-}
-
-/** "+ Blok": something on this one date only — the default week stays. */
+/** "Nový blok": something on this one date only — the default week stays. */
 function openAdd(date) {
   var pick = 'free';
   var ds = dateShort(date);
-  var cats = el('div.catpick.catpick--chips', { role: 'group', 'aria-label': 'Kategorie' });
   var now = new Date();
   var start = date === (payload && payload.today) ? Math.min(22 * 60, (now.getHours() + 1) * 60) : 15 * 60;
-  var from = timeInput(start), to = timeInput(start + 60);
-  var note = el('input.input', { type: 'text', maxlength: '80' });
-  var hint = el('p.eventedit__hint', { hidden: true });
   var day = routineDay(date);
-
+  var cats = ui.chips({ label: 'Kategorie', options: catOptions(), value: pick, onChange: function (v) {
+    pick = v || pick; cats.update({ value: pick }); note.control.placeholder = CATS[pick].label;
+  } });
+  var note = ui.field({ label: 'Název', placeholder: CATS[pick].label, maxlength: 80, onEnter: add });
+  var from = ui.field({ label: 'Od', control: timeInput(start) }), to = ui.field({ label: 'Do', control: timeInput(start + 60) });
+  var hint = el('p.muted-3');
   function paint() {
-    catChips(cats, function (k) { return k === pick; }, function (k) { pick = k; paint(); });
-    note.placeholder = CATS[pick].label;
-    var s = minutesIn(from), e = minutesIn(to);
+    var s = minutesIn(from.control), e = minutesIn(to.control);
     var hit = day.blocks.filter(function (x) { return x.src === 'template' && isActive(x) && x.s < e && s < x.e; })[0];
-    hint.hidden = !hit;
-    if (hit) {
-      fill(hint, [el('span.rmark.rmark--warn', { 'aria-hidden': 'true' }, '!'),
-        el('span', 'Padne přes ' + (hit.note || CATS[hit.cat].label) + ' ' + fmtMin(hit.s) + '–' + fmtMin(hit.e) +
-          '. Oba bloky zůstanou vedle sebe a Kacey se zeptá, co s tím.')]);
-    }
+    hint.textContent = hit
+      ? 'Padne přes ' + (hit.note || CATS[hit.cat].label) + ' ' + spanText(hit.s, hit.e) + '. Oba bloky zůstanou vedle sebe a Kacey se zeptá, co s tím.'
+      : 'Když padne přes jiný blok, zůstanou oba vedle sebe a Kacey se zeptá, co s tím.';
   }
-  from.addEventListener('input', paint);
-  to.addEventListener('input', paint);
+  function add() {
+    if (!(minutesIn(to.control) > minutesIn(from.control))) { say('Konec musí být po začátku.'); return; }
+    var name = note.control.value.trim();
+    alterRoutine({ op: 'add', date: date, from: from.control.value, to: to.control.value, category: pick, note: name || undefined },
+      (name || CATS[pick].label) + ' přidáno jen na ' + ds, true);
+  }
+  from.control.addEventListener('input', paint);
+  to.control.addEventListener('input', paint);
   paint();
-
-  showCard([
-    el('p.label.eventedit__head', 'NOVÝ BLOK · JEN ' + ds),
-    cats,
-    el('div.eventedit__grid.eventedit__grid--name', [field('NÁZEV', note), field('OD', from), field('DO', to)]),
-    hint,
-    el('div.row', [
-      button('.btn--accent', 'Přidat jen na ' + ds, function () {
-        if (!(minutesIn(to) > minutesIn(from))) { say('Konec musí být po začátku.'); return; }
-        alterRoutine({ op: 'add', date: date, from: from.value, to: to.value, category: pick, note: note.value.trim() || undefined },
-          (note.value.trim() || CATS[pick].label) + ' přidáno jen na ' + ds, true);
-      }),
-      button('.push', 'Zavřít', hideCard)
-    ])
-  ], laneTopOf(start), undefined, '.eventedit--add');
-  note.focus();
+  openWindow({ title: 'Nový blok, jen ' + ds, mount: function (body) {
+    fill(body, [cats, el('div.fieldrow', [note, from, to]), hint, el('div.row', [button('Přidat jen na ' + ds, add, 'accent'), button('Zrušit', hideCard)])]);
+  } });
 }
+
+function catOptions() { return CATEGORY_KEYS.map(function (k) { return { value: k, label: CATS[k].label, color: CATS[k].color }; }); }
 
 function changeCount(n) { return n + (n === 1 ? ' změna' : n < 5 ? ' změny' : ' změn'); }
 
-/** The bar over the lane: what the shown days' routine is, and what can be done. */
+/** The line over the lane: what the shown days' routine is, and what can be done. */
 function renderRoutineBar() {
-  if (!$('routineBar') || !payload || !selected) return;
+  if (!$('routineState') || !payload || !selected) return;
   var days = rangeDays().map(routineDay);
   var stale = days.reduce(function (a, d) { return a + (d.stale || []).length; }, 0);
   var text, tone = 'def';
@@ -1469,20 +1252,19 @@ function renderRoutineBar() {
     var d = days[0];
     var changes = d.blocks.filter(function (x) { return x.state !== 'template'; }).length;
     if (d.kind === 'cemented') {
-      text = 'Zapsáno v historii' + (changes ? ' · ' + changeCount(changes) : '') + (d.amended_at ? ' · opraveno přes Kacey' : '');
+      text = 'Zapsáno v historii' + (changes ? ', ' + changeCount(changes) : '') + (d.amended_at ? ', opraveno přes Kacey' : '');
       tone = 'past';
-    } else if (d.kind === 'unrecorded') { text = 'Výchozí rutina · den před začátkem historie'; tone = 'past'; }
-    else if (d.altered) { text = 'Upraveno jen pro tento den · ' + changeCount(changes); tone = 'acc'; }
+    } else if (d.kind === 'unrecorded') { text = 'Výchozí rutina, den před začátkem historie'; tone = 'past'; }
+    else if (d.altered) { text = 'Upraveno jen pro tento den, ' + changeCount(changes); tone = 'acc'; }
     else text = 'Výchozí rutina';
   } else {
     var n = days.filter(function (x) { return x.altered; }).length;
-    text = n ? n + (n === 1 ? ' upravený den' : n < 5 ? ' upravené dny' : ' upravených dní') + ' v rozsahu' : 'Výchozí rutina ve všech dnech';
+    text = n ? n + (n === 1 ? ' upravený den' : n < 5 ? ' upravené dny' : ' upravených dní') + ' v rozsahu' : 'Výchozí rutina';
     if (n) tone = 'acc';
   }
-  if (stale) { text += ' · ' + stale + ' neplatné (výchozí týden se mezitím změnil) — Obnovit výchozí je smaže'; tone = 'stale'; }
+  if (stale) { text += ', ' + stale + ' neplatné: výchozí týden se mezitím změnil, Obnovit výchozí je smaže'; tone = 'stale'; }
   $('routineState').textContent = text;
-  $('routineState').className = 'routinebar__state' + (tone === 'acc' ? ' is-altered' : tone === 'stale' ? ' is-stale' : '');
-  $('routineDot').className = 'routinebar__dot routinebar__dot--' + tone;
+  $('routineState').setAttribute('data-tone', tone);
   var live = span === 1 && days[0].kind === 'live';
   $('routineAdd').hidden = !live;
   $('routineReset').hidden = !(live && days[0].altered);
@@ -1490,90 +1272,76 @@ function renderRoutineBar() {
 
 /* ---- sick days: the routine cancelled over a range of dates ---------------- */
 
-var sickCats = [];
-
-/** The chosen dates; 'order' when the end is before the start; null when empty. */
-function sickRange() {
-  var a = $('sickFrom').value, b = $('sickTo').value || a;
-  if (!a) return null;
-  if (b < a) return 'order';
-  var out = [];
-  for (var d = a; d <= b && out.length < 62; d = addDays(d, 1)) out.push(d);
-  return out;
-}
-
-function renderSick() {
-  catChips($('sickCats'), function (k) { return sickCats.indexOf(k) !== -1; }, function (k) {
-    sickCats = sickCats.indexOf(k) !== -1 ? sickCats.filter(function (x) { return x !== k; }) : sickCats.concat([k]);
-    renderSick();
-  });
-
-  var dates = sickRange();
-  var today = payload ? payload.today : '';
-  var text = '', ok = false;
-  if (!dates) text = 'Vyber dny.';
-  else if (dates === 'order') text = 'Konec je před začátkem.';
-  else if (dates[0] < today) text = 'Minulé dny jsou zapsané v historii — změní je jen Kacey. Začni nejdřív ' + dateShort(today);
-  else {
-    var n = 0;
-    dates.forEach(function (d) {
-      // The default week's blocks; something added for one day stays until removed.
-      n += activeBlocks(effectiveDay(store.data.routine, d)).filter(function (x) {
-        return x.src === 'template' && (!sickCats.length || sickCats.indexOf(x.cat) !== -1);
-      }).length;
-    });
-    var what = sickCats.length ? sickCats.map(function (k) { return CATS[k].label.toLowerCase(); }).join(', ') : 'všechno';
-    text = dates.length + (dates.length === 1 ? ' den' : dates.length < 5 ? ' dny' : ' dní') + ' · zruší se ' + n +
-      (n === 1 ? ' blok' : n > 1 && n < 5 ? ' bloky' : ' bloků') + ' (' + what + '). Události kalendáře zůstanou.';
-    ok = n > 0;
-  }
-  $('sickPreview').textContent = text;
-  $('sickPreview').classList.toggle('is-warn', !ok);
-  $('sickApply').disabled = !ok;
-}
-
-function openSick(open) {
-  var sheet = $('sickPanel');
-  if (!open) { sheet.hidden = true; return; }
-  hideCard();
+function openSick() {
   var today = payload ? payload.today : selected;
-  var from = selected && selected >= today ? selected : today;
-  $('sickFrom').value = from;
-  $('sickFrom').min = today;
-  $('sickTo').value = addDays(from, Math.max(0, span - 1));
-  $('sickTo').min = today;
-  $('sickReason').value = 'nemoc';
-  sickCats = [];
-  renderSick();
-  sheet.hidden = false;
-  $('sickFrom').focus();
-}
+  var start = selected && selected >= today ? selected : today;
+  var cats = [];
+  var from = ui.field({ label: 'Od', kind: 'date', min: today, value: start, onInput: paint });
+  var to = ui.field({ label: 'Do (včetně)', kind: 'date', min: today, value: addDays(start, Math.max(0, span - 1)), onInput: paint });
+  var pick = ui.chips({ label: 'Co zrušit', multi: true, options: catOptions(), value: cats, onChange: function (v) { cats = v; paint(); } });
+  var why = ui.field({ label: 'Proč', value: 'nemoc', maxlength: 120 });
+  var words = el('p.muted-3', { role: 'status' });
+  var go1 = button('Zrušit rutinu', apply, 'accent');
 
-async function applySick() {
-  var dates = sickRange();
-  if (!dates || dates === 'order') return;
-  var why = $('sickReason').value.trim() || 'volno';
-  var n = dates.length;
-  var out = await alterRoutine({
-    op: 'cancel_range', from_date: dates[0], to_date: dates[n - 1],
-    categories: sickCats.length ? sickCats : undefined, reason: why
-  }, 'Rutina zrušena na ' + n + (n === 1 ? ' den' : n < 5 ? ' dny' : ' dní') + ' · ' + why, true,
-    function () { showRange(dates[0], 1); });
-  if (out) openSick(false);
+  /** The chosen dates; 'order' when the end is before the start; null when empty. */
+  function range() {
+    var a = from.control.value, b = to.control.value || a;
+    if (!a) return null;
+    if (b < a) return 'order';
+    var out = [];
+    for (var d = a; d <= b && out.length < 62; d = addDays(d, 1)) out.push(d);
+    return out;
+  }
+
+  function paint() {
+    var dates = range(), text = '', ok = false;
+    if (!dates) text = 'Vyber dny.';
+    else if (dates === 'order') text = 'Konec je před začátkem.';
+    else if (dates[0] < today) text = 'Minulé dny jsou zapsané v historii, změní je jen Kacey. Začni nejdřív ' + dateShort(today);
+    else {
+      var n = 0;
+      dates.forEach(function (d) {
+        // The default week's blocks; something added for one day stays until removed.
+        n += activeBlocks(effectiveDay(store.data.routine, d)).filter(function (x) {
+          return x.src === 'template' && (!cats.length || cats.indexOf(x.cat) !== -1);
+        }).length;
+      });
+      var what = cats.length ? cats.map(function (k) { return CATS[k].label.toLowerCase(); }).join(', ') : 'celá rutina';
+      text = 'Zruší se ' + what + ' na ' + plural(dates.length, 'den', 'dny', 'dní') + ', ' + plural(n, 'blok', 'bloky', 'bloků') + '. Události kalendáře zůstanou.';
+      ok = n > 0;
+    }
+    words.textContent = text;
+    go1.update({ disabled: !ok });
+  }
+
+  async function apply() {
+    var dates = range();
+    if (!dates || dates === 'order') return;
+    var reason = why.control.value.trim() || 'volno';
+    var n = dates.length;
+    await alterRoutine({
+      op: 'cancel_range', from_date: dates[0], to_date: dates[n - 1],
+      categories: cats.length ? cats : undefined, reason: reason
+    }, 'Rutina zrušena na ' + plural(n, 'den', 'dny', 'dní') + ', ' + reason, true,
+      function () { showRange(dates[0], 1); });
+  }
+
+  openWindow({ title: 'Nemoc nebo volno', mount: function (body) {
+    fill(body, [el('div.fieldrow', [from, to]), el('h3.sideh', ['Co zrušit', el('span.muted-3', 'nic vybrané znamená všechno')]), pick, why, words,
+      el('div.row', [go1, button('Nechat být', hideCard)])]);
+    paint();
+  } });
 }
 
 /* ---- the day timeline (Claude Design DayTimeline) ----------------------------
    The day as one compact lane: the routine strip on the left, events and timed
    tasks beside it, tasks without a time as chips on top, and the now line. It
-   reads the same data as the calendar lane. Two places draw it:
-     main's Dnes card     06:00–23:00, 46px an hour, strip 70, 13px
+   reads the same data as the calendar lane. It draws:
      the morning screen   06:00–22:00, 44px an hour, strip 132, 15px
                           (phone: 38px, strip 92, 13px), rules named
    opts: { start, end, pxh, strip, gutter, fs, metaEl, metaFirst,
            follow (keep "now" nowOffset px from the top every repaint, else
            jump there once a day), nowOffset, ruleName(task) → 'Domácnost' } */
-
-var MAIN_TL = { start: 360, end: 1380, pxh: 46, strip: 70, gutter: 46, fs: 13, nowOffset: 40 };
 
 function plural(n, one, few, many) { return n + ' ' + (n === 1 ? one : n > 1 && n < 5 ? few : many); }
 
@@ -1689,28 +1457,24 @@ export function renderDayTimeline(host, o) {
 }
 
 /* ---- the "Dnes" block (the home rail's slot, or a layout cell) ----------
-   Each mounted copy is { agenda, timeline, meta, date } — elements, not ids,
-   so the block can sit in the rail and in a layout page at once. The phone
-   shows the agenda list, the desktop the lane (phone-only / desk-only). */
+   Each mounted copy is { card, agenda, count } — elements, not ids, so the
+   block can sit in the rail and in a layout page at once. The day as lines:
+   events and the routine's blocks in the order they come, the one that is on
+   (or comes next) lit. Tasks have their own block under it. */
 
 var todayHosts = [];
 
 export function mountTodayBlock(card) {
   var entry = {
     card: card,
-    date: el('span.cal-today__date'),
-    meta: el('span.card__meta.desk-only'),
-    agenda: el('div.card__body.card__body--scroll.phone-only.cal-today__agenda'),
-    timeline: el('div.daytl.desk-only')
+    date: el('span.desk-only'), dateM: el('span.card__aside.phone-only'),
+    count: el('span.card__aside.desk-only'),
+    agenda: el('div.cal-today__agenda')
   };
   ui.card({
     host: card, class: 'cal-today',
-    head: [
-      el('h2.card__title.card__title--meta', ['Dnes', entry.date, ' ', entry.meta]),
-      ui.button({ label: 'Kalendář', kind: 'link', data: { go: 'calendar' } })
-    ],
-    // The timeline is the day as a lane: routine, events, timed tasks, the now line.
-    bare: true, body: [entry.agenda, entry.timeline]
+    head: [el('h2.card__title', [entry.date, el('span.phone-only', 'V kalendáři')]), entry.count, entry.dateM],
+    bare: true, body: [entry.agenda]
   });
   card.__calToday = entry;
   todayHosts.push(entry);
@@ -1724,19 +1488,59 @@ export function unmountTodayBlock(card) {
   card.__calToday = null;
 }
 
-/* Which day the page believes it is ("Dnes · čt 15. října"): a stale day
+/* Which day the page believes it is ("Dnes, úterý 22. prosince"): a stale day
    shows as one, instead of as an oddly empty agenda. */
 function paintToday(entry) {
   if (!entry.card.isConnected) return;
-  entry.date.textContent = ' · ' + due.dayWords(clock.today(), 'medium');
-  renderDayTimeline(entry.timeline, Object.assign({ metaEl: entry.meta }, MAIN_TL));
+  entry.date.textContent = 'Dnes, ' + due.dayWords(clock.today());
+  entry.dateM.textContent = due.dayWords(clock.today(), 'short');
+  entry.count.textContent = payload ? plural(eventsOn(payload.today).length, 'událost', 'události', 'událostí') : '';
   renderAgendaInto(entry.agenda);
 }
 
-/* ---- the "Today" agenda (the phone's list) -------------------------------- */
+/* ---- the "Today" agenda ---------------------------------------------------- */
 
 export function renderTodayAgenda() {
   todayHosts.forEach(function (entry) { if (entry.card.isConnected) paintToday(entry); });
+}
+
+/** "za 40 minut", "za 2 h 10 min", "teď". */
+function inWords(mins) {
+  if (mins <= 0) return 'teď';
+  if (mins >= 180) return 'za ' + Math.round(mins / 60) + ' h';      // that far off, the hour is enough
+  return 'za ' + (mins < 60 ? plural(mins, 'minutu', 'minuty', 'minut') : lasting(mins));
+}
+
+/** "40 min", "2 h 10 min". */
+function lasting(mins) {
+  return mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h' + (mins % 60 ? ' ' + (mins % 60) + ' min' : '');
+}
+
+/** "9:00" — the lines and the panel write the hour without its zero. */
+function clock9(m) { return fmtMin(m).replace(/^0/, ''); }
+
+/** Minutes into the day on screen. Until 4 in the morning that is still yesterday,
+    so 1:30 is minute 1530 of it: everything planned for the evening is over. */
+function nowMinutes() {
+  var d = new Date(), date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  return d.getHours() * 60 + d.getMinutes() + (payload && date > payload.today ? 1440 : 0);
+}
+
+/* The day's lines: [{ s, e, title, color, off, tip }], whole-day events first. */
+function dayLines(date) {
+  var lines = eventsOn(date).map(function (e) {
+    var s = e.all_day ? -1 : minutesOf(e.starts_at), en = e.all_day ? -1 : e.ends_at ? minutesOf(e.ends_at) : s + 30;
+    return { event: e, s: s, e: !e.all_day && en <= s ? s + 30 : en, all: !!e.all_day, title: e.title || '(bez názvu)',
+      mark: unsureMark(e), color: colourFor(sourceOf(e)), unsure: unsure(e), tip: unsureWord(e) + sourceOf(e) };
+  });
+  routineDay(date).blocks.forEach(function (r) {
+    var cat = CATS[r.cat];
+    if (!cat) return;
+    var gone = !!GONE[r.state];
+    lines.push({ s: r.s, e: r.e, title: (r.src === 'added' ? '+ ' : '') + (r.note || cat.label), color: cat.color, off: gone,
+      tip: ['rutina', KINDS[r.kind] ? KINDS[r.kind].label : '', whereOf(r), gone ? 'zrušeno jen pro tento den' : ''].filter(Boolean).join(' · ') });
+  });
+  return lines.sort(function (a, b) { return a.s - b.s || a.e - b.e; });
 }
 
 function renderAgendaInto(host) {
@@ -1744,27 +1548,26 @@ function renderAgendaInto(host) {
   if (!payload) { fill(host, el('p.empty', noPayloadText())); return; }
 
   var today = payload.today;
-  var events = eventsOn(today);
-  if (!events.length) {
+  var lines = dayLines(today);
+  if (!lines.length) {
     fill(host, el('p.empty', today.slice(0, 7) === month
       ? 'Dnes nic v kalendáři.'
       : 'Dnešek je v jiném měsíci — klepni na „dnes“ v kalendáři.'));
     return;
   }
 
-  var nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  // Lit is what the panel above names; with no event left, whatever is on now.
+  var nowMin = nowMinutes(), next = nextUp();
+  var hot = lines.filter(function (l) { return next && next.event ? l.event === next.event : !l.all && !l.off && l.s <= nowMin && l.e > nowMin; })[0];
 
-  fill(host, events.map(function (e) {
-    var s = minutesOf(e.starts_at), en = e.ends_at ? minutesOf(e.ends_at) : s + 30;
-    var running = !e.all_day && nowMin >= s && nowMin < en;
-    var past = !e.all_day && nowMin >= en;
+  fill(host, lines.map(function (l) {
+    var past = !l.all && l.e <= nowMin, on = !l.all && l.s <= nowMin && !past;
+    var till = l.off ? 'zrušeno' : l.all ? 'celý den' : on ? 'zbývá ' + lasting(l.e - nowMin)
+      : l === hot ? inWords(l.s - nowMin) : 'do ' + clock9(l.e);
     return ui.row({
-      now: running, past: past, class: unsure(e) ? 'is-tentative' : '',
-      time: e.all_day ? 'celý den' : clockOf(e.starts_at),
-      title: [unsureMark(e), e.title || '(bez názvu)'],
-      meta: unsureWord(e) + (running
-        ? (en - nowMin) + ' min zbývá · ' + sourceOf(e)
-        : sourceOf(e) + (e.all_day ? '' : ' · ' + clockOf(e.starts_at) + '–' + clockOf(e.ends_at))),
+      now: l === hot, past: past || l.off, class: l.unsure ? 'is-tentative' : '', tip: l.tip, color: past || l.off ? 'var(--ink3)' : l.color,
+      time: l.all ? null : clock9(l.s), title: [l.mark, l.title],
+      meta: [el('span.desk-only', till), el('span.phone-only', l.off || l.all ? till : clock9(l.s) + ' až ' + clock9(l.e))],
       onClick: function () { selected = today; go('calendar'); }
     });
   }));
@@ -1781,8 +1584,7 @@ export function mountNextBlock(card) {
     onClick: function () {
       var n = nextUp();
       if (!n) return;
-      go('main');
-      submit('Co potřebuju na "' + n.title + '"?');
+      askAbout(n.title);
     }
   });
   ui.card({
@@ -1815,11 +1617,11 @@ function renderBlocks() {
   nextHosts.forEach(paintNext);
 }
 
-/** The next thing in the day, for the main view's rail and the brief. */
-export function nextUp() {
-  if (!payload) return null;
-  var nowMin = new Date().getHours() * 60 + new Date().getMinutes();
-  var upcoming = eventsOn(payload.today)
+/* What is still to come today, soonest first. */
+function upcoming() {
+  if (!payload) return [];
+  var nowMin = nowMinutes();
+  return eventsOn(payload.today)
     .filter(function (e) { return !e.all_day && minutesOf(e.starts_at) >= nowMin; })
     .map(function (e) {
       return { at: minutesOf(e.starts_at), title: (unsure(e) ? '? ' : '') + (e.title || '(bez názvu)'), meta: clockOf(e.starts_at) + ' · ' + unsureWord(e) + sourceOf(e), event: e };
@@ -1829,7 +1631,29 @@ export function nextUp() {
       .filter(function (x) { return !x.t.done && x.p.minutes >= nowMin; })
       .map(function (x) { return { at: x.p.minutes, title: x.t.label, meta: x.p.time + ' · úkol', task: x.t }; }))
     .sort(function (a, b) { return a.at - b.at; });
-  return upcoming[0] || null;
+}
+
+/** The next thing in the day, for the main view's panel and the brief. */
+export function nextUp() { return upcoming()[0] || null; }
+
+/** The same as the main view's blue panel says it: { big: '15:00', title: 'Zubař',
+    when: 'za 40 minut', sub: 'Potom Angličtina v 17:30' }. With nothing left today it counts
+    down to sleep (the routine's), then it names tomorrow's first. */
+export function nextCard() {
+  var now = new Date(), nowMin = nowMinutes(), clockNow = clock9(nowMin % 1440);
+  if (!payload) return { big: clockNow, title: due.dayWords(clock.today()), sub: noPayloadText() };
+  var next = upcoming();
+  if (next.length) {
+    var why = next[0].event ? unsureWord(next[0].event).replace(' · ', '') : '';
+    return { big: clock9(next[0].at), title: next[0].title, when: inWords(next[0].at - nowMin),
+      sub: [why, next[1] ? 'Potom ' + next[1].title + ' ' + due.vTime(fmtMin(next[1].at)) : 'Potom už nic.'].filter(Boolean).join(' · ') };
+  }
+  var first = eventsOn(addDays(payload.today, 1)).filter(function (e) { return !e.all_day; })
+    .sort(function (a, b) { return minutesOf(a.starts_at) - minutesOf(b.starts_at); })[0];
+  var tomorrow = first ? 'Zítra první ' + due.vTime(clockOf(first.starts_at)) + ', ' + (first.title || '(bez názvu)') : 'Zítra nic v kalendáři.';
+  var sleep = Number(store.data.routine && store.data.routine.sleep);
+  if (sleep > nowMin && now.getHours() >= 12) return { big: clock9(sleep), title: 'Spánek', when: inWords(sleep - nowMin), sub: tomorrow };
+  return { big: clockNow, title: 'Nic dalšího dnes', sub: tomorrow };
 }
 
 /** The calendar on one day, with that event's editor open when it is there
@@ -1841,7 +1665,7 @@ export function openDay(date, eventId) {
   var tries = 0;
   (function find() {
     var e = payload && eventsOn(date).filter(function (x) { return x.event_id === eventId; })[0];
-    if (e) { openEvent(e, e.all_day ? 0 : laneBounds([date]).top(minutesOf(e.starts_at))); return; }
+    if (e) { openEvent(e); return; }
     if (++tries < 10) setTimeout(find, 200);       // the month may still be loading
   })();
 }
@@ -1915,6 +1739,7 @@ export function startCalendar(k) {
   listen(window, 'offline', onConnectivity);
   listen(window, 'mouseup', function () { dragAnchor = null; });
   store.onChange(function () { if (k.alive() && payload) render(); });
+  listen(window, 'resize', function () { if (payload && $('dayLane')) renderLane(); });
 
   refreshCalendar();
   // The "now" line and the "x min left" labels go stale on their own.
@@ -1946,20 +1771,18 @@ export function startCalendar(k) {
 
 /** The view's own controls, once its template is in the page. */
 export function initCalendarView() {
-  $('openRoutine').addEventListener('click', function () {
-    var r = K && K.use('routine.v1');
-    if (r && r.open) r.open(true);
-    else say('Plugin Rutina je vypnutý — zapneš ho na stránce Pluginy.');
-  });
+  $('openRoutine').addEventListener('click', openPlanner);
   $('calPrev').addEventListener('click', function () { showMonth(shiftMonth(month, -1)); });
   $('calNext').addEventListener('click', function () { showMonth(shiftMonth(month, 1)); });
-  $('calToday').addEventListener('click', function () {
+  function today() {
     selected = null;
     showMonth(payload && payload.today ? payload.today.slice(0, 7) : null);
-  });
+  }
+  $('calToday').addEventListener('click', today);
+  $('calTodayM').addEventListener('click', today);
 
-  /* Po–Pá and Týden start on a Monday; Den and 3 dny start where you are.
-     The arrows step by the range — Po–Pá by a whole week, to the next one. */
+  /* Po až pá and Týden start on a Monday; Den and 3 dny start where you are.
+     The arrows step by the range — Po až pá by a whole week, to the next one. */
   $('calSpans').addEventListener('click', function (ev) {
     var btn = ev.target.closest('[data-span]');
     if (!btn) return;
@@ -1969,49 +1792,26 @@ export function initCalendarView() {
   $('rangePrev').addEventListener('click', function () { moveTo(addDays(selected, -(span === 5 ? 7 : span)), span); });
   $('rangeNext').addEventListener('click', function () { moveTo(addDays(selected, span === 5 ? 7 : span), span); });
 
-  /* The phone's own header controls. With the month unfolded the arrows turn
-     months; folded, they step the range — a week, or three days at 3 dny. */
-  $('calMonthToggle').addEventListener('click', function () { setMonthOpen(!monthOpen()); });
-  function step(dir) {
-    if (monthOpen()) { showMonth(shiftMonth(month, dir)); return; }
-    moveTo(addDays(selected, dir * (span === 3 ? 3 : 7)), span);
-  }
+  /* On a phone the arrows turn the week strip (three days at 3 dny); the
+     month's name opens the month. */
+  function step(dir) { moveTo(addDays(selected, dir * (span === 3 ? 3 : 7)), span); }
   $('calStepPrev').addEventListener('click', function () { step(-1); });
   $('calStepNext').addEventListener('click', function () { step(1); });
-  $('calTodayM').addEventListener('click', function () { $('calToday').click(); });
-  $('calSourcesOpen').addEventListener('click', function () { openSheet($('calSourcesSheet')); });
-  $('calReloadM').addEventListener('click', function () { refreshCalendar(); say('Kalendář načten znovu.'); });
-  $('calReload').addEventListener('click', refreshCalendar);
-  $('calSyncBtn').addEventListener('click', runSync);
+  $('calMonthToggle').addEventListener('click', function () { openSheet($('calMonthSheet')); });
+  $('calReloadM').addEventListener('click', reload);
 
   /* The routine on the shown date: add for the day, sick days, back to default. */
   $('routineAdd').addEventListener('click', function () { openAdd(selected); });
-  $('routineReset').addEventListener('click', function () {
-    alterRoutine({ op: 'reset', dates: [selected] }, 'Výchozí rutina obnovena pro ' + dateShort(selected));
-  });
-  $('routineSick').addEventListener('click', function () { openSick(true); });
+  $('routineReset').addEventListener('click', resetRoutine);
+  $('routineSick').addEventListener('click', openSick);
+
+  fill($('routineLegend'), Object.keys(CATS).map(function (k) {
+    return el('span', [el('i.swatch', { style: 'background:' + CATS[k].color }), CATS[k].label]);
+  }).concat(Object.keys(KINDS).map(function (k) {
+    return el('span', { title: 'Značka nahoře na kraji školního bloku' }, [el('i.swatch.swatch--bar', { style: 'background:' + KINDS[k].color }), KINDS[k].label]);
+  })));
   renderSync();
   if (payload) render();
-}
-
-/** The sick-days sheet (the plugin's sick.html, on <body>), once it is in the page. */
-export function initSickSheet() {
-  var sick = $('sickPanel');
-  if (!sick) return;
-  $('sickClose').addEventListener('click', function () { openSick(false); });
-  $('sickCancel').addEventListener('click', function () { openSick(false); });
-  $('sickApply').addEventListener('click', applySick);
-  $('sickFrom').addEventListener('input', renderSick);
-  $('sickTo').addEventListener('input', renderSick);
-  sick.addEventListener('click', function (ev) { if (ev.target === sick) openSick(false); });
-  // Capture phase, like the other sheets: Escape closes this, not the conversation.
-  listen(document, 'keydown', function (ev) {
-    if (ev.key === 'Escape' && !sick.hidden) {
-      openSick(false);
-      ev.stopImmediatePropagation();
-      ev.preventDefault();
-    }
-  }, true);
 }
 
 /** Entering the view: the month, or a fresh one. */

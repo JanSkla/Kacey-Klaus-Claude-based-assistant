@@ -225,7 +225,7 @@ function initCoreBlocks() {
   var home = document.querySelector('.view[data-view="main"]');
   if (!home) return;
   var chat = lendable([home.querySelector('.col--chat')], [true]);
-  var rail = lendable([home.querySelector('.col--stack'), home.querySelector('.col--rail')], [true, false]);
+  var rail = lendable([home.querySelector('.col--day')], [true]);
   lentBlocks = [chat, rail];
   registerCoreBlock('core.chat', { title: 'Chat', minSpan: 4, prefSpan: 8, rows: 'fill', mount: chat.mount, unmount: chat.unmount });
   registerCoreBlock('core.rail', { title: 'Dnes, úkoly a další na řadě', minSpan: 3, prefSpan: 4, rows: 'fill', mount: rail.mount, unmount: rail.unmount });

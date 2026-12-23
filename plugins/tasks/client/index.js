@@ -18,15 +18,18 @@
 import { store, due } from '/js/sdk/kit.js';
 import {
   initTasks, disposeTasks, mountToday, unmountToday, renderToday, renderTasks,
-  tasks, toggleTask, whenText, taskSummary, timedTasksOn, openWhen, openRunner, openFocus
+  tasks, toggleTask, whenText, taskSummary, timedTasksOn, openWhen, openRunner, openFocus, openNewTask, openMenu
 } from './tasks.js';
 import { setOverlayHost } from './runwins.js';
 
 export default function register(k) {
   var views = [
-    k.view({ id: 'tasks', template: './view.html', css: './view.css', className: 'view--wide' }),
+    k.view({
+      id: 'tasks', template: './view.html', css: './view.css', className: 'view--wide view--fit',
+      actions: [{ icon: 'plus', label: 'Nový úkol', onClick: openNewTask }, { icon: 'more', label: 'Další volby úkolů', onClick: openMenu }]
+    }),
     k.view({ id: 'task', template: './task.html', className: 'view--full' }),
-    k.view({ id: 'focus', template: './focus.html', className: 'view--full' })
+    k.view({ id: 'focus', template: './focus.html', className: 'view--full view--bleed' })
   ];
 
   k.overlay({
@@ -60,13 +63,10 @@ export default function register(k) {
     }
   });
 
-  /* The nav's badge: open tasks due today or overdue. */
+  /* The nav's badge: "2/5", how many of today's (and the overdue) are done. */
   function badge() {
-    var n = tasks().filter(function (t) {
-      var b = due.bucketOf(t);
-      return !t.done && (b === 'today' || b === 'overdue');
-    }).length;
-    k.nav.badge('tasks', n ? String(n) : '');
+    var today = tasks().filter(function (t) { var b = due.bucketOf(t); return b === 'today' || b === 'overdue'; });
+    k.nav.badge('tasks', today.length ? today.filter(function (t) { return t.done; }).length + '/' + today.length : '');
   }
 
   Promise.all(views.map(function (v) { return v && v.mounted; })).then(function () {

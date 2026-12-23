@@ -1,7 +1,7 @@
 {
   "id": "gallery",
   "name": "Galerie",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Fotky na kaceybody: vyfotit, nahrát, uložit z chatu. Kacey sama napíše název, popis a štítky; hledá se podle významu (vektorový index).",
   "engines": {
     "kacey": "^2.0.0"

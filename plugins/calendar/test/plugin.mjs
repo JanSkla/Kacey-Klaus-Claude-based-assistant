@@ -206,7 +206,7 @@ try {
   });
 
   await test('client files are served; server code is not', async () => {
-    for (const f of ['client/index.js', 'client/calendar.js', 'client/view.html', 'client/sick.html', 'client/view.css']) {
+    for (const f of ['client/index.js', 'client/calendar.js', 'client/view.html', 'client/view.css']) {
       const r = await fetch(`${url}/plugins/calendar/${f}`);
       assert.equal(r.status, 200, f);
     }

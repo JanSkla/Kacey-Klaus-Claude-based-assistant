@@ -467,6 +467,10 @@ k.voice.speak(text)  k.voice.lease(priority) ... (re-exports of the core voice s
 - `k.alive()` — false once the plugin is disposed on this page (for listeners on
   the store/bus that cannot be unsubscribed); `k.onDispose(fn)`.
 - `k.nav.badge(viewId, text)` — the small text beside the view's nav entry ('' clears).
+- `k.viewNote(viewId, text)` — a few words beside the page's title in the header (the web only; '' clears).
+- `k.view({ …, actions: [{ icon, label, onClick }] })` — icon buttons in the phone's header while the view is open.
+  `className` `view--fit` = on a phone the page fills the screen, its first column scrolls and a `.pagedock` in it stays.
+- `k.ui.sheet({ …, loud: true })` — the window in the main colour, for one thing worth stopping for.
 - `surfaces.views[].nav` = `{ order, icon, group, label?, badge? }`: `group` is `day` (Ráno a noc), `files` (Soubory),
   `home` (Doma a venku) or `kacey`; without one the entry goes under Další. `icon` is a name from `core/icons.js`,
   `label` a menu name other than the view's `title`.
@@ -635,12 +639,12 @@ Rules:
 | `card` *update* | `title`, `titleMeta`, `meta` (text on the right, or a node), `action` (button props; a link by default), `head` (instead of those), `sub`, `body` / `children`, `pad` (padding for text and controls; leave it out for lists, `stats`, `empty`), `scroll`, `center`, `bare`, `bodyClass`, `foot` (array of button props / nodes, or one node), `footClass`, `fill` (as high as the cell), `host` (the block's mount point; works in a shell slot too) |
 | `section` | `title`, `meta`, `action`, `children` — a titled group in settings or a long card |
 | `list` *update* | `items` (row props or nodes), `row(item, i)` → row props / node, `empty`. Give rows a `key` (or, with `row`, the items an `id`) |
-| `row` | `title`, `time` (above), `meta` (below), `leading`, `trailing`, `now`, `past`, `done`, `onClick(ev)`, `key` |
+| `row` | `title`, `time` (above), `meta` (below), `leading`, `trailing`, `now`, `past`, `done`, `onClick(ev)`, `key`; with `color` it is a line of the day: time, title and meta side by side behind an edge of that colour |
 | `check` *update* | `on`, `label`, `disabled`, `onChange(on)` — a task's square, usually a row's `leading` |
 | `setting` *update* | `title`, `meta`, `state` (a word), `tone`: `on` · `acc` · `planned`, `control`, `wide`, `live` |
 | `switch` *update* | `on`, `label`, `disabled`, `busy`, `onChange(on)` |
 | `seg` *update* | `options` (values or `{ value, label, tip, disabled }`), `value`, `label`, `disabled`, `onChange(value)` |
-| `chips` *update* | as `seg` + `multi` (value is an array), `kind`: `filter` · `tool`, an option's `count`. A single choice can be cleared (`null`) |
+| `chips` *update* | as `seg` + `multi` (value is an array), `kind`: `filter` · `tool`, an option's `count` and `color` (a swatch). A single choice can be cleared (`null`) |
 | `stepper` *update* | `value`, `min`, `max`, `step`, `format(v)`, `label`, `disabled`, `onChange(v)`; or `text` + `onStep(-1 / 1)` with your own arithmetic |
 | `slider` *update* | `value`, `min`, `max`, `step`, `unit` / `format(v)`, `label`, `disabled`, `onInput(v)` while moving, `onChange(v)` when let go |
 | `select` *update* | `options`, `value`, `label`, `disabled`, `onChange(value)` |
@@ -653,11 +657,14 @@ Rules:
 | `text` *update* | `text`, `kind`: `muted` · `small` · `strong` · `big` · `clock` · `body` (a paragraph under settings) · `last` (what happened last) · `rule` |
 | `readout` *update* | `rows`: `{ label, value, tone }` or `[label, value, tone]`; tone `ok` · `warn` · `bad` |
 | `stats` *update* | `items`: `{ label, value, meta, tone }` — big numbers; tone `ok` · `bad` |
-| `bar` *update* | `value`, `max`, `label`, `grow` (inside a row) |
+| `bar` *update* | `value`, `max`, `label`, `grow` (inside a row), `boxes` (`max` squares, `value` of them full) |
 | `empty` | `text`, `inline` (in a padded body); with `title` (+ `actions`, `error`) the big empty state of a view |
 | `loading` | `text`, `inline` |
 | `error` | `text`, `inline`, `onRetry`, `retryLabel` |
-| `chatCard` | what a `k.chatCard` renderer returns: `kicker`, `title`, `text`, `image: { src, alt }` or `thumb`, `onOpen`, `thumbLabel`, `chips`, `children`, `actions` |
+| `panel` *update* | the panel in the main colour: `number` (big, pixel), `title`, `text`, `value` + `max` (squares), `sky` (px of the sun or the moon in the corner), `children`, `actions`, `label` |
+| `chatCard` | what a `k.chatCard` renderer returns, a window in the chat: `kicker` (its bar), `title`, `text`, `image: { src, alt }` or `thumb`, `onOpen`, `thumbLabel`, `chips`, `children`, `actions` |
+| `sky` | the pixel sun by day, the moon in the evening: `size` (px, 196). For a panel in `--acc` |
+| `wave` | the listening wave |
 | `icon`, `iconHtml` | `icon(name, size)` → an 18px `<svg>`; `iconHtml` the same as markup. Names: `public/js/core/icons.js` (`chat`, `cal`, `list`, `book`, `bulb`, `clock`, `plus`, `x`, `play`, `pause`, `find`, …) |
 | `render` | `render(spec, { on })` — the blocks from data, below |
 

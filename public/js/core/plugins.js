@@ -390,27 +390,60 @@ export function collectTurnContext() {
   return out;
 }
 
+/* ---- a view's own icons in the phone's header ----------------------------
+   k.view({ actions: [{ icon, label, onClick }] }): "+" and "⋯" of the page you
+   are on. On the web the same things have their place in the page. */
+
+function paintViewActions(list, pid) {
+  var host = document.getElementById('viewActs');
+  if (!host) return;
+  host.textContent = '';
+  (list || []).forEach(function (a) {
+    host.appendChild(el('button.iconbtn', { type: 'button', 'aria-label': a.label, title: a.label,
+      onclick: function () { guard(pid, 'view action ' + a.label, a.onClick); } }, blocks.icon(a.icon, 18)));
+  });
+}
+/* A few words beside the title on the web: how many there are, which day it is. */
+var viewNotes = {};
+function paintViewNote() {
+  var node = document.getElementById('viewNote');
+  if (node) node.textContent = viewNotes[router.currentView()] || '';
+}
+router.onRoute(function (view) { if (!registry.views.has(view)) paintViewActions(null); paintViewNote(); });
+
 /* ---- modal sheets, for k.ui ------------------------------------------- */
 
 /**
  * A modal `.sheet` (DESIGN.md §3 Layout). opts: { title, wide, mount(body),
  * actions: [{ label, kind: 'accent'|'danger'|'', run(close) }], onClose,
- * danger: true for what cannot be undone — the window is red }.
+ * danger: true for what cannot be undone — the window is red; loud: true for good
+ * news — the whole window in the main colour }.
  * Returns { el, body, close }.
  */
 export function openModal(opts) {
   opts = opts || {};
   var body = el('div.sheet__body');
   var closed = false;
+  var from = document.activeElement;      // the focus goes back there
   var root;
   function close() {
     if (closed) return;
     closed = true;
     document.removeEventListener('keydown', onKey, true);
     if (root.parentNode) root.parentNode.removeChild(root);
+    if (from && from.isConnected && from.focus) from.focus({ preventScroll: true });
     if (opts.onClose) try { opts.onClose(); } catch (e) { console.error('[kacey] sheet onClose failed', e); }
   }
-  function onKey(ev) { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } }
+  function onKey(ev) {
+    var tops = document.querySelectorAll('.sheet:not([hidden])');
+    if (tops[tops.length - 1] !== root) return;          // a window opened over this one goes first
+    if (ev.key === 'Escape') { ev.stopPropagation(); close(); return; }
+    if (ev.key !== 'Tab') return;
+    var stops = [].filter.call(root.querySelectorAll('button, input, select, textarea, a[href], [tabindex="0"]'), function (n) { return !n.disabled && n.offsetParent; });
+    if (!stops.length) return;
+    var at = document.activeElement, last = stops[stops.length - 1];
+    if (ev.shiftKey ? at === stops[0] || at === root.firstChild : at === last) { ev.preventDefault(); (ev.shiftKey ? last : stops[0]).focus(); }
+  }
   var foot = null;
   if (opts.actions && opts.actions.length) {
     // The main answer stands first, whatever order the caller listed them in.
@@ -420,7 +453,7 @@ export function openModal(opts) {
       return el(cls, { type: 'button', onclick: function () { if (a.run) a.run(close); else close(); } }, a.label);
     }));
   }
-  root = el('div.sheet' + (opts.danger ? '.sheet--danger' : ''), { role: 'presentation' },
+  root = el('div.sheet' + (opts.danger ? '.sheet--danger' : opts.loud ? '.sheet--loud' : ''), { role: 'presentation' },
     el('div.sheet__box' + (opts.wide ? '.sheet__box--wide' : '.sheet__box--narrow'), { role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title || 'Kacey' }, [
       el('div.sheet__head', [
         el('h2.sheet__title', opts.title || ''),
@@ -432,6 +465,8 @@ export function openModal(opts) {
   root.addEventListener('click', function (ev) { if (ev.target === root) close(); });
   document.addEventListener('keydown', onKey, true);
   document.body.appendChild(root);
+  root.firstChild.tabIndex = -1;
+  root.firstChild.focus({ preventScroll: true });
   if (opts.mount) opts.mount(body, close);
   return { el: root, body: body, close: close };
 }
@@ -593,6 +628,7 @@ export function makeK(pluginInfo) {
 
       router.onEnter(vid, function (params) {
         if (!live() || registry.views.get(vid) !== entry) return;
+        paintViewActions(def.actions, pid);
         entry.mounted.then(function () {
           if (def.enter && live()) guard(pid, 'view ' + vid + ' enter', function () { return def.enter(params || {}); });
         });
@@ -606,11 +642,17 @@ export function makeK(pluginInfo) {
         if (router.currentView() === vid && def.leave) guard(pid, 'view ' + vid + ' leave', function () { return def.leave(); });
         if (def.unmount) guard(pid, 'view ' + vid + ' unmount', function () { return def.unmount(section); });
         registry.views.delete(vid);
+        delete viewNotes[vid];
         if (section.parentNode) section.parentNode.removeChild(section);
         router.unregisterView(vid);
       });
       router.registerView(vid, { label: label, title: title });
       return entry;
+    },
+
+    viewNote: function (viewId, text) {
+      viewNotes[viewIdOf(viewId)] = text == null ? '' : String(text);
+      paintViewNote();
     },
 
     block: function (def) {

@@ -138,14 +138,13 @@ export function onServer(msg) {
       state.streaming = true;
       preambleDone = false;          // a fresh turn may open with its own line
       dom.stopBtn.hidden = false;
-      dom.sendBtn.hidden = true;
       beginAssistant();
       syncOrb();
       break;
 
     case 'delta':
       if (aside) { aside.buffer += (typeof msg.text === 'string' ? msg.text : ''); break; }
-      if (!state.streaming) { state.streaming = true; dom.stopBtn.hidden = false; dom.sendBtn.hidden = true; }
+      if (!state.streaming) { state.streaming = true; dom.stopBtn.hidden = false; }
       appendDelta(typeof msg.text === 'string' ? msg.text : '');
       syncOrb();
       break;

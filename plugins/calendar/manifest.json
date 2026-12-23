@@ -1,7 +1,7 @@
 {
   "id": "calendar",
   "name": "Kalendář",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Kalendář z klaus_memory (Google osobní/práce, TimeTree rodina): měsíc, denní pás s rutinou a úkoly, úprava a mazání událostí, nejisté události, synchronizace a pozvánky bez odpovědi. Poskytuje calendar.v1.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",

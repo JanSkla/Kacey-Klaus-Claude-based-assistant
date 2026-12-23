@@ -1,12 +1,14 @@
-<!-- tasks plugin — focus mode, moved from public/index.html. -->
-  <div class="focus">
-    <p class="focus__label">Jen jedna věc</p>
-    <h1 class="focus__title" id="focusTitle">—</h1>
-    <p class="focus__meta" id="focusMeta">—</p>
+<!-- tasks plugin: focus. One task and a clock on the main colour, nothing else on screen. -->
+  <section class="focus" aria-label="Focus">
+    <span class="focus__sky" id="focusSky"></span>
+    <p class="focus__label desk-only">Jen jedna věc</p>
     <p class="focus__clock" id="focusClock">00:00</p>
-    <p class="focus__hint">Zavolej „KC“, když se ztratíš.</p>
-    <div class="row center">
-      <button type="button" class="btn btn--accent btn--lg" id="focusDone">Hotovo</button>
-      <button type="button" class="btn btn--lg focus__leave" id="focusLeave">Opustit focus</button>
+    <h1 class="focus__title" id="focusTitle">—</h1>
+    <p class="focus__meta" id="focusMeta"></p>
+    <p class="focus__meta">Zavolej „KC“, když se ztratíš.</p>
+    <div class="focus__acts">
+      <button type="button" class="btn btn--accent" id="focusDone">Hotovo</button>
+      <button type="button" class="btn" id="focusPause">Pauza</button>
+      <button type="button" class="btn" id="focusLeave">Opustit<span class="desk-only">&nbsp;focus</span></button>
     </div>
-  </div>
+  </section>

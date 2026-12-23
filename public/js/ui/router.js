@@ -27,10 +27,11 @@ import { closeSheet } from './psheet.js';
    (plugins/whiteboards), storage the storage plugin's (plugins/storage), timer the timers plugin's (plugins/timers), lights the lights plugin's (plugins/lights), brief, morning,
    proposals and rules the night-and-morning plugin's (plugins/night-and-morning), upgrade
    (the comparison) the self-build plugin's (plugins/self-build): registered at load. */
-var VIEWS = ['main', 'controller', 'more'];
+var VIEWS = ['main', 'history', 'controller', 'more'];
 
 var LABELS = {
   main: 'main',
+  history: 'historie',
   controller: 'nastavení',
   more: 'víc'
 };
@@ -38,6 +39,7 @@ var LABELS = {
 /* What the header says: the page's name (on the phone's Chat the logo instead). */
 var TITLES = {
   main: 'Chat',
+  history: 'Historie',          // the earlier conversations (ui/history.js)
   controller: 'Nastavení',     // Kacey 1's Controller; the route keeps its id
   more: 'Víc'                  // the phone's menu (ui/sidenav.js); the web has it on the left
 };
@@ -235,6 +237,9 @@ export function back() {
 /* The tab bar mirrors the router rather than holding its own state. Views
    reachable only from "Víc" light no tab, which is honest — none of the five
    is where you are. */
+/* A page that belongs to a tab without being one: its tab stays lit, the arrow leads back. */
+var UNDER = { history: 'main', library: 'journal', task: 'tasks' };
+
 function paintTabs(view) {
   var tabs = document.querySelectorAll('.tab[data-tab]');
   var onTab = false;
@@ -243,6 +248,11 @@ function paintTabs(view) {
     else tabs[i].removeAttribute('aria-current');
   }
   document.body.toggleAttribute('data-sub', !onTab);     // a page with a way back (phone)
+  if (UNDER[view]) {
+    var over = document.querySelector('.tab[data-tab="' + UNDER[view] + '"]');
+    if (over) { over.setAttribute('aria-current', 'true'); onTab = true; }
+    if (!document.querySelector('.sidenav [data-go="' + view + '"]')) view = UNDER[view];
+  }
   // A view reached from "Víc" lights the Víc tab: that is where you are.
   var more = $('tabMore');
   if (more && !onTab) more.setAttribute('aria-current', 'true');

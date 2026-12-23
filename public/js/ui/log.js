@@ -93,7 +93,6 @@ export function endAssistant(quiet) {
   }
   state.streaming = false;
   dom.stopBtn.hidden = true;
-  dom.sendBtn.hidden = false;
   syncOrb();
 }
 

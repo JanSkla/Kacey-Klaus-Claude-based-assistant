@@ -1,9 +1,9 @@
 /* =========================================================================
    THE JOURNAL LIBRARY.
 
-   Every entry, filterable and searchable. Cards rather than rows because what
-   you are looking for is usually a feeling you half-remember, and a summary is
-   the only thing that finds it.
+   Every entry, a line each: its title, its tags, its day. Searching goes
+   through the text too, and then a line shows a piece of it, because what
+   you are looking for is usually a feeling you half-remember.
 
    Filters are derived from the entries' own tags rather than fixed, so a tag
    Kacey adds in conversation turns up here without anything being changed.
@@ -12,19 +12,20 @@
    pure parts (tags, excerpt, month note, Markdown) are in shared/journal.js.
    ========================================================================= */
 
-import { $, el, fill, store, go, say } from '/js/sdk/kit.js';
+import { $, el, fill, ui, store, go, say, submit } from '/js/sdk/kit.js';
 import { openEntry, newEntry, forgetEntry } from './journal.js';
-import { wordCount, allTags as tagsOf, excerpt, monthNote, whenLabel, toMarkdown } from '../shared/journal.js';
+import { allTags as tagsOf, excerpt, monthNote, shortDay, tagWord, toMarkdown } from '../shared/journal.js';
 
 var k = null;
 
 var filter = 'all';
 var query = '';
+var MONTHS = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
 var pendingDelete = null;   // entry id awaiting its second tap
 
 function entries() { return store.data.journal.entries || []; }
 
-function allTags() { return tagsOf(entries(), 6); }
+function allTags() { return tagsOf(entries(), 12); }
 
 function matching() {
   var q = query.trim().toLowerCase();
@@ -43,18 +44,17 @@ function renderFilters() {
     return el('button.chip.chip--filter', {
       type: 'button', 'aria-pressed': String(filter === f),
       onclick: function () { filter = f; render(); }
-    }, f === 'all' ? 'Vše' : f === 'unfinished' ? 'Nedokončené' : f.charAt(0).toUpperCase() + f.slice(1));
+    }, f === 'all' ? 'Vše' : f === 'unfinished' ? 'Nedokončené' : tagWord(f));
   }));
 }
 
-/* Two taps, not a dialog. A journal entry is worth confirming — it is the one
-   thing here nobody can write again — but a modal for every tidy-up is worse
-   than the risk. The armed state reverts on its own after a few seconds. */
+/* Two taps, not a dialog, and a way back after. A journal entry is worth
+   confirming: it is the one thing here nobody can write again. The armed
+   state reverts on its own after a few seconds. */
 function deleteButton(entry) {
   var armed = pendingDelete === entry.id;
-  return el('button.btn.btn--sm' + (armed ? '.btn--dangerfill' : '.btn--dangerghost'), {
-    type: 'button',
-    'aria-label': armed ? 'Opravdu smazat zápis' : 'Smazat zápis',
+  return el('button.link.link--danger', {
+    type: 'button', 'aria-label': (armed ? 'Opravdu smazat zápis ' : 'Smazat zápis ') + (entry.title || ''),
     onclick: function () {
       if (!armed) {
         pendingDelete = entry.id;
@@ -66,51 +66,49 @@ function deleteButton(entry) {
       }
       pendingDelete = null;
       forgetEntry(entry.id);
-      store.patch('journal', Object.assign({}, store.data.journal, {
-        entries: entries().filter(function (x) { return x.id !== entry.id; })
-      }));
-      say('Zápis smazán · ' + (entry.title || 'bez názvu'));
+      write(entries().filter(function (x) { return x.id !== entry.id; }));
+      say('Zápis smazán', { label: 'Vrátit', run: function () {
+        if (entries().some(function (x) { return x.id === entry.id; })) return;
+        write(entries().concat([entry]).sort(function (a, b) { return a.created < b.created ? -1 : a.created > b.created ? 1 : 0; }));
+      } });
     }
-  }, armed ? 'Opravdu?' : '×');
+  }, armed ? 'Opravdu?' : 'Smazat');
+}
+function write(next) { store.patch('journal', Object.assign({}, store.data.journal, { entries: next })); }
+
+/* A piece of the text around what was searched for. */
+function found(e) {
+  var q = query.trim().toLowerCase(), text = String(e.text || '').replace(/\s+/g, ' ');
+  var at = q ? text.toLowerCase().indexOf(q) : -1;
+  if (at === -1) return q ? excerpt(e.text) : null;
+  return (at > 40 ? '…' : '') + text.slice(Math.max(0, at - 40), at + q.length + 80) + (text.length > at + q.length + 80 ? '…' : '');
+}
+
+function row(e) {
+  var under = (e.tags || []).map(tagWord);
+  if (e.unfinished) under.push('nedokončené');
+  var piece = found(e);
+  return ui.row({
+    key: e.id, title: e.title || 'Bez názvu', tip: e.summary || excerpt(e.text),
+    meta: [under.length ? under.join(', ') : 'bez štítku', piece ? el('span.jrlib__find', piece) : null],
+    trailing: [shortDay(e.created), deleteButton(e)],
+    onClick: function () { openEntry(e.id); go('journal'); }
+  });
 }
 
 function render() {
   if (!$('libEntries')) return;
   renderFilters();
-
-  var list = matching();
-  var total = entries().length;
-  $('libCount').textContent = list.length + ' z ' + total + ' zobrazeno';
-
-  fill($('libEntries'), list.length ? list.map(function (e) {
-    return el('article.entry' + (e.unfinished ? '.is-unfinished' : ''), [
-      el('div.entry__head', [
-        el('span.entry__when', whenLabel(e.created) + (e.unfinished ? ' · nedokončeno' : '')),
-        el('span', wordCount(e.text) + ' slov')
-      ]),
-      el('h3', e.title || 'Bez názvu'),
-      el('p', excerpt(e.text)),
-      e.summary ? el('p.entry__diag', e.summary) : null,
-      el('div.entry__foot', [
-        (e.tags || []).map(function (t) {
-          return el('button.chip', { type: 'button', onclick: function () { filter = t; render(); } }, t);
-        }),
-        el('button.btn.btn--sm.push', {
-          type: 'button',
-          onclick: function () { openEntry(e.id); go('journal'); }
-        }, 'Otevřít'),
-        deleteButton(e)
-      ])
-    ]);
-  }) : el('div.entry.entry--empty', [
-    el('h3', 'Žádný zápis neodpovídá.'),
-    el('p.desk-only', 'Zruš filtr, nebo začni novou relaci a vymluv se z toho.'),
-    el('button.btn.btn--accent', {
-      type: 'button',
-      onclick: function () { filter = 'all'; query = ''; $('libQuery').value = ''; render(); }
-    }, 'Zrušit filtry')
-  ]));
-
+  var list = matching(), total = entries().length;
+  var words = total + (total === 1 ? ' zápis' : total >= 2 && total <= 4 ? ' zápisy' : ' zápisů');
+  if (k) {
+    k.viewNote('library', list.length === total ? words : list.length + ' z ' + words);
+    k.nav.badge('library', total ? String(total) : '');
+  }
+  fill($('libEntries'), list.length ? list.map(row) : [
+    el('p.muted-3', total ? 'Žádný zápis neodpovídá.' : 'Zatím žádný zápis. Začni nový a vymluv se z toho.'),
+    total ? el('div.row', ui.button({ label: 'Zrušit filtry', onClick: function () { filter = 'all'; query = ''; $('libQuery').value = ''; render(); } })) : null
+  ]);
   renderMonthNote();
 }
 
@@ -130,7 +128,8 @@ export function initLibrary(kctx) {
   $('libQuery').addEventListener('input', function () { query = $('libQuery').value; render(); });
   $('libNew').addEventListener('click', function () { newEntry(); go('journal'); });
   $('libReport').addEventListener('click', function () {
-    say('Přehled vzorců se počítá z tvých zápisů — zeptej se na něj Kacey v chatu.');
+    go('main');
+    submit('Udělej mi přehled deníku za ' + MONTHS[new Date().getMonth()] + ': o čem jsem psal nejčastěji a co se opakovalo.');
   });
   $('libExport').addEventListener('click', exportEntries);
 

@@ -1,19 +1,16 @@
 /* =========================================================================
    calendar — client entry (Kacey 1: public/js/ui/calendar.js, the
-   data-view="calendar" section and the #sickPanel sheet of index.html, the
-   home rail's "Dnes" card).
+   data-view="calendar" section of index.html, the home rail's "Dnes" card).
 
    - view: calendar (nav entry Kalendář, order 10, primary; the badge is the
      day of the month — the logical day, like the calendar);
-   - block: today (Dnes — the agenda on a phone, the day lane on a desktop;
+   - block: today (Dnes — the day's events and routine blocks as lines;
      the home rail's slot calendar.today and any layout cell);
    - block: next (Další v kalendáři — the next timed event or task today,
      "Zeptat se na to");
-   - the sick-days sheet (sick.html), a modal .sheet of the plugin's own on
-     <body> (sheets are not a layout surface);
    - client service calendar.v1 for the shell's views that are not plugins
      yet (main rail, brief, morning) and the tasks plugin's "why" panel:
-     { openDay(date, eventId?), nextUp(), todayEvents(), todaySummary(),
+     { openDay(date, eventId?), nextUp(), nextCard(), todayEvents(), todaySummary(),
        renderDayTimeline(host, opts), refresh() }.
 
    Data: GET /api/calendar (this plugin's server), the legacy app section
@@ -24,9 +21,9 @@
 
 import { clock } from '/js/sdk/kit.js';
 import {
-  startCalendar, disposeCalendar, initCalendarView, initSickSheet, enterCalendar,
+  startCalendar, disposeCalendar, initCalendarView, enterCalendar, openMenu,
   mountTodayBlock, unmountTodayBlock, mountNextBlock, unmountNextBlock,
-  openDay, nextUp, todayEvents, todaySummary, renderDayTimeline, refreshCalendar
+  openDay, nextUp, nextCard, todayEvents, todaySummary, renderDayTimeline, refreshCalendar
 } from './calendar.js';
 
 export default async function register(k) {
@@ -35,38 +32,18 @@ export default async function register(k) {
     template: './view.html',
     css: './view.css',
     className: 'view--cal',
+    actions: [{ icon: 'more', label: 'Nabídka kalendáře', onClick: openMenu }],
     mount: function () { initCalendarView(); },
     enter: function () { enterCalendar(); }
   });
 
-  /* The sheet: the plugin's own template, appended to <body> like any modal. */
-  var holder = document.createElement('div');
-  try {
-    var res = await fetch(k.base + 'sick.html', { cache: 'no-cache' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    holder.innerHTML = await res.text();             // the plugin's own template, not user text
-  } catch (e) {
-    console.error('[plugin calendar] sick.html', e);
-  }
-  // A stale copy (a reload of this plugin on the same page) goes first: ids must stay unique.
-  var old = document.getElementById('sickPanel');
-  if (old && old.parentNode) old.parentNode.removeChild(old);
-  var sheet = holder.querySelector('#sickPanel');
-  if (sheet) {
-    sheet.setAttribute('data-plugin', k.id);
-    document.body.appendChild(sheet);
-  }
-
   startCalendar(k);
-  initSickSheet();
-  k.onDispose(function () {
-    disposeCalendar();
-    if (sheet && sheet.parentNode) sheet.parentNode.removeChild(sheet);
-  });
+  k.onDispose(disposeCalendar);
 
   k.provide('calendar.v1', {
     openDay: openDay,
     nextUp: nextUp,
+    nextCard: nextCard,
     todayEvents: todayEvents,
     todaySummary: todaySummary,
     renderDayTimeline: renderDayTimeline,

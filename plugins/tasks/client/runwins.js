@@ -25,8 +25,9 @@
    room for a window, and no lístečky either.
    ========================================================================= */
 
-import { el, fill, bus, say, isPhone } from '/js/sdk/kit.js';
-import { MAX_ITEMS, MAX_LABEL, newItemId, progressText } from '../shared/tasklist.js';
+import { el, fill, bus, isPhone, say } from '/js/sdk/kit.js';
+import { MAX_LABEL } from '../shared/tasklist.js';
+import { listRows, addItem, resetList, EMPTY_LIST } from './windows.js';
 
 /* Kacey 2 (plugin tasks): moved from public/js/ui/runwins.js (KC 1.0.23).
    The windows live in the plugin's overlay (k.overlay 'runwins', the
@@ -38,7 +39,7 @@ var KEY = 'kacey.tasks.runwins';
 var MAX = 6;
 var W = 340, H = 440;
 
-var deps = null;             // { task(id), items(id), setItems(id, list), finish(id), when(t), ready(), onPaint() }
+var deps = null;             // { task(id), items(id), finish(id), when(t), note(t), ready(), onPaint() }
 var layer = null;
 var wins = {};               // task id -> { box, ... }
 var places = {};             // task id -> { x, y, w, h } as last dragged
@@ -104,46 +105,32 @@ function build(id, k) {
   var rec = { id: id, k: k };
 
   var count = el('span.runwin__count.num');
-  var x = el('button.sticky__x.runwin__x', {
-    type: 'button', 'aria-label': 'Zavřít seznam', title: 'Zavřít — nic se neztratí',
+  var x = el('button.sheet__close', {
+    type: 'button', 'aria-label': 'Zavřít seznam', title: 'Zavřít, nic se neztratí',
     onclick: function () { close(id); }
   }, '×');
-  var bar = el('div.sticky__bar.runwin__bar', [el('span.sticky__kicker.runwin__kicker', 'SEZNAM'), count, x]);
-
   var title = el('h3.runwin__title');
+  var bar = el('div.sticky__bar.runwin__bar', [title, count, x]);
   var meta = el('p.runwin__meta');
-  var off = el('p.runwin__off', { role: 'status', hidden: true }, 'Jsi offline — co odškrtneš, uložím, až se připojím.');
+  var off = el('p.runwin__off', { role: 'status', hidden: true }, 'Jsi offline. Co odškrtneš, uložím, až se připojím.');
   var list = el('div.runwin__list');
   var input = el('input.input', {
-    type: 'text', placeholder: 'Přidat položku — „boty“, „ručník“…', autocomplete: 'off', 'aria-label': 'Nová položka',
+    type: 'text', placeholder: 'Přidat položku: boty, ručník', autocomplete: 'off', 'aria-label': 'Nová položka',
     maxlength: String(MAX_LABEL)
   });
   var form = el('form.runwin__add', {
     onsubmit: function (ev) {
       ev.preventDefault();
-      var text = input.value.trim();
-      if (!text) return;
-      var items = deps.items(id);
-      if (items.length >= MAX_ITEMS) { say('Víc než ' + MAX_ITEMS + ' položek se do jednoho seznamu nevejde.'); return; }
-      deps.setItems(id, items.concat([{ id: newItemId(), label: text, note: '', done: false }]));
-      input.value = '';
+      if (addItem(id, input.value)) input.value = '';
     }
-  }, [input, el('button.btn.btn--sm', { type: 'submit' }, 'Přidat')]);
-  var fillBar = el('span.bar__fill');
+  }, [input, el('button.btn', { type: 'submit' }, 'Přidat')]);
   var foot = el('div.runwin__foot', [
-    el('span.bar.bar--grow', [fillBar]),
-    el('button.btn.btn--sm', {
-      type: 'button', title: 'Odškrtat všechny položky zpátky',
-      onclick: function () { deps.setItems(id, deps.items(id).map(function (i) { return Object.assign({}, i, { done: false }); })); }
-    }, 'Reset'),
-    el('button.btn.btn--sm.btn--accent', {
-      type: 'button',
-      onclick: function () { close(id); deps.finish(id); say('Hotovo a odškrtnuto.'); }
-    }, 'Hotovo, zavřít')
+    el('button.btn.btn--accent', { type: 'button', onclick: function () { close(id); deps.finish(id); } }, 'Hotovo, zavřít'),
+    el('button.btn', { type: 'button', title: 'Odškrtat všechny položky zpátky', onclick: function () { resetList(id); } }, 'Reset')
   ]);
 
   var box = el('section.sticky.runwin', { role: 'dialog', 'aria-label': 'Seznam', 'data-task': id }, [
-    bar, el('div.runwin__body', [title, meta, off, list]), form, foot
+    bar, el('div.runwin__body', [meta, off, list]), form, foot
   ]);
   box.addEventListener('pointerdown', function () { toFront(rec); }, true);
   box.addEventListener('keydown', function (ev) {
@@ -187,7 +174,7 @@ function build(id, k) {
     }, 300);
   }).observe(box);
 
-  Object.assign(rec, { box: box, count: count, title: title, meta: meta, off: off, list: list, input: input, fillBar: fillBar });
+  Object.assign(rec, { box: box, count: count, title: title, meta: meta, off: off, list: list, input: input });
   return rec;
 }
 
@@ -195,30 +182,16 @@ function paint(rec) {
   var t = deps.task(rec.id);
   var items = deps.items(rec.id);
   var done = items.filter(function (i) { return i.done; }).length;
-  rec.box.setAttribute('aria-label', 'Seznam · ' + (t ? t.label : 'Úkol'));
-  rec.count.textContent = progressText(items);
+  rec.box.setAttribute('aria-label', 'Seznam: ' + (t ? t.label : 'Úkol'));
+  rec.count.textContent = items.length ? done + '/' + items.length : '';
   rec.off.hidden = !offline;
-  rec.box.classList.toggle('is-complete', !!items.length && done === items.length);
-  rec.title.textContent = t ? t.label : 'Úkol';
-  var meta = t ? [deps.when(t), t.meta].filter(Boolean).join(' · ') : '';
+  rec.title.textContent = rec.title.title = t ? t.label : 'Úkol';
+  var meta = t ? [deps.when(t), deps.note(t)].filter(Boolean).join(', ') : '';
   rec.meta.textContent = meta;
   rec.meta.hidden = !meta;
-  rec.fillBar.style.width = (items.length ? Math.round(done / items.length * 100) : 0) + '%';
-  fill(rec.list, items.length ? items.map(function (item, i) {
-    return el('button.runitem.runitem--win' + (item.done ? '.is-done' : ''), {
-      type: 'button', 'aria-pressed': String(!!item.done),
-      onclick: function () {
-        // The list as it is now (Kacey may have changed it since this was drawn), by the item's id.
-        deps.setItems(rec.id, deps.items(rec.id).map(function (x, n) {
-          return (item.id ? x.id === item.id : n === i) ? Object.assign({}, x, { done: !x.done }) : x;
-        }));
-      }
-    }, [
-      el('span.runitem__box', item.done ? '✓' : ''),
-      el('span.runitem__label', item.label),
-      item.note ? el('span.runitem__note', item.note) : null
-    ]);
-  }) : el('p.empty.runwin__empty', 'Tenhle úkol zatím nemá seznam. Přidej položky níž, nebo řekni Kacey, co na něj patří.'));
+  var at = [].indexOf.call(rec.list.children, document.activeElement);
+  fill(rec.list, items.length ? listRows(rec.id) : el('p.runwin__empty', EMPTY_LIST));
+  if (at !== -1 && rec.list.children[at]) rec.list.children[at].focus({ preventScroll: true });
 }
 
 /* ---- opening and closing ------------------------------------------------- */
@@ -236,7 +209,7 @@ export function openRunWin(id, quiet) {
     return true;
   }
   if (order.length >= MAX) {
-    if (!quiet) say('Víc seznamů najednou se nevejde — nějaký zavři.');
+    if (!quiet) say('Víc seznamů najednou se nevejde, nějaký zavři.');
     return true;
   }
   rec = wins[id] = build(id, order.length);
