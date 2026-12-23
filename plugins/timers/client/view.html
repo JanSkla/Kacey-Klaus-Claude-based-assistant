@@ -1,33 +1,21 @@
-<section class="card">
-  <div class="card__head">
-    <h2 class="card__title card__title--lg">Časovače</h2>
-    <span class="muted" id="timerCount">—</span>
-  </div>
-  <div class="card__body card__body--scroll">
-    <p class="label">RYCHLE</p>
-    <div class="presetgrid" id="timerPresets"></div>
-
-    <p class="label">VLASTNÍ</p>
-    <form class="customtimer" id="customTimer">
-      <span class="row">
-        <button type="button" class="btn btn--step" id="minDown" aria-label="Méně minut">−</button>
-        <span class="clock clock--sm" id="customLabel">25:00</span>
-        <button type="button" class="btn btn--step" id="minUp" aria-label="Více minut">+</button>
-      </span>
-      <span class="row">
-        <span class="muted-3">sekundy</span>
-        <button type="button" class="btn btn--sm" id="secDown">−15</button>
-        <button type="button" class="btn btn--sm" id="secUp">+15</button>
-      </span>
-      <input class="input" id="timerLabel" type="text" placeholder="Pojmenuj to — „těstoviny“, „protažení“…" autocomplete="off" />
-      <button type="submit" class="btn btn--accent">Spustit</button>
-    </form>
-
-    <p class="label">ULOŽENÉ</p>
-    <div class="savedgrid" id="namedPresets"></div>
-  </div>
+<!-- timers plugin: what runs as a panel, the ways to start one, the saved ones on the right.
+     Inserted into <section class="view view--wide" data-view="timer"> by the shell. -->
+<section class="col page" aria-label="Časovače">
+  <div id="activeTimers"></div>
+  <h2 class="sideh">Rychle</h2>
+  <div class="chips" id="timerPresets" role="group" aria-label="Rychlé časovače"></div>
+  <h2 class="sideh">Vlastní</h2>
+  <form id="customTimer">
+    <div class="lines" id="customLength"></div>
+    <label class="field timers__name"><span class="field__cap">Název</span>
+      <input class="input" id="timerLabel" type="text" placeholder="Pojmenuj to a uloží se" autocomplete="off" maxlength="80" /></label>
+    <button type="submit" class="btn btn--accent" id="timerGo">Spustit</button>
+  </form>
 </section>
-
-<div class="col col--rail">
-  <div class="col col--scroll" id="activeTimers"></div>
-</div>
+<aside class="col sidecol" aria-label="Uložené časovače">
+  <section>
+    <h2 class="sideh">Uložené</h2>
+    <div class="lines" id="namedPresets"></div>
+    <p class="muted-3 timers__note">Časovače běží dál, i když jsi jinde v aplikaci.</p>
+  </section>
+</aside>

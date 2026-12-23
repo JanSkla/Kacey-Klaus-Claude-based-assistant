@@ -1,5 +1,9 @@
 # whiteboards — changelog
 
+## 1.0.6 — 2026-12-23
+
+- Nový vzhled Signál: stránka a okna ve společném rozložení.
+
 ## 1.0.5 — 2026-12-23
 
 - Nový vzhled „Signál“ (KC 2.0.8).

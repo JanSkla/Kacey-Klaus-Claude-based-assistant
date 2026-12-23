@@ -59,9 +59,14 @@ export function mountLights(k, vid) {
   $('lightsOpen').href = url;
   // The Víc sheet's row says where it goes (Kacey 1 static row; harmless when gone).
   if ($('moreLightsMeta')) $('moreLightsMeta').textContent = 'lightsd přes Kacey';
-  $('lightsWhere').textContent = 'samostatná aplikace · lightsd přes ' + url.replace(/^https?:\/\//, '');
+  $('lightsWhere').textContent = 'Samostatná aplikace lightsd';
 
   $('lightsRetry').addEventListener('click', probe);
+  $('lightsReload').addEventListener('click', function () {
+    var frame = $('lightsFrame');
+    if (frame.getAttribute('src')) frame.setAttribute('src', lightsUrl());     // the same address again: loads it anew
+    probe();
+  });
   onShowChange(function () { if (currentView() === viewId) render(); });
 }
 

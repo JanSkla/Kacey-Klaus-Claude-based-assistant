@@ -19,7 +19,8 @@
    device (localStorage), not in the board.
    ========================================================================= */
 
-import { $, el, fill, bus, go, currentView, say, submit, isOnline, orbState } from '/js/sdk/kit.js';
+import { $, el, fill, bus, go, currentView, say, submit, isOnline, orbState, ui } from '/js/sdk/kit.js';
+import { newWindow, removeOpen } from './boards.js';
 import {
   GRID, COLORS, SIZES, DEFAULT_COLOR, newId, colorOf, snap, bbox, holds, linkEnds, edgePoint, centre,
 } from '../shared/board.js';
@@ -168,7 +169,6 @@ function applyView() {
   wb.style.backgroundSize = step + 'px ' + step + 'px';
   wb.style.backgroundPosition = (-view.x * view.z) + 'px ' + (-view.y * view.z) + 'px';
   $('wbZoom').textContent = Math.round(view.z * 100) + ' %';
-  placeSelBar();
   notePage();
   clearTimeout(viewTimer);
   viewTimer = setTimeout(rememberView, 400);
@@ -254,7 +254,7 @@ function itemNode(it) {
       el('span.wbitem__docicon', { 'aria-hidden': 'true' }, extOf(f)),
       el('span.wbitem__docbody', [
         el('b.wbitem__docname', f.name || 'dokument'),
-        el('span.wbitem__docmeta', it._up ? 'Nahrávám…' : [extOf(f), sizeLabel(f.bytes)].filter(Boolean).join(' · '))
+        el('span.wbitem__docmeta', it._up ? 'Nahrávám…' : [extOf(f), sizeLabel(f.bytes)].filter(Boolean).join(', '))
       ]),
       f.url && !it._up ? el('a.link.wbitem__docopen', { href: f.url, target: '_blank', rel: 'noopener' }, 'Otevřít') : null
     ];
@@ -332,7 +332,7 @@ function paintSelection() {
   renderSelBar();
   notePage();
   var n = sel.length;
-  $('wbAskInput').placeholder = n ? 'Řekni Kacey, co s vybraným (' + n + ')…' : 'Řekni Kacey, co s plochou…';
+  $('wbAskInput').placeholder = n ? 'Řekni Kacey, co s vybraným (' + n + ')' : 'Řekni Kacey, co s plochou';
 }
 
 function paintUndo() {
@@ -340,43 +340,29 @@ function paintUndo() {
   $('wbRedo').disabled = !redoStack.length;
 }
 
-function paintSave(st) {
-  var mark = $('wbSaveMark');
-  // Saved but cut off: the board may be behind what Kacey or another page did meanwhile.
-  if (st === 'ok' && !isOnline()) st = 'off';
-  mark.setAttribute('data-st', st);
-  mark.title = st === 'err' ? 'Neuloženo — uložím, až to půjde' : st === 'busy' ? 'Ukládám…'
-    : st === 'off' ? 'Jsi offline — změny uložím, až se připojím' : 'Uloženo';
-}
-
 function paintMeta() {
   if (!board) return;
   $('wbName').textContent = board.name;
-  var parts = [objektu(doc.items.length)];
-  if (doc.links.length) parts.push(sipek(doc.links.length));
-  parts.push(saveFailed ? (isOnline() ? 'neuloženo — zkouším znovu' : 'neuloženo — jsi offline') : dirty || saving ? 'ukládám…'
-    : 'uloženo ' + when(board.updated_at) + (isOnline() ? '' : ' · jsi offline'));
-  $('wbMeta').textContent = parts.join(' · ');
+  // Saved but cut off: the board may be behind what Kacey or another page did meanwhile.
+  $('wbMeta').textContent = objektu(doc.items.length) + ', '
+    + (saveFailed ? (isOnline() ? 'neuloženo, zkouším znovu' : 'neuloženo, jsi offline') : dirty || saving ? 'ukládám' : 'uloženo' + (isOnline() ? '' : ', jsi offline'));
   $('wbMeta').classList.toggle('is-err', saveFailed);
 }
 
 /* ---- the selection bar --------------------------------------------------------------- */
 
 function selBtn(label, fn, cls) {
-  return el('button.btn.btn--sm' + (cls || ''), { type: 'button', onclick: fn }, label);
+  return el('button.linkbtn' + (cls || ''), { type: 'button', onclick: fn }, label);
 }
 
 function renderSelBar() {
   var bar = $('wbSel');
   if (editing || (drag && drag.moved) || (!sel.length && !selLink)) { bar.hidden = true; return; }
-  var kids = [];
+  var kids = [], acts = [];
   if (selLink) {
     var l = doc.links.filter(function (x) { return x.id === selLink; })[0];
-    kids.push(el('span.wbsel__cap', 'ŠIPKA'));
-    kids.push(selBtn(l && l.label ? 'Popisek' : '+ Popisek', function () { editLabel(selLink); }));
-    kids.push(selBtn('Obrátit', flipLink));
-    kids.push(el('span.wbsel__sep', { 'aria-hidden': 'true' }));
-    kids.push(selBtn('Smazat', removeSelection, '.btn--dangertext'));
+    kids.push(el('span.wbsel__cap', 'Šipka'));
+    acts.push(selBtn(l && l.label ? 'Popisek' : 'Přidat popisek', function () { editLabel(selLink); }), selBtn('Obrátit', flipLink));
   } else {
     var items = selected();
     var paintable = items.filter(function (it) { return it.kind !== 'image'; });
@@ -388,50 +374,70 @@ function renderSelBar() {
           onclick: function () { setColor(c.key); }
         });
       })));
-      kids.push(el('span.wbsel__sep', { 'aria-hidden': 'true' }));
     }
     if (items.length === 1) {
       var it = items[0];
       if (it.kind === 'doc') {
-        if (it.file && it.file.url) kids.push(el('a.btn.btn--sm', { href: it.file.url, target: '_blank', rel: 'noopener' }, 'Otevřít'));
+        if (it.file && it.file.url) acts.push(el('a.linkbtn', { href: it.file.url, target: '_blank', rel: 'noopener' }, 'Otevřít'));
       } else {
-        kids.push(selBtn(it.kind === 'image' ? (it.text ? 'Popisek' : '+ Popisek') : it.kind === 'rect' ? 'Přejmenovat' : 'Upravit', function () { startEdit(it.id); }));
+        acts.push(selBtn(it.kind === 'image' ? 'Popisek' : 'Upravit', function () { startEdit(it.id); }));
       }
+      if (doc.items.length > 1) acts.push(selBtn('Šipka', function () { arrowWindow(it.id); }));
     } else {
-      kids.push(el('span.wbsel__cap.num', items.length + ' VYBRÁNO'));
+      kids.push(el('span.wbsel__cap', 'Vybráno ' + items.length));
     }
-    kids.push(selBtn('Duplikovat', duplicateSelection));
-    kids.push(selBtn('Kacey…', function () { focusAsk(); }, '.desk-only'));
-    kids.push(el('span.wbsel__sep', { 'aria-hidden': 'true' }));
-    kids.push(selBtn('Smazat', removeSelection, '.btn--dangertext'));
+    acts.push(selBtn('Duplikovat', duplicateSelection), selBtn('Kacey', focusAsk));
   }
-  fill(bar, kids);
+  acts.push(selBtn('Smazat', removeSelection, '.linkbtn--danger'));
+  fill(bar, kids.concat([el('span.wbsel__acts', acts)]));
   bar.hidden = false;
-  placeSelBar();
 }
 
-function placeSelBar() {
-  var bar = $('wbSel');
-  if (bar.hidden || window.matchMedia('(max-width: 760px)').matches) { bar.style.left = ''; bar.style.top = ''; return; }
-  var box;
-  if (selLink) {
-    var l = doc.links.filter(function (x) { return x.id === selLink; })[0];
-    var a = l && byId(l.from), b = l && byId(l.to);
-    if (!a || !b) return;
-    var e = linkEnds(a, b);
-    box = { x: (e.a.x + e.b.x) / 2 - 1, y: (e.a.y + e.b.y) / 2 - 1, w: 2, h: 2 };
-  } else {
-    box = bbox(selected());
+/* An arrow without dragging: which other things this one points to, and its label. */
+function arrowWindow(id) {
+  var from = byId(id);
+  if (!from) return;
+  function name(it) { return (it.text || (it.file && it.file.name) || (it.kind === 'image' ? 'obrázek' : 'karta')).split('\n')[0].slice(0, 28); }
+  function mine() { return doc.links.filter(function (l) { return l.from === id; }); }
+  var first = mine()[0];
+  var label = ui.field({ label: 'Popisek', value: (first && first.label) || '', maxlength: 80 });
+  var others = doc.items.filter(function (it) { return it.id !== id; });
+  var chips = el('div.chips', { role: 'group', 'aria-label': 'Kam šipka vede' });
+  function text() { return label.control.value.trim(); }
+  function paint() {
+    fill(chips, others.map(function (it) {
+      var on = mine().some(function (l) { return l.to === it.id; });
+      return el('button.chip', { type: 'button', 'aria-pressed': String(on), onclick: function () {
+        before();
+        if (on) doc.links = doc.links.filter(function (l) { return !(l.from === id && l.to === it.id); });
+        else doc.links.push(Object.assign({ id: newId('a'), from: id, to: it.id }, text() ? { label: text() } : {}));
+        changed();
+        paint();
+      } }, name(it));
+    }));
   }
-  if (!box) return;
-  var sx = (box.x - view.x) * view.z, sy = (box.y - view.y) * view.z;
-  var bw = bar.offsetWidth, bh = bar.offsetHeight;
-  var left = Math.max(8, Math.min(W() - bw - 8, sx + (box.w * view.z - bw) / 2));
-  var top = sy - bh - 14;
-  if (top < 64) top = sy + box.h * view.z + 14;
-  top = Math.max(64, Math.min(H() - bh - 80, top));
-  bar.style.left = left + 'px';
-  bar.style.top = top + 'px';
+  paint();
+  ui.sheet({
+    title: 'Šipka',
+    mount: function (body) { fill(body, [el('p.muted-3', 'Vybraná karta se propojí s jinou. Popisek je nepovinný.'), label, el('div.sideh', 'Kam vede'), chips]); },
+    onClose: function () {
+      var list = mine();
+      if (!list.length || list.every(function (l) { return (l.label || '') === text(); })) return;
+      before();
+      list.forEach(function (l) { if (text()) l.label = text(); else delete l.label; });
+      changed();
+    },
+    actions: [
+      { label: 'Hotovo', kind: 'accent' },
+      { label: 'Obrátit šipky', run: function (close) {
+        if (!mine().length) return;
+        close();
+        before();
+        mine().forEach(function (l) { l.from = l.to; l.to = id; });
+        changed();
+      } }
+    ]
+  });
 }
 
 /* ---- edits ---------------------------------------------------------------------------- */
@@ -926,7 +932,7 @@ function upload(file) {
 function addFiles(files, at) {
   var list = Array.prototype.slice.call(files || []);
   if (!list.length || !board) return;
-  if (!isOnline()) { say('Jsi offline — soubory přidám, až se připojím.'); return; }
+  if (!isOnline()) { say('Jsi offline, soubory přidám, až se připojím.'); return; }
   var p = at || viewCentre();
   before();
   var made = [];
@@ -957,7 +963,7 @@ function addFiles(files, at) {
     }).catch(function (err) {
       doc.items = doc.items.filter(function (o) { return o !== it; });
       changed();
-      say('„' + f.name + '“ se nepodařilo uložit — ' + (isOnline() ? err.message : 'jsi offline') + '.');
+      say('„' + f.name + '“ se nepodařilo uložit, ' + (isOnline() ? err.message : 'jsi offline') + '.');
     });
   });
   if (!made.length) { undoStack.pop(); paintUndo(); return; }
@@ -976,7 +982,7 @@ function payload() {
 function scheduleSave() {
   if (!board) return;
   dirty = true;
-  paintSave('busy');
+  paintMeta();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flushSave, 600);
 }
@@ -998,7 +1004,6 @@ function flushSave(ev) {
     if (j.ok) {
       board.rev = j.board.rev; board.updated_at = j.board.updated_at;
       saveFailed = false;
-      paintSave(dirty ? 'busy' : 'ok');
       paintMeta();
       if (dirty || saveAgain) { saveAgain = false; flushSave(); }
     } else if (j.conflict && j.board) {
@@ -1007,7 +1012,7 @@ function flushSave(ev) {
       var mine = snapshot();
       adopt(j.board);
       pushUndo(mine);
-      say('Whiteboard se mezitím změnil jinde — ukazuju jeho novou podobu.', {
+      say('Whiteboard se mezitím změnil jinde. Ukazuju jeho novou podobu.', {
         label: 'Vrátit moje',
         run: function () { before(); restore(mine); changed(); }
       });
@@ -1018,7 +1023,6 @@ function flushSave(ev) {
     saving = false;
     if (!board || board.id !== id) return;
     dirty = true; saveFailed = true;
-    paintSave('err');
     paintMeta();
     clearTimeout(retryTimer);
     retryTimer = setTimeout(flushSave, 5000);
@@ -1032,7 +1036,6 @@ function adopt(b) {
   dirty = false; saveFailed = false;
   prune();
   render();
-  paintSave('ok');
 }
 
 /* ---- opening a board --------------------------------------------------------------------- */
@@ -1079,7 +1082,6 @@ export function openBoard(id) {
       if (v) { view = v; applyView(); }
       else if (b.doc.items.length) fit();
       else { view = { x: -96, y: -96, z: 1 }; applyView(); }
-      paintSave('ok');
       paintUndo();
       var late = recent[b.id];
       if (late && late.board.rev > board.rev) applyRemote(late);
@@ -1087,7 +1089,7 @@ export function openBoard(id) {
     })
     .catch(function () {
       if (seq !== loadSeq) return false;
-      loading(isOnline() ? 'Whiteboard se nepodařilo načíst.' : 'Jsi offline — whiteboard načtu, až se připojím.', function () { var want = id; board = null; openBoard(want); });
+      loading(isOnline() ? 'Whiteboard se nepodařilo načíst.' : 'Jsi offline, whiteboard načtu, až se připojím.', function () { var want = id; board = null; openBoard(want); });
       return false;
     });
 }
@@ -1104,7 +1106,7 @@ export function enter() {
     var first = j.ok && j.boards && j.boards[0];
     if (first) openBoard(first.id);
     else { loading(''); go('boards'); }
-  }).catch(function () { loading('Jsi offline — whiteboard načtu, až se připojím.', enter); });
+  }).catch(function () { loading('Jsi offline, whiteboard načtu, až se připojím.', enter); });
 }
 
 /* ---- Kacey's changes ------------------------------------------------------------------------ */
@@ -1115,7 +1117,7 @@ function changeWords(c) {
   if (c.added) parts.push(c.added + ' ' + plural(c.added, 'nový', 'nové', 'nových'));
   if (c.changed) parts.push(c.changed + ' ' + plural(c.changed, 'změněný', 'změněné', 'změněných'));
   if (c.removed) parts.push(c.removed + ' pryč');
-  return 'Kacey upravila whiteboard' + (parts.length ? ' — ' + parts.join(', ') : '') + '.';
+  return 'Kacey upravila whiteboard' + (parts.length ? ': ' + parts.join(', ') : '') + '.';
 }
 
 function applyRemote(msg) {
@@ -1203,7 +1205,7 @@ function rename() {
     say('Přejmenováno na „' + j.board.name + '“.');
   }).catch(function (err) {
     if (board) input.value = board.name;
-    say(isOnline() ? 'Přejmenovat se nepovedlo — ' + (err.message || 'zkus to znovu') + '.' : 'Jsi offline — přejmenovat půjde, až se připojím.');
+    say(isOnline() ? 'Přejmenovat se nepovedlo, ' + (err.message || 'zkus to znovu') + '.' : 'Jsi offline, přejmenovat půjde, až se připojím.');
   });
 }
 
@@ -1223,23 +1225,25 @@ export function duplicateBoard(id, open) {
         return j.board;
       });
     })
-    .catch(function (err) { say(isOnline() ? 'Duplikovat se nepovedlo — ' + (err.message || 'zkus to znovu') + '.' : 'Jsi offline — duplikovat půjde, až se připojím.'); });
+    .catch(function (err) { say(isOnline() ? 'Duplikovat se nepovedlo, ' + (err.message || 'zkus to znovu') + '.' : 'Jsi offline, duplikovat půjde, až se připojím.'); });
 }
 
-export function newBoard() {
+export function newBoard(name) {
   flushSave();
-  return fetch(API + 'boards', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Nový whiteboard' }) })
+  name = typeof name === 'string' ? name.trim() : '';
+  return fetch(API + 'boards', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name || 'Nový whiteboard' }) })
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (!j.ok) throw new Error(j.error);
       return openBoard(j.board.id).then(function () {
-        // A new board wants a name first.
+        if (name) return;
+        // Made from elsewhere without a name: it wants one first.
         openMenu(true);
         $('wbRenameInput').focus();
         $('wbRenameInput').select();
       });
     })
-    .catch(function () { say(isOnline() ? 'Nový whiteboard se nepodařilo založit.' : 'Jsi offline — založit půjde, až se připojím.'); });
+    .catch(function () { say(isOnline() ? 'Nový whiteboard se nepodařilo založit.' : 'Jsi offline, založit půjde, až se připojím.'); });
 }
 
 /* ---- Kacey's line ------------------------------------------------------------------------------ */
@@ -1255,18 +1259,14 @@ function showReply(text) {
   $('wbReply').hidden = !text;
 }
 
-function focusAsk() {
-  $('wbAsk').classList.add('is-open');
-  $('wbAskToggle').setAttribute('aria-expanded', 'true');
-  $('wbAskInput').focus();
-}
+function focusAsk() { $('wbAskInput').focus(); }
 
 function initAsk() {
   $('wbAskForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var text = $('wbAskInput').value.trim();
     if (!text) return;
-    if (!isOnline()) { say('Jsi offline — Kacey to pošlu, až se připojím.'); return; }
+    if (!isOnline()) { say('Jsi offline, Kacey to pošlu, až se připojím.'); return; }
     finishEdit();
     flushSave();
     notePage();
@@ -1276,12 +1276,6 @@ function initAsk() {
     showReply('Rozumím, dívám se na plochu…');
   });
   $('wbMic').addEventListener('click', function () { notePage(); var mic = $('mic'); if (mic) mic.click(); });
-  $('wbAskToggle').addEventListener('click', function () {
-    var open = !$('wbAsk').classList.contains('is-open');
-    $('wbAsk').classList.toggle('is-open', open);
-    $('wbAskToggle').setAttribute('aria-expanded', String(open));
-    if (open) $('wbAskInput').focus();
-  });
   bus.on('orb', function () {
     if (!alive() || currentView() !== 'board') return;
     var s = orbState();
@@ -1407,6 +1401,7 @@ export function initWhiteboard(k) {
   $('wbZoom').addEventListener('click', function () { fit(); });
 
   $('wbNavBtn').addEventListener('click', function () { openMenu($('wbMenu').hidden); });
+  $('wbMenuClose').addEventListener('click', function () { openMenu(false); $('wbNavBtn').focus(); });
   listen(document, 'pointerdown', function (ev) {
     if (!$('wbMenu').hidden && !(ev.target.closest && ev.target.closest('#wbNav'))) openMenu(false);
   });
@@ -1417,7 +1412,8 @@ export function initWhiteboard(k) {
     if (ev.key === 'Escape') { ev.stopPropagation(); if (board) $('wbRenameInput').value = board.name; openMenu(false); }
   });
   $('wbDuplicate').addEventListener('click', function () { if (board) { openMenu(false); duplicateBoard(board.id, true); } });
-  $('wbNew').addEventListener('click', function () { openMenu(false); newBoard(); });
+  $('wbNew').addEventListener('click', function () { openMenu(false); newWindow(); });
+  $('wbDelete').addEventListener('click', function () { if (board) { openMenu(false); removeOpen(board.id); } });
 
   initAsk();
   listen(window, 'resize', function () { if (currentView() === 'board') applyView(); });
@@ -1428,7 +1424,6 @@ export function initWhiteboard(k) {
       if (dirty && !saving) { clearTimeout(retryTimer); flushSave(); }
       if (currentView() === 'board' && !board && !$('wbLoading').hidden) enter();
     }
-    if (board && !saving && !dirty && !saveFailed) paintSave('ok');
     paintMeta();
   });
   listen(window, 'pagehide', flushSave);

@@ -231,7 +231,7 @@ body[data-view="morning"] .sidenav { display: none; }
 
 /* A page with a column on each side; in a narrow window the third goes under the two. */
 .view--sides { grid-template-columns: var(--side, 320px) minmax(0, 1fr) 300px; }
-.view--wide   { grid-template-columns: minmax(0, 1fr) minmax(190px, .3fr); }
+.view--wide   { grid-template-columns: minmax(0, 1fr) 300px; }
 .view--split  { grid-template-columns: minmax(0, 1.7fr) minmax(230px, .7fr); }
 .view--full   { grid-template-columns: minmax(0, 1fr); }
 /* Chat: the day on the left (what is next, the calendar, the tasks), the
@@ -367,8 +367,8 @@ body[data-view="morning"] .sidenav { display: none; }
 .btn--accent:active:not(:disabled) { background: var(--pri); filter: brightness(.76); }
 .btn--ghostaccent, .btn--outlineaccent { color: var(--ink); }
 .btn--danger { border-color: var(--err); color: var(--err); }
-.btn--dangerghost { border-color: var(--line2); color: var(--ink3); }
-.btn--dangerghost:hover:not(:disabled) { color: var(--err); border-color: var(--err); background: var(--bg); }
+.btn--dangerghost { border-color: var(--err); color: var(--err); }
+.btn--dangerghost:hover:not(:disabled) { background: var(--l2); }
 .btn--dangerfill { background: var(--err); border-color: var(--err); color: var(--on-err); }
 .btn--dangerfill:hover:not(:disabled) { background: var(--err); filter: brightness(.88); }
 /* A line of a menu: text on the left, a rule under it. */
@@ -586,6 +586,21 @@ textarea.input { line-height: 1.6; resize: vertical; }
 .sidecol > *, .sidecol section > * { flex: none; }
 .sidecol > section:first-child > .sideh:first-child { margin-top: 0; }
 /* The page's main buttons: on top of the side column on the web, docked over the tab bar on the phone. */
+/* The main column of an ordinary page: what it holds is at most 760px wide. */
+.page { gap: 8px; padding: 14px 24px 24px; overflow-y: auto; }
+.page > * { flex: none; box-sizing: border-box; width: 100%; max-width: 760px; }
+.page > :is(.seg, .btn) { width: auto; align-self: flex-start; }
+.page .sideh:not(:first-child) { margin-top: 14px; }
+.page--full > * { max-width: none; }
+/* Squares with a name under them (photos, whiteboards). */
+.pics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; align-content: start; }
+.pics--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pic { display: flex; flex-direction: column; min-width: 0; padding: 0; background: none; border: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.pic__img { position: relative; display: block; aspect-ratio: 1; margin-bottom: 5px; overflow: hidden; background: var(--l1); }
+.pic__img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pic:hover .pic__img, .pic:focus-visible .pic__img { box-shadow: 0 0 0 2px var(--ink); }
+.pic__name { overflow: hidden; font-size: 13px; font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.pic__meta { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 11px; line-height: 15px; color: var(--ink3); }
 .pagedock { display: flex; flex-direction: column; gap: 8px; }
 .pagedock .btn { gap: 6px; }
 /* Looking for something: the field with its magnifier. */
@@ -596,6 +611,8 @@ textarea.input { line-height: 1.6; resize: vertical; }
 .search input::-webkit-search-cancel-button { filter: grayscale(1) invert(1); }
 /* A quiet word that does something, in a row: Výš, Odebrat. */
 .linkbtn { flex: none; min-height: 32px; padding: 0 2px; background: none; border: 0; font: inherit; font-size: 11px; font-weight: 600; color: var(--ink); cursor: pointer; }
+a.btn, a.link { text-decoration: none; }
+a.linkbtn { display: inline-flex; align-items: center; text-decoration: none; }
 .linkbtn:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
 .linkbtn:disabled { color: var(--line2); cursor: default; }
 .linkbtn--danger { color: var(--err); }
@@ -611,6 +628,7 @@ textarea.input { line-height: 1.6; resize: vertical; }
 .lines .rowbtn__title { font-weight: 500; line-height: 18px; }
 .lines .rowbtn__meta { margin: 0; line-height: 15px; color: var(--ink3); }
 .lines .rowbtn__meta.is-err, .lines .is-err .rowbtn__meta { color: var(--err); }
+.lines .listrow__lead { padding: 0 12px 0 0; }
 .lines .listrow__end { padding: 0 0 0 10px; color: var(--ink3); }
 .lines > .is-current > .listrow__end { padding-right: 10px; }
 .lines > .rowbtn:hover:not(.rowbtn--static) .rowbtn__title { text-decoration: underline; text-underline-offset: 3px; }
@@ -627,7 +645,7 @@ textarea.input { line-height: 1.6; resize: vertical; }
 .box__row p { flex: 1 0 100%; margin: 0; font-size: 12px; line-height: 17px; }
 .warnbox { margin: 8px 0; padding: 10px 12px; border: 2px solid var(--err); font-size: 12px; line-height: 17px; }
 .sheet__body > .row, .sheet__body > .chips, .sheet__body > form > .row, .sheet__body > form > .chips { margin: 10px 0; }
-.sheet__body :not(.fieldrow) > .field + .field, .sheet__body .fieldrow + .field, .sheet__body .sideh + .field, .sheet__body > .muted-3 + .field { margin-top: 8px; }
+.sheet__body > .field + .field, .sheet__body :not(.fieldrow) > .field + .field, .sheet__body .fieldrow + .field, .sheet__body .sideh + .field, .sheet__body > .muted-3 + .field { margin-top: 8px; }
 .sheet__body > .sideh:first-child { margin-top: 0; }
 .fieldrow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; margin-top: 6px; }
 .fieldrow > .field { margin: 0; }
@@ -672,7 +690,7 @@ textarea.input { line-height: 1.6; resize: vertical; }
 .rowbtn--static.is-now:hover { background: var(--acc); }
 .rowbtn.is-done .rowbtn__title { color: var(--ink3); font-weight: 400; }
 .listrow { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
-.listrow > .rowbtn { flex: 1; border-bottom: 0; }
+.listrow > .rowbtn { flex: 1; min-width: 0; border-bottom: 0; }
 .listrow__lead { flex: none; display: flex; align-items: center; gap: 8px; padding-left: 14px; }
 .listrow__end { flex: none; display: flex; align-items: center; gap: 8px; padding-right: 14px; font-size: 11px; color: var(--ink2); }
 .empty { padding: 14px; font-size: 12px; color: var(--ink3); }
@@ -969,6 +987,7 @@ body[data-view="morning"] .top { display: none; }
   }
   .view > * { flex: 0 0 auto; }
   /* A page that fits the screen: its own list scrolls and its dock stays. */
+  .page { padding: 0 14px 14px; }
   .view--fit { overflow: hidden; }
   .view--fit > .col:not(.sidecol, .desk-only) { flex: 1 1 0; min-height: 0; overflow-y: auto; }
   .pagedock { position: sticky; bottom: 0; z-index: 4; order: 9; flex-direction: row; margin: auto -14px 0; padding: 10px 14px; background: var(--bg); }
@@ -1213,7 +1232,6 @@ body[data-view="morning"] .top { display: none; }
 }
 .galdrop p { margin: 0; padding: 10px 16px; background: var(--l1); border: 1px solid var(--mark); font-size: 15px; font-weight: 600; }
 
-.galacts .btn--fn svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .galacts__hint { margin: 0; text-align: center; font-size: 12px; color: var(--ink3); }
 
 /* The gallery card in the chat (.gchat: the gallery plugin, and the whiteboards plugin for a board edit). The gallery

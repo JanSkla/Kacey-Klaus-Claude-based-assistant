@@ -22,6 +22,20 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.10 — 2026-12-23
+
+Nový vzhled „Signál“, krok 5 ze 7, první část: soubory a věci kolem domova.
+
+- **Galerie:** fotky po třech v řadě, pod nimi název a den. Jedna fotka
+  i fotoaparát jsou v okně.
+- **Whiteboardy:** dva v řadě, přejmenování, kopie a smazání jsou za třemi tečkami.
+  Na ploše jsou nástroje, vybraná karta i řádek pro Kacey dole uprostřed. Šipku jde
+  udělat i bez tažení, v okně Šipka.
+- **Úložiště:** soubory jako řádky. Když nějaké vybereš, tlačítka vpravo (na telefonu
+  dole) se změní na Stáhnout, Smazat a Zrušit výběr.
+- **Hlídač zpráv, Časovače, Světla:** stejné rozložení. Běžící časovač je velký panel,
+  zrušený nebo smazaný jde vrátit.
+
 ## KC 2.0.9 — 2026-12-23
 
 Nový vzhled „Signál“, krok 4 ze 7: ráno, noc, brief, návrhy a pravidla.

@@ -13,7 +13,7 @@
    ========================================================================= */
 
 import { el, ui, mmss, store, currentView } from '/js/sdk/kit.js';
-import { mountView, unmountView, render, onRender, startTimer, activeTimers, toggle, dispose } from './timers.js';
+import { mountView, unmountView, render, onRender, onCount, startTimer, activeTimers, toggle, dispose } from './timers.js';
 
 var BLOCK_QUICK = [300, 600, 900, 1800];
 
@@ -21,12 +21,16 @@ export default async function register(k) {
   var VIEW = k.candidate ? 'timer@candidate' : 'timer';
 
   k.view({
-    id: 'timer', template: './view.html', css: './view.css', className: 'view--split',
+    id: 'timer', template: './view.html', css: './view.css', className: 'view--wide',
     mount: function (section) { mountView(section); },
     enter: function () { render(); },
     unmount: function () { unmountView(); }
   });
 
+  onCount(function (n) {
+    k.nav.badge('timer', n ? String(n) : '');
+    if (k.viewNote) k.viewNote('timer', n ? n + ' běží' : '');
+  });
   store.onChange(function () { if (k.alive() && currentView() === VIEW) render(); });
 
   /* ---- block timers.running ---------------------------------------------- */
@@ -37,7 +41,7 @@ export default async function register(k) {
     var body = list.length ? el('div.tmblock__list', list.slice(0, 4).map(function (t) {
       var done = t.left === 0;
       return el('div.tmblock__row' + (done ? '.is-done' : t.running ? '' : '.is-paused'), [
-        el('b', t.label || ('časovač ' + mmss(t.total))),
+        el('b', t.label || ('Časovač ' + mmss(t.total))),
         el('button.link', { type: 'button', onclick: function () { toggle(t.id); } }, done ? 'Znovu' : t.running ? 'Pauza' : 'Pokračovat'),
         el('span.tmblock__left', mmss(t.left))
       ]);

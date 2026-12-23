@@ -35,7 +35,7 @@ export function chipAria(st) {
 
 /** title: "Světla — Lampa · 96 % · otevřít ovládání". */
 export function chipTitle(st) {
-  return 'Světla — ' + (st.name || 'lampa') + ' · ' + (st.on ? st.brightness + ' %' : 'vypnuto') + ' · otevřít ovládání';
+  return 'Světla: ' + (st.name || 'lampa') + ', ' + (st.on ? st.brightness + ' %' : 'vypnuto') + ', otevřít ovládání';
 }
 
 /** One line for app_read / the block: "Lampa 96 % · bílá" / "Lampa vypnutá" / "lightsd nedostupné". */

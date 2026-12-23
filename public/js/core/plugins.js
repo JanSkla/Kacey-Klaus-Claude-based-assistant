@@ -415,7 +415,7 @@ router.onRoute(function (view) { if (!registry.views.has(view)) paintViewActions
 
 /**
  * A modal `.sheet` (DESIGN.md §3 Layout). opts: { title, wide, mount(body),
- * actions: [{ label, kind: 'accent'|'danger'|'', run(close) }], onClose,
+ * actions: [{ label, kind: 'accent'|'danger'|'dangerghost'|'', run(close) }], onClose,
  * danger: true for what cannot be undone — the window is red; loud: true for good
  * news — the whole window in the main colour }.
  * Returns { el, body, close }.
@@ -449,7 +449,7 @@ export function openModal(opts) {
     // The main answer stands first, whatever order the caller listed them in.
     var main = function (a) { return a.kind === 'accent' || a.kind === 'danger' ? 0 : 1; };
     foot = el('div.sheet__foot', opts.actions.slice().sort(function (a, b) { return main(a) - main(b); }).map(function (a) {
-      var cls = 'button.btn' + (a.kind === 'accent' ? '.btn--accent' : a.kind === 'danger' ? '.btn--dangerfill' : '');
+      var cls = 'button.btn' + (a.kind === 'accent' ? '.btn--accent' : a.kind === 'danger' ? '.btn--dangerfill' : a.kind === 'dangerghost' ? '.btn--dangerghost' : '');
       return el(cls, { type: 'button', onclick: function () { if (a.run) a.run(close); else close(); } }, a.label);
     }));
   }

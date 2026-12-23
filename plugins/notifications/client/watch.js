@@ -74,54 +74,48 @@ export function createWatch(k, view, layer) {
 
   function row(w) {
     var hit = !!w.fired_at;
-    var cls = 'li.watch' + (hit ? '.is-hit' : w.active ? '' : '.is-off') + (fresh[w.id] ? '.is-new' : '');
     var meta = hit
-      ? [where(w), w.hit && w.hit.text ? quote(w.hit.text, 60) : 'nová zpráva'].join(' · ')
-      : where(w) + ' · ' + (w.active ? 'hlídám od ' + clock(w.created_at) : 'vypnuto');
-
-    return el(cls, { 'data-id': w.id }, [
-      el('span.watch__dot', { 'aria-hidden': 'true' }),
-      el('span.watch__text', [el('b', hit && w.hit ? w.hit.who : w.who), el('em', meta)]),
-      hit
-        ? el('span.watch__state', { title: 'Hlídač skončil po první zprávě' }, 'zpráva ' + clock(w.fired_at))
-        : el('button.switch', {
-          type: 'button', 'aria-pressed': String(!!w.active),
-          'aria-label': (w.active ? 'Vypnout hlídání: ' : 'Zapnout hlídání: ') + w.who,
-          title: w.active ? 'Vypnout — zůstane v seznamu' : 'Zapnout',
-          onclick: function () { toggle(w); },
-        }, el('span.switch__knob')),
-      el('button.watch__x', {
-        type: 'button', 'aria-label': 'Smazat hlídač ' + w.who, title: 'Smazat',
-        onclick: function () { remove(w); },
-      }, '×'),
-    ]);
+      ? [where(w), w.hit && w.hit.text ? quote(w.hit.text, 60) : 'nová zpráva'].join(', ')
+      : where(w) + ', ' + (w.active ? 'hlídám od ' + clock(w.created_at) : 'vypnuto');
+    var node = kit.ui.row({
+      title: hit && w.hit ? w.hit.who : w.who, meta: meta, data: { id: w.id },
+      trailing: [
+        hit
+          ? el('span', { title: 'Hlídač skončil po první zprávě' }, 'zpráva ' + clock(w.fired_at))
+          : kit.ui['switch']({ on: !!w.active, label: 'Hlídat ' + w.who, onChange: function () { toggle(w); } }),
+        el('button.linkbtn.linkbtn--danger', {
+          type: 'button', 'aria-label': 'Smazat hlídač ' + w.who, onclick: function () { remove(w); }
+        }, 'Smazat')
+      ]
+    });
+    node.classList.add('watch');
+    node.classList.toggle('is-hit', hit);
+    node.classList.toggle('is-off', !hit && !w.active);
+    node.classList.toggle('is-new', !!fresh[w.id]);
+    return node;
   }
 
   function render() {
     var n = activeCount();
-    var count = n ? n + ' ' + (n < 5 ? 'aktivní' : 'aktivních') : '';
-    $('watchMeta').textContent = count;
     k.nav.badge('watch', n ? String(n) : '');
+    if (k.viewNote) k.viewNote('watch', n ? 'skončí po první zprávě' : '');
+    var host = $('watchList');
     if (failed && !list.length) {
-      fill($('watchList'), el('li.watchlist__empty', isOnline()
-        ? ['Hlídače se nenačetly. ', el('button.link', { type: 'button', onclick: load }, 'Zkusit znovu')]
-        : 'Jsi offline — hlídače ukážu, až se připojím.'));
+      fill(host, isOnline()
+        ? el('p.muted-3', ['Hlídače se nenačetly. ', el('button.link', { type: 'button', onclick: load }, 'Zkusit znovu')])
+        : el('p.muted-3', 'Jsi offline. Hlídače ukážu, až se připojím.'));
       return;
     }
-    if (!loaded) { fill($('watchList'), el('li.watchlist__empty', 'Načítám…')); return; }
-    fill($('watchList'), list.length
-      ? list.map(row)
-      : el('li.watchlist__empty', [
-        'Nikoho nehlídám. Řekni v chatu ', el('q', 'KC, dej vědět, až mi napíše Petr na Instagramu'),
-        ', nebo klepni na + Hlídat.',
-      ]));
+    if (!loaded) { fill(host, el('p.muted-3', 'Načítám…')); return; }
+    fill(host, list.length ? list.map(row)
+      : el('p.muted-3', 'Nikoho nehlídám. Řekni v chatu „KC, dej vědět, až mi napíše Petr na Instagramu“, nebo klepni na Hlídat zprávu.'));
   }
 
   function fillApps() {
     var sel = $('watchApp');
     var keep = sel.value || 'Instagram';
     fill(sel, apps.map(function (a) { return el('option', { value: a.app }, a.app); })
-      .concat(el('option', { value: 'kdekoli' }, 'Kdekoli — jakákoli aplikace')));
+      .concat(el('option', { value: 'kdekoli' }, 'Kdekoli, v jakékoli aplikaci')));
     sel.value = keep;
   }
 
@@ -155,12 +149,12 @@ export function createWatch(k, view, layer) {
   }
 
   function offline() {
-    say('Jsi offline — hlídače změním, až se připojím.');
+    say('Jsi offline, hlídače změním, až se připojím.');
   }
 
   /* The server's sentence, or a plain one when the request never got there. */
   function why(e) {
-    return e instanceof TypeError ? 'Spojení se přerušilo — nic se nezměnilo.' : e.message;
+    return e instanceof TypeError ? 'Spojení se přerušilo, nic se nezměnilo.' : e.message;
   }
 
   function create(who, app) {
@@ -221,7 +215,7 @@ export function createWatch(k, view, layer) {
     btn.disabled = true;
     create(who, app).then(function (w) {
       openAdd(false);
-      say('Hlídám ' + w.who + (w.package ? ' · ' + w.app : ' · kdekoli') + '. Až napíše, telefon pípne a tady to blikne.',
+      say('Hlídám ' + w.who + (w.package ? ', ' + w.app : ', kdekoli') + '. Až napíše, telefon pípne a tady to blikne.',
         null, function () { k.nav.go('watch'); });
     }).catch(function (e) { say(why(e)); })
       .then(function () { btn.disabled = false; });
@@ -252,15 +246,14 @@ export function createWatch(k, view, layer) {
     // "If the screen is open": a page nobody can see does not blink or ring.
     if (document.visibilityState === 'visible') { flash(); chime(false); }
     var who = (w.hit && w.hit.who) || w.who;
-    var text = w.hit && w.hit.text ? ' — ' + quote(w.hit.text, 80) : '';
-    say(who + ' ti píše · ' + (w.hit && w.hit.app || where(w)) + text, null, function () { k.nav.go('watch'); });
+    var text = w.hit && w.hit.text ? ': ' + quote(w.hit.text, 80) : '';
+    say(who + ' ti píše, ' + (w.hit && w.hit.app || where(w)) + text, null, function () { k.nav.go('watch'); });
   }
 
   /* ---- wiring ------------------------------------------------------------ */
 
   var sheet = $('watchSheet');
   $('watchAddBtn').addEventListener('click', function () { openAdd(true); });
-  $('watchAddM').addEventListener('click', function () { openAdd(true); });
   $('watchAddCancel').addEventListener('click', function () { openAdd(false); });
   $('watchAskClose').addEventListener('click', function () { openAdd(false); });
   $('watchAdd').addEventListener('submit', submitAdd);

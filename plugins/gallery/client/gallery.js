@@ -58,7 +58,7 @@ export function dayLabel(iso, withTime) {
   var day = d.toDateString() === now.toDateString() ? 'dnes'
     : d.toDateString() === y.toDateString() ? 'včera'
     : d.getDate() + '. ' + (d.getMonth() + 1) + '.' + (d.getFullYear() !== now.getFullYear() ? ' ' + d.getFullYear() : '');
-  return withTime ? day + ' · ' + clock : day;
+  return withTime ? day + ' v ' + clock : day;
 }
 
 function sizeLabel(bytes) {
@@ -111,7 +111,7 @@ export function load() {
       // What was loaded before stays on screen; only an empty grid says it failed.
       if (loaded) {
         $('galHint').hidden = false;
-        $('galHint').textContent = off ? 'Jsi offline — ukazuju, co jsem načetla naposledy.' : 'Server kaceybody neodpovídá — ukazuju, co jsem načetla naposledy.';
+        $('galHint').textContent = off ? 'Jsi offline. Ukazuju, co jsem načetla naposledy.' : 'Server kaceybody neodpovídá. Ukazuju, co jsem načetla naposledy.';
         return;
       }
       grid.classList.add('is-empty');
@@ -135,39 +135,35 @@ function reconnected() {
 function tile(p, best) {
   var state = p.status === 'describing' ? '.is-describing' : p.status === 'failed' ? '.is-failed' : '';
   var bars = query.trim() && p.score != null ? strength(p.score, best) : 0;
-  return el('button.gtile' + state, {
-    type: 'button', 'data-id': p.id,
+  return el('button.pic' + state, {
+    type: 'button', 'data-id': p.id, title: p.status === 'ready' && p.tags.length ? p.tags.join(', ') : null,
     'aria-label': (p.title || 'Fotka') + (p.status === 'describing' ? ', popisuji' : ''),
     onclick: function () { openPhoto(p.id); }
   }, [
-    el('span.gtile__frame', [
-      el('img.gtile__img', { src: p.thumb_url, alt: '', loading: 'lazy', decoding: 'async' }),
-      p.status === 'describing' ? el('span.gtile__badge', [el('span.gtile__dot', { 'aria-hidden': 'true' }), 'Popisuji…']) : null,
-      p.status === 'failed' ? el('span.gtile__badge.gtile__badge--err', 'Bez popisu') : null,
-      p.source === 'chat' && p.status === 'ready' ? el('span.gtile__from', { title: 'Uloženo z chatu' }, 'z chatu') : null
+    el('span.pic__img', [
+      el('img', { src: p.thumb_url, alt: '', loading: 'lazy', decoding: 'async' }),
+      p.status === 'describing' ? el('span.pic__state', 'Popisuji…') : null,
+      p.status === 'failed' ? el('span.pic__state.pic__state--err', 'Bez popisu') : null
     ]),
-    el('span.gtile__title', p.status === 'ready' ? p.title : p.status === 'failed' ? 'Popis se nepovedl' : 'Kacey píše popis…'),
-    el('span.gtile__meta', [
-      el('span', dayLabel(p.taken_at || p.created_at)),
-      p.status === 'ready' && p.tags.length ? el('span.gtile__tags', ' · ' + p.tags.slice(0, 2).join(', ')) : null,
-      bars ? el('span.confbar.gtile__match', { title: 'Shoda s hledáním', 'aria-label': 'Shoda ' + bars + ' z 5' },
-        [1, 2, 3, 4, 5].map(function (i) { return el('span.confbar__bar' + (i <= bars ? '.is-on' : '')); })) : null
+    el('span.pic__name', p.status === 'ready' ? p.title : p.status === 'failed' ? 'Popis se nepovedl' : 'Kacey píše popis…'),
+    el('span.pic__meta', [
+      el('span', dayLabel(p.taken_at || p.created_at) + (p.source === 'chat' ? ', z chatu' : '')),
+      bars ? el('span.bar.bar--boxes.pic__match', { role: 'img', title: 'Shoda s hledáním', 'aria-label': 'Shoda ' + bars + ' z 5' },
+        [1, 2, 3, 4, 5].map(function (i) { return el('i' + (i <= bars ? '.is-on' : '')); })) : null
     ])
   ]);
 }
 
 function uploadTile(u) {
-  return el('div.gtile.is-uploading' + (u.state === 'error' ? '.is-failed' : ''), [
-    el('span.gtile__frame', [
-      el('img.gtile__img', { src: u.url, alt: '' }),
-      el('span.gtile__badge' + (u.state === 'error' ? '.gtile__badge--err' : ''),
-        u.state === 'error' ? 'Neuloženo' : [el('span.gtile__dot', { 'aria-hidden': 'true' }), 'Nahrávám…'])
+  return el('div.pic.is-uploading' + (u.state === 'error' ? '.is-failed' : ''), [
+    el('span.pic__img', [
+      el('img', { src: u.url, alt: '' }),
+      el('span.pic__state' + (u.state === 'error' ? '.pic__state--err' : ''), u.state === 'error' ? 'Neuloženo' : 'Nahrávám…')
     ]),
-    el('span.gtile__title', u.state === 'error' ? u.error : u.name),
-    el('span.gtile__meta', u.state === 'error'
-      ? [u.retryable ? el('button.link', { type: 'button', onclick: function () { uploadOne(u.file, u); } }, 'Zkusit znovu') : null,
-         u.retryable ? el('span', ' · ') : null,
-         el('button.link.link--muted', { type: 'button', onclick: function () { dropUpload(u.key); } }, 'Zahodit')]
+    el('span.pic__name', u.state === 'error' ? u.error : u.name),
+    el('span.pic__meta', u.state === 'error'
+      ? [u.retryable ? el('button.linkbtn', { type: 'button', onclick: function () { uploadOne(u.file, u); } }, 'Zkusit znovu') : null,
+         el('button.linkbtn', { type: 'button', onclick: function () { dropUpload(u.key); } }, 'Zahodit')]
       : 'ukládám na kaceybody')
   ]);
 }
@@ -189,10 +185,10 @@ function renderTags() {
 function hintText() {
   var q = query.trim();
   var n = photos.length;
-  if (q && tag) return n ? fotek(n) + ' k „' + q + '“ se štítkem ' + tag + ' · podle podobnosti' : '';
-  if (q) return n ? fotek(n) + ' k „' + q + '“ · nejpodobnější první' : '';
-  if (tag) return 'Štítek ' + tag + ' · ' + fotek(n);
-  return total ? 'Nejnovější první' : '';
+  if (q && tag) return n ? fotek(n) + ' k „' + q + '“ se štítkem ' + tag + ', podle podobnosti' : '';
+  if (q) return n ? fotek(n) + ' k „' + q + '“, nejpodobnější první' : '';
+  if (tag) return 'Štítek ' + tag + ', ' + fotek(n);
+  return '';
 }
 
 function render() {
@@ -227,7 +223,7 @@ function render() {
   }
   fill(grid, el('div.galempty', [
     el('h3', 'Nic podobného jsem nenašla.'),
-    el('p', q ? 'Zkus to popsat jinak — třeba co na fotce je, kde nebo kdy to bylo.' : 'S tímhle štítkem tu nic není.'),
+    el('p', q ? 'Zkus to popsat jinak, třeba co na fotce je, kde nebo kdy to bylo.' : 'S tímhle štítkem tu nic není.'),
     el('button.btn.btn--accent', { type: 'button', onclick: clearSearch }, 'Zrušit hledání')
   ]));
 }
@@ -235,16 +231,15 @@ function render() {
 function paintCounts() {
   // The count beside "Galerie" in the sidebar and in Víc (Kacey 1: navBadgeGallery, moreGalleryMeta).
   if (K) K.nav.badge('gallery', total ? String(total) : '');
-  if (!$('galCount')) return;
-  $('galCount').textContent = total ? fotek(total) : '';
-  $('galStatCount').textContent = fotek(total);
+  if (K && K.viewNote) K.viewNote('gallery', total ? fotek(total) : '');
+  if (!$('galStatCount')) return;
+  $('galStatCount').textContent = String(total);
   $('galStatMeta').textContent = total
     ? tags.length + ' ' + plural(tags.length, 'štítek', 'štítky', 'štítků')
-      + (describing ? ' · ' + describing + ' se ' + plural(describing, 'popisuje', 'popisují', 'popisuje') : '')
+      + (describing ? ', ' + describing + ' se ' + plural(describing, 'popisuje', 'popisují', 'popisuje') : '')
     : 'Zatím žádná fotka.';
-  $('galStatIndex').textContent = index
-    ? 'Hledám podle významu — vektorový index na kaceybody, ' + index.vectors + ' ' + plural(index.vectors, 'vektor', 'vektory', 'vektorů') + '.'
-    : 'Hledám podle významu, ne jen podle slov.';
+  $('galStatIndex').textContent = 'Hledám podle významu, ne jen podle slov. Fotky můžeš do galerie i přetáhnout.';
+  $('galStatIndex').title = index ? 'Vektorový index na kaceybody, ' + index.vectors + ' ' + plural(index.vectors, 'vektor', 'vektory', 'vektorů') : '';
 }
 
 /* ---- search --------------------------------------------------------------------- */
@@ -338,7 +333,7 @@ async function uploadOne(file, again) {
   } catch (err) {
     u.state = 'error';
     if (u.offline) u.retryable = true;
-    u.error = 'Neuloženo — ' + String(err.message || err).replace(/^\w/, function (c) { return c.toLowerCase(); });
+    u.error = 'Neuloženo: ' + String(err.message || err).replace(/^\w/, function (c) { return c.toLowerCase(); });
     render();
     return false;
   }
@@ -347,7 +342,7 @@ async function uploadOne(file, again) {
 export async function uploadFiles(list) {
   var files = Array.prototype.slice.call(list || []);
   var ok = files.filter(function (f) { return TYPES.indexOf(f.type) !== -1; });
-  if (ok.length < files.length) say('Uložím jen fotky (JPEG, PNG, WebP, GIF) — ' + (files.length - ok.length) + ' ' + plural(files.length - ok.length, 'soubor', 'soubory', 'souborů') + ' jsem vynechala.');
+  if (ok.length < files.length) say('Uložím jen fotky (JPEG, PNG, WebP, GIF), ' + (files.length - ok.length) + ' ' + plural(files.length - ok.length, 'soubor', 'soubory', 'souborů') + ' jsem vynechala.');
   if (!ok.length) return;
   go('gallery');
   var saved = 0;
@@ -391,18 +386,18 @@ function openCamera() {
   if (!sheet) return;
   sheet.hidden = false;
   showShot(false);
-  camState('kamera se zapíná…');
+  camState('Kamera se zapíná…');
   $('galCamTake').disabled = true;
   navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 } }, audio: false })
     .then(function (s) {
       if (sheet.hidden) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
       stream = s;
       $('galCamVideo').srcObject = s;
-      camState('fotka se uloží na kaceybody');
+      camState('Fotka se uloží na kaceybody.');
       $('galCamTake').disabled = false;
     })
     .catch(function () {
-      camState('kamera není dostupná — vyber fotku ze souboru');
+      camState('Kamera není dostupná. Vyber fotku ze souboru.');
     });
 }
 
@@ -420,7 +415,7 @@ function takeShot() {
   c.width = v.videoWidth; c.height = v.videoHeight;
   c.getContext('2d').drawImage(v, 0, 0);
   showShot(true);
-  camState('takhle?');
+  camState('Povedla se? Uloží se na kaceybody.');
 }
 
 function saveShot() {
@@ -469,11 +464,10 @@ function paintSheet() {
   var p = byId(openId);
   if (!p) { closePhoto(); return; }
   var i = photos.indexOf(p);
-  $('galViewPos').textContent = photos.length > 1 ? '· ' + (i + 1) + ' / ' + photos.length : '';
+  $('galViewPos').textContent = 'Fotka' + (photos.length > 1 ? ' ' + (i + 1) + '/' + photos.length : '');
   $('galPrev').disabled = $('galNext').disabled = photos.length < 2;
   $('galViewImg').src = p.url;
   $('galViewImg').alt = p.caption || p.title || 'Fotka';
-  $('galViewWhen').textContent = (dayLabel(p.taken_at || p.created_at, true) + ' · ' + (p.source === 'chat' ? 'uloženo z chatu' : 'nahráno v galerii')).toUpperCase();
 
   var state = $('galViewState');
   if (p.status === 'ready') {
@@ -486,16 +480,18 @@ function paintSheet() {
     $('galViewCaption').textContent = '';
     fill(state, p.status === 'failed'
       ? [el('p', 'Popis se nepovedl' + (p.error ? ' (' + p.error + ')' : '') + '. Fotka je uložená, jen ji zatím nenajdeš hledáním.'),
-         el('button.btn.btn--sm.btn--outlineaccent', { type: 'button', onclick: function () { retry(p.id); } }, 'Zkusit popsat znovu')]
-      : [el('span.gtile__dot', { 'aria-hidden': 'true' }), el('p', 'Dívám se na fotku a píšu popis se štítky. Pak ji půjde najít.')]);
+         el('button.btn', { type: 'button', onclick: function () { retry(p.id); } }, 'Zkusit popsat znovu')]
+      : el('p', 'Dívám se na fotku a píšu popis se štítky. Pak ji půjde najít.'));
     state.classList.toggle('is-err', p.status === 'failed');
   }
 
   fill($('galViewTags'), p.tags.length ? p.tags.map(function (t) {
     return el('button.chip.chip--filter', { type: 'button', title: 'Ukázat fotky se štítkem ' + t, onclick: function () { closePhoto(); query = ''; if ($('galQuery')) $('galQuery').value = ''; setTag(t); go('gallery'); } }, t);
-  }) : el('span.muted-3', p.status === 'ready' ? 'žádné' : '—'));
+  }) : null);
 
-  $('galViewFile').textContent = [p.name || '', p.width && p.height ? p.width + ' × ' + p.height : '', sizeLabel(p.bytes)].filter(Boolean).join(' · ') || '—';
+  $('galViewFile').textContent = 'Popis a štítky píše Kacey sama. ' + [dayLabel(p.taken_at || p.created_at, true),
+    p.source === 'chat' ? 'uloženo z chatu' : 'nahráno v galerii', p.name || '',
+    p.width && p.height ? p.width + ' × ' + p.height : '', sizeLabel(p.bytes)].filter(Boolean).join(', ') + '.';
   $('galDownload').href = p.url;
   $('galDownload').setAttribute('download', p.name || (p.id + '.' + (p.url.split('.').pop() || 'jpg')));
   paintDelete();
@@ -503,7 +499,7 @@ function paintSheet() {
 
 function paintDelete() {
   var b = $('galDelete');
-  b.className = 'btn push ' + (armedDelete ? 'btn--dangerfill' : 'btn--dangerghost');
+  b.className = 'btn ' + (armedDelete ? 'btn--dangerfill' : 'btn--dangerghost');
   b.textContent = armedDelete ? 'Opravdu smazat?' : 'Smazat';
 }
 
@@ -517,16 +513,16 @@ function deletePhoto() {
   }
   var p = byId(openId);
   if (!p) return;
-  if (navigator.onLine === false) { say('Jsi offline — smazat půjde, až se připojíš.'); return; }
+  if (navigator.onLine === false) { say('Jsi offline, smazat půjde, až se připojíš.'); return; }
   api('photos/' + encodeURIComponent(p.id), { method: 'DELETE' })
     // 404: already gone (deleted on another device) — the same outcome.
     .then(function (r) { if (!r.ok && r.status !== 404) throw new Error(); })
     .then(function () {
       closePhoto();
       removeLocal(p.id);
-      say('Fotka smazána · ' + (p.title || 'bez popisu'));
+      say('Fotka smazána: ' + (p.title || 'bez popisu'));
     })
-    .catch(function () { armedDelete = false; paintDelete(); say('Smazat se nepovedlo — server kaceybody neodpověděl.'); });
+    .catch(function () { armedDelete = false; paintDelete(); say('Smazat se nepovedlo, server kaceybody neodpověděl.'); });
 }
 
 function removeLocal(id) {
@@ -537,11 +533,11 @@ function removeLocal(id) {
 }
 
 function retry(id) {
-  if (navigator.onLine === false) { say('Jsi offline — popis zkusím znovu, až se připojíš.'); return; }
+  if (navigator.onLine === false) { say('Jsi offline, popis zkusím znovu, až se připojíš.'); return; }
   api('photos/' + encodeURIComponent(id) + '/retry', { method: 'POST' })
     .then(function (r) { return r.json(); })
     .then(function (j) { if (j.ok) upsert(j.photo); else say(j.error || 'Popsat znovu nejde.'); })
-    .catch(function () { say('Server kaceybody neodpověděl — zkus to za chvíli.'); });
+    .catch(function () { say('Server kaceybody neodpověděl, zkus to za chvíli.'); });
 }
 
 /* Into the composer with the photo attached: the question is the owner's. */
@@ -554,7 +550,7 @@ function askAbout() {
     return composer.attach([file]).then(function () {
       go('main');
       composer.focus();
-      say('Fotka je v chatu — zeptej se, na co chceš.');
+      say('Fotka je v chatu, zeptej se, na co chceš.');
     });
   }).catch(function () { say('Fotku se nepodařilo načíst.'); });
 }
@@ -576,7 +572,7 @@ export function openFromChat(p) {
 function chatSaved(p) {
   function open() { openFromChat(p); }
   return chatRow(ui.chatCard({
-    kicker: 'ULOŽENO DO GALERIE', title: p.title, text: p.caption, chips: (p.tags || []).slice(0, 6),
+    kicker: 'Uloženo do galerie', title: p.title, text: p.caption, chips: (p.tags || []).slice(0, 6),
     image: { src: p.thumb_url }, thumbLabel: 'Otevřít fotku', onOpen: open,
     actions: [{ label: 'Otevřít v galerii', onClick: open }]
   }));
@@ -587,14 +583,14 @@ function chatHits(msg) {
   if (!list.length) return null;
   var q = msg.query || '';
   return chatRow(el('div.gchat.gchat--hits', [
-    el('p.gchat__kicker', ('V galerii · ' + fotek(list.length) + (q ? ' k „' + q + '“' : '')).toUpperCase()),
+    el('p.gchat__kicker', 'V galerii ' + fotek(list.length) + (q ? ' k „' + q + '“' : '')),
     el('div.gchat__strip', list.map(function (p) {
       return el('button.gchat__hit', { type: 'button', title: p.title, onclick: function () { openFromChat(p); } }, [
         el('img', { src: p.thumb_url, alt: p.title, loading: 'lazy' }),
         el('span', p.title)
       ]);
     })),
-    el('button.link', { type: 'button', onclick: function () { showSearch(q, msg.tag || ''); } }, 'Ukázat hledání v galerii →')
+    el('button.link', { type: 'button', onclick: function () { showSearch(q, msg.tag || ''); } }, 'Ukázat hledání v galerii')
   ]));
 }
 
@@ -651,12 +647,12 @@ export function initGallery(k) {
     var card = $('galCard'), depth = 0;
     card.addEventListener('dragenter', function (ev) {
       if (!ev.dataTransfer || Array.prototype.indexOf.call(ev.dataTransfer.types, 'Files') < 0) return;
-      ev.preventDefault(); depth++; $('galDrop').hidden = false; card.classList.add('is-dropping');
+      ev.preventDefault(); depth++; $('galDrop').hidden = false;
     });
     card.addEventListener('dragover', function (ev) { if (!$('galDrop').hidden) ev.preventDefault(); });
-    card.addEventListener('dragleave', function () { if (--depth <= 0) { depth = 0; $('galDrop').hidden = true; card.classList.remove('is-dropping'); } });
+    card.addEventListener('dragleave', function () { if (--depth <= 0) { depth = 0; $('galDrop').hidden = true; } });
     card.addEventListener('drop', function (ev) {
-      ev.preventDefault(); depth = 0; $('galDrop').hidden = true; card.classList.remove('is-dropping');
+      ev.preventDefault(); depth = 0; $('galDrop').hidden = true;
       uploadFiles(ev.dataTransfer.files);
     });
   }
@@ -672,7 +668,7 @@ export function initGallery(k) {
   // The camera sheet.
   on('galCamClose', 'click', closeCamera);
   on('galCamTake', 'click', takeShot);
-  on('galCamAgain', 'click', function () { showShot(false); camState('fotka se uloží na kaceybody'); });
+  on('galCamAgain', 'click', function () { showShot(false); camState('Fotka se uloží na kaceybody.'); });
   on('galCamSave', 'click', saveShot);
   on('galCamFile', 'click', function () { closeCamera(); pickFiles(); });
   on('galCamera', 'click', function (ev) { if (ev.target === $('galCamera')) closeCamera(); });

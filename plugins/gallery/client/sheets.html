@@ -1,54 +1,46 @@
-<!-- Galerie: one photo, and the camera (Kacey 1: public/index.html #galSheet, #galCamera). Appended to <body> by client/index.js. -->
+<!-- Galerie: one photo, and the camera. Appended to <body> by client/index.js. -->
 <div class="sheet" id="galSheet" hidden>
-  <div class="sheet__box sheet__box--xwide gview" role="dialog" aria-modal="true" aria-labelledby="galViewTitle">
+  <div class="sheet__box sheet__box--wide gview" role="dialog" aria-modal="true" aria-labelledby="galViewPos">
     <div class="sheet__head">
-      <h2 class="sheet__title">FOTKA <span class="card__meta num" id="galViewPos"></span></h2>
-      <span class="row push">
-        <button type="button" class="btn btn--step" id="galPrev" aria-label="Předchozí fotka">‹</button>
-        <button type="button" class="btn btn--step" id="galNext" aria-label="Další fotka">›</button>
-      </span>
-      <button type="button" class="sheet__close" id="galViewClose" aria-label="Zavřít">×</button>
+      <h2 class="sheet__title" id="galViewPos">Fotka</h2>
+      <button type="button" class="sheet__close push" id="galViewClose" aria-label="Zavřít">×</button>
     </div>
-    <div class="gview__body">
+    <div class="sheet__body">
       <div class="gview__stage"><img class="gview__img" id="galViewImg" alt="" /></div>
-      <div class="gview__info">
-        <p class="label" id="galViewWhen">—</p>
-        <h3 class="gview__title" id="galViewTitle">—</h3>
-        <p class="gview__caption" id="galViewCaption"></p>
-        <div class="gview__state" id="galViewState" hidden></div>
-        <p class="label">ŠTÍTKY</p>
-        <div class="chips gview__tags" id="galViewTags"></div>
-        <p class="label">SOUBOR</p>
-        <p class="muted-3 num" id="galViewFile">—</p>
-        <p class="gview__note">Popis a štítky píše Kacey sama, když fotku uloží.</p>
-      </div>
+      <h3 class="gview__title" id="galViewTitle"></h3>
+      <p class="muted-3 gview__caption" id="galViewCaption"></p>
+      <div class="gview__state" id="galViewState" hidden></div>
+      <div class="chips" id="galViewTags" role="group" aria-label="Štítky"></div>
+      <p class="muted-3" id="galViewFile"></p>
     </div>
-    <div class="sheet__foot gview__foot">
-      <button type="button" class="btn" id="galAsk">Zeptat se Kacey</button>
+    <div class="sheet__foot">
+      <button type="button" class="btn" id="galPrev">Předchozí</button>
+      <button type="button" class="btn" id="galNext">Další</button>
+      <button type="button" class="btn btn--accent" id="galAsk">Zeptat se Kacey</button>
       <a class="btn" id="galDownload" download>Stáhnout</a>
-      <button type="button" class="btn btn--dangerghost push" id="galDelete">Smazat</button>
+      <button type="button" class="btn btn--dangerghost" id="galDelete">Smazat</button>
     </div>
   </div>
 </div>
 
 <div class="sheet" id="galCamera" hidden>
-  <div class="sheet__box sheet__box--wide gcam" role="dialog" aria-modal="true" aria-labelledby="galCamTitle">
+  <div class="sheet__box sheet__box--wide" role="dialog" aria-modal="true" aria-labelledby="galCamTitle">
     <div class="sheet__head">
-      <h2 class="sheet__title" id="galCamTitle">VYFOTIT</h2>
-      <span class="muted push" id="galCamState">kamera se zapíná…</span>
-      <button type="button" class="sheet__close" id="galCamClose" aria-label="Zavřít">×</button>
+      <h2 class="sheet__title" id="galCamTitle">Vyfotit</h2>
+      <button type="button" class="sheet__close push" id="galCamClose" aria-label="Zavřít">×</button>
     </div>
-    <div class="gcam__stage">
-      <video class="gcam__video" id="galCamVideo" autoplay playsinline muted></video>
-      <canvas class="gcam__shot" id="galCamShot" hidden></canvas>
+    <div class="sheet__body">
+      <div class="gview__stage gcam__stage">
+        <video class="gview__img" id="galCamVideo" autoplay playsinline muted></video>
+        <canvas class="gview__img" id="galCamShot" hidden></canvas>
+      </div>
+      <p class="muted-3" id="galCamState" aria-live="polite"></p>
     </div>
     <div class="sheet__foot">
-      <button type="button" class="btn" id="galCamFile">Ze souboru…</button>
-      <span class="row push">
-        <button type="button" class="btn" id="galCamAgain" hidden>Znovu</button>
-        <button type="button" class="btn btn--accent" id="galCamTake">Vyfotit</button>
-        <button type="button" class="btn btn--accent" id="galCamSave" hidden>Uložit do galerie</button>
-      </span>
+      <button type="button" class="btn btn--accent" id="galCamTake">Vyfotit</button>
+      <button type="button" class="btn btn--accent" id="galCamSave" hidden>Uložit do galerie</button>
+      <button type="button" class="btn" id="galCamAgain" hidden>Znovu</button>
+      <button type="button" class="btn" id="galCamFile">Ze souboru</button>
     </div>
   </div>
 </div>

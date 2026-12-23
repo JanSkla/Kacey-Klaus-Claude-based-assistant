@@ -47,7 +47,7 @@ export default async function register(k) {
             type: 'button', title: f.name,
             onclick: function () { if (ui) { if (shows) ui.open(f.id); else k.nav.go('storage'); } }
           }, f.name),
-          el('span.strecent__meta.num', size(f.bytes) + ' · ' + when(f.created_at) + (FROM[f.device] ? ' · ' + FROM[f.device] : ''))
+          el('span.strecent__meta.num', size(f.bytes) + ', ' + when(f.created_at) + (FROM[f.device] ? ', ' + FROM[f.device] : ''))
         ]);
       }));
     } else {

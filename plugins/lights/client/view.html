@@ -2,21 +2,21 @@
      lightsd is its own app on the home server, on its own port. Kacey only
      shows it and links to it, through /lights/ on this origin (the plugin's
      frame proxy); nothing here talks to the bulbs. -->
-<div class="col">
-  <div class="viewbar">
-    <h2 class="card__title card__title--lg">Světla v místnosti</h2>
-    <span class="muted-3" id="lightsWhere">samostatná aplikace</span>
-    <a class="link push" id="lightsOpen" href="#" target="_blank" rel="noopener">Otevřít<span class="desk-only"> samostatně</span> ↗</a>
+<div class="col lightspage">
+  <div class="tabs">
+    <span class="muted-3" id="lightsWhere">Samostatná aplikace</span>
+    <button type="button" class="tabs__act push" id="lightsReload">Načíst znovu</button>
+    <a class="tabs__act" id="lightsOpen" href="#" target="_blank" rel="noopener">Otevřít samostatně</a>
   </div>
   <iframe class="embed" id="lightsFrame" title="Světla v místnosti" hidden></iframe>
-  <div class="card card--pad embed__off" id="lightsDown" hidden>
-    <p class="strong">lightsd neodpovídá.</p>
-    <p class="muted" id="lightsDownNote">Světla běží jako samostatná aplikace na domácím serveru. Až poběží, zkus to znovu.</p>
-    <button type="button" class="btn btn--sm" id="lightsRetry">Zkusit znovu</button>
+  <div class="embed__off" id="lightsDown" hidden>
+    <h2 class="sideh">Světla neodpovídají</h2>
+    <p class="muted-3" id="lightsDownNote">Světla běží jako samostatná aplikace na domácím serveru. Až poběží, zkus to znovu.</p>
+    <button type="button" class="btn" id="lightsRetry">Zkusit znovu</button>
   </div>
-  <div class="card card--pad embed__off" id="lightsOff" hidden>
-    <p class="strong">Světla jsou v nastavení vypnutá.</p>
-    <p class="muted">Kacey je nenačítá, dokud je nezapneš v Pluginech → Světla.</p>
-    <button type="button" class="btn btn--sm" data-go="plugins">Otevřít Pluginy</button>
+  <div class="embed__off" id="lightsOff" hidden>
+    <h2 class="sideh">Světla jsou vypnutá v nastavení</h2>
+    <p class="muted-3">Kacey je nenačítá, dokud je nezapneš v Pluginech u Světel.</p>
+    <button type="button" class="btn" data-go="plugins">Otevřít Pluginy</button>
   </div>
 </div>

@@ -69,7 +69,7 @@ export default async function register(k) {
     }
     ui.card({
       host: host, class: 'wb-recent', data: { plugin: 'whiteboards' }, title: 'Whiteboardy',
-      meta: el('span.muted.push', s.boards.length ? whiteboardu(s.boards.length) + ' · ' + when(s.boards[0].updated_at) : ''),
+      meta: el('span.muted.push', s.boards.length ? whiteboardu(s.boards.length) + ', ' + when(s.boards[0].updated_at) : ''),
       pad: true, body: body,
       foot: [
         { label: 'Nový whiteboard', kind: 'accent', onClick: function () { newBoard(); } },

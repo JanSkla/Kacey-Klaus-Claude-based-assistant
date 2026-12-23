@@ -63,7 +63,7 @@ export default async function register(k) {
     var newest = list[0];
     ui.card({
       host: host, class: 'gallery-recent', data: { plugin: 'gallery' }, title: 'Galerie',
-      meta: el('span.muted.push', s.total ? fotek(s.total) + (newest ? ' · ' + dayLabel(newest.taken_at || newest.created_at) : '') : ''),
+      meta: el('span.muted.push', s.total ? fotek(s.total) + (newest ? ', ' + dayLabel(newest.taken_at || newest.created_at) : '') : ''),
       pad: true, body: body,
       foot: [{ label: 'Vyfotit', kind: 'accent', onClick: shoot }, { label: 'Galerie', onClick: function () { go('gallery'); } }]
     });

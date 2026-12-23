@@ -22,7 +22,7 @@
    follows, and a file from the other device toasts.
    ========================================================================= */
 
-import { el, fill, say, isOnline } from '/js/sdk/kit.js';
+import { el, fill, say, isOnline, ui } from '/js/sdk/kit.js';
 import { viewOf } from '../shared/filekind.js';
 import { size, souboru, plural, when, FROM, ext, fold, device, apiPath, linkPath } from './util.js';
 
@@ -106,7 +106,7 @@ export function createStorageView(k, section, sheet) {
 
   function downloadMany(list) {
     if (!list.length) return;
-    if (!isOnline()) { say('Jsi offline — stáhnout půjde, až se připojím.'); return; }
+    if (!isOnline()) { say('Jsi offline, stáhnout půjde, až se připojím.'); return; }
     // One hidden link after another: a browser takes a quick burst of clicks as one.
     list.forEach(function (f, i) {
       setTimeout(function () {
@@ -116,7 +116,7 @@ export function createStorageView(k, section, sheet) {
         setTimeout(function () { a.remove(); }, 1000);
       }, i * 350);
     });
-    if (list.length > 1) say('Stahuji ' + souboru(list.length) + ' — prohlížeč se může zeptat, jestli smí stáhnout víc souborů najednou.');
+    if (list.length > 1) say('Stahuji ' + souboru(list.length) + '. Prohlížeč se může zeptat, jestli smí stáhnout víc souborů najednou.');
   }
 
   /* ---- deleting --------------------------------------------------------------------- */
@@ -124,7 +124,7 @@ export function createStorageView(k, section, sheet) {
   function remove(list) {
     disarm();
     if (!list.length) return;
-    if (!isOnline()) { render(); say('Jsi offline — smazat půjde, až se připojím.'); return; }
+    if (!isOnline()) { render(); say('Jsi offline, smazat půjde, až se připojím.'); return; }
     var ids = list.map(function (f) { return f.id; });
     fetch(apiPath(k, 'api/storage/delete'), {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids, origin: ORIGIN })
@@ -146,7 +146,7 @@ export function createStorageView(k, section, sheet) {
           }).catch(function () { say('Vrátit se nepovedlo.'); });
         }
       });
-    }).catch(function (err) { render(); say('Smazat se nepovedlo — ' + (err.message || 'zkus to znovu') + '.'); });
+    }).catch(function (err) { render(); say('Smazat se nepovedlo, ' + (err.message || 'zkus to znovu') + '.'); });
   }
 
   /* ---- uploading -------------------------------------------------------------------- */
@@ -154,11 +154,11 @@ export function createStorageView(k, section, sheet) {
   function addUploads(list) {
     list = Array.prototype.slice.call(list || []);
     if (!list.length) return;
-    if (!isOnline()) { say('Jsi offline — nahrát půjde, až se připojím.'); return; }
+    if (!isOnline()) { say('Jsi offline, nahrát půjde, až se připojím.'); return; }
     var free = totals.free_bytes;
     list.forEach(function (file) {
       var u = { key: 'u' + Math.random().toString(36).slice(2), file: file, name: file.name || 'soubor', size: file.size, state: 'wait', sent: 0, error: '' };
-      if (file.size > totals.max_file_bytes) { u.state = 'failed'; u.error = 'Větší než ' + size(totals.max_file_bytes) + ' — tohle se sem nevejde.'; u.final = true; }
+      if (file.size > totals.max_file_bytes) { u.state = 'failed'; u.error = 'Větší než ' + size(totals.max_file_bytes) + ', tohle se sem nevejde.'; u.final = true; }
       else if (free != null && file.size > free) { u.state = 'failed'; u.error = 'Na disku není dost místa (volno ' + size(free) + ').'; u.final = true; }
       queue.push(u);
     });
@@ -209,7 +209,7 @@ export function createStorageView(k, section, sheet) {
         if (totals.free_bytes != null) totals.free_bytes = Math.max(0, totals.free_bytes - j.file.bytes);
         done(null);
         if (!queue.some(function (x) { return x.state === 'wait' || x.state === 'up'; })) {
-          say(queue.length ? 'Nahráno. Co nešlo, je v seznamu nahoře.' : 'Nahráno — stáhneš si to na kterémkoli zařízení.');
+          say(queue.length ? 'Nahráno. Co nešlo, je v seznamu nahoře.' : 'Nahráno. Stáhneš si to na kterémkoli zařízení.');
         }
       } else {
         done((j && j.error) || 'Soubor se nepodařilo uložit.');
@@ -217,7 +217,7 @@ export function createStorageView(k, section, sheet) {
     };
     xhr.onerror = function () {
       u.offline = !isOnline();
-      done(u.offline ? 'Jsi offline — nahraje se samo, až se připojím.' : 'Spojení se přerušilo.');
+      done(u.offline ? 'Jsi offline, nahraje se samo, až se připojím.' : 'Spojení se přerušilo.');
     };
     xhr.onabort = function () { done('cancel'); };
     xhr.send(u.file);
@@ -230,7 +230,7 @@ export function createStorageView(k, section, sheet) {
   }
 
   function retry(u) {
-    if (!isOnline()) { say('Jsi offline — nahrát půjde, až se připojím.'); return; }
+    if (!isOnline()) { say('Jsi offline, nahrát půjde, až se připojím.'); return; }
     u.state = 'wait'; u.error = ''; u.sent = 0;
     render();
     next();
@@ -238,86 +238,69 @@ export function createStorageView(k, section, sheet) {
 
   /* ---- the list ------------------------------------------------------------------------ */
 
-  function fileIcon(name) {
-    var e = ext(name);
-    return el('span.fileicon' + (e ? '' : '.fileicon--blank'), { 'aria-hidden': 'true' }, e ? el('span.fileicon__ext', e) : null);
+  function link(label, opts) { return el((opts.href ? 'a' : 'button') + '.linkbtn', opts.href ? opts : Object.assign({ type: 'button' }, opts), label); }
+
+  function progress(u) {
+    var pct = u.size ? Math.min(100, Math.round(u.sent / u.size * 100)) : 0;
+    return 'nahrávám ' + pct + ' %, ' + size(u.sent) + ' z ' + size(u.size);
   }
 
   function uploadRow(u) {
-    var pct = u.size ? Math.min(100, Math.round(u.sent / u.size * 100)) : 0;
-    var meta;
-    if (u.state === 'up') meta = el('span.frow__progress', [
-      el('span.bar.frow__bar', el('span.bar__fill', { style: 'width:' + pct + '%' })),
-      el('span.frow__pct.num', 'Nahrávám · ' + pct + ' % · ' + size(u.sent) + ' z ' + size(u.size))
-    ]);
-    else if (u.state === 'wait') meta = el('span.frow__meta.num', size(u.size) + ' · čeká, až se nahraje předchozí');
-    else meta = el('span.frow__meta.frow__err', 'Neuloženo — ' + u.error.charAt(0).toLowerCase() + u.error.slice(1).replace(/\.$/, '') + '.');
-    var acts = u.state === 'failed'
-      ? [u.final ? null : el('button.link', { type: 'button', onclick: function () { retry(u); } }, 'Zkusit znovu'),
-         el('button.link.link--muted', { type: 'button', onclick: function () { cancelUpload(u); } }, 'Zahodit')]
-      : [el('button.link.link--muted', { type: 'button', onclick: function () { cancelUpload(u); } }, 'Zrušit')];
-    return el('div.frow.is-uploading' + (u.state === 'failed' ? '.is-failed' : '') + (u.state === 'wait' ? '.is-waiting' : ''), { 'data-key': u.key }, [
-      el('span.frow__tick'),
-      fileIcon(u.name),
-      el('span.frow__main', [el('span.frow__name', u.name), meta]),
-      el('span.frow__size.num', size(u.size)),
-      el('span.frow__when', u.state === 'up' ? 'teď' : ''),
-      el('span.frow__acts', acts)
-    ]);
+    var bad = u.state === 'failed';
+    var node = ui.row({
+      title: u.name,
+      meta: u.state === 'up' ? progress(u) : u.state === 'wait' ? size(u.size) + ', čeká, až se nahraje předchozí'
+        : 'Neuloženo: ' + u.error.charAt(0).toLowerCase() + u.error.slice(1).replace(/\.$/, '') + '.',
+      trailing: [u.state === 'up' ? ui.bar({ value: u.sent, max: u.size || 1, label: 'Nahrávám ' + u.name }) : null,
+        bad && !u.final ? link('Zkusit znovu', { onclick: function () { retry(u); } }) : null,
+        link(bad ? 'Zahodit' : 'Zrušit', { onclick: function () { cancelUpload(u); } })].filter(Boolean)
+    });
+    node.classList.add('st__row');
+    node.classList.toggle('is-err', bad);
+    node.classList.toggle('is-waiting', u.state === 'wait');
+    node.setAttribute('data-upload', u.key);
+    return node;
   }
 
   /* Progress without rebuilding the list, so a click in it is never lost. */
   function paintUpload(u) {
-    var row = section.querySelector('.frow[data-key="' + u.key + '"]');
+    var row = section.querySelector('[data-upload="' + u.key + '"]');
     if (!row) return;
-    var pct = u.size ? Math.min(100, Math.round(u.sent / u.size * 100)) : 0;
-    var fillEl = row.querySelector('.bar__fill'), txt = row.querySelector('.frow__pct');
-    if (fillEl) fillEl.style.width = pct + '%';
-    if (txt) txt.textContent = 'Nahrávám · ' + pct + ' % · ' + size(u.sent) + ' z ' + size(u.size);
-  }
-
-  /* The download arrow — the upload button's, turned round. el() makes HTML elements, so by hand. */
-  function downIcon() {
-    var NS = 'http://www.w3.org/2000/svg';
-    var svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('width', '16'); svg.setAttribute('height', '16'); svg.setAttribute('aria-hidden', 'true');
-    var p = document.createElementNS(NS, 'path');
-    p.setAttribute('d', 'M12 4v11M7.5 10.5 12 15l4.5-4.5M4 15v5h16v-5');
-    svg.appendChild(p);
-    return svg;
+    var bar = row.querySelector('.bar__fill'), txt = row.querySelector('.rowbtn__meta');
+    if (bar) bar.style.width = (u.size ? Math.min(100, u.sent / u.size * 100) : 0) + '%';
+    if (txt) txt.textContent = progress(u);
   }
 
   function fileRow(f) {
-    var on = !!picked[f.id];
-    var from = FROM[f.device] || '';
     var shows = !!viewOf(f.name);
-    var open = function () { openView(f.id); };
-    var link = shows
-      ? el('button.frow__name.frow__open', { type: 'button', title: 'Zobrazit ' + f.name, onclick: open }, f.name)
-      : el('a.frow__name', { href: downloadUrl(f), download: f.name, title: 'Stáhnout ' + f.name }, f.name);
-    return el('div.frow' + (on ? '.is-picked' : '') + (fresh[f.id] ? '.is-new' : ''), [
-      el('button.tickbox.frow__tick', {
-        type: 'button', 'aria-pressed': String(on), 'aria-label': (on ? 'Odebrat z výběru ' : 'Vybrat ') + f.name,
-        onclick: function () { toggle(f.id); }
-      }, on ? '✓' : ''),
-      fileIcon(f.name),
-      el('span.frow__main', [
-        link,
-        el('span.frow__meta.num', [size(f.bytes), when(f.created_at), from].filter(Boolean).join(' · '))
-      ]),
-      el('span.frow__size.num', size(f.bytes)),
-      el('span.frow__when.num', [when(f.created_at), from ? el('span.frow__from', from) : null]),
-      el('span.frow__acts', [
-        shows && armed !== f.id ? el('button.link.frow__view', { type: 'button', onclick: open, 'aria-label': 'Zobrazit ' + f.name }, 'Zobrazit') : null,
-        el('a.btn.btn--sm.frow__get', { href: downloadUrl(f), download: f.name, 'aria-label': 'Stáhnout ' + f.name }, [
-          downIcon(),
-          el('span.frow__getlabel', 'Stáhnout')
-        ]),
-        armed === f.id
-          ? el('button.btn.btn--sm.btn--dangerfill.frow__del', { type: 'button', onclick: function () { remove([f]); } }, 'Opravdu smazat?')
-          : el('button.link.link--muted.frow__del', { type: 'button', onclick: function () { arm(f.id); } }, 'Smazat')
-      ])
-    ]);
+    var node = ui.row({
+      title: f.name, meta: [FROM[f.device], when(f.created_at)].filter(Boolean).join(', '),
+      onClick: function () { openView(f.id); },
+      leading: ui.check({ on: !!picked[f.id], label: 'Vybrat ' + f.name, onChange: function () { toggle(f.id); } }),
+      trailing: [el('span.num', size(f.bytes)),
+        shows ? link('Zobrazit', { 'aria-label': 'Zobrazit ' + f.name, onclick: function () { openView(f.id); } }) : null,
+        el('a.linkbtn' + (shows ? '.desk-only' : ''), { href: downloadUrl(f), download: f.name, 'aria-label': 'Stáhnout ' + f.name }, 'Stáhnout')].filter(Boolean)
+    });
+    node.classList.add('st__row');
+    node.classList.toggle('is-new', !!fresh[f.id]);
+    return node;
+  }
+
+  /* The first row: everything at once, or how much is picked. */
+  function allRow(shown) {
+    var list = pickedFiles(), n = list.length;
+    var everything = shown.length > 0 && shown.every(function (f) { return picked[f.id]; });
+    function flip() {
+      if (everything) picked = {}; else shown.forEach(function (f) { picked[f.id] = true; });
+      disarm();
+      render();
+    }
+    var node = ui.row({
+      title: n ? 'Vybráno ' + n + ', ' + size(list.reduce(function (t, f) { return t + f.bytes; }, 0)) : 'Vybrat vše',
+      onClick: flip, leading: ui.check({ on: everything, label: everything ? 'Zrušit výběr' : 'Vybrat všechny soubory', onChange: flip })
+    });
+    node.classList.add('st__all');
+    return node;
   }
 
   function sorted(list) {
@@ -329,33 +312,22 @@ export function createStorageView(k, section, sheet) {
 
   function paintCounts() {
     var n = files.length;
-    $('stCount').textContent = loaded ? souboru(n) + (n ? ' · ' + size(totals.total_bytes) : '') : '—';
-    $('stStatCount').textContent = loaded ? souboru(n) : '—';
-    $('stStatMeta').textContent = loaded
-      ? (n ? size(totals.total_bytes) + ' zabraných' : 'zatím nic') + (totals.free_bytes != null ? ' · na disku volno ' + size(totals.free_bytes) : '')
-      : '—';
+    if (k.viewNote) k.viewNote('storage', loaded && n ? souboru(n) + ', ' + size(totals.total_bytes) : '');
+    $('stStatCount').textContent = String(n);
+    $('stStatMeta').textContent = !loaded ? ''
+      : (n ? size(totals.total_bytes) : 'zatím nic') + (totals.free_bytes != null ? ', na disku je volno ' + size(totals.free_bytes) : '');
     if (loaded && onCount) onCount(n);
   }
 
-  function paintSelection(shown) {
-    var list = pickedFiles();
-    var n = list.length;
+  function paintSelection() {
+    var n = pickedFiles().length;
     $('stSel').hidden = !n;
-    $('stFind').hidden = !!n;
-    section.toggleAttribute('data-picking', !!n);
-    var all = $('stAll');
-    var everything = shown.length && shown.every(function (f) { return picked[f.id]; });
-    all.setAttribute('aria-pressed', String(!!everything));
-    all.textContent = everything ? '✓' : n ? '–' : '';
-    all.classList.toggle('is-some', !!n && !everything);
-    all.setAttribute('aria-label', everything ? 'Zrušit výběr' : 'Vybrat všechny soubory');
+    $('stActs').hidden = !!n;
     if (!n) return;
-    var bytes = list.reduce(function (s, f) { return s + f.bytes; }, 0);
-    $('stSelCount').textContent = n + ' ' + plural(n, 'vybraný', 'vybrané', 'vybraných') + ' · ' + size(bytes);
     $('stSelDownload').textContent = n > 1 ? 'Stáhnout (' + n + ')' : 'Stáhnout';
     var del = $('stSelDelete');
     var sure = armed === 'sel';
-    del.textContent = sure ? (n > 1 ? 'Opravdu smazat ' + n + '?' : 'Opravdu smazat?') : (n > 1 ? 'Smazat (' + n + ')' : 'Smazat');
+    del.textContent = sure ? (n > 1 ? 'Opravdu smazat ' + n + '?' : 'Opravdu smazat?') : 'Smazat';
     del.classList.toggle('btn--dangerfill', sure);
     del.classList.toggle('btn--dangerghost', !sure);
   }
@@ -367,24 +339,24 @@ export function createStorageView(k, section, sheet) {
     var shown = loaded ? sorted(want ? files.filter(function (f) { return fold(f.name).indexOf(want) !== -1; }) : files) : [];
     shownNow = shown;
     if (viewing) paintView(false);
-    paintSelection(shown);
-    $('stCols').hidden = !loaded || !files.length;
+    paintSelection();
     if (!loaded) {
       fill(list, failed
         ? el('div.galempty', [el('span.galempty__mark.galempty__mark--err', { 'aria-hidden': 'true' }),
           el('h3', isOnline() ? 'Úložiště se nepodařilo načíst.' : 'Jsi offline.'),
-          el('p', 'Soubory jsou uložené na kaceybody — ukážu je, až se spojení vrátí.'),
+          el('p', 'Soubory jsou uložené na kaceybody. Ukážu je, až se spojení vrátí.'),
           el('button.btn', { type: 'button', onclick: load }, 'Zkusit znovu')])
-        : el('p.empty', 'Načítám úložiště…'));
+        : el('p.muted-3', 'Načítám úložiště…'));
       return;
     }
     var kids = queue.map(uploadRow);
+    if (shown.length) kids.push(allRow(shown));
     kids = kids.concat(shown.map(fileRow));
     if (!files.length && !queue.length) {
       kids.push(el('div.galempty.stempty', [
         el('span.galempty__mark.galempty__mark--tray', { 'aria-hidden': 'true' }),
         el('h3', 'Úložiště je prázdné.'),
-        el('p', 'Nahraj sem cokoliv — fotku, PDF, video, archiv — a stáhneš si to na kterémkoli zařízení. Soubory tu zůstanou, dokud je nesmažeš.'),
+        el('p', 'Nahraj sem cokoliv, třeba fotku, PDF, video nebo archiv, a stáhneš si to na kterémkoli zařízení. Soubory tu zůstanou, dokud je nesmažeš.'),
         el('button.btn.btn--accent', { type: 'button', onclick: function () { $('stFile').click(); } }, 'Nahrát soubory')
       ]));
     } else if (want && !shown.length) {
@@ -439,7 +411,7 @@ export function createStorageView(k, section, sheet) {
      list that open, in its order; Escape closes. */
 
   function byId(id) { return files.find(function (f) { return f.id === id; }); }
-  function openable() { return shownNow.filter(function (f) { return viewOf(f.name); }); }
+  function openable() { return shownNow; }
 
   function openView(id) {
     viewing = id;
@@ -477,19 +449,20 @@ export function createStorageView(k, section, sheet) {
   /** The head and foot; the content itself only when `full` (a repaint of the list must not restart a video). */
   function paintView(full) {
     var f = byId(viewing), v = f && viewOf(f.name);
-    if (!v) { closeView(); return; }
+    if (!f) { closeView(); return; }
     var list = openable();
     var i = list.findIndex(function (x) { return x.id === f.id; });
-    fill($('stViewIcon'), fileIcon(f.name));
     $('stViewName').textContent = f.name;
     $('stViewName').title = f.name;
-    $('stViewPos').textContent = list.length > 1 && i >= 0 ? (i + 1) + ' / ' + list.length : '';
+    $('stViewPos').textContent = 'Soubor' + (list.length > 1 && i >= 0 ? ' ' + (i + 1) + '/' + list.length : '');
     $('stPrev').disabled = $('stNext').disabled = list.length < 2 || i < 0;
-    $('stViewMeta').textContent = [v.ext.toUpperCase(), size(f.bytes), when(f.created_at), FROM[f.device]].filter(Boolean).join(' · ');
+    $('stViewMeta').textContent = [size(f.bytes), FROM[f.device], when(f.created_at)].filter(Boolean).join(', ');
     $('stViewDownload').href = downloadUrl(f);
     $('stViewDownload').setAttribute('download', f.name);
     paintViewDelete();
-    if (full) stage(f, v);
+    if (!full) return;
+    if (v) stage(f, v);
+    else fill($('stViewStage'), viewFail(f, 'Tenhle soubor ukázat neumím.', 'Stáhni si ho a otevři v aplikaci, která ho zná.', false));
   }
 
   function viewFail(f, title, text, canDownload) {
@@ -504,10 +477,10 @@ export function createStorageView(k, section, sheet) {
   function stage(f, v) {
     var host = $('stViewStage');
     host.setAttribute('data-kind', v.kind);
-    if (!isOnline()) { fill(host, viewFail(f, 'Jsi offline.', 'Soubor je na kaceybody — ukážu ho, až se spojení vrátí.')); return; }
+    if (!isOnline()) { fill(host, viewFail(f, 'Jsi offline.', 'Soubor je na kaceybody. Ukážu ho, až se spojení vrátí.')); return; }
     var cannot = function () {
       if (viewing !== f.id) return;
-      fill(host, viewFail(f, 'Tenhle soubor ukázat neumím.', 'Prohlížeč jeho obsah nepřečetl — stáhni si ho a otevři v aplikaci, která ho zná.', true));
+      fill(host, viewFail(f, 'Tenhle soubor ukázat neumím.', 'Prohlížeč jeho obsah nepřečetl. Stáhni si ho a otevři v aplikaci, která ho zná.', true));
     };
     if (v.kind === 'image') {
       fill(host, el('div.fview__media', el('img', { src: viewUrl(f), alt: f.name, onerror: cannot })));
@@ -515,7 +488,7 @@ export function createStorageView(k, section, sheet) {
       fill(host, el('div.fview__media', el('video', { src: viewUrl(f), controls: true, playsinline: true, preload: 'metadata', onerror: cannot })));
     } else if (v.kind === 'audio') {
       fill(host, el('div.fview__media.fview__audio', [
-        el('p.label', 'ZVUK · ' + v.ext.toUpperCase()),
+        el('p.label', 'Zvuk ' + v.ext.toUpperCase()),
         el('p.fview__audioname', f.name),
         el('audio', { src: viewUrl(f), controls: true, preload: 'metadata', onerror: cannot })
       ]));
@@ -524,7 +497,7 @@ export function createStorageView(k, section, sheet) {
       fill(host, device() === 'phone'
         ? el('div.galempty.fview__fail', [
             el('h3', 'PDF se otevře v prohlížeči.'),
-            el('p', 'Telefon ho neumí ukázat přímo tady — otevře ho na nové kartě.'),
+            el('p', 'Telefon ho neumí ukázat přímo tady, otevře ho na nové kartě.'),
             el('a.btn.btn--accent', { href: viewUrl(f), target: '_blank', rel: 'noopener' }, 'Otevřít PDF')])
         : el('iframe.fview__frame', { src: viewUrl(f), title: f.name }));
     } else {
@@ -577,15 +550,15 @@ export function createStorageView(k, section, sheet) {
         var cut = f.bytes > bytes.length;
         // A nul byte early on: whatever the name says, this is not text.
         if (bytes.subarray(0, 8192).indexOf(0) !== -1) {
-          fill(host, viewFail(f, 'Tohle není čitelný text.', 'Soubor se jmenuje jako text, ale uvnitř je něco jiného — stáhni si ho.', true));
+          fill(host, viewFail(f, 'Tohle není čitelný text.', 'Soubor se jmenuje jako text, ale uvnitř je něco jiného. Stáhni si ho.', true));
           return;
         }
         var text = decode(bytes, cut).replace(/^﻿/, '');
-        var note = cut ? 'Ukazuji prvních ' + size(bytes.length) + ' z ' + size(f.bytes) + ' — celý soubor si stáhni.' : '';
+        var note = cut ? 'Ukazuji prvních ' + size(bytes.length) + ' z ' + size(f.bytes) + ', celý soubor si stáhni.' : '';
         if (v.kind === 'table') {
           var rows = tableOf(text, v.ext);
           if (cut && rows.length <= TABLE_ROWS) rows.pop();      // the last row was cut in half
-          if (rows.length > TABLE_ROWS) { rows = rows.slice(0, TABLE_ROWS); note = 'Ukazuji prvních ' + TABLE_ROWS.toLocaleString('cs-CZ') + ' řádků — celý soubor si stáhni.'; }
+          if (rows.length > TABLE_ROWS) { rows = rows.slice(0, TABLE_ROWS); note = 'Ukazuji prvních ' + TABLE_ROWS.toLocaleString('cs-CZ') + ' řádků, celý soubor si stáhni.'; }
           var cols = rows.reduce(function (n, r) { return Math.max(n, r.length); }, 0);
           var cellOf = function (tag, s) { return el(tag + (/^\s*[-+]?[\d\s]+([.,]\d+)?\s*$/.test(s || '') ? '.is-num' : ''), { title: s && s.length > 40 ? s : null }, s || ''); };
           var padded = function (r) { var out = r.slice(); while (out.length < cols) out.push(''); return out; };
@@ -608,7 +581,7 @@ export function createStorageView(k, section, sheet) {
         if (viewing !== id) return;
         fill(host, isOnline()
           ? viewFail(f, 'Obsah se nepodařilo načíst.', 'Zkus soubor otevřít znovu, nebo si ho stáhni.', true)
-          : viewFail(f, 'Jsi offline.', 'Soubor je na kaceybody — ukážu ho, až se spojení vrátí.'));
+          : viewFail(f, 'Jsi offline.', 'Soubor je na kaceybody. Ukážu ho, až se spojení vrátí.'));
       });
   }
 
@@ -642,16 +615,6 @@ export function createStorageView(k, section, sheet) {
   listen($('stUpload'), 'click', function () { $('stFile').click(); });
   listen($('stFile'), 'change', function () { addUploads($('stFile').files); $('stFile').value = ''; });
 
-  listen($('stAll'), 'click', function () {
-    var want = fold(find.trim());
-    var shown = files.filter(function (f) { return !want || fold(f.name).indexOf(want) !== -1; });
-    var everything = shown.length && shown.every(function (f) { return picked[f.id]; });
-    if (everything) picked = {}; else shown.forEach(function (f) { picked[f.id] = true; });
-    disarm();
-    render();
-  });
-  // The phone's "Vybrat vše" beside the box is part of it.
-  listen(section.querySelector('.stcols__all'), 'click', function () { $('stAll').click(); });
   listen($('stSelDownload'), 'click', function () { downloadMany(pickedFiles()); });
   listen($('stSelDelete'), 'click', function () { if (armed === 'sel') remove(pickedFiles()); else arm('sel'); });
   listen($('stSelClear'), 'click', clearPick);
@@ -684,10 +647,10 @@ export function createStorageView(k, section, sheet) {
 
   // Files dragged anywhere over the list card.
   var card = $('stCard'), depth = 0;
-  var dropOff = function () { depth = 0; $('stDrop').hidden = true; card.classList.remove('is-dropping'); };
+  var dropOff = function () { depth = 0; $('stDrop').hidden = true; };
   listen(card, 'dragenter', function (ev) {
     if (!ev.dataTransfer || Array.prototype.indexOf.call(ev.dataTransfer.types, 'Files') < 0) return;
-    ev.preventDefault(); depth++; $('stDrop').hidden = false; card.classList.add('is-dropping');
+    ev.preventDefault(); depth++; $('stDrop').hidden = false;
   });
   listen(card, 'dragover', function (ev) { if (!$('stDrop').hidden) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; } });
   listen(card, 'dragleave', function () { if (--depth <= 0) dropOff(); });
@@ -701,7 +664,7 @@ export function createStorageView(k, section, sheet) {
     var a = ev.target.closest && ev.target.closest('a[download]');
     if (!a || isOnline()) return;
     ev.preventDefault();
-    say('Jsi offline — stáhnout půjde, až se připojím.');
+    say('Jsi offline, stáhnout půjde, až se připojím.');
   };
   listen($('stList'), 'click', offlineGet);
   listen($('stView'), 'click', offlineGet);

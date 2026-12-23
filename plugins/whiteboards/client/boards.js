@@ -11,7 +11,7 @@
    from a conversation, a card under her words says which, and opens it.
    ========================================================================= */
 
-import { $, el, fill, ui, bus, say, isOnline } from '/js/sdk/kit.js';
+import { $, el, fill, ui, bus, go, say, isOnline } from '/js/sdk/kit.js';
 import { colorOf, bbox, fold, linkEnds } from '../shared/board.js';
 import { openBoard, duplicateBoard, newBoard, currentBoardId } from './whiteboard.js';
 
@@ -30,7 +30,6 @@ var NS = 'http://www.w3.org/2000/svg';
 var boards = [];
 var loaded = false, failed = false;
 var find = '';
-var renaming = null, armed = null, armTimer = 0;
 
 /* ---- words ----------------------------------------------------------------- */
 
@@ -109,24 +108,15 @@ function upsert(s) {
 
 function paintCounts() {
   var n = boards.length;
-  $('boardsCount').textContent = loaded ? whiteboardu(n) : '—';
-  $('boardsStatCount').textContent = loaded ? String(n) : '—';
-  var items = boards.reduce(function (s, b) { return s + b.counts.items; }, 0);
-  $('boardsStatMeta').textContent = loaded ? (n ? objektu(items) + ' · naposledy ' + when(boards[0].updated_at) : 'zatím žádný') : '—';
-  if (kctx && kctx.alive()) kctx.nav.badge('boards', loaded && n ? String(n) : '');
+  if (kctx && kctx.alive()) {
+    kctx.nav.badge('boards', loaded && n ? String(n) : '');
+    if (kctx.viewNote) kctx.viewNote('boards', loaded && n ? String(n) : '');
+  }
   listeners.forEach(function (fn) { try { fn(); } catch (e) { console.error('[plugin whiteboards] list listener', e); } });
 }
 
-function arm(id) {
-  armed = id;
-  clearTimeout(armTimer);
-  armTimer = setTimeout(function () { armed = null; render(); }, 4000);
-  render();
-}
-
 function remove(b) {
-  armed = null;
-  fetch(API + '/' + encodeURIComponent(b.id), { method: 'DELETE' })
+  return fetch(API + '/' + encodeURIComponent(b.id), { method: 'DELETE' })
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (!j.ok) throw new Error(j.error);
@@ -142,54 +132,58 @@ function remove(b) {
         }
       });
     })
-    .catch(function (err) { render(); say(isOnline() ? 'Smazat se nepovedlo — ' + (err.message || 'zkus to znovu') + '.' : 'Jsi offline — smazat půjde, až se připojím.'); });
+    .catch(function (err) { render(); say(isOnline() ? 'Smazat se nepovedlo, ' + (err.message || 'zkus to znovu') + '.' : 'Jsi offline, smazat půjde, až se připojím.'); });
 }
 
-function saveName(b, input) {
-  var name = input.value.replace(/\s+/g, ' ').trim();
-  renaming = null;
-  if (!name || name === b.name) { render(); return; }
+function saveName(b, value) {
+  var name = String(value).replace(/\s+/g, ' ').trim();
+  if (!name || name === b.name) return;
   fetch(API + '/' + encodeURIComponent(b.id), {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name })
   }).then(function (r) { return r.json(); }).then(function (j) {
     if (!j.ok) throw new Error(j.error);
     upsert(j.board);
     render();
-  }).catch(function (err) { render(); say(isOnline() ? 'Přejmenovat se nepovedlo — ' + (err.message || 'zkus to znovu') + '.' : 'Jsi offline — přejmenovat půjde, až se připojím.'); });
+  }).catch(function (err) { render(); say(isOnline() ? 'Přejmenovat se nepovedlo, ' + (err.message || 'zkus to znovu') + '.' : 'Jsi offline, přejmenovat půjde, až se připojím.'); });
+}
+
+/* What can be done with one board, behind its dots. */
+function boardWindow(b) {
+  var name = ui.field({ label: 'Název', value: b.name, maxlength: 60, onEnter: function () { saveName(b, name.control.value); w.close(); } });
+  var w = ui.sheet({
+    title: 'Whiteboard',
+    mount: function (body) { fill(body, name); },
+    actions: [
+      { label: 'Uložit název', kind: 'accent', run: function (close) { close(); saveName(b, name.control.value); } },
+      { label: 'Duplikovat', run: function (close) { close(); duplicateBoard(b.id, false).then(load); } },
+      { label: 'Smazat', kind: 'dangerghost', run: function (close) { close(); remove(b); } }
+    ]
+  });
+  setTimeout(function () { name.control.focus(); name.control.select(); }, 0);
+}
+
+/* A new board wants a name first; the plane opens with it. */
+export function newWindow() {
+  function make() { w.close(); newBoard(name.control.value); }
+  var name = ui.field({ label: 'Název', value: '', placeholder: 'Nový whiteboard', maxlength: 60, onEnter: make });
+  var w = ui.sheet({
+    title: 'Nový whiteboard',
+    mount: function (body) { fill(body, name); },
+    actions: [{ label: 'Vytvořit', kind: 'accent', run: make }, { label: 'Zrušit' }]
+  });
+  setTimeout(function () { name.control.focus(); }, 0);
 }
 
 function tile(b) {
-  var current = b.id === currentBoardId();
-  if (renaming === b.id) {
-    var input = el('input.input.wbtile__nameinput', { type: 'text', maxlength: '60', 'aria-label': 'Nové jméno whiteboardu' });
-    input.value = b.name;
-    var form = el('form.wbtile__rename', {
-      onsubmit: function (ev) { ev.preventDefault(); saveName(b, input); }
-    }, [
-      input,
-      el('span.wbtile__renameacts', [
-        el('button.btn.btn--sm.btn--accent', { type: 'submit' }, 'Uložit'),
-        el('button.btn.btn--sm', { type: 'button', onclick: function () { renaming = null; render(); } }, 'Zrušit')
-      ])
-    ]);
-    input.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.stopPropagation(); renaming = null; render(); } });
-    setTimeout(function () { input.focus(); input.select(); }, 0);
-    return el('div.wbtile.is-renaming', [el('span.wbtile__frame', boardDrawing(b.preview)), form]);
-  }
-  var meta = [when(b.updated_at), objektu(b.counts.items)];
-  if (b.counts.links) meta.push(b.counts.links + ' ' + plural(b.counts.links, 'šipka', 'šipky', 'šipek'));
-  return el('div.wbtile' + (current ? '.is-current' : ''), [
-    el('button.wbtile__open', { type: 'button', onclick: function () { openBoard(b.id); }, 'aria-label': 'Otevřít ' + b.name }, [
-      el('span.wbtile__frame', [boardDrawing(b.preview), current ? el('span.wbtile__tag', 'naposledy otevřený') : null, !b.counts.items ? el('span.wbtile__blank', 'prázdný') : null]),
-      el('span.wbtile__name', b.name),
-      el('span.wbtile__meta.num', meta.join(' · '))
+  var what = objektu(b.counts.items) + (b.counts.links ? ', ' + b.counts.links + ' ' + plural(b.counts.links, 'šipka', 'šipky', 'šipek') : '');
+  return el('div.wbtile', [
+    el('button.pic', { type: 'button', title: what, onclick: function () { openBoard(b.id); }, 'aria-label': 'Otevřít ' + b.name }, [
+      el('span.pic__img.wbtile__frame', [boardDrawing(b.preview), !b.counts.items ? el('span.wbtile__blank', 'prázdný') : null]),
+      el('span.pic__name', b.name)
     ]),
-    el('div.wbtile__acts', [
-      el('button.link', { type: 'button', onclick: function () { renaming = b.id; armed = null; render(); } }, 'Přejmenovat'),
-      el('button.link', { type: 'button', onclick: function () { duplicateBoard(b.id, false).then(load); } }, 'Duplikovat'),
-      armed === b.id
-        ? el('button.btn.btn--sm.btn--dangerfill.push', { type: 'button', onclick: function () { remove(b); } }, 'Opravdu smazat?')
-        : el('button.link.link--muted.wbtile__del.push', { type: 'button', onclick: function () { arm(b.id); } }, 'Smazat')
+    el('div.wbtile__foot', [
+      el('span.pic__meta', when(b.updated_at) + (b.id === currentBoardId() ? ', naposledy otevřený' : '')),
+      el('button.wbtile__more', { type: 'button', 'aria-label': 'Whiteboard ' + b.name + ', přejmenovat, duplikovat, smazat', onclick: function () { boardWindow(b); } }, ui.icon('more'))
     ])
   ]);
 }
@@ -201,26 +195,21 @@ function render() {
     fill(grid, failed
       ? el('div.galempty', [el('span.galempty__mark.galempty__mark--err', { 'aria-hidden': 'true' }),
         el('h3', isOnline() ? 'Whiteboardy se nepodařilo načíst.' : 'Jsi offline.'),
-        el('p', 'Jsou uložené na kaceybody — ukážu je, až se spojení vrátí.'),
+        el('p', 'Jsou uložené na kaceybody. Ukážu je, až se spojení vrátí.'),
         el('button.btn', { type: 'button', onclick: load }, 'Zkusit znovu')])
-      : el('p.empty', 'Načítám whiteboardy…'));
+      : el('p.muted-3', 'Načítám whiteboardy…'));
     return;
   }
   var want = fold(find);
   var list = want ? boards.filter(function (b) { return fold(b.name).indexOf(want) !== -1; }) : boards;
-  var kids = [];
-  if (!want) kids.push(el('button.wbtile.wbtile--new', { type: 'button', onclick: newBoard }, [
-    el('span.wbtile__plus', { 'aria-hidden': 'true' }, '+'), el('span', 'Nový whiteboard')
-  ]));
-  kids = kids.concat(list.map(tile));
+  var kids = list.map(tile);
   if (!boards.length) {
-    kids.push(el('div.galempty.boards__empty', [
-      el('span.galempty__mark.galempty__mark--board', { 'aria-hidden': 'true' }),
+    kids.push(el('div.galempty', [
       el('h3', 'Zatím žádný whiteboard.'),
-      el('p', 'Plocha na myšlenky: karty s textem, barevné oblasti, obrázky, dokumenty a šipky mezi nimi. Založ první, nebo řekni Kacey „pomoz mi ujasnit si povinnosti“ — rozloží je na plochu sama.')
+      el('p', 'Plocha na myšlenky: karty s textem, barevné oblasti, obrázky, dokumenty a šipky mezi nimi. Založ první, nebo řekni Kacey „pomoz mi ujasnit si povinnosti“ a rozloží je na plochu sama.')
     ]));
   } else if (want && !list.length) {
-    kids.push(el('div.galempty.boards__empty', [
+    kids.push(el('div.galempty', [
       el('h3', 'Žádný whiteboard se tak nejmenuje.'),
       el('button.btn', { type: 'button', onclick: function () { find = ''; $('boardsFind').value = ''; render(); } }, 'Zrušit hledání')
     ]));
@@ -242,7 +231,7 @@ function chatEdited(msg) {
   return el('div.wbchat', [
     el('p.msg__who', 'Kacey'),
     ui.chatCard({
-      class: 'gchat--board', kicker: 'WHITEBOARD · UPRAVENO', title: b.name,
+      class: 'gchat--board', kicker: 'Whiteboard, upraveno', title: b.name,
       text: (parts.length ? 'Na ploše jsem ' + parts.join(', ') + '. ' : '') + 'Teď na ní je ' + objektu(b.counts.items) + '.',
       thumb: boardDrawing(b.preview), thumbClass: 'wbtile__frame', thumbLabel: 'Otevřít whiteboard', onOpen: open,
       actions: [{ label: 'Otevřít whiteboard', onClick: open }]
@@ -261,7 +250,7 @@ export function onFrame(msg) {
   if (!s || !loaded) return;
   if (msg.event === 'removed') boards = boards.filter(function (b) { return b.id !== s.id; });
   else upsert(s);
-  if (renaming !== s.id) render();
+  render();
 }
 
 /* ---- wiring ---------------------------------------------------------------------- */
@@ -272,7 +261,7 @@ export { load };
 export function initBoards(k) {
   kctx = k || null;
   if (!$('boardsGrid')) return;
-  $('boardsNew').addEventListener('click', newBoard);
+  $('boardsNew').addEventListener('click', newWindow);
   $('boardsFind').addEventListener('input', function () { find = $('boardsFind').value; render(); });
   // Changes made while the page was away arrive with nobody to frame them: read the list again.
   var away = false;
@@ -284,4 +273,10 @@ export function initBoards(k) {
   load();
 }
 
-export function disposeBoards() { listeners = []; kctx = null; clearTimeout(armTimer); }
+/** From the board itself: gone, and back to the gallery (the toast can bring it back). */
+export function removeOpen(id) {
+  var b = boards.filter(function (x) { return x.id === id; })[0];
+  if (b) { go('boards'); remove(b); }
+}
+
+export function disposeBoards() { listeners = []; kctx = null; }

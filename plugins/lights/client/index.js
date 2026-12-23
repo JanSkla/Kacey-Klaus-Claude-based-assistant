@@ -13,7 +13,7 @@
    entering the view or Hlavní, and every 30 s as a fallback (as Kacey 1).
    ========================================================================= */
 
-import { el, fill } from '/js/sdk/kit.js';
+import { el, fill, ui } from '/js/sdk/kit.js';
 import { iconHtml } from '/js/sdk/ui.js';
 import { mountLights, enterLights, unmountLights } from './lights.js';
 import { enabled, initShow, onShowChange, setShow } from './show.js';
@@ -41,7 +41,7 @@ export default function register(k) {
   k.headerChip({
     id: 'room', order: 30,
     mount: function (node) {
-      var b = el('button.lightchip#lightChip', { type: 'button', 'data-go': 'lights', title: 'Světla — otevřít ovládání', hidden: true,
+      var b = el('button.lightchip#lightChip', { type: 'button', 'data-go': 'lights', title: 'Světla, otevřít ovládání', hidden: true,
         onclick: function () { k.nav.go('lights'); } });
       b.innerHTML = BULB + '<span class="lightchip__sw" id="lightChipSw" aria-hidden="true"></span>' +
         '<span id="lightChipLabel" class="desk-only">—</span><span id="lightChipShort" class="phone-only num">—</span>';
@@ -72,13 +72,13 @@ export default function register(k) {
     var bulb = el('span');
     bulb.innerHTML = BULB;
     var btn = el('button.p-lights-room' + (ok && st.on ? '.is-on' : '') + (ok ? '' : '.is-down'), {
-      type: 'button', 'data-plugin': 'lights', title: 'Světla — otevřít ovládání',
+      type: 'button', 'data-plugin': 'lights', title: 'Světla, otevřít ovládání',
       onclick: function () { k.nav.go('lights'); }
     }, [
       bulb.firstChild, sw,
       el('span.p-lights-room__text', [
         el('span.strong', !enabled() ? 'Světla jsou vypnutá' : st ? sentence(st) : 'Načítám…'),
-        el('span.muted-3', 'lightsd · otevřít ovládání')
+        el('span.muted-3', 'Otevřít ovládání')
       ])
     ]);
     fill(host, btn);
@@ -95,11 +95,8 @@ export default function register(k) {
     id: 'lights',
     mount: function (host) {
       function draw() {
-        var box = el('input', { type: 'checkbox' });
-        box.checked = enabled();
-        box.addEventListener('change', function () { setShow(k, box.checked).then(draw); });
-        fill(host, el('label.row', [box, el('span', [el('span.strong', 'Světla v místnosti'),
-          el('span.muted-3', ' · lightsd :8080 · hlavní + u postele')])]));
+        fill(host, ui.setting({ title: 'Světla v místnosti', meta: 'hlavní a u postele, aplikace lightsd',
+          control: ui['switch']({ on: enabled(), label: 'Světla v místnosti', onChange: function (on) { return setShow(k, on).then(draw); } }) }));
       }
       draw();
     }
