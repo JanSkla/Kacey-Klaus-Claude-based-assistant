@@ -17,6 +17,8 @@
 .mini__text b { font-weight: 600; }
 .mini__artist { color: var(--ink3); }
 .mini__play { flex: none; display: grid; place-items: center; min-width: 32px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+/* A narrow web window: the page's name needs the room more. */
+@media (max-width: 1000px) { .mini__bar { max-width: 130px; } }
 /* Nothing playing: the bar is a way through to the player page. */
 .mini.is-idle .mini__text b { font-weight: 400; color: var(--ink3); }
 .mini.is-idle .mini__play { padding: 0 10px 0 6px; text-decoration: underline; text-underline-offset: 3px; }

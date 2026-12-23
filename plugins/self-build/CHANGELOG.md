@@ -1,5 +1,9 @@
 # Changelog — self-build
 
+## 1.1.4 — 2026-12-23
+
+- Nový vzhled Signál: stránky Vylepšení a Porovnání, okna a štítek v liště.
+
 ## 1.1.3 — 2026-12-23
 
 - Nový vzhled „Signál“: místo v menu a prvky v horní liště podle nového návrhu.

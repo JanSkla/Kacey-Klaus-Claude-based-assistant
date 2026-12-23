@@ -145,7 +145,7 @@ body[data-view="controller"] .top__stats { display: flex; }
 .top__badge { padding: 1px 7px; font-size: 11px; color: var(--ink2); border: 1px solid var(--line2); }
 
 /* The plugins' chips and Kacey's own state are one row, by `order` (conn 21, right after the voice plugin's). */
-.top__end { flex: 0 0 auto; margin-left: auto; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.top__end { flex: 0 1 auto; margin-left: auto; display: flex; align-items: center; gap: 6px; min-width: 0; }
 .top__end > .conn { order: 21; }
 .top__end > .topchip { order: 22; }
 .top__end > #controllerBtn { order: 1000; }

@@ -5,14 +5,13 @@
    The server owns the job (server/corelane.js) and sends it as `upgrade`
    frames; this paints it, everywhere it shows:
 
-     - the popup: confirm the brief (1a), or answer up to three questions first
-       (1b), and the "Zrušit vylepšení?" / "Zahodit návrh?" confirmations;
-     - the header chip: Navrhuji · 3/5 → Ke schválení → Dokončuji · 2/4 →
-       Nová verze připravena, with its step dropdown while busy;
+     - the window with the brief and its questions (brief.js), Zrušit zadání
+       and Zahodit návrh;
+     - the header chip: čeká na potvrzení → 3/5 → ke zkoušce → 2/4 → připraveno;
+     - its place on the page Vylepšení (jobView(), drawn by builds.js);
      - a progress card and Kacey's short notices in the chat;
-     - the comparison view (#upgrade): the running app and the branch's live
-       preview side by side, a draggable divider; a toggle on a phone; revision
-       tabs and "Upravit promptem";
+     - Porovnání (#upgrade): the running app and the branch's live preview, one
+       at a time or beside each other, the revisions and a new one;
      - the toasts "Návrh je připravený k porovnání." and "Nová verze aplikace
        je připravená." — the latter's "Přepnout teď" merges and restarts, and
        the page reloads into the new version on its own.
@@ -26,26 +25,24 @@
    element ids are Kacey 1's.
    ========================================================================= */
 
-import { $, el, fill, go, currentView, chatLog, composer } from '/js/sdk/kit.js';
+import { $, el, fill, go, currentView, chatLog, composer, openModal, confirm, ui as kitUi } from '/js/sdk/kit.js';
+import { openBrief, closeBrief, platforms } from './brief.js';
 
 var snap = { enabled: false, job: null, last: null };
 var job = null;
 var prevStage = null;
 var started = false;          // the first frame has been painted
 
-/* What only this page holds: which popup is open and what is typed into it. */
+/* What only this page holds. */
 var ui = {
-  modal: null,           // 'confirm' | 'questions' | 'cancel' | 'discard'
-  cancelFrom: null,
-  q: 0, ans: [], note: '',
-  keep: false,
-  refine: false,
-  show: 'new',           // the phone's toggle
+  show: 'new',           // 'old' | 'new' | 'both' (the web only)
   split: 0.5,
   toast: null,           // 'review' | 'ready'
   toastFor: null,        // the job id the toast was dismissed for
   card: null,            // the progress card in the chat
 };
+/* The page Vylepšení (builds.js): draw it again, show the core job on it. */
+export var page = { paint: function () {}, open: function () {}, note: function () {} };
 
 var BUSY = ['drafting', 'refining', 'finalizing', 'switching'];
 var PHONE = window.matchMedia ? window.matchMedia('(max-width: 760px)') : { matches: false };
@@ -81,14 +78,14 @@ function receiveUpgrade(msg) {
 
 /* The first frame after a page load: open what is waiting, say nothing new. */
 function boot(stage) {
-  if (stage === 'confirm' || stage === 'questions') openModal(stage);
+  if (asking(stage)) brief();
   if (stage === 'drafting' || stage === 'finalizing') ensureCard();
   if (stage === 'ready') ui.toast = 'ready';
   var flag = null;
   try { flag = sessionStorage.getItem('kacey.switched'); sessionStorage.removeItem('kacey.switched'); } catch (e) { /* private mode */ }
   if (flag && snap.last) {
     systemLine('Přepnuto na KC ' + snap.last.version + ' · ' + snap.last.short);
-    notice('Hotovo. Nová verze běží — ' + snap.last.title + '.', viewLabel(snap.last.view, snap.last.viewTitle), function () { go(snap.last.view); });
+    notice('Hotovo, nová verze běží: ' + snap.last.title + '.', viewLabel(snap.last.view, snap.last.viewTitle), function () { go(snap.last.view); });
   }
   try {
     var draft = sessionStorage.getItem('kacey.draft');
@@ -97,23 +94,25 @@ function boot(stage) {
   } catch (e) { /* private mode */ }
 }
 
+function asking(stage) { return stage === 'confirm' || stage === 'questions'; }
+
 function transition(from, to) {
   if (from === to) return;
   if (!to) {
     // Gone: cancelled, discarded, or switched.
-    closeModal();
+    closeBrief();
     removeCard();
-    ui.refine = false; ui.toast = null;
-    if (from === 'confirm' || from === 'questions') systemLine('Vylepšení zrušeno · nic se nezměnilo');
+    ui.toast = null;
+    if (asking(from)) systemLine('Vylepšení zrušeno · nic se nezměnilo');
     else if (from !== 'switching') systemLine(ui.discarded || 'Návrh zahozen');
     ui.discarded = null;
     if (currentView() === 'upgrade') go('main');
     return;
   }
-  if (to === 'confirm' || to === 'questions') { openModal(to); return; }
+  if (asking(to)) { brief(); return; }
   if (to === 'drafting') {
-    closeModal();
-    notice('Spouštím návrh na větvi ' + job.branch + '. Až bude náhled hotový, ozvu se — můžeš zatím pokračovat.');
+    closeBrief();
+    notice('Spouštím návrh na větvi ' + job.branch + '. Až bude náhled hotový, ozvu se. Zatím můžeš pokračovat.');
     ensureCard();
   }
   if (to === 'review' && (from === 'drafting' || from === 'refining' || from === 'finalizing')) {
@@ -125,9 +124,8 @@ function transition(from, to) {
     if (from === 'finalizing') notice(job.error || 'Dokončení se nepovedlo.', 'Otevřít porovnání', openCompare);
   }
   if (to === 'finalizing') {
-    ui.refine = false;
     if (currentView() === 'upgrade') go('main');
-    notice('Dokončuji funkci pro produkci na pozadí — data, ukládání, telefon, testy. Dám vědět.');
+    notice('Na pozadí to dodělávám načisto: data, ukládání, telefon, testy. Dám vědět.');
     ensureCard();
   }
   if (to === 'ready') {
@@ -157,10 +155,10 @@ function systemLine(text) {
   chatLog.append(el('li.msg.msg--rule', { role: 'note' }, [el('span', text)]));
 }
 
-/* The progress card (1c): the steps as a segmented bar and a list. */
+/* The progress card: a window lying in the chat, the steps as lines. */
 function ensureCard() {
   if (ui.card && ui.card.isConnected) return;
-  ui.card = el('li.upcard', { 'aria-live': 'polite' });
+  ui.card = el('li.box.upcard', { 'aria-live': 'polite' });
   chatLog.append(ui.card);
   paintCard();
 }
@@ -174,285 +172,128 @@ function paintCard() {
   if (!ui.card || !job) return;
   var steps = job.steps || [];
   fill(ui.card, [
-    el('div.upcard__head', [
-      el('span.upcard__dot', { 'aria-hidden': 'true' }),
-      el('b.upcard__title', job.short),
-      el('span.upcard__sub', subline()),
-    ]),
-    el('div.upcard__bar', { 'aria-hidden': 'true' }, steps.map(function (_, i) {
-      return el('span.upcard__seg' + (i < job.cur ? '.is-done' : i === job.cur ? '.is-current' : ''));
-    })),
-    stepList(steps, job.cur, 'ol.upsteps.upcard__steps'),
-    el('div.upcard__foot', [
+    el('p.box__head', job.short),
+    el('div.lines.upcard__steps', stepRows(steps.map(function (label, i) { return { label: label, done: i < job.cur, now: i === job.cur }; }))),
+    el('div.row.upcard__foot', [
       el('span.muted-3', 'Aplikace běží dál beze změny.'),
-      el('button.link.link--muted.push', { type: 'button', onclick: askDiscard }, 'Zastavit'),
+      el('button.linkbtn', { type: 'button', onclick: function () { page.open(); } }, 'Podrobnosti'),
+      el('button.linkbtn.linkbtn--danger', { type: 'button', onclick: askDiscard }, 'Zastavit')
     ]),
   ]);
 }
 
-function stepItems(steps, cur) {
-  return steps.map(function (label, i) {
-    var st = i < cur ? 'done' : i === cur ? 'cur' : 'todo';
-    return el('li', { 'data-st': st }, [el('span.upsteps__box', { 'aria-hidden': 'true' }), el('span', label + (st === 'cur' ? '…' : ''))]);
+/* The way of a job as lines: [{ label, done, now, meta }]. */
+export function stepRows(rows) {
+  return rows.map(function (r) {
+    return kitUi.row({
+      title: r.label + (r.now ? '…' : ''), done: r.done, trailing: r.meta || null,
+      leading: el('span.check.upstep' + (r.now ? '.is-now' : ''), { 'aria-hidden': 'true', 'aria-pressed': String(!!r.done) })
+    });
   });
 }
 
-function stepList(steps, cur, spec) { return el(spec, stepItems(steps, cur)); }
+/* ---- the chip and the job on the page Vylepšení ----------------------------- */
 
-function subline() {
-  if (!job) return '';
-  if (job.stage === 'finalizing') return 'Dokončování pro produkci';
-  if (job.stage === 'refining') return 'Revize ' + (job.revs.length + 1);
-  return 'Návrh · ' + job.branch;
+function progress() {
+  var of = (job.steps || []).length;
+  return of ? Math.min(job.cur + 1, of) + '/' + of : '';
 }
 
-/* ---- the chip -------------------------------------------------------------- */
-
-function chipLabel() {
-  if (!job) return '';
-  var n = (job.cur || 0) + 1, of = (job.steps || []).length;
-  var phone = PHONE.matches;
+function stateWord() {
   switch (job.stage) {
-    case 'drafting': return 'Navrhuji' + (of ? ' · ' + n + '/' + of : '');
-    case 'refining': return 'Upravuji · revize ' + (job.revs.length + 1);
-    case 'finalizing': return 'Dokončuji' + (of ? ' · ' + n + '/' + of : '');
-    case 'review': return 'Ke schválení' + (job.revs.length > 1 ? ' · revize ' + job.viewRev : '');
-    case 'ready': return phone ? 'Připraveno' : 'Nová verze připravena';
-    case 'switching': return 'Přepínám…';
-    case 'failed': return 'Nepovedlo se';
-    default: return '';
+    case 'confirm': case 'questions': return 'potvrď zadání';
+    case 'drafting': return progress() || 'navrhuji';
+    case 'refining': return 'revize ' + (job.revs.length + 1);
+    case 'finalizing': return 'dokončuji ' + progress();
+    case 'review': return 'ke zkoušce';
+    case 'ready': return 'nová verze připravená';
+    case 'switching': return 'přepínám…';
+    default: return 'nepovedlo se';
   }
 }
 
 function paintChip() {
-  var wrap = $('upChipWrap');
-  if (!wrap) return;
-  var show = !!job && job.stage !== 'confirm' && job.stage !== 'questions';
-  wrap.hidden = !show;
-  if (!show) { $('upDrop').hidden = true; return; }
   var chip = $('upChip');
-  var st = BUSY.indexOf(job.stage) !== -1 ? 'busy' : job.stage === 'review' ? 'review' : job.stage === 'ready' ? 'ready' : 'failed';
-  chip.setAttribute('data-st', st);
-  $('upChipLabel').textContent = chipLabel();
-  var of = (job.steps || []).length;
-  $('upChipProg').style.width = st === 'busy' && of ? Math.round(((job.cur + 0.5) / of) * 100) + '%' : '0';
-  chip.setAttribute('aria-expanded', String(!$('upDrop').hidden));
-  // The dropdown only while a step runs (or after it failed, to say why).
-  if (st !== 'busy' && st !== 'failed') $('upDrop').hidden = true;
-  $('upDropTitle').textContent = job.short;
-  $('upDropSub').textContent = job.stage === 'failed' ? (job.error || '') : subline();
-  fill($('upDropSteps'), job.stage === 'failed' ? [] : stepItems(job.steps || [], job.cur));
-  $('upDropStop').textContent = job.stage === 'failed' ? 'Zahodit' : 'Zastavit a zahodit';
+  if (!chip) return;
+  chip.hidden = !job;
+  if (!job) return;
+  chip.setAttribute('data-st', BUSY.indexOf(job.stage) !== -1 ? 'busy' : job.stage === 'failed' ? 'failed' : 'review');
+  chip.title = job.title;
+  chip.textContent = 'Vylepšení: ' + stateWord().trim();
 }
 
 function chipClick() {
   if (!job) return;
+  if (asking(job.stage)) return brief();
   if (job.stage === 'review') return openCompare();
-  if (job.stage === 'ready') return switchNow();
-  var drop = $('upDrop');
-  if (!drop) return;
-  drop.hidden = !drop.hidden;
-  $('upChip').setAttribute('aria-expanded', String(!drop.hidden));
+  page.open();
 }
 
-/* ---- the popup --------------------------------------------------------------- */
+/** What the page Vylepšení shows of the core job, or null. */
+export function jobView() {
+  if (!job || asking(job.stage)) return null;
+  var review = job.stage === 'review', ready = job.stage === 'ready', done = ready || job.stage === 'switching';
+  var late = job.stage === 'finalizing' || done;              // approved already
+  var steps = (job.steps || []).map(function (label, i) { return { label: label, done: i < job.cur, now: i === job.cur }; });
+  var rows = [{ label: 'Zadání potvrzeno', done: true, meta: null }];
+  if (!review && !late) rows = rows.concat(steps);
+  else rows.push({ label: 'Návrh připravený, revize ' + job.viewRev, done: true });
+  if (!late) rows.push({ label: 'Schválení', meta: review ? 'čeká na tebe' : null });
+  else {
+    rows.push({ label: 'Návrh schválený', done: true });
+    if (!done) rows = rows.concat(steps);
+    rows.push({ label: 'Přepnutí na KC ' + job.versionTo, meta: ready ? 'čeká na tebe' : null });
+  }
+  return {
+    id: 'core', short: job.short, title: job.title, state: stateWord(), waiting: review || ready, failed: job.stage === 'failed', rows: rows,
+    text: job.stage === 'failed' ? 'nepovedlo se to, aplikace se nezměnila' : ready ? 'nová verze čeká, aplikace zatím běží stará' : 'změna celé aplikace na větvi ' + job.branch,
+    error: job.error || null,
+    main: review ? { label: 'Porovnat', onClick: openCompare } : ready ? { label: 'Přepnout teď', onClick: switchNow } : null,
+    actions: job.stage === 'switching' ? [] : [{ label: job.stage === 'failed' ? 'Zahodit' : 'Zastavit a zahodit', kind: 'dangerghost', onClick: askDiscard }]
+  };
+}
 
-function openModal(kind) {
-  if (kind === 'questions' || kind === 'confirm') {
-    if (ui.modal !== 'questions' && ui.modal !== 'confirm' && ui.modal !== 'cancel') {
-      ui.q = 0; ui.ans = (job.questions || []).map(function () { return null; }); ui.note = job.note || '';
+/* ---- the windows --------------------------------------------------------------- */
+
+function brief() {
+  var j = job;
+  openBrief(j, {
+    title: 'Vylepšení aplikace', go: 'Spustit návrh',
+    facts: [['Kde', 'v jádru aplikace, nakonec se přepne celá verze'], ['Oblast', j.area], ['Zařízení', platforms(j.platforms)], ['Větev', j.branch]]
+      .filter(function (f) { return f[1]; }),
+    note: 'Pracuju na samostatné větvi. Současná verze běží dál beze změny, dokud návrh neschválíš.',
+    start: function (a) { post('start', a).catch(function () {}); },
+    // The request goes back into the composer, the window away.
+    edit: function () {
+      post('cancel').then(function () { go('main'); composer.setText(j.request); composer.focus(); }, function () {});
+    },
+    cancel: function () {
+      confirm('Zadání i odpovědi se zahodí a návrh se nespustí. Aplikace zůstane, jak je.',
+        { title: 'Zrušit zadání', ok: 'Zrušit zadání', cancel: 'Pokračovat', danger: true }).then(function (yes) { if (yes) post('cancel').catch(function () {}); });
     }
-  }
-  ui.modal = kind;
-  paintModal();
-}
-
-function closeModal() { ui.modal = null; paintModal(); }
-
-function ansOf(i) { return ui.ans[i] || job.questions[i].def; }
-function ansText(i) {
-  var q = job.questions[i];
-  return ansOf(i).map(function (k) { return q.options[k]; }).join(', ');
-}
-
-function dlg(spec, label, head, body, foot) {
-  return el(spec, { role: label.alert ? 'alertdialog' : 'dialog', 'aria-modal': 'true', 'aria-label': label.text }, [head, body, foot]);
-}
-
-function dlgHead(kicker, title, sub, onClose, extra) {
-  return el('div.updlg__head', [
-    el('div.updlg__titles', [
-      el('span.updlg__kicker' + (kicker.err ? '.is-err' : ''), kicker.text),
-      el('h2.updlg__title', title),
-      sub ? el('span.updlg__sub', sub) : null,
-    ]),
-    extra || null,
-    onClose ? el('button.updlg__x', { type: 'button', 'aria-label': 'Zavřít', onclick: onClose }, '×') : null,
-  ]);
-}
-
-function dlgFoot(buttons) {
-  return el('div.updlg__foot.updlg__foot--' + buttons.length, buttons.map(function (b) {
-    return el('button.updlg__btn' + (b.kind ? '.updlg__btn--' + b.kind : ''), { type: 'button', onclick: b.run, disabled: b.disabled }, b.label);
-  }));
-}
-
-function paintModal() {
-  var host = $('upModal');
-  if (!host) return;
-  if (!ui.modal || !job) { host.hidden = true; host.textContent = ''; return; }
-  var node = null;
-
-  if (ui.modal === 'confirm') {
-    // An answered question with the same name ("Oblast") stands in for the guess.
-    var keys = (job.questions || []).map(function (q) { return q.key; });
-    var rows = [];
-    if (keys.indexOf('Oblast') === -1) rows.push(el('span.updlg__k', 'Oblast'), el('span', job.area));
-    if (keys.indexOf('Platformy') === -1) rows.push(el('span.updlg__k', 'Platformy'), el('span', platforms(job.platforms)));
-    (job.questions || []).forEach(function (q, i) { rows.push(el('span.updlg__k', q.key), el('span', ansText(i))); });
-    rows.push(el('span.updlg__k', 'Kde'), el('span', 'Jádro aplikace — vlastní větev, nakonec přepnutí celé verze'));
-    rows.push(el('span.updlg__k', 'Větev'), el('code.updlg__branch', job.branch));
-    node = dlg('div.updlg', { text: 'Vylepšení aplikace' },
-      dlgHead({ text: 'VYLEPŠENÍ APLIKACE' }, job.title, '„' + job.request + '“', function () { closeModal(); }),
-      el('div.updlg__body', [
-        el('div.updlg__block', [el('span.updlg__k', 'Co navrhnu'), el('ul.updlg__list', job.bullets.map(function (b) { return el('li', b); }))]),
-        el('div.updlg__facts', rows),
-        ui.note ? el('div.updlg__block', [el('span.updlg__k', 'Doplnění'), el('span', ui.note)]) : null,
-        el('p.updlg__note', 'Pracuju na samostatné větvi. Aktuální verze běží dál beze změny, dokud návrh neschválíš.'),
-      ]),
-      dlgFoot([
-        { label: 'Zrušit', run: askCancel },
-        { label: 'Upravit zadání', kind: 'mid', run: editRequest },
-        { label: 'Spustit návrh', kind: 'go', run: startDraft },
-      ]));
-  }
-
-  if (ui.modal === 'questions') {
-    var q = job.questions[ui.q], cur = ui.ans[ui.q] || [];
-    var answered = job.questions.slice(0, ui.q).map(function (x, i) {
-      return el('button.updlg__done', { type: 'button', onclick: function () { ui.q = i; paintModal(); } }, [
-        el('span.updlg__donehead', [el('span.updlg__ok', 'hotovo'), x.title]),
-        el('span', ansText(i)),
-      ]);
-    });
-    var note = el('input.updlg__input', {
-      type: 'text', placeholder: 'Něco dalšího k zadání…', value: ui.note, 'aria-label': 'Něco dalšího k zadání',
-      oninput: function (ev) { ui.note = ev.target.value; },
-    });
-    node = dlg('div.updlg', { text: 'Upřesnění zadání' },
-      dlgHead({ text: 'VYLEPŠENÍ APLIKACE · UPŘESNĚNÍ' }, job.title,
-        'Než začnu, potřebuju vědět ' + countWord(job.questions.length) + '.', null,
-        el('span.updlg__count.num', (ui.q + 1) + ' / ' + job.questions.length)),
-      el('div.updlg__body', answered.concat([
-        el('div.updlg__q', [
-          el('span.updlg__qtitle', q.title),
-          q.multi ? el('span.updlg__hint', 'Vyber jednu nebo víc možností.') : null,
-          el('div.updlg__opts', { role: 'group', 'aria-label': q.title }, q.options.map(function (label, i) {
-            return el('button.updlg__opt', { type: 'button', 'aria-pressed': String(cur.indexOf(i) !== -1), onclick: function () { pick(i); } }, label);
-          })),
-        ]),
-        note,
-      ])),
-      dlgFoot([
-        { label: 'Zrušit', run: askCancel },
-        { label: 'Rozhodni za mě', kind: 'mid', run: decideForMe },
-        { label: ui.q < job.questions.length - 1 ? 'Další otázka' : 'Shrnout', kind: 'go', run: nextQ, disabled: !ui.ans[ui.q] },
-      ]));
-  }
-
-  if (ui.modal === 'cancel') {
-    node = dlg('div.updlg', { text: 'Zrušit vylepšení', alert: true },
-      dlgHead({ text: 'ZRUŠIT VYLEPŠENÍ', err: true }, 'Zrušit zadání ' + job.short + '?',
-        ui.cancelFrom === 'questions'
-          ? 'Odpovědi na doplňující otázky se zahodí. Aplikace zůstane beze změny.'
-          : 'Zadání se zahodí a návrh se nespustí. Aplikace zůstane beze změny.'),
-      null,
-      dlgFoot([
-        { label: 'Pokračovat v zadání', run: function () { openModal(ui.cancelFrom || 'confirm'); } },
-        { label: 'Zrušit vylepšení', kind: 'danger', run: function () { post('cancel'); } },
-      ]));
-  }
-
-  if (ui.modal === 'discard') {
-    node = dlg('div.updlg', { text: 'Zamítnout návrh', alert: true },
-      dlgHead({ text: 'ZAMÍTNOUT NÁVRH', err: true }, 'Zahodit návrh ' + job.short + '?', null),
-      el('div.updlg__body.updlg__body--tight', [
-        el('p.updlg__text', ['Větev ', el('code', job.branch), ' včetně všech revizí se smaže. Běžící verze KC ' + job.versionFrom + ' zůstane beze změny.']),
-        el('button.updlg__check', { type: 'button', 'aria-pressed': String(ui.keep), onclick: function () { ui.keep = !ui.keep; paintModal(); } }, [
-          el('span.updlg__box', { 'aria-hidden': 'true' }), 'Ponechat větev v archivu',
-        ]),
-      ]),
-      dlgFoot([
-        { label: 'Ponechat návrh', run: closeModal },
-        { label: 'Zahodit návrh', kind: 'danger', run: confirmDiscard },
-      ]));
-  }
-
-  host.hidden = false;
-  fill(host, node);
-  var first = host.querySelector('.updlg__opt[aria-pressed="true"], .updlg__btn--go:not([disabled]), .updlg__btn');
-  if (first && !host.contains(document.activeElement)) first.focus();
-}
-
-function platforms(list) {
-  return (list || []).map(function (p) { return p === 'telefon' ? 'telefon' : 'desktop'; })
-    .join(', ').replace(/^./, function (c) { return c.toUpperCase(); });
-}
-
-function countWord(n) { return n === 1 ? 'jednu věc' : n === 2 ? 'dvě věci' : 'tři věci'; }
-
-function pick(i) {
-  var q = job.questions[ui.q];
-  var cur = (ui.ans[ui.q] || []).slice();
-  if (q.multi) {
-    var k = cur.indexOf(i);
-    if (k >= 0) cur.splice(k, 1); else cur.push(i);
-    ui.ans[ui.q] = cur.length ? cur : null;
-  } else ui.ans[ui.q] = [i];
-  paintModal();
-}
-
-function nextQ() {
-  if (ui.q < job.questions.length - 1) ui.q++;
-  else ui.modal = 'confirm';
-  paintModal();
-}
-
-function decideForMe() {
-  ui.ans = job.questions.map(function (q, i) { return ui.ans[i] || q.def; });
-  ui.modal = 'confirm';
-  paintModal();
-}
-
-function askCancel() { ui.cancelFrom = ui.modal; ui.modal = 'cancel'; paintModal(); }
-
-/* "Upravit zadání": the request goes back into the composer, the popup away. */
-function editRequest() {
-  var text = job.request;
-  post('cancel').then(function () {
-    go('main');
-    composer.setText(text);
-    composer.focus();
-  }, function () {});
-}
-
-function startDraft() {
-  post('start', { answers: job.questions.map(function (q, i) { return ansOf(i); }), note: ui.note }).catch(function () {});
+  });
 }
 
 function askDiscard() {
-  var drop = $('upDrop');
-  if (drop) drop.hidden = true;
-  ui.keep = false;
-  ui.modal = 'discard';
-  paintModal();
-}
-
-function confirmDiscard() {
-  var keep = ui.keep;
-  ui.discarded = keep ? 'Návrh zahozen · větev archivována' : 'Návrh zahozen · větev smazána';
-  closeModal();
-  post('discard', { keep: keep }).catch(function () {});
+  if (!job) return;
+  var keep = false;
+  openModal({
+    title: 'Zahodit návrh', danger: true,
+    mount: function (body) {
+      fill(body, [
+        el('p', ['Větev ', el('b', job.branch), ' se smaže i s revizemi a daty zkoušky. Běžící verze KC ' + job.versionFrom + ' zůstane, jak je.']),
+        kitUi.setting({ title: 'Nechat větev v archivu', control: kitUi['switch']({ on: false, label: 'Nechat větev v archivu', onChange: function (on) { keep = on; } }) })
+      ]);
+    },
+    actions: [
+      { label: 'Zahodit', kind: 'danger', run: function (close) {
+        close();
+        ui.discarded = keep ? 'Návrh zahozen · větev je v archivu' : 'Návrh zahozen · větev smazána';
+        post('discard', { keep: keep }).catch(function () {});
+      } },
+      { label: 'Nechat' }
+    ]
+  });
 }
 
 /* ---- the toasts ------------------------------------------------------------------ */
@@ -469,11 +310,10 @@ function paintToast() {
   box.setAttribute('data-kind', kind);
   $('upToastTitle').textContent = kind === 'ready' ? 'Nová verze aplikace je připravená.' : 'Návrh je připravený k porovnání.';
   $('upToastSub').textContent = kind === 'ready'
-    ? 'KC ' + job.versionTo + ' · ' + job.short + '. Chat i rozepsaný text zůstanou.'
-    : job.short + ' · revize ' + job.viewRev + ' na větvi ' + job.branch + '.';
+    ? 'KC ' + job.versionTo + ', ' + job.short + '. Chat i rozepsaný text zůstanou.'
+    : job.short + ', revize ' + job.viewRev + '.';
   var goBtn = $('upToastGo');
   goBtn.textContent = kind === 'ready' ? 'Přepnout teď' : 'Porovnat';
-  goBtn.className = 'btn uptoast__go ' + (kind === 'ready' ? 'btn--okfill' : 'btn--accent');
 }
 
 /* ---- the switch -------------------------------------------------------------------- */
@@ -494,7 +334,7 @@ function showSwitching(info) {
   var note = $('upSwitchNote');
   note.hidden = info.restart !== 'manual';
   note.textContent = info.restart === 'manual'
-    ? 'Nová verze je nahraná. Kacey se sama nerestartuje — na serveru spusť: sudo systemctl restart kacey'
+    ? 'Nová verze je nahraná. Kacey se sama nerestartuje, na serveru spusť: sudo systemctl restart kacey'
     : '';
   // Keep what was being typed; the page reloads when the new version answers.
   try {
@@ -538,36 +378,30 @@ var frameKey = { old: '', neu: '' };
 
 function paintCompare() {
   if (!job || !viewReady) return;
-  $('upTitle').textContent = job.title;
-  $('upBranch').textContent = job.branch;
-  $('upSub').textContent = (job.summary ? 'změněno: ' + job.summary + ' · ' : '') + 'celá aplikace · náhled nemusí být plně funkční';
+  page.note(job.short + ', revize ' + job.viewRev);
   var err = $('upErr');
   err.hidden = !job.error || job.stage === 'failed';
   err.textContent = job.error || '';
-  $('upOldMeta').textContent = 'KC ' + job.versionFrom + ' · běžící verze';
-  $('upNewMeta').textContent = 'KC ' + job.versionTo + ' · revize ' + job.viewRev;
-
-  // Revision tabs once there is more than one.
-  var revs = $('upRevs');
-  revs.hidden = job.revs.length < 2;
-  fill(revs, job.revs.map(function (r) {
-    return el('button.uprevs__opt', {
-      type: 'button', 'aria-pressed': String(r.n === job.viewRev), disabled: job.stage !== 'review',
-      onclick: function () { if (r.n !== job.viewRev) post('rev', { n: r.n }).catch(function () {}); },
-    }, [el('span.desk-only', 'Revize '), el('span.phone-only', 'R'), String(r.n)]);
-  }));
+  $('upSub').textContent = 'Obě verze běží živě vedle sebe: KC ' + job.versionFrom + ' a KC ' + job.versionTo +
+    (job.summary ? ' (změněno: ' + job.summary + ')' : '') + '. Data zkoušky jsou jen kopie, náhled nemusí umět všechno.';
 
   var review = job.stage === 'review', ready = job.stage === 'ready';
-  ['upApprove', 'upApproveM'].forEach(function (id) {
-    var b = $(id);
-    b.disabled = !(review || ready);
-    b.textContent = ready ? 'Přepnout teď' : id === 'upApproveM' ? 'Schválit' : 'Schválit a dokončit';
-    b.classList.toggle('btn--okfill', ready);
-    b.classList.toggle('btn--accent', !ready);
-  });
-  ['upRefineBtn', 'upRefineM'].forEach(function (id) { $(id).disabled = !review && job.stage !== 'refining'; });
-  $('upRefineBtn').setAttribute('aria-expanded', String(ui.refine));
-  $('upRefineBtn').classList.toggle('is-open', ui.refine);
+  var asks = (job.hist || []).filter(function (h) { return / připomínka$/.test(h.who); });
+  fill($('upRevs'), job.revs.map(function (r, i) {
+    var row = kitUi.row({ title: 'Revize ' + r.n, meta: (i ? asks[i - 1] && asks[i - 1].text : job.request) || r.summary,
+      onClick: function () { if (review && r.n !== job.viewRev) post('rev', { n: r.n }).catch(function () {}); } });
+    if (r.n === job.viewRev) { row.classList.add('is-current'); row.setAttribute('aria-current', 'true'); }
+    return row;
+  }));
+  fill($('upHist'), (job.hist || []).map(function (h) { return kitUi.row({ title: h.text, meta: h.who }); }));
+
+  var approve = $('upApprove');
+  approve.disabled = !(review || ready);
+  approve.textContent = ready ? 'Přepnout teď' : 'Schválit a dokončit';
+  var restore = $('upRestore');
+  restore.hidden = job.revs.length < 2 || !review;
+  restore.textContent = 'Vrátit revizi ' + (job.revs.length - 1);
+  paintRefine();
 
   // The two frames: only reloaded when what they show changed.
   var oldKey = '/?embed=1#' + job.view;
@@ -579,42 +413,20 @@ function paintCompare() {
   }
 
   var busy = $('upBusy');
-  var working = job.stage === 'refining' || job.stage === 'finalizing' || !job.preview.ready;
-  busy.hidden = !working;
-  $('upBusyLabel').textContent = job.stage === 'refining' || job.stage === 'finalizing' ? chipLabel() : 'Spouštím náhled…';
-  $('upBusyStep').textContent = job.steps && job.steps[job.cur] ? job.steps[job.cur] + '…' : '';
+  busy.hidden = !(job.stage === 'refining' || job.stage === 'finalizing' || !job.preview.ready);
+  busy.textContent = !busy.hidden && job.steps && job.steps[job.cur] ? job.steps[job.cur] + '…' : 'Spouštím náhled…';
 
-  // Split and the phone toggle.
+  var show = PHONE.matches && ui.show === 'both' ? 'new' : ui.show;
   var split = $('upSplit');
-  split.setAttribute('data-show', ui.show);
-  split.style.gridTemplateColumns = PHONE.matches ? '' : 'minmax(0,' + ui.split + 'fr) 12px minmax(0,' + (1 - ui.split) + 'fr)';
-  $('upSplitLabel').textContent = Math.round(ui.split * 100) + ' / ' + Math.round((1 - ui.split) * 100);
-  var opts = document.querySelectorAll('[data-up-show]');
-  for (var i = 0; i < opts.length; i++) opts[i].setAttribute('aria-pressed', String(opts[i].getAttribute('data-up-show') === ui.show));
-
-  paintRefine();
+  split.setAttribute('data-show', show);
+  split.style.gridTemplateColumns = show === 'both' ? 'minmax(0,' + ui.split + 'fr) 12px minmax(0,' + (1 - ui.split) + 'fr)' : '';
+  [].forEach.call($('upSeg').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-up-show') === show)); });
   scaleFrames();
 }
 
 function paintRefine() {
-  var aside = $('upRefine');
-  if (!aside) return;
-  aside.hidden = !ui.refine;
-  $('upGrid').classList.toggle('has-refine', ui.refine);
-  document.body.classList.toggle('is-uprefine', ui.refine);
-  if (!ui.refine || !job) return;
-  var next = job.revs.length + 1;
-  $('upNextRev').textContent = '→ revize ' + next;
-  $('upHistCount').textContent = String(job.hist.length);
-  fill($('upHist'), job.hist.map(function (h) {
-    return el('div.uprefine__item' + (/^Kacey/.test(h.who) ? '.is-kacey' : ''), [el('span.uprefine__who', h.who), el('p.uprefine__said', h.text)]);
-  }));
-  var restore = $('upRestore');
-  restore.hidden = job.revs.length < 2 || job.stage !== 'review';
-  $('upRestoreSub').textContent = 'Revize ' + (job.revs.length - 1) + ' · poslední úprava se zahodí';
-  var go = $('upRefineGo');
-  go.textContent = 'Vytvořit revizi ' + next;
-  go.disabled = !$('upRefineText').value.trim() || job.stage !== 'review';
+  if (!viewReady || !job) return;
+  $('upRefineGo').disabled = !$('upRefineText').value.trim() || job.stage !== 'review';
 }
 
 /* Desktop: each version is drawn at 1440px wide and scaled to its pane. */
@@ -674,7 +486,6 @@ function submitRefine() {
   if (!text) return;
   post('refine', { text: text }).then(function () {
     box.value = '';
-    if (PHONE.matches) ui.refine = false;
     paintCompare();
   }, function () {});
 }
@@ -690,8 +501,8 @@ function viewLabel(view, title) {
 function paint() {
   paintChip();
   paintCard();
-  paintModal();
   paintToast();
+  page.paint();
   if (currentView() === 'upgrade') {
     if (!job || ['review', 'refining', 'finalizing', 'ready'].indexOf(job.stage) === -1) go('main');
     else if (viewReady) paintCompare();
@@ -702,68 +513,24 @@ function paint() {
 
 var viewReady = false;
 
-/* The header chip: Kacey 1 public/index.html #upChipWrap. */
-var CHIP_HTML =
-  '<span class="upchipwrap" id="upChipWrap" hidden>' +
-    '<button type="button" class="upchip" id="upChip" data-st="busy" aria-expanded="false" aria-controls="upDrop">' +
-      '<span class="upchip__dot" aria-hidden="true"></span><span id="upChipLabel"></span>' +
-      '<span class="upchip__prog" id="upChipProg" aria-hidden="true"></span>' +
-    '</button>' +
-    '<div class="updrop" id="upDrop" role="dialog" aria-label="Vylepšení aplikace" hidden>' +
-      '<div class="updrop__head"><b id="upDropTitle"></b><span id="upDropSub"></span></div>' +
-      '<ol class="upsteps" id="upDropSteps"></ol>' +
-      '<div class="updrop__foot">' +
-        '<button type="button" class="link" id="upDropChat">Ukázat v chatu</button>' +
-        '<button type="button" class="link link--muted" id="upDropStop">Zastavit a zahodit</button>' +
-      '</div>' +
-    '</div>' +
-  '</span>';
-
-/* The popup, the "ready" notice and the switch: Kacey 1 public/index.html. */
+/* The "ready" notice and the switch: Kacey 1 public/index.html. */
 var OVERLAY_HTML =
-  '<div class="upmodal" id="upModal" hidden></div>' +
-  '<div class="uptoast" id="upToast" role="status" hidden>' +
-    '<div class="uptoast__body">' +
-      '<b class="uptoast__title" id="upToastTitle"></b>' +
-      '<span class="uptoast__sub" id="upToastSub"></span>' +
-      '<div class="uptoast__acts">' +
-        '<button type="button" class="btn uptoast__go" id="upToastGo"></button>' +
-        '<button type="button" class="btn" id="upToastLater">Později</button>' +
-      '</div>' +
-    '</div>' +
+  '<div class="toast uptoast" id="upToast" role="status" hidden>' +
+    '<div class="uptoast__text"><b id="upToastTitle"></b><span id="upToastSub"></span></div>' +
+    '<button type="button" class="btn toast__action" id="upToastGo"></button>' +
+    '<button type="button" class="toast__x" id="upToastLater" aria-label="Později">×</button>' +
   '</div>' +
   '<div class="upswitch" id="upSwitch" role="status" hidden>' +
-    '<span class="upswitch__dot" aria-hidden="true"></span>' +
-    '<span id="upSwitchText">Přepínám…</span>' +
+    '<span class="upswitch__text" id="upSwitchText">Přepínám…</span>' +
     '<span class="upswitch__note" id="upSwitchNote" hidden></span>' +
   '</div>';
 
 export function mountChip(node) {
-  node.innerHTML = CHIP_HTML;               // static markup, no user text
-  $('upChip').addEventListener('click', chipClick);
-  $('upDropChat').addEventListener('click', function () {
-    $('upDrop').hidden = true;
-    go('main');
-    if (ui.card) ui.card.scrollIntoView({ block: 'nearest' });
-  });
-  $('upDropStop').addEventListener('click', askDiscard);
+  fill(node, el('button.upchip', { type: 'button', id: 'upChip', hidden: true, onclick: chipClick }));
   paintChip();
 }
 
-/* The dropdown closes on a click anywhere else; Escape steps back in the popup. */
-function onDocClick(ev) {
-  var drop = $('upDrop'), wrap = $('upChipWrap');
-  if (!drop || !wrap) return;
-  if (!drop.hidden && !wrap.contains(ev.target)) { drop.hidden = true; $('upChip').setAttribute('aria-expanded', 'false'); }
-}
-function onDocKey(ev) {
-  if (ev.key !== 'Escape' || !ui.modal) return;
-  ev.stopPropagation();
-  if (ui.modal === 'cancel') openModal(ui.cancelFrom || 'confirm');
-  else if (ui.modal === 'discard') closeModal();
-  else askCancel();
-}
-function onPhoneChange() { paintChip(); if (viewReady && currentView() === 'upgrade') paintCompare(); }
+function onPhoneChange() { if (viewReady && currentView() === 'upgrade') paintCompare(); }
 
 export function mountOverlay(node) {
   node.innerHTML = OVERLAY_HTML;            // static markup, no user text
@@ -774,45 +541,28 @@ export function mountOverlay(node) {
     if (job) ui.toastFor = job.id + ui.toast;
     paintToast();
   });
-  $('upModal').addEventListener('click', function (ev) {
-    // The backdrop closes only the destructive confirmations; the brief stays.
-    if (ev.target === $('upModal') && (ui.modal === 'discard')) closeModal();
-  });
-  document.addEventListener('click', onDocClick);
-  document.addEventListener('keydown', onDocKey, true);
   if (PHONE.addEventListener) PHONE.addEventListener('change', onPhoneChange);
-  paintModal();
   paintToast();
 }
 
 export function unmountOverlay() {
-  document.removeEventListener('click', onDocClick);
-  document.removeEventListener('keydown', onDocKey, true);
+  closeBrief();
   if (PHONE.removeEventListener) PHONE.removeEventListener('change', onPhoneChange);
-  document.body.classList.remove('is-uprefine');
 }
 
 export function mountView() {
-  ['upDiscard', 'upDiscardM'].forEach(function (id) { $(id).addEventListener('click', askDiscard); });
-  ['upApprove', 'upApproveM'].forEach(function (id) { $(id).addEventListener('click', approveOrSwitch); });
-  ['upRefineBtn', 'upRefineM'].forEach(function (id) {
-    $(id).addEventListener('click', function () {
-      ui.refine = !ui.refine;
-      paintCompare();
-      if (ui.refine) $('upRefineText').focus();
-    });
-  });
-  $('upRefineClose').addEventListener('click', function () { ui.refine = false; paintCompare(); });
+  $('upDiscard').addEventListener('click', askDiscard);
+  $('upApprove').addEventListener('click', approveOrSwitch);
   $('upRefineText').addEventListener('input', paintRefine);
   $('upRefineText').addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); submitRefine(); }
   });
   $('upRefineGo').addEventListener('click', submitRefine);
   $('upRestore').addEventListener('click', function () { post('restore').catch(function () {}); });
-  var opts = document.querySelectorAll('[data-up-show]');
-  for (var i = 0; i < opts.length; i++) {
-    opts[i].addEventListener('click', function (ev) { ui.show = ev.currentTarget.getAttribute('data-up-show'); paintCompare(); });
-  }
+  $('upSeg').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-up-show]');
+    if (b) { ui.show = b.getAttribute('data-up-show'); paintCompare(); }
+  });
   wireSplit();
   viewReady = true;
 }
@@ -833,7 +583,6 @@ export function leaveView() {
     if (n) n.removeAttribute('src');
     frameKey.old = ''; frameKey.neu = '';
   }
-  document.body.classList.remove('is-uprefine');
   setTimeout(paintToast, 0);
 }
 
@@ -846,5 +595,4 @@ export function refresh() {
   }, function () {});
 }
 
-/* The plugin lane (builds.js) draws its popup, notices and steps with the same pieces. */
-export { receiveUpgrade, noteVersion, dlg, dlgHead, dlgFoot, platforms, notice, systemLine, stepList };
+export { receiveUpgrade, noteVersion, notice, systemLine };

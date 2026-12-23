@@ -4,11 +4,12 @@
    #upSwitch — and its rules in public/styles.css; protocol.js's `upgrade`
    case and noteVersion on `ready`; app.js initUpgrade().)
 
-     chip     self-build.job       the job chip in the header (+ step dropdown)
-     overlay  self-build.dialogs   the popup, the toasts, the switch screen
-     view     upgrade              the comparison (#upgrade, no nav entry)
+     chip     self-build.job       the core job in the header
+     overlay  self-build.dialogs   the toasts, the switch screen
+     view     upgrade              Porovnání of the whole app (#upgrade, no nav entry)
      chip     self-build.build     the plugin builds: state, or "úprava: …"
-     view     builds               the plugin lane's card (#builds, builds.js)
+     view     builds               Vylepšení: what is being built, both lanes (#builds, builds.js)
+     view     compare              Porovnání of a plugin's two versions (#compare, no nav entry)
 
    A copy of the app framed in the comparison (?embed=1) shows none of it, as
    in Kacey 1. The server pushes nothing on connect: the job is fetched at
@@ -28,7 +29,7 @@ export default function register(k) {
 
   k.view({
     id: 'upgrade',
-    className: 'view--full view--upgrade',
+    className: 'view--wide',
     template: './view.html',
     css: './view.css',
     mount: function () { mountView(); },
@@ -40,12 +41,13 @@ export default function register(k) {
   k.headerChip({ id: 'job', order: 10, mount: mountChip });
   k.overlay({
     id: 'dialogs',
-    mount: function (node) { mountOverlay(node); builds.mountDialog(node); },
-    unmount: function () { unmountOverlay(); builds.unmountDialog(); },
+    mount: function (node) { mountOverlay(node); },
+    unmount: unmountOverlay,
   });
 
   builds.init(k);
-  k.view({ id: 'builds', className: 'view--full view--builds', mount: builds.mountView, enter: builds.enterView, leave: builds.leaveView, unmount: builds.leaveView });
+  k.view({ id: 'builds', className: 'view--wide', mount: builds.mountView, enter: builds.enterView, leave: builds.leaveView, unmount: builds.leaveView });
+  k.view({ id: 'compare', className: 'view--wide', mount: builds.mountCompare, enter: builds.enterCompare, leave: builds.leaveCompare, unmount: builds.leaveCompare });
   k.headerChip({ id: 'build', order: 11, mount: builds.mountChip });
   k.on('builds', builds.receive);
   k.turnContext(builds.turnContext);

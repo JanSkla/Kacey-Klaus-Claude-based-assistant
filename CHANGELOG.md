@@ -22,6 +22,20 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.13 — 2026-12-23
+
+Nový vzhled „Signál“, krok 5 ze 7, čtvrtá část: Vylepšení a Porovnání.
+
+- **Vylepšení:** stránka v menu, kde je vidět, co se staví, jak daleko to je, připomínky
+  a co se udělalo dřív. Patří tam změny pluginů i celé aplikace.
+- **Nové vylepšení:** okno, kde popíšeš, co chceš. Pošle to Kacey do chatu a ta ti zadání
+  ukáže k potvrzení.
+- **Porovnání:** původní a nová verze v rámečku, na webu i vedle sebe. Vpravo přijmout
+  nebo zamítnout, nová oprávnění a revize.
+- **Zadání:** jedno okno pro obě cesty, všechny otázky najednou s předvybranou odpovědí.
+  Když ho zavřeš, nic se nezahodí a otevřeš ho znovu ze štítku v liště.
+- Horní lišta v užším okně (761 až 1000 px) už nepřetéká.
+
 ## KC 2.0.12 — 2026-12-23
 
 Nový vzhled „Signál“, krok 5 ze 7, třetí část: Domů a rozložení.

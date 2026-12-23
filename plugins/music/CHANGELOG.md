@@ -1,5 +1,9 @@
 # music — changelog
 
+## 1.0.6 — 2026-12-23
+
+- Přehrávač v horní liště je v užším okně (do 1000 px) kratší, aby se vešel název stránky.
+
 ## 1.0.5 — 2026-12-23
 
 - Nový vzhled „Signál“: blok na stránce Domů bez rámečku, nadpis a řádky.

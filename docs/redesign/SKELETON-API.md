@@ -774,7 +774,7 @@ requires the owner to tick its capabilities on the Plugins page.
 
 ## 8. Self-build (plugin lane) — as built
 DECISIONS D9, D12–D14. Code: `plugins/self-build/server/pluginlane.js` (jobs, rounds, accept, git),
-`server/lane/` (`guard.js`, `agent.js`, `check.mjs`, `smoke.mjs`, `gate.js`), `client/builds.js`; in the
+`server/lane/` (`guard.js`, `agent.js`, `check.mjs`, `smoke.mjs`, `gate.js`), `client/builds.js`, `client/brief.js`; in the
 skeleton `core/plugins/candidates.js` and the candidate part of `host.js`.
 
 **The way of a build** (kv `builds`, stage in brackets). `app_upgrade_request` with `lane: "plugin"`

@@ -8,11 +8,11 @@ Python sidecars, the Android app, the PWA manifest or the service worker.
 ## Plugin lane
 How it works, its limits and what they do not cover:
 [SKELETON-API §8](../../docs/redesign/SKELETON-API.md). From the owner's side: confirm
-the brief in the popup → the header chip shows the steps → the view **Sestavení**
-(`#builds`) shows the old and the new version side by side, the thread of rounds with
-a box for the next remark, and what the candidate newly asks for → tick it and
+the brief in its window → the header chip and the page **Vylepšení** (`#builds`) show
+the steps and take remarks → **Porovnání** (`#compare`) shows the old and the new
+version, the revisions and what the candidate newly asks for → allow it and
 **Přijmout**, or **Zamítnout**. "Upravovat v chatu" pins the build to the chat (chip
-"úprava: <název>", × ends it): what is said about it then lands on the card.
+"úprava: <název>", × ends it): what is said about it then lands on the page.
 
 | | |
 |---|---|
@@ -20,7 +20,8 @@ a box for the next remark, and what the candidate newly asks for → tick it and
 | `server/lane/guard.js` | the paths the agent may read and write |
 | `server/lane/agent.js` | its tools and the SDK options |
 | `server/lane/check.mjs`, `smoke.mjs`, `gate.js` | the gate |
-| `client/builds.js` | popup, chip, the card with the comparison |
+| `client/builds.js` | chip, the pages Vylepšení and Porovnání, the window Nové vylepšení |
+| `client/brief.js` | the window with the brief, for both lanes |
 
 Tools `build_feedback { text, plugin? }` and `build_accept { plugin? }` (opens the
 confirmation, never accepts). Frame `builds { enabled, builds }`. Routes
@@ -89,9 +90,9 @@ sessionsWithUpgrade() -> string[]          // chats that asked for an improvemen
 ```
 
 ## Surfaces
-- header chip `job` — the job chip + step dropdown; header chip `build` — the plugin builds
-- overlay `dialogs` — the popup, the toasts, the switch screen
-- view `upgrade` — the comparison (no nav entry); view `builds` — Sestavení (no nav entry)
+- header chip `job` — the core job; header chip `build` — the plugin builds
+- overlay `dialogs` — the toasts, the switch screen
+- view `builds` — Vylepšení; view `compare` — a plugin's two versions; view `upgrade` — the whole app's (the last two have no nav entry)
 - history: `ctx.history.tags` → "vylepšení"
 
 ## Data

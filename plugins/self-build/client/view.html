@@ -1,70 +1,52 @@
-<!-- self-build: the comparison (#upgrade). Claude Design "Kacey Self-Update" 1d/1h/1g.
-     Both versions live: the running app on the left, the kaceyFeature branch's
-     preview (a second Kacey on its own port, framed at /preview/) on the right;
-     a phone toggles between them. Moved from Kacey 1 public/index.html. -->
-  <div class="upbar">
-    <div class="upbar__text">
-      <b class="upbar__title" id="upTitle"></b>
-      <span class="upbar__sub"><code id="upBranch"></code> · <span id="upSub"></span></span>
-      <span class="upbar__err" id="upErr" hidden></span>
+<!-- self-build: Porovnání of the core lane (#upgrade). Both versions live: the running
+     app and the kaceyFeature branch's preview (a second Kacey on its own port, framed at
+     /preview/). One at a time, on the web also side by side with a divider. -->
+<section class="col page page--full upcmp">
+  <div class="row">
+    <span class="seg touch" id="upSeg" role="group" aria-label="Verze">
+      <button type="button" class="seg__opt" data-up-show="old">Původní</button>
+      <button type="button" class="seg__opt" data-up-show="new">Nová</button>
+      <button type="button" class="seg__opt desk-only" data-up-show="both">Vedle sebe</button>
+    </span>
+    <span class="upcmp__err" id="upErr" role="alert" hidden></span>
+  </div>
+  <div class="upsplit" id="upSplit" data-show="new">
+    <section class="box uppane uppane--old" aria-label="Původní verze">
+      <h2 class="box__head">Původní verze</h2>
+      <div class="uppane__body" id="upOldBody"><iframe class="uppane__frame" id="upOld" title="Původní verze"></iframe></div>
+    </section>
+    <div class="upsplit__handle" id="upHandle" role="separator" aria-orientation="vertical" aria-label="Posunout dělič"
+         title="Táhni, dvojklik je půl na půl" tabindex="0"><span aria-hidden="true"></span></div>
+    <section class="box uppane uppane--new" aria-label="Nová verze">
+      <h2 class="box__head">Nová verze</h2>
+      <div class="uppane__body" id="upNewBody">
+        <iframe class="uppane__frame" id="upNew" title="Nová verze"></iframe>
+        <p class="upbusy" id="upBusy" role="status" hidden></p>
+      </div>
+    </section>
+  </div>
+  <p class="muted-3" id="upSub"></p>
+</section>
+
+<aside class="col sidecol">
+  <div class="pagedock">
+    <button type="button" class="btn btn--accent" id="upApprove">Schválit a dokončit</button>
+    <button type="button" class="btn btn--dangerghost" id="upDiscard">Zamítnout</button>
+  </div>
+  <section>
+    <h2 class="sideh">Upravit zadáním</h2>
+    <div class="lines" id="upRevs"></div>
+    <div class="field">
+      <label class="field__cap" for="upRefineText">Co mám na návrhu změnit?</label>
+      <textarea class="input" id="upRefineText" rows="4" maxlength="4000"></textarea>
     </div>
-    <span class="uprevs" id="upRevs" role="group" aria-label="Revize" hidden></span>
-    <button type="button" class="btn upbar__btn desk-only" id="upDiscard">Zamítnout</button>
-    <button type="button" class="btn upbar__btn desk-only" id="upRefineBtn" aria-expanded="false" aria-controls="upRefine">Upravit promptem</button>
-    <button type="button" class="btn btn--accent upbar__btn upbar__go desk-only" id="upApprove">Schválit a dokončit</button>
-  </div>
-
-  <div class="upwhich phone-only" role="group" aria-label="Verze">
-    <button type="button" class="upwhich__opt" data-up-show="old" aria-pressed="false"><span class="upwhich__dot upwhich__dot--old" aria-hidden="true"></span>Původní</button>
-    <button type="button" class="upwhich__opt" data-up-show="new" aria-pressed="true"><span class="upwhich__dot" aria-hidden="true"></span>Nová</button>
-  </div>
-
-  <div class="upgrid" id="upGrid">
-    <div class="upsplit" id="upSplit" data-show="new">
-      <div class="uppane uppane--old">
-        <div class="uppane__head"><span class="uppane__dot uppane__dot--old" aria-hidden="true"></span><b>PŮVODNÍ</b><span id="upOldMeta"></span></div>
-        <div class="uppane__body" id="upOldBody"><iframe class="uppane__frame" id="upOld" title="Původní verze"></iframe></div>
-      </div>
-      <div class="upsplit__handle" id="upHandle" role="separator" aria-orientation="vertical" aria-label="Posunout dělič"
-           title="Táhni · dvojklik = 50 / 50" tabindex="0"><span aria-hidden="true"></span></div>
-      <div class="uppane uppane--new">
-        <div class="uppane__head"><span class="uppane__dot" aria-hidden="true"></span><b>NOVÁ</b><span id="upNewMeta"></span></div>
-        <div class="uppane__body" id="upNewBody">
-          <iframe class="uppane__frame" id="upNew" title="Nová verze"></iframe>
-          <div class="upbusy" id="upBusy" hidden>
-            <span class="upbusy__line"><span class="upbusy__dot" aria-hidden="true"></span><span id="upBusyLabel"></span></span>
-            <span class="upbusy__step" id="upBusyStep"></span>
-          </div>
-        </div>
-      </div>
-      <span class="upsplit__label num" id="upSplitLabel" aria-hidden="true">50 / 50</span>
+    <div class="row upcmp__acts">
+      <button type="button" class="btn" id="upRefineGo" disabled>Vytvořit revizi</button>
+      <button type="button" class="btn" id="upRestore" hidden></button>
     </div>
-
-    <!-- Upravit promptem: a new revision on the same branch. Desktop: a column;
-         phone: a bottom sheet. -->
-    <aside class="uprefine" id="upRefine" aria-label="Upravit návrh" hidden>
-      <div class="uprefine__head"><b>Upravit návrh</b><span class="uprefine__next" id="upNextRev"></span>
-        <button type="button" class="uprefine__x" id="upRefineClose" aria-label="Zavřít">×</button></div>
-      <div class="uprefine__body">
-        <details class="uprefine__hist" id="upHistBox" open>
-          <summary>Historie zadání<span id="upHistCount"></span></summary>
-          <div class="uprefine__list" id="upHist"></div>
-        </details>
-      </div>
-      <div class="uprefine__foot">
-        <textarea class="input uprefine__text" id="upRefineText" rows="4" placeholder="Co mám na návrhu změnit?"></textarea>
-        <button type="button" class="uprestore" id="upRestore" hidden>
-          <svg viewBox="0 0 32 32" width="16" height="16" aria-hidden="true"><path d="M18 28A12 12 0 1 0 6 16v6.2l-3.6-3.6L1 20l6 6 6-6-1.4-1.4L8 22.2V16a10 10 0 1 1 10 10z" fill="currentColor"/></svg>
-          <span class="uprestore__text"><span>Obnovit předchozí revizi</span><span class="uprestore__sub" id="upRestoreSub"></span></span>
-        </button>
-        <button type="button" class="btn btn--accent uprefine__go" id="upRefineGo" disabled>Vytvořit revizi</button>
-      </div>
-    </aside>
-  </div>
-
-  <!-- phone: the decisions dock under the preview -->
-  <div class="upacts phone-only">
-    <button type="button" class="btn" id="upDiscardM">Zamítnout</button>
-    <button type="button" class="btn" id="upRefineM">Upravit</button>
-    <button type="button" class="btn btn--accent" id="upApproveM">Schválit</button>
-  </div>
+    <details class="plugwin__all">
+      <summary>Celé zadání</summary>
+      <div class="lines" id="upHist"></div>
+    </details>
+  </section>
+</aside>
