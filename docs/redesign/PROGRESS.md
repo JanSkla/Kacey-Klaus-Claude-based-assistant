@@ -1,6 +1,6 @@
 # Kacey 2 — port progress
 
-**State 2026-12-23.** kaceybody runs the new look "Signál", **KC 2.0.17**, since 08:41 (branch `claude/kacey-signal-redesign`, on the host the branch `kacey-signal`); the owner wants it kept. The app 1.1 is in the phone since 08:45. **KC 2.0.18** (the opening animation on every load, plugins fetched together) is ready on the branch, not pushed, not deployed. How to go back to 2.0.5: [MIGRATION.md](MIGRATION.md), the last part. The state before it is the tag `kc-2.0.5-pred-redesignem`.
+**State 2026-12-23.** kaceybody runs the new look "Signál", **KC 2.0.18**, since 08:55 (2.0.17 since 08:41; branch `claude/kacey-signal-redesign`, on the host the branch `kacey-signal`); the owner wants it kept. The app 1.1 is in the phone since 08:45. 2.0.18 brought the opening animation on every load and the plugins fetched together; on the real phone the last plugin file was in 6.4 s after the start (204 files, about 105 ms per trip). How to go back to 2.0.5: [MIGRATION.md](MIGRATION.md), the last part. The state before it is the tag `kc-2.0.5-pred-redesignem`.
 
 Next: the owner tries it out; then their decisions on the voice conversation ([HLAS-NAVRH.md](HLAS-NAVRH.md), nothing is built).
 

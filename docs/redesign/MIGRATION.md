@@ -181,6 +181,8 @@ change after `android/app/build/outputs/apk/debug/app-debug.apk` (1.1) is instal
 
 ## KC 2.0.18: the opening animation on every load
 
+**Done 2026-12-23 08:55** by the owner: 18 plugins running, the new page loaded in the phone app.
+
 Only files of the page changed (`public/`), nothing on the server and no data, so no new backup. The
 owner runs it from this PC, one line; `git switch kacey-signal` first, so the way back never moves:
 
