@@ -5,8 +5,8 @@
 
    At night the wake word is a question, not getting up: the server keeps the
    sleep state and sets `sleep.night_wake` (sleep.js). While that is set the
-   page shows only this — what was asked, what Kacey said, "Zpět spát" — dim,
-   no panels, no filled accent. After 20 s of quiet, or on "Zpět spát", the
+   page shows only this — the time, what was asked, what Kacey said, "Zpět
+   spát" — in the evening's colours whatever the look, no filled accent. After 20 s of quiet, or on "Zpět spát", the
    server turns the screen off; the night run is not touched.
 
    Taps in here are not interactions (net/activity.js skips `.nightview`):
@@ -21,7 +21,7 @@ var QUIET_S = 20;
 var root = null, refs = {}, quiet = 0, ticker = null, sent = false;
 var showFn = function () {}, hideFn = function () {};
 
-function hm(d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+function hm(d) { return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
 
 /* The last thing asked and the last reply, read off the chat log, so this
    view needs no second copy of the conversation. */
@@ -40,35 +40,33 @@ function lastLines() {
 
 /** The takeover's mount: the view's DOM inside the takeover element. */
 export function mountNightView(host) {
-  refs.clock = el('span.nightview__clock');
+  refs.clock = el('p.nightview__clock');
+  refs.since = el('b');
+  refs.dark = el('span');
   refs.you = el('p.nightview__said');
   refs.kacey = el('p.nightview__reply');
   root = el('div.nightview#nightView', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Noc' }, [
-    el('div.nightview__bar', [
-      el('span.nightview__mark', { 'aria-hidden': 'true' }),
-      el('span.nightview__dot', { 'aria-hidden': 'true' }),
-      el('span.nightview__state', [el('span.nightview__long', 'Noc · poslouchám'), el('span.nightview__short', 'Noc')]),
-      refs.clock
-    ]),
-    el('div.nightview__body', [
-      el('p.nightview__who', 'ty'), refs.you,
-      el('p.nightview__who.nightview__who--kacey', 'Kacey'), refs.kacey,
-      el('div.nightview__acts', [
-        el('button.nightview__sleep', { type: 'button', onclick: backToSleep }, 'Zpět spát'),
-        el('button.nightview__more', { type: 'button', onclick: oneMore }, 'Ještě něco')
-      ])
+    refs.clock, refs.since, refs.dark,
+    el('div.nightview__talk', [refs.you, refs.kacey]),
+    el('div.nightview__acts', [
+      el('button', { type: 'button', onclick: backToSleep }, 'Zpět spát'),
+      el('button', { type: 'button', onclick: oneMore }, 'Ještě něco')
     ])
   ]);
   host.appendChild(root);
   if (on) paint();
 }
 
+/* "Noc, spánek od 22:58" / "Obrazovka je ztlumená, svítání v 6:10." */
 function paint() {
   if (!root) return;
-  var l = lastLines();
+  var l = lastLines(), st = night.state || {}, s = st.sleep || {}, wake = st.lights && st.lights.wake_at;
   refs.clock.textContent = hm(new Date());
-  refs.you.textContent = l.you || '…';
-  refs.kacey.textContent = l.kacey || '…';
+  refs.since.textContent = s.since ? (s.state === 'asleep' ? 'Noc, spánek od ' : 'Noc, usínání od ') + hm(new Date(s.since)) : 'Noc';
+  refs.dark.textContent = 'Obrazovka je ztlumená' + (wake ? ', svítání v ' + String(wake).replace(/^0/, '') : '') + '.';
+  refs.you.textContent = l.you;
+  refs.kacey.textContent = l.kacey;
+  refs.you.hidden = !l.you;
   refs.kacey.hidden = !l.kacey;
 }
 

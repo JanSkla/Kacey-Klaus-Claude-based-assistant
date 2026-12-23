@@ -1,96 +1,62 @@
-<!-- rules view (night-and-morning plugin), moved from Kacey 1 public/index.html. RULES  The night routine's rules (docs/DREAM.md §8; Claude Design 3a–3j). A phone walks the three panes one at a time, keyed off data-step. -->
-<div class="col rules__nav">
-  <section class="card rules__sets">
-    <div class="card__head rules__head">
-      <span class="top__mark phone-only" aria-hidden="true"></span>
-      <h2 class="card__title"><span class="desk-only">Sady pravidel</span><span class="phone-only">Pravidla</span></h2>
-      <button type="button" class="link push" id="rNewSet">+ Nová sada</button>
-    </div>
-    <form class="card__sub row" id="rNewSetForm" hidden>
-      <input class="input" type="text" id="rNewSetName" placeholder="Název sady" aria-label="Název nové sady" />
-      <button type="submit" class="btn btn--sm btn--accent">Vytvořit</button>
-    </form>
-    <div class="card__body card__body--scroll" id="rSets"></div>
+<!-- night-and-morning: the night's rules. The sets and their rules, the rule being written, what it
+     would make in seven days; one column on the phone. New names are asked for in a window (rules.js). -->
+<aside class="col sidecol" aria-label="Sady pravidel">
+  <section>
+    <h2 class="sideh">Sady pravidel <button type="button" class="link" id="rNewSet">Nová sada</button></h2>
+    <div class="lines" id="rSets"></div>
   </section>
-  <p class="rules__voicehint phone-only">Pravidla můžeš vytvořit i hlasem — řekni Kacey třeba „Když mám zubaře, připomeň mi večer předem kartičku.“</p>
-  <section class="card rules__list">
-    <div class="card__head rules__head">
-      <button type="button" class="btn btn--sm phone-only rules__back" id="rBackSets" aria-label="Zpět">←</button>
-      <h2 class="card__title" id="rSetTitle">Pravidla</h2>
-      <span class="push phone-only" id="rSetSwitch"></span>
-    </div>
-    <div class="card__body card__body--scroll" id="rRules"></div>
-    <div class="card__foot"><button type="button" class="btn btn--block" id="rAddRule">+ Přidat pravidlo</button></div>
+  <section>
+    <h2 class="sideh"><span id="rSetTitle">Pravidla</span> <span class="muted-3" id="rCount"></span></h2>
+    <div class="lines" id="rRules"></div>
+    <div class="row"><button type="button" class="btn" id="rAddRule">Přidat pravidlo</button></div>
   </section>
-</div>
+</aside>
 
-<section class="card rules__editor">
-  <div class="card__head rules__head" id="rNameRow">
-    <button type="button" class="btn btn--sm phone-only rules__back" id="rBackSet" aria-label="Zpět">←</button>
-    <input class="rules__name desk-only" type="text" id="rName" aria-label="Název pravidla" />
-    <b class="rules__title phone-only" id="rNameShow"></b>
-    <span class="muted-3 push desk-only" id="rSaved">—</span>
-    <span class="rules__setname phone-only push" id="rSetName"></span>
-  </div>
-  <p class="empty" id="rNone">Vyber pravidlo vlevo, nebo přidej nové.</p>
-  <div class="card__body card__body--scroll rules__form" id="rForm" hidden>
-    <div class="rules__col">
-      <label class="field phone-only"><span class="muted-3">Název pravidla</span><input class="input rules__namem" type="text" id="rNameM" /></label>
-      <p class="label">Kdy</p>
-      <div class="field"><span class="muted-3">Zdroj</span><span class="seg seg--fill" id="rSource" role="group" aria-label="Zdroj"></span></div>
-      <div class="field" id="rKwBox"><span class="muted-3">Klíčová slova v kalendáři</span><div class="tagstrip tagstrip--field" id="rKw"></div></div>
-      <div class="field" id="rCatBox">
-        <span class="muted-3">Kategorie rutiny</span>
-        <div class="catpick" id="rCats" role="group" aria-label="Kategorie rutiny"></div>
-        <span class="muted-3">Klíčová slova v poznámce · volitelné</span>
-        <div class="tagstrip tagstrip--field" id="rNoteKw"></div>
-      </div>
-      <div class="field field--inline rules__before">
-        <button type="button" class="tickbox" id="rBeforeOn" aria-pressed="false" aria-label="Jen když začíná před"></button>
-        <span>Jen když začíná před</span>
-        <input class="input input--when push" type="time" id="rBefore" step="300" aria-label="Čas" />
-        <span class="rules__beforeoff push" id="rBeforeOff" aria-hidden="true">—</span>
-      </div>
-      <div class="field">
-        <span class="muted-3">Načasování</span>
-        <span class="seg seg--fill seg--wrap" id="rTiming" role="group" aria-label="Načasování"></span>
-        <span class="row">
-          <span class="muted" id="rTimingLabel">v</span>
-          <input class="input input--when" type="time" id="rAt" step="300" aria-label="Čas" />
-          <input class="input input--when" type="number" id="rOffset" min="0" max="1440" step="5" aria-label="Minut před začátkem" hidden />
-        </span>
-      </div>
+<section class="col rules" id="rEditor" aria-label="Pravidlo">
+  <p class="muted-3" id="rNone">Vyber pravidlo, nebo přidej nové.</p>
+  <div id="rForm" hidden>
+    <h2 class="sideh">Pravidlo <span class="muted-3" id="rSaved" role="status"></span></h2>
+    <label class="field"><span class="field__cap">Název pravidla</span><input class="input" type="text" id="rName" /></label>
+    <h2 class="sideh">Kdy</h2>
+    <div id="rSource"></div>
+    <label class="field" id="rKwBox"><span class="field__cap">Klíčová slova v kalendáři</span><input class="input" type="text" id="rKw" placeholder="Odděl je čárkou" /></label>
+    <div id="rCatBox">
+      <div id="rCats"></div>
+      <label class="field"><span class="field__cap">Klíčová slova v poznámce (nepovinné)</span><input class="input" type="text" id="rNoteKw" placeholder="Odděl je čárkou" /></label>
     </div>
-    <div class="rules__col">
-      <p class="label">Úkol</p>
-      <div class="field"><span class="muted-3">Název</span><input class="input" type="text" id="rTask" placeholder="Co má vzniknout…" /></div>
-      <div class="field"><span class="muted-3">Poznámka</span><input class="input" type="text" id="rMeta" placeholder="volitelné" /></div>
-      <div class="field"><span class="muted-3">Délka</span><span class="seg seg--fill" id="rLen" role="group" aria-label="Délka"></span></div>
-      <div class="field">
-        <span class="muted-3">Checklist · volitelné</span>
-        <div class="ruleitems" id="rItems"></div>
-        <input class="input" type="text" id="rItemAdd" placeholder="Přidat položku…" aria-label="Přidat položku checklistu" />
-      </div>
-      <div class="field phone-only"><span class="muted-3">Náhled · 7 dní</span><div class="preview7 preview7--box" id="rPreviewM"></div></div>
-      <button type="button" class="btn btn--block btn--danger phone-only" id="rDeleteM">Smazat pravidlo</button>
+    <div class="lines" id="rBeforeOn"></div>
+    <label class="field" id="rBeforeBox"><span class="field__cap">Čas</span><input class="input" type="time" id="rBefore" step="300" /></label>
+    <h2 class="sideh">Načasování</h2>
+    <div id="rTiming"></div>
+    <label class="field" id="rAtBox"><span class="field__cap">V kolik</span><input class="input" type="time" id="rAt" step="300" /></label>
+    <label class="field" id="rOffsetBox"><span class="field__cap">Minut před začátkem</span><input class="input" type="number" id="rOffset" min="0" max="1440" step="5" /></label>
+    <h2 class="sideh">Úkol</h2>
+    <div class="fieldrow">
+      <label class="field"><span class="field__cap">Co má vzniknout</span><input class="input" type="text" id="rTask" /></label>
+      <label class="field"><span class="field__cap">Poznámka (nepovinné)</span><input class="input" type="text" id="rMeta" /></label>
     </div>
-  </div>
-  <div class="card__foot row rules__foot" id="rFoot" hidden>
-    <button type="button" class="btn btn--accent" id="rSave">Uložit</button>
-    <button type="button" class="btn" id="rCancel">Zrušit</button>
-    <button type="button" class="btn btn--danger push desk-only" id="rDelete">Smazat pravidlo</button>
+    <div id="rLen"></div>
+    <h2 class="sideh">Checklist</h2>
+    <div class="lines" id="rItems"></div>
+    <label class="field"><span class="field__cap">Přidat položku</span><input class="input" type="text" id="rItemAdd" placeholder="Třeba ručník" /></label>
+    <div class="row"><button type="button" class="btn" id="rItemBtn">Přidat</button></div>
+    <div class="row">
+      <button type="button" class="btn btn--accent" id="rSave">Uložit</button>
+      <button type="button" class="btn" id="rCancel">Zrušit</button>
+      <button type="button" class="btn btn--danger" id="rDelete">Smazat pravidlo</button>
+    </div>
   </div>
 </section>
 
-<div class="col col--rail rules__side">
-  <section class="card rules__preview">
-    <h2 class="card__title card__title--bar">Náhled · 7 dní</h2>
-    <p class="muted rules__pvlede">V příštích 7 dnech by vytvořilo:</p>
-    <div class="card__body card__body--scroll preview7" id="rPreview"></div>
+<aside class="col sidecol" aria-label="Náhled">
+  <section>
+    <h2 class="sideh">Náhled, 7 dní</h2>
+    <p class="muted-3">V příštích 7 dnech by vytvořilo:</p>
+    <div class="lines" id="rPreview"></div>
   </section>
-  <section class="card card--pad desk-only">
-    <h2 class="card__title">Hlasem</h2>
-    <p class="muted">Pravidlo můžeš i říct: „Když mám zubaře, připomeň mi večer předem kartičku.“ Kacey ho sem zapíše a ukáže náhled.</p>
-    <button type="button" class="btn btn--block rules__say" id="rSay">Říct pravidlo</button>
+  <section>
+    <h2 class="sideh">Hlasem</h2>
+    <p class="muted-3">Pravidlo můžeš i říct: „Když mám zubaře, připomeň mi večer předem kartičku.“ Kacey ho sem zapíše a ukáže náhled.</p>
+    <div class="row"><button type="button" class="btn" id="rSay">Říct pravidlo</button></div>
   </section>
-</div>
+</aside>

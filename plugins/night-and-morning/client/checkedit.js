@@ -1,35 +1,29 @@
 /* =========================================================================
    The morning checklist editor — one component, two places.
-   (Kacey 1 public/js/ui/checkedit.js; the night-and-morning plugin's now.)
 
-   Controller → Ranní checklist (`variant: 'ctrl'`): the default list for the
-   coming mornings, numbered rows with ↑ ↓ ×, one-offs badged "jen zítra".
-   The morning screen's "Upravit" (`variant: 'morning'`, Claude Design 1f):
-   today's list, rows dragged by a ⋮⋮ handle (Alt+↑/↓ from the keyboard),
-   one-offs badged "jen dnes", and an add row that picks "jen dnes" or
-   "každé ráno".
+   Nastavení → Ranní checklist: the default list for the coming mornings,
+   one-offs marked "jen zítra". The morning screen's "Upravit" (a window):
+   today's list, one-offs marked "jen dnes", and an add row that picks how
+   long a new item lasts.
 
-   The component only draws and reports; what an edit means (which list it
-   changes, what it saves) belongs to the caller:
+   A line is the item's words (they can be rewritten in place), Výš, Níž
+   (also Alt+↑/↓) and Odebrat. The component only draws and reports; what an
+   edit means (which list it changes, what it saves) belongs to the caller:
      items     [{ key, label, once?, note? }]
      onRename(key, label) · onRemove(key) · onMove(key, toIndex) · onAdd(label, once)
    Labels are committed on change (blur or Enter); an emptied label snaps back.
    ========================================================================= */
 
-import { el, fill, checklist } from '/js/sdk/kit.js';
+import { el, fill, ui, checklist } from '/js/sdk/kit.js';
 
 var MAX_LABEL = checklist.MAX_LABEL;
 
-/** Draws the rows of `items` into `host`. */
+/** Draws the rows of `items` into `host`. opts.badge: the word for a one-off. */
 export function renderRows(host, items, opts) {
-  var morning = opts.variant === 'morning';
   var fixed = items.filter(function (i) { return !i.once; }).length;   // one-offs come after, and stay there
 
   fill(host, items.map(function (item, index) {
-    var input = el('input.checkedit__input', {
-      type: 'text', value: item.label, maxlength: String(MAX_LABEL),
-      'aria-label': morning ? 'Položka' : 'Položka ' + (index + 1)
-    });
+    var input = el('input.checkedit__input', { type: 'text', value: item.label, maxlength: String(MAX_LABEL), 'aria-label': 'Položka ' + (index + 1) });
     input.addEventListener('change', function () {
       var v = input.value.trim();
       if (!v) { input.value = item.label; return; }
@@ -43,104 +37,36 @@ export function renderRows(host, items, opts) {
         if (to >= 0 && to < fixed) opts.onMove(item.key, to);
       }
     });
-
-    var badge = item.once ? el('span.checkedit__badge', { title: item.note || '' }, morning ? 'jen dnes' : 'jen zítra') : null;
-    var remove = el('button.checkedit__x', {
-      type: 'button', 'aria-label': 'Odebrat', title: 'Odebrat',
-      onclick: function () { opts.onRemove(item.key); }
-    }, '×');
-
-    if (morning) {
-      var handle = el('span.checkedit__handle', { 'aria-hidden': 'true', title: 'Přetažením změníš pořadí' }, '⋮⋮');
-      if (!item.once) dragFrom(handle, host, item, index, fixed, opts);
-      else handle.classList.add('is-off');
-      return el('div.checkedit__row', { 'data-key': item.key }, [handle, input, badge, remove]);
-    }
-
-    function arrow(dir, label) {
+    function move(dir, label) {
       var to = index + dir;
-      var off = item.once || to < 0 || to >= fixed;
-      return el('button.checkedit__arrow', {
-        type: 'button', 'aria-label': label, title: label, disabled: off,
+      return el('button.linkbtn', {
+        type: 'button', 'aria-label': label + ': ' + item.label, disabled: item.once || to < 0 || to >= fixed,
         onclick: function () { opts.onMove(item.key, to); }
-      }, dir < 0 ? '↑' : '↓');
+      }, label);
     }
     return el('div.checkedit__row', { 'data-key': item.key }, [
-      el('span.checkedit__num.num', String(index + 1)), input, badge,
-      arrow(-1, 'Posunout výš'), arrow(1, 'Posunout níž'), remove
+      input,
+      item.once ? el('span.muted-3', { title: item.note || '' }, opts.badge || 'jen zítra') : null,
+      move(-1, 'Výš'), move(1, 'Níž'),
+      el('button.linkbtn.linkbtn--danger', { type: 'button', 'aria-label': 'Odebrat: ' + item.label, onclick: function () { opts.onRemove(item.key); } }, 'Odebrat')
     ]);
   }));
 }
 
-/* Pointer drag on the handle: the row follows the pointer's slot among the
-   fixed rows and the move is reported once, on release. */
-function dragFrom(handle, host, item, index, fixed, opts) {
-  handle.addEventListener('pointerdown', function (ev) {
-    if (ev.button !== 0) return;
-    ev.preventDefault();
-    handle.setPointerCapture(ev.pointerId);
-    var rows = Array.prototype.slice.call(host.querySelectorAll('.checkedit__row')).slice(0, fixed);
-    var row = rows[index];
-    var to = index;
-    row.classList.add('is-dragging');
-    // The new index = how many of the other rows have their middle above the pointer.
-    function move(e) {
-      to = 0;
-      rows.forEach(function (r, i) {
-        if (i === index) return;
-        var box = r.getBoundingClientRect();
-        if (e.clientY > box.top + box.height / 2) to++;
-      });
-      rows.forEach(function (r, i) { r.classList.toggle('is-target', i === to && i !== index); });
-    }
-    function up() {
-      handle.removeEventListener('pointermove', move);
-      handle.removeEventListener('pointerup', up);
-      handle.removeEventListener('pointercancel', up);
-      rows.forEach(function (r) { r.classList.remove('is-target', 'is-dragging'); });
-      if (to !== index) opts.onMove(item.key, to);
-    }
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('pointerup', up);
-    handle.addEventListener('pointercancel', up);
-  });
-}
-
 /**
- * The add row. Controller: a field and "Přidat" (every morning from the next).
- * Morning: a field, a "jen dnes | každé ráno" choice (jen dnes by default)
- * and "Přidat". Enter adds too.
+ * The add row: a field, how long it lasts (opts.once: the word for the one
+ * morning; without it every item is for good), Přidat, and opts.extra beside it.
  */
 export function addRow(opts) {
-  var morning = opts.variant === 'morning';
-  var once = true;
-  var input = el('input.input.checkedit__new', {
-    type: 'text', maxlength: String(MAX_LABEL), placeholder: morning ? '' : 'Přidat položku…',
-    'aria-label': 'Nová položka'
-  });
-  var seg = null;
-  function paintSeg() {
-    if (!seg) return;
-    seg.querySelectorAll('.seg__opt').forEach(function (b) {
-      b.setAttribute('aria-pressed', String((b.getAttribute('data-once') === '1') === once));
-    });
+  var once = false;
+  var field = ui.field({ label: 'Nová položka', maxlength: MAX_LABEL, onEnter: add });
+  var seg = opts.once ? ui.seg({ label: 'Platnost', value: 'always', options: [{ value: 'always', label: 'Vždy' }, { value: 'once', label: opts.once }],
+    onChange: function (v) { once = v === 'once'; } }) : null;
+  function add() {
+    var v = field.control.value.trim();
+    if (v) opts.onAdd(v, once);
+    field.control.value = '';
+    field.control.focus();
   }
-  if (morning) {
-    seg = el('span.seg.checkedit__seg', { role: 'group', 'aria-label': 'Platnost' }, [
-      el('button.seg__opt', { type: 'button', 'data-once': '1', onclick: function () { once = true; paintSeg(); } }, 'jen dnes'),
-      el('button.seg__opt', { type: 'button', 'data-once': '0', onclick: function () { once = false; paintSeg(); } }, 'každé ráno')
-    ]);
-    paintSeg();
-  }
-  function add(ev) {
-    if (ev) ev.preventDefault();
-    var v = input.value.trim();
-    if (!v) { input.focus(); return; }
-    opts.onAdd(v, morning ? once : false);
-    input.value = '';
-    input.focus();
-  }
-  return el('form.checkedit__add' + (morning ? '.checkedit__add--morning' : ''), { onsubmit: add }, [
-    input, seg, el('button.btn.checkedit__addbtn', { type: 'submit' }, 'Přidat')
-  ]);
+  return el('div.checkedit__add', [field, seg, el('div.row', [ui.button({ label: 'Přidat', onClick: add }), opts.extra || null])]);
 }

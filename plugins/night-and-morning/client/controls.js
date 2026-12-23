@@ -118,7 +118,8 @@ function stateRows() {
   ];
 }
 
-function runNow(force) {
+/** Run the night now; a night that already ran asks before it runs again. */
+export function runNow(force) {
   runNightNow(force).then(function () {
     say('Noční běh spuštěn. Výsledek uvidíš ve Stavu noci a v Ranním briefu.');
   }).catch(function (e) {
@@ -147,7 +148,6 @@ function renderChecklistInto(m) {
     .concat(c.once.map(function (o) { return { key: o.key, label: o.label, once: true, note: o.note }; }));
   m.count.textContent = itemsWord(c.items.length) + (c.once.length ? ' · ' + c.once.length + ' jen zítra' : '');
   renderRows(m.rows, rows, {
-    variant: 'ctrl',
     onRename: function (key, label) {
       patchChecklist(function (x) {
         x.items = x.items.map(function (i) { return i.key === key ? { key: i.key, label: label } : i; });
@@ -208,13 +208,12 @@ export function mountControl(kind, host) {
     ] }));
   } else if (kind === 'checklist') {
     m.count = el('span.subhead__meta');
-    m.rows = el('div.checkedit.checkedit--ctrl');
+    m.rows = el('div.checkedit');
     var add = addRow({
-      variant: 'ctrl',
       onAdd: function (label) {
         if (checklist().items.length >= MAX_ITEMS) { say('Checklist má už ' + MAX_ITEMS + ' položek.'); return; }
         patchChecklist(function (x) { x.items.push({ key: newKey(), label: label }); return x; });
-        say(label + ' přidáno do ranního checklistu · od zítřka', null, function () { go('morning'); });
+        say(label + ' přidáno do ranního checklistu, od zítřka', null, function () { go('morning'); });
       }
     });
     host.appendChild(ui.section({

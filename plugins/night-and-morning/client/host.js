@@ -16,8 +16,10 @@ export function alive() { return !!k && k.alive(); }
 export function use(name) { return alive() ? k.use(name) : null; }
 /** A declared client frame (morning_ack). */
 export function send(frame) { return alive() ? k.send(frame) : false; }
-/** The small text beside a view's nav entry ("checklist 3 / 7", "2 sady"). */
+/** The small text beside a view's nav entry ("3/7", "2 sady"). */
 export function badge(view, text) { if (alive()) k.nav.badge(view, text); }
+/** The few words beside a view's title in the header ("1/2"). */
+export function note(view, text) { if (alive()) k.viewNote(view, text); }
 /** A client bus event, unsubscribed with the plugin. */
 export function onEvent(name, fn) { return k ? k.events.on(name, fn) : function () {}; }
 

@@ -670,7 +670,7 @@ Rules:
 
 Beside them: `k.ui.toast(text, { action: { label, run }, open })`, `k.ui.sheet({ title, mount(body, close), actions, onClose, wide, danger })`,
 `k.ui.confirm(text, { title, ok, cancel, danger })` → promise of a boolean, `k.ui.psheet.open(el, onClose)` / `.close()`,
-`k.ui.linePlayer`. A day lane is the calendar's client service (`calendar.v1` `renderDayTimeline`), not a building block.
+`k.ui.linePlayer`. A day as a list (events, routine, tasks) is the calendar's client service (`calendar.v1` `renderAgenda(host, { tasks, ruleName })`), not a building block.
 
 A complete block:
 ```js

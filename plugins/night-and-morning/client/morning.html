@@ -1,80 +1,58 @@
-<!-- morning view (night-and-morning plugin), moved from Kacey 1 public/index.html. MORNING  The bedside kiosk at the sunrise's peak (docs/DREAM.md §12; Claude Design "Kacey DREAM" 1a–1e). Full-bleed: no app header, a thin state bar. -->
-<div class="bleedbar">
-  <span class="top__mark" aria-hidden="true"></span>
-  <b class="bleedbar__name"><span class="desk-only">Kacey</span><span class="phone-only">Ráno</span></b>
-  <span class="bleedbar__state"><span class="bleedbar__dot" id="mStateDot" data-st="pend" aria-hidden="true"></span><span class="desk-only" id="mState">Ráno</span><span class="phone-only" id="mStateShort"></span></span>
-  <span class="bleedbar__lights push desk-only" id="mLights">—</span>
-  <button type="button" class="btn btn--sm bleedbar__home" data-go="main">Na hlavní</button>
-</div>
-
+<!-- night-and-morning: the morning screen (the bedside kiosk at the sunrise's peak, docs/DREAM.md §12).
+     The whole window: the sky with the time, the brief, the checklist, the day. On a phone one column. -->
 <div class="morning" id="mLive">
   <div class="morning__main">
-    <div>
-      <p class="clockbig num" id="mClock">--:--</p>
-      <p class="morning__date" id="mDate"></p>
-    </div>
-    <div class="morning__note" id="mRewrite" hidden>
-      <p class="morning__notehead"><span class="bleedbar__dot" data-st="acc" aria-hidden="true"></span><span id="mRewriteText"></span>
-        <button type="button" class="link morning__notemore" id="mRewriteMore" aria-controls="mRewriteList" aria-expanded="false" hidden>Co se změnilo</button></p>
-      <ul class="morning__notelist" id="mRewriteList" hidden></ul>
-    </div>
-    <section class="card morning__brief">
-      <div class="card__body card__body--scroll brieflines brieflines--big" id="mLines"></div>
-      <div class="card__foot row morning__player">
-        <button type="button" class="btn btn--lg" id="mPlay">Přehrát</button>
-        <span class="bar bar--grow"><span class="bar__fill" id="mProgress"></span></span>
-        <span class="num muted desk-only" id="mPlayClock">00:00 / 00:00</span>
-        <button type="button" class="btn btn--lg" id="mReplay">Znovu řádek</button>
-      </div>
+    <section class="morning__sky" aria-label="Ráno">
+      <span id="mSky"></span>
+      <button type="button" class="iconbtn morning__back phone-only" data-go="main" aria-label="Zavřít ráno"><svg class="ic" viewBox="-9 -9 18 18" width="18" height="18" aria-hidden="true"><path d="M2.5,-5 L-2.5,0 L2.5,5"/></svg></button>
+      <p class="morning__clock" id="mClock">--:--</p>
+      <p class="morning__date"><b id="mDate"></b><span id="mAround"></span></p>
     </section>
+    <section class="morning__brief" aria-label="Ranní brief">
+      <div class="morning__head"><h2>Ranní brief <span id="mPos"></span></h2><span class="muted-3" id="mPlayClock"></span>
+        <button type="button" class="morning__link desk-only" id="mRewrite" aria-controls="mRewriteList" aria-expanded="false" hidden></button></div>
+      <ul class="morning__changes" id="mRewriteList" hidden></ul>
+      <div id="mLines"></div>
+    </section>
+    <div class="morning__acts">
+      <button type="button" class="btn btn--accent" id="mPlay">Přehrát</button>
+      <button type="button" class="btn" id="mReplay">Znovu řádek</button>
+      <button type="button" class="btn phone-only" data-morning-done>Hotovo</button>
+    </div>
   </div>
   <div class="morning__side">
-    <section class="card morning__check">
-      <div class="card__head">
-        <h2 class="card__title card__title--lg">Ranní checklist</h2>
-        <span class="morning__count num push" id="mCount">0 / 0</span>
-        <button type="button" class="btn morning__edit" id="mEdit" aria-haspopup="dialog" aria-controls="mEditSheet">Upravit</button>
-      </div>
-      <div class="segbar" id="mSegs" aria-hidden="true"></div>
+    <section class="morning__check" aria-label="Checklist">
+      <div class="morning__head morning__head--big"><h2><span class="desk-only">Ranní checklist</span><span class="phone-only">Checklist</span> <span id="mCount"></span></h2>
+        <button type="button" class="btn btn--sm" id="mEdit" aria-haspopup="dialog">Upravit</button></div>
       <div class="checkgrid" id="mCheck"></div>
-    </section>
-    <!-- The day as a lane, the rules' tasks named (calendar.js renderDayTimeline). -->
-    <section class="card morning__today">
-      <div class="card__head morning__todayhead">
-        <h2 class="card__title card__title--lg">Dnes</h2>
-        <span class="morning__todaymeta" id="mTodayMeta"></span>
-        <button type="button" class="link push desk-only" data-go="rules">Pravidla</button>
-        <button type="button" class="link morning__callink" data-go="calendar">Kalendář</button>
+      <div class="morning__links">
+        <button type="button" class="btn" id="mProposals" data-go="proposals" hidden></button>
+        <button type="button" class="link phone-only" id="mRewriteM" hidden>Co se změnilo</button>
+        <button type="button" class="link phone-only" data-go="calendar">Kalendář</button>
+        <button type="button" class="link phone-only" data-go="rules">Pravidla</button>
       </div>
-      <div class="daytl" id="mToday"></div>
     </section>
+    <section class="morning__today" aria-label="Dnes">
+      <div class="morning__head"><h2>Dnes</h2>
+        <button type="button" class="morning__link desk-only" data-go="rules">Pravidla</button>
+        <button type="button" class="morning__link desk-only" data-go="calendar">Kalendář</button></div>
+      <div class="morning__agenda" id="mToday"></div>
+    </section>
+    <div class="morning__acts desk-only">
+      <button type="button" class="btn btn--accent" data-morning-done>Hotovo</button>
+      <button type="button" class="btn" data-go="main">Na hlavní</button>
+    </div>
   </div>
 </div>
 
 <div class="morningdone" id="mDone" hidden>
-  <p class="morningdone__time num" id="mDoneClock">--:--</p>
+  <span id="mDoneSky"></span>
+  <p class="morningdone__time" id="mDoneClock">--:--</p>
   <p class="morningdone__title">Hotovo, hezký den.</p>
-  <div class="segbar segbar--wide" id="mDoneSegs" aria-hidden="true"></div>
-  <p class="morningdone__sum" id="mDoneSummary"></p>
-  <div class="row center">
-    <button type="button" class="btn btn--lg btn--accent" id="mIdle">Zpět do klidu</button>
-    <button type="button" class="btn btn--lg desk-only" data-go="main">Na hlavní</button>
+  <p id="mDoneSummary"></p>
+  <div class="row">
+    <button type="button" class="btn btn--accent" id="mIdle">Zpět do klidu</button>
+    <button type="button" class="btn desk-only" data-go="main">Na hlavní</button>
   </div>
-  <p class="muted-3"><span class="desk-only">Obrazovka zhasne za 30 s.</span><span class="phone-only">Obrazovka notebooku zhasne za 30 s.</span></p>
-</div>
-
-<!-- 1f: the checklist edited from bed. Changes apply at once (ui/checkedit.js). -->
-<div class="sheet morning__editsheet" id="mEditSheet" hidden>
-  <div class="sheet__box checkedit-box" role="dialog" aria-modal="true" aria-labelledby="mEditTitle">
-    <div class="sheet__head">
-      <h2 class="sheet__title" id="mEditTitle"><span class="desk-only">Upravit ranní checklist</span><span class="phone-only">Upravit checklist</span></h2>
-      <span class="checkedit-box__paused desk-only">brief stojí</span>
-      <button type="button" class="btn btn--accent push checkedit-box__done" id="mEditDone">Hotovo</button>
-    </div>
-    <div class="sheet__body">
-      <div class="checkedit checkedit--morning" id="mEditRows"></div>
-      <div id="mEditAdd"></div>
-      <p class="checkedit-box__hint desk-only">Přetažením změníš pořadí. Změny platí hned; stejný seznam je v Nastavení → Ranní checklist.</p>
-    </div>
-  </div>
+  <p class="morningdone__dark" id="mDoneDark">Obrazovka zhasne za 30 s.</p>
 </div>

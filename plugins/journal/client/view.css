@@ -4,13 +4,7 @@
    shell's styles. DESIGN.md tokens only.
    ========================================================================= */
 
-.view[data-view="journal"] { grid-template-columns: 300px minmax(0, 1fr) 300px; }
-@media (max-width: 1100px) { .view[data-view="journal"] { grid-template-columns: 240px minmax(0, 1fr) 210px; } }
-@media (max-width: 900px) and (min-width: 761px) {
-  .view[data-view="journal"] { grid-template: minmax(0, 1fr) auto / 240px minmax(0, 1fr); }
-  .view[data-view="journal"] > aside:last-child { grid-column: 1 / -1; flex-direction: row; gap: 40px; border: 0; border-top: 1px solid var(--line); max-height: 200px; }
-  .view[data-view="journal"] > aside:last-child > section { flex: 1; }
-}
+.view[data-view="journal"] { --side: 300px; }
 
 .jr__clock { margin: 2px 0 0; font-size: 44px; font-weight: 600; line-height: 44px; color: var(--ink); }
 .jr__side section > .muted-3 { margin: 4px 0 16px; font-size: 12px; line-height: 17px; }

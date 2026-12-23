@@ -2,9 +2,9 @@
    THE MORNING SCREEN.
 
    What the bedside kiosk shows when the room lights reach their brightest
-   white (docs/DREAM.md §12; Claude Design "Kacey DREAM" 1a–1e). Full-bleed,
-   legible from bed: the time, the brief read aloud line by line, the fixed
-   checklist in big targets, and what the night's rules added for today.
+   white (docs/DREAM.md §12). The whole window, legible from bed: the sky with
+   the time, the brief read aloud line by line, the checklist in big targets,
+   and the day, with what the night's rules added.
 
    The server starts it with a `morning` frame. Only the kiosk page (?kiosk=1)
    opens it and plays by itself, and it acknowledges, which is how the server
@@ -13,11 +13,11 @@
    ========================================================================= */
 
 import {
-  $, el, fill, KIOSK, store, go, currentView, say, linePlayer, due, isPhone, checklist, voice
+  $, el, fill, ui, KIOSK, store, go, currentView, say, linePlayer, due, isPhone, checklist, voice
 } from '/js/sdk/kit.js';
 import { night, onNight, loadMorning, tickMorning, morningIdle, loadProposals, loadRules, editMorningToday } from './nightapi.js';
 import { renderRows, addRow } from './checkedit.js';
-import { use, send, badge, onEvent, onEnter, alive } from './host.js';
+import { use, send, badge, onEvent, alive, onEnter } from './host.js';
 
 var makeLinePlayer = linePlayer.make, clockText = linePlayer.clockText;
 var parseDue = due.parseDue, vTime = due.vTime;
@@ -25,13 +25,8 @@ var newKey = checklist.newKey, MAX_ITEMS = checklist.MAX_ITEMS;
 var primeTTS = voice.prime, feedTTS = voice.feed, flushTTS = voice.flush;
 var sendFrame = send;
 
-/* The calendar plugin's client service calendar.v1 (the day lane and today's
-   timed events; without the plugin, an empty lane) and the tasks plugin's tasks.v1. */
-function renderDayTimeline(host, o) {
-  var s = use('calendar.v1');
-  if (s && s.renderDayTimeline) s.renderDayTimeline(host, o);
-  else if (host) host.textContent = '';
-}
+/* The calendar plugin's client service calendar.v1 (the day's lines and today's
+   timed events; without the plugin, nothing) and the tasks plugin's tasks.v1. */
 function todayEvents() {
   var s = use('calendar.v1');
   return s && s.todayEvents ? s.todayEvents() : [];
@@ -45,13 +40,17 @@ var player = makeLinePlayer(function (what) {
 });
 var clockTimer = 0;
 var saidDone = false;
-var editing = false;       // the checklist editor (1f) is open: the brief waits
+var finished = false;      // "Hotovo" was pressed: the good-bye shows even with something left
+var editor = null;         // the checklist window { rows, close }: the brief waits
 var lights = null;         // GET /api/lights/state, for the bar
 
-var DAYS = ['Neděle', 'Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota'];
+var DAYS = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota'];
 var MONTHS = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
 
 function hm(d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+
+/** On the screens "6:40", in a value "06:40". */
+function hm1(d) { return hm(d).replace(/^0/, ''); }
 
 function rec() { return night.morningRec; }
 
@@ -60,6 +59,7 @@ function rec() { return night.morningRec; }
 function onMorningFrame(m) {
   if (!m) return;
   saidDone = false;
+  finished = false;
   player.setLines(m.lines || [], m.audio || []);
   if (KIOSK || m.manual) {
     go('morning');
@@ -76,54 +76,37 @@ function onMorningFrame(m) {
 
 /* ---- rendering ---------------------------------------------------------------- */
 
-/* "Ráno · brief hraje" on the bar; on a phone the short word, "hraje". */
-function renderBar() {
-  var r = rec();
-  var st = !r ? ['Ráno', ''] : r.state === 'done' ? ['Ráno · hotovo', 'hotovo']
-    : editing ? ['Ráno · úprava checklistu', 'úprava']
-    : player.playing() ? ['Ráno · brief hraje', 'hraje']
-    : player.finished() ? ['Ráno · brief dočten', 'dočteno'] : ['Ráno', ''];
-  $('mState').textContent = st[0];
-  $('mStateShort').textContent = st[1];
-  $('mStateDot').setAttribute('data-st', r && r.state === 'done' ? 'ok' : player.playing() && !editing ? 'acc' : 'pend');
-  $('mLights').textContent = !lights || !lights.ok || !lights.known ? 'světla · lightsd nedostupné'
-    : lights.on ? 'světla ' + lights.brightness + ' %' + (lights.mode === 'white' ? ' · bílá' : lights.mode ? ' · barva' : '')
-    : 'světla vypnuto';
+/* "úterý 22. prosince" and under it "2 °C, odpoledne déšť. Světla na 96 %, bílá". */
+function renderClock() {
+  var now = new Date(), w = rec() && rec().weather;
+  $('mClock').textContent = $('mDoneClock').textContent = hm1(now);
+  $('mDate').textContent = DAYS[now.getDay()] + ' ' + now.getDate() + '. ' + MONTHS[now.getMonth()];
+  var wx = w ? [w.temp_c != null ? w.temp_c + ' °C' : null, w.summary_day].filter(Boolean).join(', ') : '';
+  var lt = !lights || !lights.ok || !lights.known ? 'Světla neodpovídají'
+    : lights.on ? 'Světla na ' + lights.brightness + ' %' + (lights.mode === 'white' ? ', bílá' : lights.mode ? ', barva' : '')
+    : 'Světla nesvítí';
+  $('mAround').textContent = [wx, lt].filter(Boolean).join('. ');
 }
 
 function loadLights() {
   fetch('/api/lights/state', { cache: 'no-store' }).then(function (r) { return r.json(); })
-    .then(function (st) { lights = st; renderBar(); })
-    .catch(function () { lights = null; renderBar(); });
-}
-
-function renderClock() {
-  var now = new Date();
-  $('mClock').textContent = hm(now);
-  // "Středa 24. září · 11 °C, odpoledne přeháňky"; the phone: "St 24. září · 11 °C, přeháňky".
-  var w = rec() && rec().weather, phone = isPhone();
-  var day = phone ? DAYS[now.getDay()].slice(0, 2) : DAYS[now.getDay()];
-  var wx = w ? [w.temp_c != null ? w.temp_c + ' °C' : null, phone ? w.summary_short : w.summary_day].filter(Boolean).join(', ') : '';
-  $('mDate').textContent = day + ' ' + now.getDate() + '. ' + MONTHS[now.getMonth()] + (wx ? ' · ' + wx : '');
-  $('mDoneClock').textContent = hm(now);
+    .then(function (st) { lights = st; renderClock(); })
+    .catch(function () { lights = null; renderClock(); });
 }
 
 function renderPlayer() {
-  var lines = player.lines(), index = player.index(), finished = player.finished();
+  var lines = player.lines(), index = player.index(), over = player.finished(), playing = player.playing();
+  var started = playing || index > 0;
   fill($('mLines'), lines.length ? lines.map(function (text, i) {
-    var current = i === index && !finished && (player.playing() || index > 0);
-    var said = finished || i < index;
-    return el('button.briefline.briefline--big' + (current ? '.is-current' : said ? '.is-said' : ''), {
-      type: 'button', onclick: function () { player.jump(i); }
-    }, [el('span.briefline__text', text), el('span.briefline__tag', current ? 'teď' : said ? 'znovu' : '')]);
-  }) : el('p.empty', 'Brief na dnešek není — noční běh ho nenapsal.'));
-  var playing = player.playing();
-  var play = $('mPlay');
-  play.textContent = playing ? 'Pauza' : (finished ? 'Přehrát znovu' : 'Přehrát');
-  play.classList.toggle('btn--accent', !playing);
-  var total = player.totalSeconds() || 1, done = player.elapsedSeconds();
-  $('mProgress').style.width = Math.round(done / total * 100) + '%';
-  $('mPlayClock').textContent = clockText(done) + ' / ' + clockText(total);
+    return el('button.mline' + (i === index && !over && started ? '.is-current' : ''), {
+      type: 'button', title: 'Přečíst odtud', onclick: function () { player.jump(i); }
+    }, text);
+  }) : el('p.muted-3', 'Brief na dnešek není, noční běh ho nenapsal.'));
+  $('mPlay').textContent = playing ? 'Pauza' : over ? 'Přehrát znovu' : 'Přehrát';
+  $('mPlay').disabled = $('mReplay').disabled = !lines.length;
+  $('mPos').textContent = !lines.length ? '' : over ? lines.length + '/' + lines.length : started ? (index + 1) + '/' + lines.length : '';
+  var total = player.totalSeconds(), done = player.elapsedSeconds();
+  $('mPlayClock').textContent = !lines.length ? '' : started && !over ? clockText(done) + ' z ' + clockText(total) : clockText(total);
 }
 
 function items() {
@@ -131,45 +114,31 @@ function items() {
   return r && r.items ? r.items : [];
 }
 
-function renderSegs(host, list) {
-  fill(host, list.map(function (i) { return el('span.segbar__seg' + (i.done ? '.is-done' : '')); }));
-}
-
-/* "1 přijato · 1 zamítnuto"; while some wait, the decided counts first and
-   then how many are left: "1 přijato · zbývá 2". */
-function proposalSub(i) {
+/* "1 přijato, zbývá 2"; decided: "2 návrhy rozhodnuté". */
+function proposalLabel(i) {
   var tally = [];
   if (i.accepted) tally.push(i.accepted + ' přijato');
   if (i.rejected) tally.push(i.rejected + ' zamítnuto');
-  if (i.done) return tally.length ? tally.join(' · ') : i.total + ' / ' + i.total + ' rozhodnuto';
-  return tally.concat(['zbývá ' + i.pending]).join(' · ');
+  if (i.done) return 'Návrhy od Kacey: ' + (tally.join(', ') || 'rozhodnuto');
+  return (isPhone() ? 'Projít návrhy (' : 'Projít návrhy od Kacey (') + i.pending + ')' + (tally.length ? ', ' + tally.join(', ') : '');
 }
 
 function renderChecklist() {
   var list = items();
-  var done = list.filter(function (i) { return i.done; }).length;
-  $('mCount').textContent = done + ' / ' + list.length;
-  renderSegs($('mSegs'), list);
-  fill($('mCheck'), list.map(function (i) {
-    var isProp = i.key === 'proposals';
-    var sub = isProp ? proposalSub(i) : '';
-    return el('button.checkitem' + (i.done ? '.is-done' : '') + (isProp ? '.checkitem--wide' : '') + (isProp && !i.done ? '.is-open' : ''), {
+  $('mCount').textContent = list.filter(function (i) { return i.done; }).length + '/' + list.length;
+  fill($('mCheck'), list.filter(function (i) { return i.key !== 'proposals'; }).map(function (i) {
+    return el('button.checkitem' + (i.done ? '.is-done' : ''), {
       type: 'button', 'aria-pressed': String(!!i.done),
-      onclick: function () {
-        if (isProp) { go('proposals'); return; }
-        tickMorning(i.key, !i.done).catch(function (e) { say(e.message); });
-      }
-    }, [
-      el('span.checkitem__box', { 'aria-hidden': 'true' }, i.done ? '✓' : ''),
-      el('span.checkitem__text', [el('span.checkitem__label', i.label), sub ? el('span.checkitem__sub', sub) : null]),
-      isProp && !i.done ? el('span.checkitem__go', { 'aria-hidden': 'true' }, '→') : null
-    ]);
+      onclick: function () { tickMorning(i.key, !i.done).catch(function (e) { say(e.message); }); }
+    }, [el('span.check', { 'aria-hidden': 'true', 'aria-pressed': String(!!i.done) }), el('span', i.label)]);
   }));
+  var p = list.filter(function (i) { return i.key === 'proposals'; })[0];
+  $('mProposals').hidden = !p;
+  if (p) $('mProposals').textContent = proposalLabel(p);
 }
 
-/* ---- Dnes: the day as a lane (Claude Design 1a–1f) ------------------------------
-   The same timeline as main's Dnes card, sized for the bedside screen; tasks a
-   rule made say so ("pravidlo · 07:45", "pravidlo Domácnost"). */
+/* ---- Dnes: the day's lines (calendar.v1 renderAgenda), with today's tasks; a
+   task a rule made says which ruleset ("pravidlo Domácnost"). ---- */
 
 /** The ruleset a rule-made task came from: "Domácnost". */
 function rulesetOf(task) {
@@ -181,17 +150,15 @@ function rulesetOf(task) {
 }
 
 function renderToday() {
-  var phone = isPhone();
-  renderDayTimeline($('mToday'), {
-    start: 360, end: 1320, pxh: phone ? 38 : 44, strip: phone ? 92 : 132, gutter: phone ? 44 : 52, fs: phone ? 13 : 15,
-    nowOffset: phone ? 20 : 24, follow: true, metaEl: $('mTodayMeta'), metaFirst: true, ruleName: rulesetOf
-  });
+  var s = use('calendar.v1');
+  if (s && s.renderAgenda) s.renderAgenda($('mToday'), { tasks: true, ruleName: rulesetOf });
+  else fill($('mToday'), el('p.muted-3', 'Kalendář je vypnutý.'));
 }
 
-/* ---- the checklist editor (1f) ------------------------------------------------------
+/* ---- the checklist window ----------------------------------------------------------
    Today's list, changed at once (POST /api/morning/today). An item for every
    morning changes the default list too (the app section `morning`, the same
-   list as Controller → Ranní checklist); "jen dnes" ones live on today only. */
+   list as Nastavení → Ranní checklist); "jen dnes" ones live on today only. */
 
 function editable() { return items().filter(function (i) { return !i.auto && i.key !== 'proposals'; }); }
 
@@ -218,10 +185,10 @@ function followOrder(m, list) {
 }
 
 function renderEditor() {
-  if (!editing) return;
+  if (!editor) return;
   var list = editable();
-  renderRows($('mEditRows'), list, {
-    variant: 'morning',
+  renderRows(editor.rows, list, {
+    badge: 'jen dnes',
     onRename: function (key, label) {
       saveToday(list.map(function (i) { return i.key === key ? Object.assign({}, i, { label: label }) : i; }));
       patchDefaults(function (m) {
@@ -250,39 +217,28 @@ function renderEditor() {
   });
 }
 
-function openEditor(open) {
-  editing = open;
-  $('mEditSheet').hidden = !open;
-  $('mEdit').setAttribute('aria-expanded', String(open));
-  if (open) {
-    player.play(false);             // "brief stojí"
-    renderEditor();
-    var first = $('mEditRows').querySelector('input');
-    if (first) first.focus();
-  }
-  renderBar();
-}
-
-function initEditor() {
-  $('mEdit').addEventListener('click', function () { openEditor(true); });
-  $('mEditDone').addEventListener('click', function () { openEditor(false); });
-  var sheet = $('mEditSheet');
-  sheet.addEventListener('click', function (ev) { if (ev.target === sheet) openEditor(false); });
-  document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape' && editing) { openEditor(false); ev.stopImmediatePropagation(); ev.preventDefault(); }
-  }, true);
-  $('mEditAdd').appendChild(addRow({
-    variant: 'morning',
-    onAdd: function (label, once) {
-      var list = editable();
-      if (list.length >= MAX_ITEMS) { say('Checklist má už ' + MAX_ITEMS + ' položek.'); return; }
-      var item = { key: newKey(), label: label, once: once };
-      // A new every-morning item goes before today's one-offs.
-      var fixed = list.filter(function (i) { return !i.once; }), extra = list.filter(function (i) { return i.once; });
-      saveToday(once ? list.concat([item]) : fixed.concat([item], extra));
-      if (!once) patchDefaults(function (m) { m.items.push({ key: item.key, label: label }); return m; });
+function openEditor() {
+  player.play(false);             // the brief waits
+  var rows = el('div.checkedit');
+  var win = ui.sheet({
+    title: 'Ranní checklist', onClose: function () { editor = null; },
+    mount: function (body, close) {
+      fill(body, [rows, addRow({
+        once: 'Jen dnes', extra: ui.button({ label: 'Hotovo', kind: 'accent', onClick: close }),
+        onAdd: function (label, once) {
+          var list = editable();
+          if (list.length >= MAX_ITEMS) { say('Checklist má už ' + MAX_ITEMS + ' položek.'); return; }
+          var item = { key: newKey(), label: label, once: once };
+          // A new every-morning item goes before today's one-offs.
+          var fixed = list.filter(function (i) { return !i.once; }), extra = list.filter(function (i) { return i.once; });
+          saveToday(once ? list.concat([item]) : fixed.concat([item], extra));
+          if (!once) patchDefaults(function (m) { m.items.push({ key: item.key, label: label }); return m; });
+        }
+      })]);
     }
-  }));
+  });
+  editor = { rows: rows, close: win.close };
+  renderEditor();
 }
 
 /** What comes next today: the earliest future event or timed task. "zubař v 10:30". */
@@ -311,38 +267,33 @@ function changeWord(c, short) {
   return 'odpadá ' + t + (c.from === 'celý den' ? '' : ' ' + vTime(c.from));
 }
 
-function changesWord(n) { return n + (n >= 2 && n <= 4 ? ' změny' : ' změn'); }
-
 var rewriteOpen = false;
 
 function renderRewrite(r) {
-  var list = r.changes || [], phone = isPhone();
-  var what = list.length === 1 ? changeWord(list[0], phone)
-    : list.length ? 'od noci ' + changesWord(list.length)
-    : 'od noci se změnil kalendář nebo úkoly';
-  $('mRewriteText').textContent = 'Brief přepsán ' + vTime(hm(new Date(r.rewritten_at))) + ' — ' + what + '.';
-  var more = $('mRewriteMore');
-  more.hidden = phone || !list.length;
-  more.setAttribute('aria-expanded', String(rewriteOpen));
-  var box = $('mRewriteList');
-  box.hidden = phone || !rewriteOpen || !list.length;
-  box.replaceChildren.apply(box, list.map(function (c) { return el('li', changeWord(c, false)); }));
+  var on = !!(r && r.rewritten_at), list = (r && r.changes) || [];
+  var btn = $('mRewrite'), btnM = $('mRewriteM'), box = $('mRewriteList');
+  btn.hidden = btnM.hidden = !on;
+  box.hidden = !on || !rewriteOpen;
+  if (!on) return;
+  btn.textContent = 'Brief přepsán ' + vTime(hm(new Date(r.rewritten_at))).replace(' 0', ' ') + ', co se změnilo';
+  btn.setAttribute('aria-expanded', String(rewriteOpen)); btnM.setAttribute('aria-expanded', String(rewriteOpen));
+  fill(box, (list.length ? list.map(function (c) { return changeWord(c, false); }) : ['od noci se změnil kalendář nebo úkoly']).map(function (t) { return el('li', t); }));
 }
 
 function renderDone() {
-  var r = rec();
-  var done = !!(r && r.state === 'done');
-  $('mLive').hidden = done;
-  $('mDone').hidden = !done;
-  $('mRewrite').hidden = done || !(r && r.rewritten_at);
-  if (r && r.rewritten_at) renderRewrite(r);
-  if (!done) return;
-  var list = items();
-  renderSegs($('mDoneSegs'), list);
-  var mins = r.started_at && r.ended_at ? Math.round((new Date(r.ended_at) - new Date(r.started_at)) / 60000) : null;
-  var next = nextThing();
-  $('mDoneSummary').textContent = list.length + ' / ' + list.length + (mins != null ? ' za ' + mins + ' min' : '') + (next ? ' · další: ' + next : '');
-  if (!saidDone && currentView() === 'morning' && KIOSK) {
+  var r = rec(), done = !!(r && r.state === 'done'), show = done || finished;
+  $('mLive').hidden = show;
+  $('mDone').hidden = !show;
+  renderRewrite(r);
+  if (!show) return;
+  var list = items(), next = nextThing();
+  var mins = done && r.started_at && r.ended_at ? Math.round((new Date(r.ended_at) - new Date(r.started_at)) / 60000) : null;
+  $('mDoneSummary').textContent = [
+    list.length ? list.filter(function (i) { return i.done; }).length + '/' + list.length + (mins != null ? ' za ' + mins + ' min' : '') : '',
+    next ? 'další: ' + next : ''].filter(Boolean).join(', ');
+  // The server puts the screen out by itself only after everything is ticked.
+  $('mDoneDark').hidden = !done;
+  if (done && !saidDone && currentView() === 'morning' && KIOSK) {
     saidDone = true;
     primeTTS(); feedTTS('Hotovo, hezký den. '); flushTTS();
   }
@@ -350,22 +301,22 @@ function renderDone() {
 
 function render() {
   if (!$('mLines') || currentView() !== 'morning') return;
-  renderBar(); renderClock(); renderPlayer(); renderChecklist(); renderToday(); renderDone(); renderEditor();
+  renderClock(); renderPlayer(); renderChecklist(); renderToday(); renderDone(); renderEditor();
 }
 
 /* ---- around the app ---------------------------------------------------------------
-   The menu counts ("Ráno · 3 / 7", "Pravidla · 2 sady") and the night look:
+   The menu counts ("Ráno 3/7", "Pravidla 2 sady") and the night look:
    woken by the wake word between the sleep button and the morning, the whole
    interface dims (Claude Design 5c) — same surfaces, same accent, less light. */
 
 function paintMenus() {
   var list = items();
   var done = list.filter(function (i) { return i.done; }).length;
-  var m = list.length && rec() && rec().state !== 'pending' ? done + ' / ' + list.length : 'checklist';
+  var m = list.length && rec() && rec().state !== 'pending' ? done + '/' + list.length : '';
   var n = (night.rulesets || []).length;
   var r = n ? (n === 1 ? '1 sada' : n <= 4 ? n + ' sady' : n + ' sad') : '';
   // Kacey 1 #fnMorningMeta / #moreMorningMeta / #fnRulesMeta: the generated nav entries' badges.
-  badge('morning', 'checklist' + (m === 'checklist' ? '' : ' ' + m));
+  badge('morning', m);
   badge('rules', r);
 }
 
@@ -398,20 +349,30 @@ export function initMorning() {
   if (!$('mLines')) return;
 
   $('mPlay').addEventListener('click', function () { player.play(!player.playing()); });
-  $('mRewriteMore').addEventListener('click', function () { rewriteOpen = !rewriteOpen; renderDone(); });
-  initEditor();
+  [$('mRewrite'), $('mRewriteM')].forEach(function (b) { b.addEventListener('click', function () { rewriteOpen = !rewriteOpen; renderDone(); }); });
+  $('mEdit').addEventListener('click', openEditor);
+  $('mSky').replaceWith(ui.sky({ class: 'morning__sun' }));
+  $('mDoneSky').replaceWith(ui.sky({ size: 252 }));
+  [].forEach.call(document.querySelectorAll('.view[data-view="morning"] [data-morning-done]'), function (b) {
+    b.addEventListener('click', function () { player.play(false); finished = true; renderDone(); });
+  });
   $('mReplay').addEventListener('click', function () { player.jump(player.finished() ? player.lines().length - 1 : player.index()); });
   $('mIdle').addEventListener('click', function () {
     morningIdle().catch(function () { /* the screen is the server's */ });
     go('main');
   });
 
-  ['main', 'tasks', 'journal', 'library', 'calendar', 'brief', 'timer', 'controller', 'lights', 'rules']
-    .forEach(function (v) { onEnter(v, function () { clearInterval(clockTimer); player.stop(); if (editing) openEditor(false); }); });
-
   store.onChange(function () { if (alive()) render(); });
   // Back from the background (core/clock.js): the 15 s clock above slept too.
   onEvent('clock', function () { if (currentView() === 'morning') { renderClock(); renderToday(); } });
+}
+
+/** The view was left (k.view leave). */
+export function leaveMorning() {
+  clearInterval(clockTimer);
+  player.stop();
+  finished = false;
+  if (editor) editor.close();
 }
 
 /** The view was entered (k.view enter). */

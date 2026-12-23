@@ -2,24 +2,21 @@
    PROPOSAL REVIEW — one card at a time.
 
    What the night's reasoning pass suggested for the day's unusual events
-   (docs/DREAM.md §11; Claude Design "Kacey DREAM" 2a–2d). The task, its
-   suggested due time, WHY, the event it is about and how sure Kacey is.
-   Přijmout / Upravit (name and due, in the card) / Zamítnout. Accepting makes
+   (docs/DREAM.md §11). The task, its suggested due time, why, the event it is
+   about and how sure Kacey is. Přijmout / Upravit (a window) / Zamítnout. Accepting makes
    a task with origin 'dream'; every decision is kept — they are what the
    learning loop learns from. After the last one, back to the morning.
    ========================================================================= */
 
-import { $, el, fill, go, currentView, say, due, isPhone } from '/js/sdk/kit.js';
+import { $, el, fill, ui, go, currentView, say, due, isPhone } from '/js/sdk/kit.js';
 import { night, onNight, loadProposals, decideProposal, loadOffers, closeOffer } from './nightapi.js';
 import { editRuleDraft } from './rules.js';
-import { ruleSummary } from './host.js';
+import { ruleSummary, note } from './host.js';
 
 var addDays = due.addDays, logicalToday = due.logicalToday, dueLabel = due.dueLabel;
 
 var session = [];          // this sitting's proposals, in order, with what was decided
 var cursor = 0;
-var editing = false;
-var draft = { label: '', date: '', time: '' };
 var backTimer = 0;
 var busy = false;
 var offer = null;          // { kind, count, draft, decided } after an accept that made a kind "regular"
@@ -40,10 +37,7 @@ function startSession() {
 
 function current() { return offer ? offer.decided : (session[cursor] || null); }
 
-function confidence(c) {
-  var n = Math.max(1, Math.min(5, Math.round(c * 5)));
-  return { bars: n, word: c >= 0.7 ? 'vysoká' : c >= 0.45 ? 'střední' : 'nízká' };
-}
+function confidence(c) { return c >= 0.7 ? 'vysoká' : c >= 0.45 ? 'střední' : 'nízká'; }
 
 var WD = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'];
 
@@ -64,10 +58,10 @@ function shortWhen(stamp) {
   return day + (time ? ' ' + time : '');
 }
 
-/** "Zubař · st 10:30" — the event and when it starts. */
+/** "Zubař, st 10:30" — the event and when it starts. */
 function aboutText(p) {
   if (!p.about_start) return p.about_title;
-  return p.about_title + ' · ' + shortWhen(stampOf(p.about_start));
+  return p.about_title + ', ' + shortWhen(stampOf(p.about_start));
 }
 
 /* ---- rendering ------------------------------------------------------------------ */
@@ -75,22 +69,7 @@ function aboutText(p) {
 function renderHead() {
   var total = session.length;
   var decided = session.filter(function (s) { return s.result; }).length;
-  $('pCount').textContent = Math.min(decided + (cursor < total ? 1 : 0), total) + ' / ' + total;
-  fill($('pSegs'), session.map(function (s, i) {
-    return el('span.segbar__seg' + (s.result ? '.is-done' : i === cursor ? '.is-current' : ''));
-  }));
-}
-
-function whenOptions() {
-  var today = logicalToday();
-  var names = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'];
-  var out = [{ label: 'Dnes', date: today }, { label: 'Zítra', date: addDays(today, 1) }];
-  for (var i = 2; i <= 3; i++) {
-    var d = addDays(today, i), p = d.split('-').map(Number);
-    var wd = names[new Date(p[0], p[1] - 1, p[2], 12).getDay()];
-    out.push({ label: wd.charAt(0).toUpperCase() + wd.slice(1) + ' ' + p[2] + '.', date: d });
-  }
-  return out;
+  note('proposals', total ? Math.min(decided + (cursor < total ? 1 : 0), total) + '/' + total : '');
 }
 
 function renderCard() {
@@ -104,46 +83,22 @@ function renderCard() {
   var p = s.p;
   var last = offer ? offer.decided : session.slice(0, cursor).reverse().find(function (x) { return x.result && x.result !== 'rejected'; });
   $('pAccepted').hidden = !last || (!offer && session.indexOf(last) !== cursor - 1);
-  // A phone has room for the day and the time only: "čt 20:00".
-  if (last) $('pAcceptedText').textContent = 'Přijato · ' + last.p.label + (last.p.due_at ? ', ' + (isPhone() ? shortWhen(last.p.due_at) : dueLabel(last.p.due_at)) : '');
+  if (last) $('pAccepted').textContent = 'Přijato: ' + last.p.label + (last.p.due_at ? ', ' + (isPhone() ? shortWhen(last.p.due_at) : dueLabel(last.p.due_at)) : '');
 
-  $('pView').hidden = editing;
-  $('pEdit').hidden = !editing;
-  $('pActs').hidden = editing || !!offer;
-  $('pEditActs').hidden = !editing;
+  $('pActs').hidden = !!offer;
   $('pOffer').hidden = !offer;
   if (offer) $('pOfferSum').textContent = offerSummary(offer);
 
   $('pName').textContent = p.label;
   $('pDue').textContent = p.due_at ? dueLabel(p.due_at) : 'bez termínu';
-  $('pWhy').textContent = p.reason || '—';
+  $('pWhy').textContent = p.reason || '';
   $('pEvent').textContent = aboutText(p);
-  var c = confidence(Number(p.confidence) || 0);
-  fill($('pConf'), [0, 1, 2, 3, 4].map(function (i) { return el('span.confbar__bar' + (i < c.bars ? '.is-on' : '')); }));
-  $('pConfWord').textContent = c.word;
-
-  if (editing) {
-    $('pEditName').value = draft.label;
-    var opts = whenOptions();
-    var known = opts.some(function (o) { return o.date === draft.date; });
-    fill($('pWhen'), opts.map(function (o) {
-      return el('button.seg__opt', {
-        type: 'button', 'aria-pressed': String(o.date === draft.date),
-        onclick: function () { draft.date = o.date; draft.label = $('pEditName').value; renderCard(); }
-      }, o.label);
-    }).concat(el('button.seg__opt', {
-      type: 'button', 'aria-pressed': String(!known),
-      onclick: function () { draft.label = $('pEditName').value; $('pWhenDate').hidden = false; $('pWhenDate').focus(); }
-    }, isPhone() ? 'Jiný' : 'Jiný den')));
-    $('pWhenDate').hidden = known;
-    $('pWhenDate').value = draft.date;
-    $('pWhenTime').value = draft.time;
-  }
+  $('pConf').textContent = confidence(Number(p.confidence) || 0);
 }
 
 function count(n, one, few, many) { return n + ' ' + (n === 1 ? one : n > 1 && n < 5 ? few : many); }
 
-/* "2 přijaty · 1 zamítnut · 1 nové pravidlo" — the parts that are not zero. */
+/* "2 přijaty, 1 zamítnut, 1 nové pravidlo" — the parts that are not zero. */
 function renderFinal() {
   if (!session.length) return;
   var acc = session.filter(function (s) { return s.result === 'accepted' || s.result === 'edited'; }).length;
@@ -153,10 +108,10 @@ function renderFinal() {
   if (acc) parts.push(count(acc, 'přijat', 'přijaty', 'přijato'));
   if (rej) parts.push(count(rej, 'zamítnut', 'zamítnuty', 'zamítnuto'));
   if (ruled) parts.push(count(ruled, 'nové pravidlo', 'nová pravidla', 'nových pravidel'));
-  $('pFinalSum').textContent = parts.join(' · ') || '0 přijato';
+  $('pFinalSum').textContent = parts.join(', ') || '0 přijato';
   fill($('pResults'), session.map(function (s) {
-    var res = s.result === 'rejected' ? 'zamítnuto' : (s.result === 'edited' ? 'upraveno' : 'přijato') + (s.ruled ? ' + pravidlo' : '');
-    return el('div.propresult', [el('span', s.p.label), el('span.propresult__res' + (s.result === 'rejected' ? '' : '.is-ok'), res)]);
+    var res = s.result === 'rejected' ? 'zamítnuto' : (s.result === 'edited' ? 'upraveno' : 'přijato') + (s.ruled ? ' a pravidlo' : '');
+    return ui.row({ title: s.p.label, trailing: [res] });
   }));
   clearTimeout(backTimer);
   backTimer = setTimeout(function () { if (currentView() === 'proposals' && !current()) go('morning'); }, 3000);
@@ -167,11 +122,11 @@ function render() {
   renderHead(); renderCard();
 }
 
-/* ---- the offer (docs/DREAM.md §13; Claude Design 2c) ------------------------------ */
+/* ---- the offer (docs/DREAM.md §13) ------------------------------ */
 
-/* "Vlak → večer předem 20:00 → Vytisknout jízdenku · přijato 4× za 30 dní" (a phone drops "přijato"). */
+/* "Vlak → večer předem 20:00 → Vytisknout jízdenku, přijato 4× za 30 dní". */
 function offerSummary(o) {
-  return ruleSummary(o.draft) + ' · ' + (isPhone() ? '' : 'přijato ') + o.count + '× za 30 dní';
+  return ruleSummary(o.draft) + ', přijato ' + o.count + '× za 30 dní';
 }
 
 /* After an accept: is this kind now "regular"? Then the card stays up with
@@ -189,7 +144,7 @@ function maybeOffer(s) {
 }
 
 /* Going to write the rule leaves this view; the session waits for the way
-   back, and the proposal it came from is marked "+ pravidlo" once it is saved. */
+   back, and the proposal it came from is marked "a pravidlo" once it is saved. */
 var detour = false;
 
 function endOffer(reason) {
@@ -210,22 +165,13 @@ function endOffer(reason) {
 
 /* ---- deciding -------------------------------------------------------------------- */
 
-function decide(action) {
+function decide(action, change) {
   var s = current();
-  if (!s || busy) return;
-  var body = { action: action };
-  if (action === 'edit') {
-    var label = $('pEditName').value.trim();
-    var date = $('pWhenDate').hidden ? draft.date : ($('pWhenDate').value || draft.date);
-    var time = $('pWhenTime').value;
-    body.label = label || s.p.label;
-    body.due_at = date + (time ? 'T' + time : '');
-  }
+  if (!s || busy) return Promise.resolve();
   busy = true;
-  decideProposal(s.proposal_id, body).then(function (out) {
+  return decideProposal(s.proposal_id, Object.assign({ action: action }, change || {})).then(function (out) {
     s.result = action === 'accept' ? 'accepted' : action === 'edit' ? 'edited' : 'rejected';
     if (out && out.proposal) s.p = out.proposal;
-    editing = false;
     cursor++;
     return s.result === 'rejected' ? false : maybeOffer(s);
   }).then(function () { render(); })
@@ -233,21 +179,43 @@ function decide(action) {
     .finally(function () { busy = false; });
 }
 
-function startEdit() {
+/* "Upravit návrh": the name, the day, the time; saving accepts it. */
+function openEdit() {
   var s = current();
   if (!s) return;
-  var due = s.p.due_at || '';
-  draft = { label: s.p.label, date: due.slice(0, 10) || logicalToday(), time: due.slice(11, 16) };
-  editing = true;
-  renderCard();
-  $('pEditName').focus();
+  var at = s.p.due_at || '', today = logicalToday(), tomorrow = addDays(today, 1);
+  var date = at.slice(0, 10) || today;
+  var name = ui.field({ label: 'Název úkolu', value: s.p.label });
+  var day = ui.field({ label: 'Datum', kind: 'date', value: date });
+  var time = ui.field({ label: 'Čas', kind: 'time', value: at.slice(11, 16) });
+  function word(d) { return d === today ? 'today' : d === tomorrow ? 'tomorrow' : 'other'; }
+  var seg = ui.seg({ label: 'Den', value: word(date), options: [
+    { value: 'today', label: 'Dnes' }, { value: 'tomorrow', label: 'Zítra' }, { value: 'other', label: 'Jiný den' }
+  ], onChange: function (v) {
+    if (v === 'other') { day.control.focus(); return; }
+    day.control.value = v === 'today' ? today : tomorrow;
+  } });
+  day.control.addEventListener('change', function () { seg.update({ value: word(day.control.value) }); });
+  ui.sheet({
+    title: 'Upravit návrh',
+    mount: function (body, close) {
+      fill(body, [name, el('div.row', [seg]), el('div.fieldrow', [day, time]), el('div.row', [
+        ui.button({ label: 'Uložit a přijmout', kind: 'accent', onClick: function () {
+          var d = day.control.value || date, t = time.control.value;
+          close();
+          decide('edit', { label: name.control.value.trim() || s.p.label, due_at: d + (t ? 'T' + t : '') });
+        } }),
+        ui.button({ label: 'Zrušit úpravu', kind: 'link', onClick: close })
+      ])]);
+    }
+  });
 }
 
 /** The view was entered (index.js k.view enter). */
 export function enterProposals() {
   if (!$('pLive')) return;
   if (detour) { detour = false; render(); return; }   // back from writing a rule: the same session
-  session = []; cursor = 0; editing = false; offer = null; offered = [];
+  session = []; cursor = 0; offer = null; offered = [];
   loadProposals().then(function () { startSession(); render(); });
   render();
 }
@@ -255,13 +223,8 @@ export function enterProposals() {
 export function initProposals() {
   if (!$('pLive')) return;
   $('pAccept').addEventListener('click', function () { decide('accept'); });
-  $('pEditBtn').addEventListener('click', startEdit);
+  $('pEditBtn').addEventListener('click', openEdit);
   $('pReject').addEventListener('click', function () { decide('reject'); });
-  $('pSave').addEventListener('click', function () { decide('edit'); });
-  $('pCancel').addEventListener('click', function () { editing = false; renderCard(); });
-  $('pWhenDate').addEventListener('change', function () { draft.date = $('pWhenDate').value; draft.label = $('pEditName').value; });
-  $('pWhenTime').addEventListener('change', function () { draft.time = $('pWhenTime').value; });
-  $('pBack').addEventListener('click', function () { go('morning'); });
   $('pOfferYes').addEventListener('click', function () { endOffer('rule'); });
   $('pOfferNo').addEventListener('click', function () { endOffer('declined'); });
 

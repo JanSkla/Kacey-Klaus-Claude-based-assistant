@@ -59,7 +59,7 @@
   --wb-dot: var(--line);
 }
 
-:root[data-theme="evening"] {
+:root[data-theme="evening"], .nightview {
   --bg: #0B0A09; --l1: #0B0A09; --l2: #161615; --l3: #2C2B29;
   --line: #2C2B29; --line2: #63605A;
   --ink: #F4ECDD; --ink2: #A5A198; --ink3: #A5A198;
@@ -124,8 +124,8 @@ select:focus-visible, textarea:focus-visible {
   .sidenav { grid-column: 1; grid-row: 1 / -1; }
   .top { grid-column: 2; grid-row: 1; }
   .views { grid-column: 2; grid-row: 2; }
-  /* The full-bleed pages (the morning, the proposals) take the whole window. */
-  body:is([data-view="morning"], [data-view="proposals"]) .views { grid-column: 1 / -1; grid-row: 1 / -1; }
+  /* The morning takes the whole window. */
+  body[data-view="morning"] .views { grid-column: 1 / -1; grid-row: 1 / -1; }
   .top__back, .top__logo { display: none !important; }
 }
 .top {
@@ -210,7 +210,7 @@ body[data-view="controller"] .top__stats { display: flex; }
 .sidenav__item[aria-current="page"] .ic { color: var(--ink); }
 .sidenav__label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sidenav__badge { font-size: 11px; font-weight: 400; color: var(--ink3); font-variant-numeric: tabular-nums; }
-body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { display: none; }
+body[data-view="morning"] .sidenav { display: none; }
 
 /* A narrow window: the menu keeps its icons and gives the page the room. */
 @media (min-width: 761px) and (max-width: 1100px) {
@@ -229,7 +229,8 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
   .view:not(.view--bleed) > * + * { border-left: 1px solid var(--line); }
 }
 
-.view--triple { grid-template-columns: minmax(230px, .85fr) minmax(0, 1.7fr) minmax(190px, .55fr); }
+/* A page with a column on each side; in a narrow window the third goes under the two. */
+.view--sides { grid-template-columns: var(--side, 320px) minmax(0, 1fr) 300px; }
 .view--wide   { grid-template-columns: minmax(0, 1fr) minmax(190px, .3fr); }
 .view--split  { grid-template-columns: minmax(0, 1.7fr) minmax(230px, .7fr); }
 .view--full   { grid-template-columns: minmax(0, 1fr); }
@@ -239,8 +240,12 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 @media (max-width: 1100px) { .view--home { grid-template-columns: 320px minmax(0, 1fr); } }
 
 @media (max-width: 1100px) {
-  .view--triple { grid-template-columns: minmax(0, 1fr) minmax(190px, .55fr); }
-  .view--triple > .col--stack { display: none; }
+  .view--sides { grid-template-columns: 250px minmax(0, 1fr) 220px; }
+}
+@media (min-width: 761px) and (max-width: 940px) {
+  .view--sides { grid-template: minmax(0, 1fr) auto / 250px minmax(0, 1fr); }
+  .view--sides > .sidecol:last-child { grid-column: 1 / -1; flex-direction: row; gap: 40px; max-height: 220px; border: 0; border-top: 1px solid var(--line); }
+  .view--sides > .sidecol:last-child > section { flex: 1; }
 }
 /* The tab bar belongs to the phone; on desktop the sidebar (.sidenav) does
    this job, so it is display:none until the phone query turns it on. */
@@ -328,8 +333,6 @@ body[data-view="morning"] .sidenav, body[data-view="proposals"] .sidenav { displ
 .subhead__meta { font-size: 11px; font-weight: 400; color: var(--ink3); }
 .subhead--row .link { font-weight: 400; }
 
-/* The morning checklist editor (.checkedit), the morning screen, proposal review, the rules
-   editor, the night timeline and the night view: plugins/night-and-morning/client/view.css. */
 .srow__note--sm { font-size: 13px; }
 
 .clock { margin: 0; font-family: var(--pix); font-size: 58px; line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--mark); }
@@ -581,6 +584,7 @@ textarea.input { line-height: 1.6; resize: vertical; }
 /* The column on the right of a page: its main button on top. */
 .sidecol { padding: 20px; gap: 8px; overflow-y: auto; }
 .sidecol > *, .sidecol section > * { flex: none; }
+.sidecol > section:first-child > .sideh:first-child { margin-top: 0; }
 /* The page's main buttons: on top of the side column on the web, docked over the tab bar on the phone. */
 .pagedock { display: flex; flex-direction: column; gap: 8px; }
 .pagedock .btn { gap: 6px; }
@@ -590,6 +594,11 @@ textarea.input { line-height: 1.6; resize: vertical; }
 .search input { flex: 1; min-width: 0; height: 36px; padding: 0; background: none; border: 0; outline: 0; color: var(--ink); font: inherit; }
 .search input::placeholder { color: var(--ink3); }
 .search input::-webkit-search-cancel-button { filter: grayscale(1) invert(1); }
+/* A quiet word that does something, in a row: Výš, Odebrat. */
+.linkbtn { flex: none; min-height: 32px; padding: 0 2px; background: none; border: 0; font: inherit; font-size: 11px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.linkbtn:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+.linkbtn:disabled { color: var(--line2); cursor: default; }
+.linkbtn--danger { color: var(--err); }
 .link--danger { border: 0; color: var(--err); }
 .link--danger:hover { color: var(--err); text-decoration: underline; text-underline-offset: 3px; }
 /* A heading inside a page's side column or a window: words, no line under it. */
@@ -602,10 +611,20 @@ textarea.input { line-height: 1.6; resize: vertical; }
 .lines .rowbtn__title { font-weight: 500; line-height: 18px; }
 .lines .rowbtn__meta { margin: 0; line-height: 15px; color: var(--ink3); }
 .lines .rowbtn__meta.is-err, .lines .is-err .rowbtn__meta { color: var(--err); }
-.lines .listrow__end { padding-right: 0; color: var(--ink3); }
+.lines .listrow__end { padding: 0 0 0 10px; color: var(--ink3); }
+.lines > .is-current > .listrow__end { padding-right: 10px; }
 .lines > .rowbtn:hover:not(.rowbtn--static) .rowbtn__title { text-decoration: underline; text-underline-offset: 3px; }
 .lines > .rowbtn:hover { background: none; }
+/* The one that is open, or being read. */
+.lines > .is-current { padding-left: 10px; background: var(--l2); box-shadow: inset 2px 0 0 var(--ink); }
 .lines .rowbtn:disabled { color: var(--ink3); cursor: default; }
+/* A window lying in the page: a title bar and what it says under it. */
+.box { margin: 8px 0; background: var(--bg); border: 2px solid var(--ink); }
+.box__head { margin: 0; padding: 0 12px; background: var(--acc); color: var(--on-acc); font-family: var(--pix); font-size: 18px; font-weight: 600; line-height: 32px; text-transform: uppercase; }
+.box__row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 7px 12px; }
+.box__row b { flex: 1; font-weight: 600; }
+.box__row span { font-size: 11px; color: var(--ink3); }
+.box__row p { flex: 1 0 100%; margin: 0; font-size: 12px; line-height: 17px; }
 .warnbox { margin: 8px 0; padding: 10px 12px; border: 2px solid var(--err); font-size: 12px; line-height: 17px; }
 .sheet__body > .row, .sheet__body > .chips, .sheet__body > form > .row, .sheet__body > form > .chips { margin: 10px 0; }
 .sheet__body :not(.fieldrow) > .field + .field, .sheet__body .fieldrow + .field, .sheet__body .sideh + .field, .sheet__body > .muted-3 + .field { margin-top: 8px; }
@@ -643,6 +662,9 @@ textarea.input { line-height: 1.6; resize: vertical; }
 .rowbtn--slot .rowbtn__meta { flex: none; margin: 0; color: var(--ink3); }
 .rowbtn--slot.is-past { color: var(--ink3); }
 .rowbtn--slot.is-past .rowbtn__title { font-weight: 500; }
+.listrow:has(> .rowbtn--slot) { margin: 0 0 4px; background: var(--l2); border: 0; }
+.listrow > .rowbtn--slot { margin: 0; border-left: 0; }
+.listrow > .rowbtn--slot .rowbtn__title { font-weight: 500; }
 .rowbtn--slot.is-now, .rowbtn--slot.is-now:hover { background: var(--acc); outline: 2px solid var(--ink); outline-offset: -2px; }
 /* k.ui.row: not clickable; and with something before or after the text (a check, a number, buttons). */
 .rowbtn--static { cursor: default; }
@@ -690,36 +712,17 @@ textarea.input { line-height: 1.6; resize: vertical; }
 .swatch { width: 10px; height: 10px; flex: 0 0 10px; display: inline-block; }
 .sheet__box--narrow { width: min(520px, 100%); }
 
-/* =======================================================================
-   BRIEF
-   ======================================================================= */
-
-.tiles { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.tile { flex: 1 1 130px; min-width: 0; background: var(--l2); border: 1px solid var(--line); padding: 10px 12px; }
-.tile b { display: block; font-size: 13px; color: var(--ink2); font-weight: 400; }
-.tile strong { display: block; font-size: 17px; font-weight: 600; margin-top: 2px; }
-.tile em { display: block; font-size: 13px; font-style: normal; color: var(--ink2); margin-top: 2px; }
+/* Small facts side by side (k.ui.tiles). */
+.tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.tile { flex: 1 1 130px; min-width: 0; padding: 10px 12px; background: var(--l2); }
+.tile b { display: block; font-size: 11px; font-weight: 500; color: var(--ink3); }
+.tile strong { display: block; margin-top: 2px; font-size: 15px; font-weight: 600; }
+.tile em { display: block; margin-top: 1px; font-size: 11px; font-style: normal; color: var(--ink2); }
+.tile em.is-ok { color: var(--ink); }
 .tile em.is-err { color: var(--err); }
-
-.brieflines { padding: 20px 24px; display: flex; flex-direction: column; gap: 4px; }
-.briefline {
-  font: inherit; text-align: left; width: 100%; cursor: pointer; padding: 10px 14px;
-  font-size: 18px; line-height: 1.6; text-wrap: pretty; max-width: 66ch;
-  background: none; border: 0; border-left: 4px solid transparent; color: var(--ink);
-}
-.briefline.is-said { color: var(--ink3); }
-.briefline.is-current { font-size: 20px; background: var(--l2); border-left-color: var(--mark); }
-
-.injected {
-  font: inherit; text-align: left; width: 100%; cursor: pointer; font-size: 14px;
-  padding: 6px 0 6px 10px; background: none; border: 0; border-left: 3px solid var(--line2); color: var(--ink2);
-}
-.injected[aria-pressed="true"] { border-left-color: var(--ok); color: var(--ink); }
-.injected em { display: block; font-size: 13px; font-style: normal; color: var(--ink3); }
-.injected[aria-pressed="true"] em { color: var(--ink2); }
-#briefInjected { gap: 10px; }
-.tile em.is-ok { color: var(--ok); }
-.brief__hint { margin: 0; padding: 10px 16px 14px; font-size: 13px; color: var(--ink3); }
+/* A box to tick beside a file or a permission: as .check, with its mark as text. */
+.tickbox { width: 18px; height: 18px; flex: none; display: grid; place-items: center; padding: 0; cursor: pointer; background: none; border: 1.6px solid var(--ink2); font: inherit; font-size: 11px; font-weight: 600; color: var(--ink); }
+.tickbox[aria-pressed="true"] { background: var(--line2); border-color: var(--line2); }
 
 /* =======================================================================
    VIEWBAR + EMBED — a framed app (the lights plugin's view uses them)
@@ -887,33 +890,15 @@ textarea.input { line-height: 1.6; resize: vertical; }
 body.is-hidden .conn__dot { animation: none; }
 
 /* =======================================================================
-   NIGHT ROUTINE — morning, proposals, rules, the night timeline
-   (docs/DREAM.md; Claude Design "Kacey DREAM"). The morning and the
-   proposals are full-bleed: read from bed at a metre, so bigger type and
-   64px targets, no app header — only a thin state bar.
+   A PAGE THAT TAKES THE WHOLE WINDOW — the morning, a task in focus.
+   No menu, no header; what it needs is in the page.
    ======================================================================= */
 
-body[data-view="morning"] .top, body[data-view="proposals"] .top { display: none; }
+body[data-view="morning"] .top { display: none; }
 
-.view--bleed { display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line); }
+.view--bleed { display: flex; flex-direction: column; background: var(--bg); }
 .view--bleed[hidden] { display: none; }
 
-.bleedbar { flex: 0 0 52px; display: flex; align-items: center; gap: 16px; padding: 0 24px; border-bottom: 1px solid var(--line); }
-.bleedbar__name { font-size: 16px; font-weight: 600; letter-spacing: .04em; }
-.bleedbar__state { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--ink2); }
-.bleedbar__progress { gap: 12px; }
-.bleedbar .push { margin-left: auto; }
-.bleedbar__progress b { font-size: 18px; font-weight: 600; }
-
-/* A state dot: acc = happening, ok / warn / err = how it went, pend = not yet. */
-.bleedbar__dot, .timeline__dot { width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; background: var(--ink3); }
-[data-st="acc"] { --st: var(--mark); }
-[data-st="ok"] { --st: var(--ok); }
-[data-st="warn"] { --st: var(--warn); }
-[data-st="err"] { --st: var(--err); }
-[data-st="done"], [data-st="pend"] { --st: var(--ink3); }
-.bleedbar__dot[data-st], .timeline__dot[data-st] { background: var(--st); }
-.timeline__dot[data-st="pend"] { background: var(--l1); border: 1px solid var(--line2); }
 
 
 /* =======================================================================
@@ -994,7 +979,7 @@ body[data-view="morning"] .top, body[data-view="proposals"] .top { display: none
   /* Cards pulled up into the view's own order by `display: contents` are
      flex items of the view too, and would otherwise shrink to nothing. */
   .view > .col > *, .view > section.card > * { flex: 0 0 auto; }
-  .col, .col--rail, .col--stack, .view--triple > .col--stack { display: flex; overflow: visible; }
+  .col, .col--rail, .col--stack { display: flex; overflow: visible; }
 
   
 
@@ -1079,38 +1064,6 @@ body[data-view="morning"] .top, body[data-view="proposals"] .top { display: none
   .tag { font-size: 13px; padding: 0 0 0 10px; }
   .tag__x { width: 36px; height: 36px; font-size: 15px; }
 
-  /* =====================================================================
-     BRIEF — ready card, three tiles, the spoken lines with their player,
-     then the things you set once
-     ===================================================================== */
-  .view[data-view="brief"] > .col--stack,
-  .view[data-view="brief"] > .col--rail,
-  .view[data-view="brief"] > section.card { display: contents; }
-  .view[data-view="brief"] .col--stack > .card--pad { order: 1; }
-  .view[data-view="brief"] > section.card > .card__head { display: none; }
-  .view[data-view="brief"] .tiles { order: 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0; border: 0; }
-  .view[data-view="brief"] .tile { background: var(--l1); padding: 10px; }
-  .view[data-view="brief"] .tile b, .view[data-view="brief"] .tile em { font-size: 12px; }
-  .view[data-view="brief"] .tile b { color: var(--ink3); }
-  .view[data-view="brief"] .tile strong { font-size: 15px; }
-  .view[data-view="brief"] .brieflines { order: 3; padding: 6px 0; background: var(--l1); border: 1px solid var(--line); border-bottom: 0; }
-  .view[data-view="brief"] > section.card > .card__foot { order: 4; margin-top: -12px; background: var(--l1); border: 1px solid var(--line); padding: 12px 14px; flex-wrap: wrap; row-gap: 8px; }
-  .view[data-view="brief"] .bar--grow { flex: 1 1 100%; order: 3; }
-  .view[data-view="brief"] .col--stack > .card:not(.card--pad) { order: 5; }
-  /* 4f: a night that needs catching up comes first; roomier steps, a bigger action, no sunrise foot. */
-  .view[data-view="brief"] .col--stack > .timeline.has-act { order: 0; }
-  .timeline__time, .timeline__text { padding: 10px 0; }
-  .timeline__act { padding: 0 12px 12px; }
-  .timeline__act .btn { min-height: 48px; font-size: 15px; }
-  .timeline__foot { display: none; }
-  .view[data-view="brief"] .col--rail > .card:nth-of-type(1) { order: 6; }
-  .view[data-view="brief"] .col--rail > .card:last-child { order: 7; }
-  .view[data-view="brief"] .card--pad .big { font-size: 22px; }
-  .briefline { font-size: 16px; padding: 10px 14px; }
-  .briefline.is-current { font-size: 17px; }
-  .view[data-view="brief"] .card__foot--block .row .btn { width: 52px; }
-  .injected { min-height: 44px; }
-
   /* framed apps (the lights plugin's view) */
   .embed { flex: 1 0 auto; min-height: 80vh; }
 
@@ -1166,15 +1119,6 @@ body[data-view="morning"] .top, body[data-view="proposals"] .top { display: none
 }
 
 
-/* ==== Kacey Desktop residuals (2026-10-08) ============================================ */
-#secDown, #secUp { width: 32px; padding: 8px 0; font-size: 14px; background: var(--l3); }
-.bleedbar__home { min-height: 36px; padding: 0 16px; font-size: 14px; }
-#pWhenTime { width: 110px; text-align: center; margin-left: 8px; }
-#rAt { width: 78px; min-height: 36px; font-size: 15px; }
-.tagstrip--field .tag { padding: 2px 2px 2px 10px; }
-.tagstrip--field .tag__x { width: 26px; height: 26px; font-size: 15px; color: var(--ink3); }
-.tagstrip--field .tag__input { flex: 1 1 90px; height: 32px; font-size: 13px; padding: 0 8px; }
-
 /* ==== Kacey Phone residuals (2026-10-08) ============================================== */
 @media (max-width: 760px) {
   /* chat */
@@ -1194,17 +1138,6 @@ body[data-view="morning"] .top, body[data-view="proposals"] .top { display: none
   
 
   .card__title--bar { padding: 12px 14px; }
-
-  /* brief */
-  .briefline { font-size: 15px; line-height: 1.55; }
-  #briefPlay { min-height: 44px; padding: 0 16px; font-size: 14px; }
-  #briefPlay[aria-pressed="true"] { background: var(--l2); border: 1px solid var(--line2); color: var(--ink); }
-  .injected { min-height: 48px; font-size: 15px; padding: 4px 0 4px 12px; }
-  .injected em { font-size: 12px; }
-  #briefInjected { padding: 8px 14px; }
-  .view[data-view="brief"] .prompt { min-height: 110px; padding: 12px 14px; border-top: 0; font-size: 16px; background: var(--bg); }
-  #briefRegen { justify-content: center; }
-
 
   /* controller */
   .switch { width: 52px; height: 28px; flex: 0 0 52px; }
@@ -1228,8 +1161,6 @@ body[data-view="morning"] .top, body[data-view="proposals"] .top { display: none
 
 
 
-  /* morning */
-  .morning__check .segbar__seg { height: 6px; }
 }
 
 /* ==== Kacey Phone: today panel, task dock, Termín sheet (2026-10-08) ================== */

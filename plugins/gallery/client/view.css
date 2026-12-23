@@ -32,7 +32,8 @@
 .gtile__meta { display: flex; align-items: center; gap: 0; min-width: 0; padding: 0 10px; font-size: 12px; color: var(--ink3); white-space: nowrap; overflow: hidden; }
 .gtile__tags { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .gtile__match { margin-left: auto; padding-left: 8px; flex: none; gap: 2px; }
-.gtile__match .confbar__bar { width: 7px; height: 10px; }
+.gtile__match.confbar { display: flex; }
+.gtile__match .confbar__bar { width: 7px; height: 10px; background: var(--l3); }
 .gtile__match .confbar__bar.is-on { background: var(--acc); }
 .gtile__badge {
   position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 6px;

@@ -11,7 +11,7 @@
    - client service calendar.v1 for the shell's views that are not plugins
      yet (main rail, brief, morning) and the tasks plugin's "why" panel:
      { openDay(date, eventId?), nextUp(), nextCard(), todayEvents(), todaySummary(),
-       renderDayTimeline(host, opts), refresh() }.
+       renderAgenda(host, { tasks, ruleName }), refresh() }.
 
    Data: GET /api/calendar (this plugin's server), the legacy app section
    `calOn` (Zdroje) through the kit's store, tasks through the tasks
@@ -23,7 +23,7 @@ import { clock } from '/js/sdk/kit.js';
 import {
   startCalendar, disposeCalendar, initCalendarView, enterCalendar, openMenu,
   mountTodayBlock, unmountTodayBlock, mountNextBlock, unmountNextBlock,
-  openDay, nextUp, nextCard, todayEvents, todaySummary, renderDayTimeline, refreshCalendar
+  openDay, nextUp, nextCard, todayEvents, todaySummary, renderAgenda, refreshCalendar
 } from './calendar.js';
 
 export default async function register(k) {
@@ -46,7 +46,7 @@ export default async function register(k) {
     nextCard: nextCard,
     todayEvents: todayEvents,
     todaySummary: todaySummary,
-    renderDayTimeline: renderDayTimeline,
+    renderAgenda: renderAgenda,
     refresh: refreshCalendar
   });
 

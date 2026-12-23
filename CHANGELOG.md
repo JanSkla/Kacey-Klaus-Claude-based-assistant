@@ -22,6 +22,19 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.9 — 2026-12-23
+
+Nový vzhled „Signál“, krok 4 ze 7: ráno, noc, brief, návrhy a pravidla.
+
+- **Ráno:** velké hodiny se sluncem nebo měsícem, pod nimi brief, vedle checklist
+  a celý den. Checklist se upravuje v okně, položky se přesouvají slovy Výš a Níž.
+- **Noc:** tmavá obrazovka s hodinami, od kdy spíš a kdy začne svítání.
+- **Ranní brief:** vlevo průběh noci, uprostřed brief po řádcích, vpravo, co do něj
+  patří, a jeho zadání.
+- **Návrhy od Kacey:** obyčejná stránka s jedním návrhem, úprava je v okně.
+- **Pravidla:** sady a pravidla vlevo, pravidlo jako jeden formulář, náhled vpravo.
+  Na telefonu je to jedna stránka místo tří kroků.
+
 ## KC 2.0.8 — 2026-12-23
 
 Nový vzhled „Signál“, krok 3 ze 7: Chat, Kalendář, Úkoly a Deník.

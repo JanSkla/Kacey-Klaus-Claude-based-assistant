@@ -1,76 +1,39 @@
-<!-- proposals view (night-and-morning plugin), moved from Kacey 1 public/index.html. PROPOSALS  One card at a time (docs/DREAM.md §11; Claude Design 2a–2d). -->
-<div class="bleedbar">
-  <span class="top__mark desk-only" aria-hidden="true"></span>
-  <button type="button" class="btn btn--sm phone-only bleedbar__back" id="pBackPhone" data-go="morning" aria-label="Zpět na ráno">←</button>
-  <b class="bleedbar__name"><span class="desk-only">Kacey</span><span class="phone-only">Návrhy</span></b>
-  <span class="bleedbar__state desk-only">Návrhy od Kacey</span>
-  <span class="push row bleedbar__progress">
-    <b class="num" id="pCount">0 / 0</b>
-    <span class="segbar segbar--inline" id="pSegs" aria-hidden="true"></span>
-  </span>
-  <button type="button" class="btn btn--sm desk-only" id="pBack">← Zpět na ráno</button>
-</div>
-
-<div class="propview" id="pLive">
-  <p class="propview__accepted" id="pAccepted" hidden><span class="bleedbar__dot" data-st="ok" aria-hidden="true"></span><span id="pAcceptedText"></span></p>
-  <article class="propcard">
-    <p class="label">ÚKOL</p>
-    <div id="pView">
-      <p class="propcard__name" id="pName"></p>
-      <p class="propcard__due">termín <b id="pDue"></b></p>
+<!-- night-and-morning: what Kacey proposes, one at a time. The edit is a window (proposals.js). -->
+<section class="col props" aria-label="Návrhy od Kacey">
+  <div id="pLive">
+    <p class="muted-3" id="pAccepted" role="status" hidden></p>
+    <section class="box" aria-label="Návrh úkolu">
+      <h2 class="box__head">Návrh úkolu</h2>
+      <div class="box__row"><b id="pName"></b><span id="pDue"></span></div>
+      <div class="box__row"><b>Proč</b><p id="pWhy"></p></div>
+      <div class="box__row"><b>Událost</b><span id="pEvent"></span></div>
+      <div class="box__row"><b>Jistota</b><span id="pConf"></span></div>
+    </section>
+    <div class="row" id="pActs">
+      <button type="button" class="btn btn--accent" id="pAccept">Přijmout</button>
+      <button type="button" class="btn" id="pEditBtn">Upravit</button>
+      <button type="button" class="btn" id="pReject">Zamítnout</button>
     </div>
-    <div class="propcard__edit" id="pEdit" hidden>
-      <input class="input propcard__nameinput" type="text" id="pEditName" aria-label="Název úkolu" />
-      <span class="muted-3">Termín</span>
+    <!-- Accepted this kind often enough to make it a rule. -->
+    <section id="pOffer" hidden>
+      <h2 class="sideh">Přijímáš to pravidelně</h2>
+      <p>Z návrhu jde udělat pravidlo a příště vznikne úkol sám.</p>
+      <p class="muted-3" id="pOfferSum"></p>
       <div class="row">
-        <span class="seg" id="pWhen" role="group" aria-label="Den"></span>
-        <input class="input input--when" type="date" id="pWhenDate" aria-label="Jiný den" hidden />
-        <input class="input input--when" type="time" id="pWhenTime" aria-label="Čas" step="300" />
+        <button type="button" class="btn btn--accent" id="pOfferYes">Vytvořit pravidlo</button>
+        <button type="button" class="btn" id="pOfferNo">Teď ne</button>
       </div>
-    </div>
-    <div class="propcard__why">
-      <p class="label">PROČ</p>
-      <p id="pWhy"></p>
-    </div>
-    <div class="propcard__facts">
-      <div><p class="muted-3">Událost</p><p class="propcard__event" id="pEvent"></p></div>
-      <div><p class="muted-3">Jistota</p><p class="row"><span class="confbar" id="pConf" aria-hidden="true"></span><span id="pConfWord"></span></p></div>
-    </div>
-  </article>
-  <div class="propacts" id="pActs">
-    <button type="button" class="btn btn--lg btn--accent" id="pAccept">Přijmout</button>
-    <button type="button" class="btn btn--lg" id="pEditBtn">Upravit</button>
-    <button type="button" class="btn btn--lg btn--quiet" id="pReject">Zamítnout</button>
+    </section>
   </div>
-  <!-- Claude Design 2c: accepted this kind often enough to make it a rule. -->
-  <div class="propoffer" id="pOffer" hidden>
-    <span class="propoffer__text">
-      <b>Tohle přijímáš pravidelně — udělat z toho pravidlo?</b>
-      <em id="pOfferSum"></em>
-    </span>
-    <span class="propoffer__acts">
-      <button type="button" class="btn btn--lg btn--accent" id="pOfferYes">Vytvořit pravidlo</button>
-      <button type="button" class="btn btn--lg" id="pOfferNo">Teď ne<span class="phone-only"> · další návrh</span></button>
-    </span>
+  <div id="pFinal" hidden>
+    <h2 class="props__title">Všechny návrhy jsou vyřízené.</h2>
+    <p class="muted-3" id="pFinalSum"></p>
+    <div class="lines" id="pResults"></div>
+    <div class="row"><button type="button" class="btn btn--accent" data-go="morning">Zpět na ráno</button><span class="muted-3">nebo počkej 3 s</span></div>
   </div>
-  <div class="propacts propacts--two" id="pEditActs" hidden>
-    <button type="button" class="btn btn--lg btn--accent" id="pSave">Uložit a přijmout</button>
-    <button type="button" class="btn btn--lg" id="pCancel">Zrušit úpravu</button>
+  <div id="pEmpty" hidden>
+    <h2 class="props__title">Žádné návrhy nečekají.</h2>
+    <p class="muted-3">Kacey navrhuje jen k neobvyklým událostem a dnes žádnou nenašla.</p>
+    <div class="row"><button type="button" class="btn btn--accent" data-go="morning">Zpět na ráno</button></div>
   </div>
-</div>
-
-<div class="propview propview--final" id="pFinal" hidden>
-  <p class="propview__title">Všechny návrhy vyřízeny.</p>
-  <p class="propview__sum" id="pFinalSum"></p>
-  <div class="propresults" id="pResults"></div>
-  <div class="row">
-    <button type="button" class="btn btn--lg btn--accent" data-go="morning">Zpět na ráno</button>
-    <span class="muted-3">automaticky za 3 s</span>
-  </div>
-</div>
-
-<div class="propview propview--final" id="pEmpty" hidden>
-  <p class="propview__title">Žádné návrhy nečekají.</p>
-  <p class="propview__sum">Kacey navrhuje jen k neobvyklým událostem — a dnes žádné nenašla.</p>
-  <div class="row"><button type="button" class="btn btn--lg btn--accent" data-go="morning">Zpět na ráno</button></div>
-</div>
+</section>

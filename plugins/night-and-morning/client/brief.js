@@ -13,19 +13,18 @@
 
    The left column is the real night, not a plan: when the button was
    pressed, when sleep was confirmed, how the night run went, when the sunrise
-   came and whether the brief was heard (`.timeline`, from /api/night/cycle).
+   came and whether the brief was heard (from /api/night/cycle).
    ========================================================================= */
 
-import {
-  $, el, fill, state, store, askAside, currentView, go, say, linePlayer, due
-} from '/js/sdk/kit.js';
+import { $, el, fill, ui, store, askAside, currentView, go, say, linePlayer, due } from '/js/sdk/kit.js';
 import {
   night, onNight, loadCycle, loadMorning, runNightNow, startMorningNow, shiftSunrise, loadSettings, saveSettings
 } from './nightapi.js';
-import { use, onEnter, alive } from './host.js';
+import { runNow } from './controls.js';
+import { use, note, alive } from './host.js';
 
 var makeLinePlayer = linePlayer.make, clockText = linePlayer.clockText;
-var dayWords = due.dayWords, logicalToday = due.logicalToday, vTime = due.vTime;
+var logicalToday = due.logicalToday, vTime = due.vTime;
 
 /* The calendar plugin's client service calendar.v1 and the tasks plugin's tasks.v1. */
 function todaySummary() {
@@ -96,16 +95,16 @@ function useDraft() {
 }
 
 /* ---- the night timeline ----------------------------------------------------
-   One step per thing that happened. The dot carries the state — grey done,
-   ok / warn / err only where something happened, hollow for what is still
-   ahead. Actions only when there is something to catch up. */
+   One line per thing that happened, with its time; grey is what is still
+   ahead, red what failed. An action of its own only when there is something
+   to catch up. */
 
 var WEEKDAY = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'];
 
 function hm(iso) {
   if (!iso) return '—';
   var d = new Date(iso);
-  return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2);
 }
 
 function nightName(date) {
@@ -113,10 +112,10 @@ function nightName(date) {
   return 'noc na ' + WEEKDAY[new Date(p[0], p[1] - 1, p[2], 12).getDay()] + ' ' + p[2] + '. ' + p[1] + '.';
 }
 
-/* " · Praha": where the forecast is for, once one has been fetched. */
+/* "Praha": where the forecast is for, once one has been fetched. */
 function weatherPlace() {
   var w = night.state && night.state.morning && night.state.morning.weather;
-  return w && w.place ? ' · ' + w.place : '';
+  return (w && w.place) || 'neosobní';
 }
 
 function plural(n, one, few, many) { return n + ' ' + (n === 1 ? one : n >= 2 && n <= 4 ? few : many); }
@@ -131,16 +130,16 @@ var RUN_TITLE = { sleep: 'Noční běh', fallback: 'Záložní běh', catchup: '
 /** One night-run attempt as a step: done, failed (with its Czech error), or running. */
 function attemptStep(a, run, log) {
   var title = RUN_TITLE[a.trigger] || 'Noční běh';
-  if (a.status === 'running') return { time: hm(a.started_at), title: title + ' běží…', meta: 'kalendář, pravidla, návrhy, brief', st: 'pend' };
+  if (a.status === 'running') return { time: hm(a.started_at), title: title + ' běží', meta: 'kalendář, pravidla, návrhy, brief', st: 'pend' };
   if (a.status === 'failed') return { time: hm(a.started_at), title: title + ' selhal', meta: a.error_cs || 'důvod v logu serveru', st: 'err' };
   var secs = a.finished_at ? Math.round((new Date(a.finished_at) - new Date(a.started_at)) / 1000) : null;
   // A catch-up says why it came late: after the notebook woke, or after the server started.
   var why = a.trigger !== 'catchup' ? ''
-    : (log.resumed_at && log.resumed_at <= a.started_at ? 'po probuzení · ' : 'po startu serveru · ');
+    : (log.resumed_at && log.resumed_at <= a.started_at ? 'po probuzení, ' : 'po startu serveru, ');
   return {
-    time: hm(a.started_at), title: title + ' ✓' + (a.trigger === 'catchup' ? ' dohnán' : ''),
+    time: hm(a.started_at), title: title + (a.trigger === 'catchup' ? ' dohnán' : ''),
     meta: why + plural(run.tasks, 'úkol', 'úkoly', 'úkolů') + ', ' + plural(run.proposals, 'návrh', 'návrhy', 'návrhů') +
-      (secs != null ? ' · ' + secs + ' s' : '') + (run.reasoning === 'failed' ? ' · úvaha selhala' : ''),
+      (secs != null ? ', ' + secs + ' s' : '') + (run.reasoning === 'failed' ? ', úvaha selhala' : ''),
     st: 'done'
   };
 }
@@ -152,19 +151,19 @@ export function cycleModel(c, now) {
   var steps = [];
 
   if (log.winding_at) {
-    steps.push({ time: hm(log.winding_at), title: 'Usínání', meta: log.cancelled_at ? 'zrušeno ' + vTime(hm(log.cancelled_at)) + ' — ruch v místnosti' : 'tlačítko Spát · světla zhasínají', st: 'done' });
+    steps.push({ time: hm(log.winding_at), title: 'Usínání', meta: log.cancelled_at ? 'zrušeno ' + vTime(hm(log.cancelled_at)) + ', ruch v místnosti' : 'tlačítko Spát, světla zhasínají', st: 'done' });
   } else {
     steps.push({ time: '—', title: 'Usínání', meta: 'čeká na tlačítko Spát v lightsd', st: 'pend' });
   }
 
   // The notebook slept (a long gap between ticks), e.g. with the lid shut.
   if (log.suspended_at) {
-    steps.push({ time: hm(log.suspended_at), title: 'Uspáno', meta: log.suspend_lid === 'closed' ? 'víko zavřené · notebook spal' : 'notebook spal', st: 'warn' });
+    steps.push({ time: hm(log.suspended_at), title: 'Uspáno', meta: log.suspend_lid === 'closed' ? 'víko zavřené, notebook spal' : 'notebook spal', st: 'warn' });
   }
 
   var attempts = run ? (run.attempt_list || [run]) : [];
   if (log.asleep_at) {
-    steps.push({ time: hm(log.asleep_at), title: 'Spánek', meta: 'klid ' + (s.sleep_delay_min || 60) + ' min · spánek potvrzen', st: 'done' });
+    steps.push({ time: hm(log.asleep_at), title: 'Spánek', meta: 'klid ' + (s.sleep_delay_min || 60) + ' min, spánek potvrzen', st: 'done' });
   } else if (run && run.trigger !== 'sleep') {
     var cause = log.cancelled_by && CANCEL_WORD[log.cancelled_by] ? CANCEL_WORD[log.cancelled_by] + ' ' + vTime(hm(log.cancelled_at)) : null;
     steps.push({ time: '—', title: 'Spánek nezaznamenán', meta: cause || (log.winding_at ? 'klid byl přerušen' : 'tlačítko Spát nepřišlo'), st: 'warn' });
@@ -176,28 +175,28 @@ export function cycleModel(c, now) {
     // No run after sleep, but a backup one: say the night run never started.
     var bySleep = attempts.some(function (a) { return a.trigger === 'sleep'; });
     if (!bySleep && attempts[0].trigger === 'fallback' && log.winding_at) {
-      steps.push({ time: '—', title: 'Noční běh', meta: 'nespuštěn — čekal na spánek', st: 'pend' });
+      steps.push({ time: '—', title: 'Noční běh', meta: 'nespuštěn, čekal na spánek', st: 'pend' });
     }
     /* The run's first step, before its own: every calendar synced, so the plan
        saw today's changes (the calendar plugin's sync). */
     var cs = run && run.calendar_sync;
     if (cs) {
       steps.push(cs.status === 'done'
-        ? { time: hm(run.started_at), title: 'Kalendář ✓', meta: 'synchronizován' + (cs.invites ? ' · ' + plural(cs.invites, 'pozvánka čeká', 'pozvánky čekají', 'pozvánek čeká') + ' na odpověď' : ''), st: 'done' }
-        : { time: hm(run.started_at), title: 'Kalendář', meta: 'synchronizace selhala' + (cs.error_cs ? ' — ' + cs.error_cs : '') + ' · plán ze starších dat', st: 'warn' });
+        ? { time: hm(run.started_at), title: 'Kalendář', meta: 'synchronizován' + (cs.invites ? ', ' + plural(cs.invites, 'pozvánka čeká', 'pozvánky čekají', 'pozvánek čeká') + ' na odpověď' : ''), st: 'done' }
+        : { time: hm(run.started_at), title: 'Kalendář', meta: 'synchronizace selhala' + (cs.error_cs ? ', ' + cs.error_cs : '') + ', plán ze starších dat', st: 'warn' });
     }
     attempts.forEach(function (a, i) {
       var step = attemptStep(a, run, log);
       // An earlier failed attempt has no count of its own.
-      if (i < attempts.length - 1 && a.status === 'done') step.meta = step.meta.split(' · ')[0];
+      if (i < attempts.length - 1 && a.status === 'done') step.meta = step.meta.split(', ')[0];
       steps.push(step);
     });
   } else {
-    steps.push({ time: '—', title: 'Noční běh', meta: 'po usnutí' + (s.fallback_on === false ? '' : ' · záloha ' + (s.fallback || '04:00')), st: 'pend' });
+    steps.push({ time: '—', title: 'Noční běh', meta: 'po usnutí' + (s.fallback_on === false ? '' : ' a záloha ' + (s.fallback || '04:00')), st: 'pend' });
   }
 
   var sunrise = log.sunrise_at ? hm(log.sunrise_at) : (c.wake_at || '—');
-  steps.push({ time: sunrise, title: 'Svítání', meta: log.sunrise_at ? 'nejjasnější bílá · obrazovka zapnuta' : 'začíná ranní rampa světel', st: log.sunrise_at ? 'done' : 'pend' });
+  steps.push({ time: sunrise, title: 'Svítání', meta: log.sunrise_at ? 'nejjasnější bílá, obrazovka zapnuta' : 'začíná ranní rampa světel', st: log.sunrise_at ? 'done' : 'pend' });
 
   var peak = c.morning_peak_at || '—';
   var act = null;
@@ -205,18 +204,18 @@ export function cycleModel(c, now) {
   if (failed && m && (m.delivered || m.end_reason === 'done' || m.state === 'done')) {
     // Read, but not tonight's: no new tasks came with it.
     steps.push({ time: m.started_at ? hm(m.started_at) : peak, title: 'Brief',
-      meta: m.brief_trigger === 'refresh' ? 'přepsán ráno — bez nových úkolů' : 'ze včerejších dat — bez nových úkolů', st: 'warn' });
+      meta: m.brief_trigger === 'refresh' ? 'přepsán ráno, bez nových úkolů' : 'ze včerejších dat, bez nových úkolů', st: 'warn' });
   } else if (m && (m.delivered || m.end_reason === 'done' || m.state === 'done')) {
-    steps.push({ time: m.started_at ? hm(m.started_at) : peak, title: 'Brief ✓',
-      meta: 'přečten' + (m.brief_secs ? ' · ' + mmss(m.brief_secs) : '') + (m.state === 'active' ? ' · ráno běží' : ''), st: 'done' });
+    steps.push({ time: m.started_at ? hm(m.started_at) : peak, title: 'Brief',
+      meta: 'přečten' + (m.brief_secs ? ', ' + mmss(m.brief_secs) : '') + (m.state === 'active' ? ', ráno běží' : ''), st: 'done' });
   } else if (m && m.why === 'lid_closed') {
-    steps.push({ time: peak, title: 'Brief', meta: 'víko zavřené — nepřehráno', st: 'warn' });
+    steps.push({ time: peak, title: 'Brief', meta: 'víko zavřené, nepřehráno', st: 'warn' });
     act = { label: 'Přehrát brief teď', kind: 'play' };
   } else if (m && (m.why === 'no_page' || m.why === 'missed')) {
-    steps.push({ time: peak, title: 'Brief', meta: m.why === 'missed' ? 'server byl ráno vypnutý — nepřehráno' : 'kiosek neodpověděl — nepřehráno', st: 'warn' });
+    steps.push({ time: peak, title: 'Brief', meta: m.why === 'missed' ? 'server byl ráno vypnutý, nepřehráno' : 'kiosek neodpověděl, nepřehráno', st: 'warn' });
     act = { label: 'Přehrát brief teď', kind: 'play' };
   } else if (failed) {
-    steps.push({ time: peak, title: 'Brief', meta: 'bez nového briefu — noční běh selhal', st: 'warn' });
+    steps.push({ time: peak, title: 'Brief', meta: 'bez nového briefu, noční běh selhal', st: 'warn' });
   } else {
     steps.push({ time: peak, title: 'Brief', meta: 'při nejjasnější bílé', st: 'pend' });
   }
@@ -227,7 +226,7 @@ export function cycleModel(c, now) {
     st = 'err';
     act = { label: 'Spustit běh teď', kind: 'run' };
   } else if (act && act.kind === 'play') {
-    sum = m.why === 'lid_closed' ? 'Brief čeká — víko bylo zavřené.' : 'Brief čeká — nikdo ho neslyšel.';
+    sum = m.why === 'lid_closed' ? 'Brief čeká, víko bylo zavřené.' : 'Brief čeká, nikdo ho neslyšel.';
     st = 'warn';
   } else if (run && run.status === 'done') {
     sum = run.trigger === 'fallback' ? 'Běh proběhl záložně ' + vTime(hm(run.started_at)) + '.'
@@ -238,43 +237,47 @@ export function cycleModel(c, now) {
     sum = log.winding_at ? 'Noc běží.' : 'Noc teprve přijde.';
     st = 'pend';
   }
-  return { title: 'Noční cyklus · ' + nightName(c.date), sum: sum, st: st, steps: steps, act: act };
+  return { night: nightName(c.date), sum: sum, st: st, steps: steps, act: act };
 }
 
 function renderCycle() {
   var host = $('cycleSteps');
   if (!host) return;
   var c = night.cycle;
-  if (!c) { fill(host, el('p.empty', 'Načítám noc…')); return; }
+  if (!c) { fill(host, el('p.muted-3', 'Načítám noc…')); return; }
   var model = cycleModel(c);
-  $('cycleTitle').textContent = model.title;
+  $('cycleNight').textContent = model.night;
   $('cycleSum').textContent = model.sum;
-  $('cycleDot').setAttribute('data-st', model.st);
-  fill(host, model.steps.map(function (s, i) {
-    return el('div.timeline__step' + (i === model.steps.length - 1 ? '.is-last' : ''), { 'data-st': s.st }, [
-      el('span.timeline__rail', { 'aria-hidden': 'true' }, el('span.timeline__dot')),
-      el('span.timeline__time.num', s.time),
-      el('span.timeline__text', [el('b', s.title), el('em', s.meta)])
-    ]);
+  $('cycleSum').classList.toggle('is-err', model.st === 'err');
+  fill(host, model.steps.map(function (s) {
+    var sun = s.title === 'Svítání';
+    return ui.row({ title: s.title, meta: s.meta, past: s.st === 'pend', class: s.st === 'err' ? 'is-err' : '',
+      trailing: sun ? [ui.stepper({ label: 'Svítání', text: s.time.replace(/^0/, ''), onStep: function (d) { shift(d * 15); } })] : [s.time === '—' ? '' : s.time.replace(/^0/, '')] });
   }));
   var act = $('cycleAct');
-  $('cycleActWrap').hidden = !model.act;
-  var card = $('cycleActWrap').closest('.timeline');
-  if (card) card.classList.toggle('has-act', !!model.act);      // a phone puts it first
-  if (model.act) {
-    act.textContent = model.act.label;
-    act.onclick = function () {
-      if (model.act.kind === 'run') {
-        act.disabled = true;
-        runNightNow(true).then(function () { say('Noční běh spuštěn — výsledek se ukáže tady.'); })
-          .catch(function (e) { say('Běh nejde spustit: ' + e.message); })
-          .finally(function () { act.disabled = false; setTimeout(loadCycle, 1500); });
-      } else {
-        startMorningNow().then(function () { go('morning'); }).catch(function (e) { say(e.message); });
-      }
-    };
-  }
-  $('sunriseLabel').textContent = c.wake_at || '—';
+  act.hidden = !model.act;
+  $('cycleRun').hidden = !!(model.act && model.act.kind === 'run');     // the same button would stand there twice
+  if (!model.act) return;
+  act.textContent = model.act.label;
+  act.onclick = function () {
+    if (model.act.kind === 'run') {
+      act.disabled = true;
+      runNightNow(true).then(function () { say('Noční běh spuštěn, výsledek se ukáže tady.'); })
+        .catch(function (e) { say('Běh nejde spustit: ' + e.message); })
+        .finally(function () { act.disabled = false; setTimeout(loadCycle, 1500); });
+    } else {
+      startMorningNow().then(function () { go('morning'); }).catch(function (e) { say(e.message); });
+    }
+  };
+}
+
+/* The sunrise is lightsd's: this moves its "morning" routine on every lamp.
+   The brief then plays at the new peak. */
+function shift(delta) {
+  shiftSunrise(delta).then(function (r) {
+    say('Svítání posunuto na ' + (r.wake_at || '?') + (r.morning_peak_at ? ', brief v ' + r.morning_peak_at : '') + '.');
+    loadCycle();
+  }).catch(function (e) { say('Svítání nejde posunout: ' + e.message); });
 }
 
 /* ---- rendering ---------------------------------------------------------------- */
@@ -282,74 +285,47 @@ function renderCycle() {
 function renderLines() {
   var lines = player.lines(), index = player.index(), playing = player.playing(), finished = player.finished();
   fill($('briefLines'), lines.length ? lines.map(function (text, i) {
-    var said = finished || i < index;
-    return el('button.briefline' + (i === index && !finished ? '.is-current' : said ? '.is-said' : ''), {
-      type: 'button', onclick: function () { player.jump(i); }
-    }, text);
-  }) : el('p.empty', 'Zatím žádný brief. Klepni na „Vygenerovat znovu“.'));
+    var on = i === index && !finished;
+    return el('button.rowbtn' + (on ? '.is-current' : '.is-past'), {
+      type: 'button', 'aria-current': on ? 'true' : null, onclick: function () { player.jump(i); }
+    }, el('span.rowbtn__title', text));
+  }) : el('p.muted-3', 'Zatím žádný brief. Klepni na „Vygenerovat znovu“.'));
   $('briefPlay').textContent = playing ? 'Pauza' : 'Přečíst nahlas';
   $('briefPlay').setAttribute('aria-pressed', String(!!playing));
-}
-
-function renderTiles() {
-  var cal = todaySummary();
-  var t = taskSummary();
-  fill($('briefTiles'), [
-    el('span.tile', [
-      el('b', 'Kalendář'), el('strong', cal.count + ' událostí'),
-      el('em', cal.first ? 'první v ' + cal.first : 'nic naplánováno')
-    ]),
-    el('span.tile', [
-      el('b', 'Úkoly'), el('strong', t.due + ' na dnes'),
-      el('em' + (t.overdue ? '.is-err' : ''), t.overdue + ' po termínu')
-    ]),
-    el('span.tile', [
-      el('b', 'Relace'), el('strong', state.sessionId ? state.sessionId.slice(0, 8) : '—'),
-      el('em' + (state.conn === 'online' ? '.is-ok' : ''), state.conn === 'online' ? 'připojeno' : 'offline')
-    ])
-  ]);
+  $('briefPlay').disabled = !lines.length;
+  $('briefPos').textContent = lines.length ? (finished ? lines.length : index + 1) + '/' + lines.length : '';
+  $('briefClock').textContent = lines.length ? clockText(player.elapsedSeconds()) + ' z ' + clockText(player.totalSeconds()) : '';
 }
 
 function renderStatus() {
   var n = player.lines().length;
-  $('briefMade').textContent = madeAt
-    ? (source === 'night' ? 'Napsáno v noci ' : source === 'refresh' ? 'Přepsáno ráno ' : 'Vygenerováno ') +
-      clockText(madeAt.getHours() * 60 + madeAt.getMinutes()).slice(0, 5) + ' · ' + n + ' vět'
-    : 'Ještě nevygenerováno pro dnešek.';
+  var at = madeAt ? hm(madeAt) : '';
+  $('briefClockHead').textContent = at || '—';
   $('briefReady').textContent = generating ? 'Píšu…' : (n ? 'Brief připraven' : 'Brief nepřipraven');
+  $('briefMade').textContent = player.playing() ? 'čtu nahlas, řekni „ticho“ pro konec'
+    : generating ? 'chvilku to trvá' : n ? 'přehraje se při svítání' : 'pro dnešek zatím žádný není';
+  note('brief', !madeAt ? '' : (source === 'night' ? 'napsaný v noci ' : source === 'refresh' ? 'přepsaný ráno ' : 'napsaný ') + vTime(at));
 }
 
 function renderInjected() {
-  var on = injected();
-  var t = taskSummary();
-  var cal = todaySummary();
+  var on = injected(), t = taskSummary(), cal = todaySummary();
   var rows = [
-    { k: 'cal', name: 'Dnešní kalendář', meta: 'osobní · ' + plural(cal.count, 'událost', 'události', 'událostí') },
-    { k: 'tasks', name: 'Dnešní úkoly', meta: 'osobní · ' + t.due + ' na dnes, ' + t.overdue + ' po termínu' },
-    { k: 'weather', name: 'Předpověď počasí', meta: 'neosobní' + weatherPlace() },
+    { k: 'cal', name: 'Dnešní kalendář', meta: plural(cal.count, 'událost', 'události', 'událostí') + (cal.first ? ', první v ' + cal.first.replace(/^0/, '') : '') },
+    { k: 'tasks', name: 'Dnešní úkoly', meta: plural(t.due, 'úkol', 'úkoly', 'úkolů') + ' na dnes, ' + t.overdue + ' po termínu' },
+    { k: 'weather', name: 'Předpověď počasí', meta: weatherPlace() },
     { k: 'mail', name: 'Pošta', meta: 'nepřipojeno' }
   ];
   fill($('briefInjected'), rows.map(function (r) {
-    return el('button.injected', {
-      type: 'button', 'aria-pressed': String(!!on[r.k]),
-      onclick: function () {
-        var patch = {}; patch[r.k] = !on[r.k];
-        saveSettings({ injected: patch }).catch(function (e) { say('Nepovedlo se uložit: ' + e.message); });
-      }
-    }, [r.name, el('em', r.meta)]);
+    return ui.setting({ title: r.name, meta: r.meta, control: ui['switch']({ on: !!on[r.k], onChange: function (v) {
+      var patch = {}; patch[r.k] = v;
+      return saveSettings({ injected: patch }).catch(function (e) { say('Nepovedlo se uložit: ' + e.message); throw e; });
+    } }) });
   }));
 }
 
 function render() {
   if (!$('briefLines')) return;
-  renderLines(); renderTiles(); renderCycle(); renderInjected(); renderStatus();
-
-  var total = player.totalSeconds() || 1;
-  var done = player.elapsedSeconds();
-  $('briefProgress').style.width = Math.round(done / total * 100) + '%';
-  $('briefClock').textContent = clockText(done) + ' / ' + clockText(total);
-  $('briefClockHead').textContent = clockText(total);
-  $('briefTitle').textContent = 'Denní brief · ' + dayWords(logicalToday());
+  renderLines(); renderCycle(); renderInjected(); renderStatus();
 }
 
 /* ---- wiring --------------------------------------------------------------------- */
@@ -362,6 +338,7 @@ export function initBrief() {
   $('briefPlay').addEventListener('click', function () { player.play(!player.playing()); });
   $('briefRestart').addEventListener('click', function () { player.restart(); });
   $('briefRegen').addEventListener('click', function () { player.stop(); generate(); });
+  $('cycleRun').addEventListener('click', function () { runNow(false); });
 
   $('briefPrompt').value = briefPrompt();
   $('briefPrompt').addEventListener('input', function () {
@@ -372,21 +349,6 @@ export function initBrief() {
       saveSettings({ briefPrompt: text }).catch(function (e) { say('Zadání se nepodařilo uložit: ' + e.message); });
     }, 600);
   });
-
-  /* The sunrise is lightsd's: these move its "morning" routine on every lamp.
-     The brief then plays at the new peak. */
-  function shift(delta) {
-    shiftSunrise(delta).then(function (r) {
-      say('Svítání posunuto na ' + (r.wake_at || '?') + (r.morning_peak_at ? ', brief v ' + r.morning_peak_at : '') + '.');
-      loadCycle();
-    }).catch(function (e) { say('Svítání nejde posunout: ' + e.message); });
-  }
-  $('sunriseUp').addEventListener('click', function () { shift(15); });
-  $('sunriseDown').addEventListener('click', function () { shift(-15); });
-
-  // Leaving the brief stops it talking — nobody wants it following them.
-  ['main', 'tasks', 'journal', 'library', 'calendar', 'timer', 'controller', 'focus', 'task', 'morning', 'proposals', 'rules']
-    .forEach(function (v) { onEnter(v, function () { player.stop(); }); });
 
   store.onChange(function () { if (alive() && currentView() === 'brief') render(); });
   onNight(function (what) {
@@ -409,6 +371,9 @@ export function enterBrief() {
   });
   render();
 }
+
+/** The view was left: nobody wants it to keep talking. */
+export function leaveBrief() { player.stop(); }
 
 /** The plugin is going away on this page. */
 export function disposeBrief() { player.stop(); clearTimeout(promptTimer); }

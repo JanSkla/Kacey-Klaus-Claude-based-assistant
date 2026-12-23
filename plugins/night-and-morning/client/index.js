@@ -22,8 +22,8 @@ import { bind, ruleOrigin, onEvent } from './host.js';
 import {
   night, receiveNightState, receiveMorning, receiveSettings, refresh, loadSettings, loadProposals
 } from './nightapi.js';
-import { initBrief, enterBrief, disposeBrief } from './brief.js';
-import { initMorningData, initMorning, enterMorning, disposeMorning } from './morning.js';
+import { initBrief, enterBrief, leaveBrief, disposeBrief } from './brief.js';
+import { initMorningData, initMorning, enterMorning, leaveMorning, disposeMorning } from './morning.js';
 import { initProposals, enterProposals } from './proposals.js';
 import { initRules, enterRules, editRule } from './rules.js';
 import { initNightView, mountNightView, disposeNightView } from './nightview.js';
@@ -58,27 +58,28 @@ export default function register(k) {
 
   /* ---- views ------------------------------------------------------------------ */
   k.view({
-    id: 'brief', template: './brief.html', css: './view.css', className: 'view--triple',
+    id: 'brief', template: './brief.html', css: './view.css', className: 'view--sides',
     mount: function () { initBrief(); },
     enter: function () { enterBrief(); },
+    leave: function () { leaveBrief(); },
     unmount: function () { disposeBrief(); }
   });
   k.view({
     id: 'morning', template: './morning.html', css: './view.css', className: 'view--bleed',
     mount: function () { initMorning(); },
     enter: function () { enterMorning(); },
+    leave: function () { leaveMorning(); },
     unmount: function () { disposeMorning(); }
   });
   k.view({
-    id: 'proposals', template: './proposals.html', css: './view.css', className: 'view--bleed',
+    id: 'proposals', template: './proposals.html', css: './view.css', className: 'view--full',
     mount: function () { initProposals(); },
     enter: function () { enterProposals(); }
   });
   k.view({
-    id: 'rules', template: './rules.html', css: './view.css', className: 'view--rules',
-    mount: function (section) { section.setAttribute('data-step', 'sets'); initRules(); },
-    enter: function () { enterRules(); },
-    unmount: function () { document.body.removeAttribute('data-rules-step'); }
+    id: 'rules', template: './rules.html', css: './view.css', className: 'view--sides',
+    mount: function () { initRules(); },
+    enter: function () { enterRules(); }
   });
 
   /* ---- the night view (takeover) ---------------------------------------------- */

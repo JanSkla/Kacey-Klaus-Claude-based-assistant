@@ -1,6 +1,5 @@
 /* =========================================================================
-   calendar — the view (the side column and the schedule), the day timeline of
-   the morning screen, the "Dnes" and "Další v kalendáři" blocks. The windows
+   calendar — the view (the side column and the schedule), the lines of a day, the "Dnes" and "Další v kalendáři" blocks. The windows
    (an event, a block, a new block, sick days) are k.ui.sheet: the shell's
    styles. DESIGN.md tokens only.
    ========================================================================= */
@@ -140,63 +139,7 @@
   border: 1px dotted var(--warn); color: var(--warn); font-size: 11px; font-weight: 600; line-height: 1;
 }
 
-/* ---- the day timeline (Claude Design DayTimeline; calendar.js renderDayTimeline) ----
-   The routine strip on the left, events and timed tasks beside it, untimed
-   tasks as chips on top, the now line. Sizes come from the host:
-   --tl-strip (70 main, 132 morning), --tl-gutter (46/52), --tl-fs (13/15). */
-.daytl { --tl-strip: 70px; --tl-gutter: 46px; --tl-fs: 13px; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.daytl__chips { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px 6px; }
-.daytl__chip {
-  display: flex; align-items: center; gap: 8px; min-height: calc(var(--tl-fs) * 2 + 6px); padding: 0 10px;
-  font: inherit; font-size: var(--tl-fs); text-align: left; cursor: pointer;
-  background: var(--l1); border: 1px dashed var(--line2); border-left: 4px solid var(--mark); color: var(--ink);
-}
-.daytl__chip b, .daytl__task b { flex: 1; min-width: 0; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.daytl__chip em, .daytl__task em { flex: none; font-size: calc(var(--tl-fs) - 1px); font-style: normal; color: var(--ink3); font-variant-numeric: tabular-nums; }
-.daytl__chip.is-done b, .daytl__task.is-done b { color: var(--ink3); text-decoration: line-through; }
-.daytl__scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 8px 12px 0; }
-.daytl__lane { position: relative; margin-left: var(--tl-gutter); }
-.daytl__hour { position: absolute; left: calc(var(--tl-gutter) * -1); right: 0; border-top: 1px solid var(--line); }
-.daytl__hour span { position: absolute; left: 0; top: -9px; padding-right: 6px; background: var(--l1); font-size: max(11px, calc(var(--tl-fs) - 2px)); color: var(--ink3); font-variant-numeric: tabular-nums; }
-.daytl__rblock { position: absolute; left: 0; width: var(--tl-strip); overflow: hidden; padding: 4px 4px 0 6px; }
-.daytl__rblock.is-short { padding-top: 1px; }
-.daytl__rblock.is-short em { display: none; }
-.daytl__rblock.is-cancelled { outline: 1px dashed var(--line2); outline-offset: -1px; padding-left: 8px; }
-.daytl__rblock.is-cancelled b { text-decoration: line-through; }
-.daytl__rblock b { display: block; font-size: calc(var(--tl-fs) - 2px); font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.daytl__rblock em { display: block; font-size: max(11px, calc(var(--tl-fs) - 3px)); font-style: normal; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.daytl__rblock em.daytl__where { color: var(--ink2); }
-.daytl__event {
-  position: absolute; left: calc(var(--tl-strip) + 6px); right: 0; z-index: 1; overflow: hidden;
-  display: flex; flex-direction: column; justify-content: flex-start; padding: 5px 10px;
-  text-align: left; font: inherit; color: var(--ink); cursor: pointer;
-  background: var(--l2); border: 1px solid var(--line2);
-}
-.daytl__event:hover { filter: brightness(1.15); }
-.daytl__event.is-short { justify-content: center; padding: 0 10px; }
-.daytl__event.is-now { border-color: var(--mark); }
-.daytl__event.is-tentative { background: var(--l1); border: 2px dotted var(--line2); }
-.daytl__event b { display: flex; align-items: center; font-size: var(--tl-fs); font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.daytl__event em { display: block; font-size: calc(var(--tl-fs) - 1px); font-style: normal; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.daytl__event.is-now em { color: var(--mark); }
-.daytl__taskwrap { position: absolute; left: calc(var(--tl-strip) + 6px); right: 0; z-index: 2; }
-.daytl__task {
-  width: 100%; overflow: hidden; display: flex; align-items: center; gap: 8px; padding: 0 10px;
-  text-align: left; font: inherit; font-size: var(--tl-fs); cursor: pointer; color: var(--ink);
-  background: var(--l1); border: 1px dashed var(--line2); border-left: 4px solid var(--mark);
-}
-.daytl__task b { font-weight: 600; }
-.daytl__task.is-late { border-left-color: var(--err); }
-.daytl__task.is-warn { border-left-color: var(--warn); }
-.daytl__task.is-warn em { color: var(--warn); }
-/* A rule's caveat under its task: "Možná jen jedna — …". */
-.daytl__warn { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; padding: 0 2px; font-size: calc(var(--tl-fs) - 1px); color: var(--warn); }
-.daytl__warn::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--warn); }
-.daytl__now { position: absolute; left: calc(var(--tl-gutter) * -1); right: 0; height: 2px; z-index: 3; background: var(--acc); pointer-events: none; }
-.daytl__now span {
-  position: absolute; left: 0; top: -9px; padding: 0 4px; line-height: 18px;
-  background: var(--acc); color: var(--on-acc); font-size: max(11px, calc(var(--tl-fs) - 2px)); font-weight: 600; font-variant-numeric: tabular-nums;
-}
+.agenda__note { margin: 2px 0 6px 30px; font-size: 12px; }
 
 /* ---- phone --------------------------------------------------------------- */
 @media (max-width: 760px) {

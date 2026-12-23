@@ -26,7 +26,7 @@ import { wordCount, whenLabel } from '../shared/journal.js';
 export default function register(k) {
   var views = [
     k.view({
-      id: 'journal', template: './view.html', css: './view.css', className: 'view--triple view--fit',
+      id: 'journal', template: './view.html', css: './view.css', className: 'view--sides view--fit',
       actions: [{ icon: 'more', label: 'Další volby deníku', onClick: openMenu }],
       enter: function () { enterJournal(); },
       // Leaving the view must let go of the microphone.
