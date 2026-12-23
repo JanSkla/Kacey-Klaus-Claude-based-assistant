@@ -449,6 +449,8 @@ textarea.input { line-height: 1.6; resize: vertical; }
 /* What is next: the time in big pixels under the sun, or the moon in the evening. */
 .nextup { position: relative; flex: none; height: 176px; overflow: hidden; background: var(--acc); color: var(--on-acc); }
 .nextup__sky { position: absolute; right: -6px; top: -16px; }
+/* a narrow column: a smaller sun, so the words never lie on it */
+@media (min-width: 761px) and (max-width: 1100px) { .nextup__sky { --sky: 124px; right: -8px; top: 6px; } }
 .nextup__big { position: absolute; left: 18px; top: 12px; font-family: var(--pix); font-size: 68px; font-weight: 600; line-height: 64px; }
 .nextup__text { position: absolute; left: 18px; top: 82px; width: 55%; font-size: 11px; line-height: 16px; }
 .nextup__text b { display: flex; gap: 4px; font-size: 15px; font-weight: 600; line-height: 20px; white-space: nowrap; }

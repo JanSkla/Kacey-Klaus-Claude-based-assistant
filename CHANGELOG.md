@@ -22,6 +22,10 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.17 — 2026-12-23
+
+- **Chat na užší obrazovce:** slunce a měsíc už nezasahují do textu.
+
 ## KC 2.0.16 — 2026-12-23
 
 Nový vzhled „Signál“, krok 7 ze 7: úklid a závěrečná kontrola.

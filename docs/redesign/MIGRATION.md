@@ -126,7 +126,7 @@ mkdir -p /var/lib/kacey/kacey2-tried && mv /var/lib/kacey/kacey.db* /var/lib/kac
 
 ---
 
-# The new look "Signál": KC 2.0.5 -> 2.0.16 on kaceybody
+# The new look "Signál": KC 2.0.5 -> 2.0.17 on kaceybody
 
 Prepared 2026-12-23. No new npm packages, no database migration; on the server only
 `GET /api/place` was added (core/routes/settings.js), everything else is the page. Data stay
@@ -157,7 +157,7 @@ git merge-base --is-ancestor HEAD origin/claude/kacey-signal-redesign && echo "c
 ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && sudo -v && git merge --ff-only origin/claude/kacey-signal-redesign && sudo systemctl restart kacey.service"
 ```
 
-**3. Check:** `/api/health` says 2.0.16, 18 plugins running, no errors in the log. Reload every open
+**3. Check:** `/api/health` says 2.0.17, 18 plugins running, no errors in the log. Reload every open
 page, the bedside screen too. Then: a chat message, "KC" and a spoken answer, lights, music with the
 window Hraje, the calendar sync, the morning screen, and in the evening whether the look changes with
 the sunset.
