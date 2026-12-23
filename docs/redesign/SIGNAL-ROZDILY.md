@@ -1,6 +1,6 @@
 # Signál: co se liší od návrhu, co je potřeba rozhodnout a co ověřit
 
-Stav KC 2.0.17, aplikace v telefonu 1.1, 23. 12. 2026.
+Stav KC 2.0.18, aplikace v telefonu 1.1, 23. 12. 2026.
 
 ## Otázky
 
@@ -36,7 +36,7 @@ Stav KC 2.0.17, aplikace v telefonu 1.1, 23. 12. 2026.
 - KC, model a počet tahů jsou jen v Nastavení.
 - Text na whiteboardu se píše přímo na kartu, ne v okně.
 - Světla ukazují svou vlastní stránku. Ta patří jiné aplikaci a vzhled se jí netýká.
-- Úvodní animace běží při startu, znovu ji pustíš v Nastavení.
+- Úvodní animace běží při každém načtení, dokud nejsou pluginy na místě (tvoje rozhodnutí z 23. 12.), klepnutím ji přeskočíš.
 - Křížek na lístečku se nejdřív zeptá.
 - Rutina se pojmenovává výběrem štítku, názvy bloků už nejsou v týdenní mřížce.
 

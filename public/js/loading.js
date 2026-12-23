@@ -2,21 +2,24 @@
    LOADING — the opening animation, over the page while the app really loads.
 
    A classic script right after its markup: it has to run before the modules.
-   Shown when Kacey starts (a new tab, the Android app), not on every reload,
-   not in the Android bubble and not in a framed copy; Nastavení → Úvodní
-   animace plays it again (kaceyLoading.play()).
+   Shown every time the page loads, a reload and the Android bubble too: until
+   the plugins are in there is only a bare frame to look at. Not in a framed
+   copy and not with ?mock=1; Nastavení → Úvodní animace plays it again
+   (kaceyLoading.play()).
 
    It never holds the app up: everything loads underneath, a tap or a key
    skips it, a video that will not play becomes the picture, and app.js says
-   when it is done (kaceyLoading.done()). Then it leaves — but not in the
-   middle of the logo being put together (LOGO seconds), and never later than
-   LONGEST after the start. With reduced motion only the finished logo shows.
+   when everything is in (kaceyLoading.done()). Then it leaves — but not in the
+   middle of the logo being put together (LOGO seconds; HOLD is the most it may
+   take, a film can stall), and never later than LONGEST after the start. A film
+   that has not started by LATE leaves the squares to say that something is
+   going on. With reduced motion only the finished logo shows.
    ========================================================================= */
 (function () {
-  var LOGO = 2.2, LONGEST = 12000, STEP = 340;
+  var LOGO = 2.2, HOLD = 3000, LATE = 1500, LONGEST = 30000, STEP = 340;
   var box = document.getElementById('loading');
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var film = null, ready = false, step = 0, stepTimer = 0, checkTimer = 0, lastTimer = 0;
+  var film = null, ready = 0, step = 0, stepTimer = 0, checkTimer = 0, lastTimer = 0, lateTimer = 0;
   if (!box) return;
   var dots = box.querySelectorAll('.loading__bar i');
 
@@ -62,11 +65,12 @@
   /* Out of the way once the app is there, unless the logo is just being drawn. */
   function leave() {
     if (!ready || box.hidden) return;
-    if (film && film.tagName === 'VIDEO' && film.currentTime > 0 && film.currentTime < LOGO && !film.ended) return;
+    var drawing = film && film.tagName === 'VIDEO' && film.currentTime > 0 && film.currentTime < LOGO && !film.ended;
+    if (drawing && Date.now() - ready < HOLD) return;
     close();
   }
   function close() {
-    clearInterval(stepTimer); clearInterval(checkTimer); clearTimeout(lastTimer);
+    clearInterval(stepTimer); clearInterval(checkTimer); clearTimeout(lastTimer); clearTimeout(lateTimer);
     stepTimer = 0; step = 0;
     box.hidden = true;
     box.removeAttribute('data-bar');
@@ -82,19 +86,17 @@
     if (reduce) still(); else movie();
     document.addEventListener('keydown', onKey, true);
     lastTimer = setTimeout(close, LONGEST);
+    lateTimer = setTimeout(function () { if (film && !film.currentTime) bar(); }, LATE);
     checkTimer = setInterval(leave, 200);
   }
 
   box.querySelector('.loading__skip').addEventListener('click', close);
   window.kaceyLoading = {
-    done: function () { ready = true; leave(); },
-    play: function () { close(); ready = true; open(); }
+    done: function () { ready = ready || Date.now(); leave(); },
+    play: function () { close(); ready = Date.now(); open(); }
   };
 
-  var q = location.search, seen = false;
-  try { seen = sessionStorage.getItem('kacey.started') === '1'; sessionStorage.setItem('kacey.started', '1'); } catch (e) { /* private mode */ }
-  var bubble = /[?&]bubble=1\b/.test(q);
-  try { bubble = bubble || !!(window.KaceyNative && window.KaceyNative.isBubble && window.KaceyNative.isBubble()); } catch (e) { /* not on Android */ }
+  var q = location.search;
   var framed = window.self !== window.top || /[?&](embed|mock)=1\b/.test(q);
-  if (/[?&]loading=1\b/.test(q) || !(seen || bubble || framed)) open();
+  if (/[?&]loading=1\b/.test(q) || !framed) open();
 })();

@@ -93,7 +93,7 @@ import { initSidenav } from './js/ui/sidenav.js';
 import { initHistory } from './js/ui/history.js';
 import { initClock } from './js/core/clock.js';
 import { initPluginsPage } from './js/views/plugins.js';
-import { loadPlugins } from './js/core/plugins.js';
+import { loadPlugins, pluginsShown } from './js/core/plugins.js';
 import { initLayout, registerCoreBlock } from './js/core/layout.js';
 import { onRoute } from './js/ui/router.js';
 
@@ -167,9 +167,10 @@ initLayout({ container: document.getElementById('layoutHost') })
 initRouter();
 initShare();          // after the router: a share lands in the chat view
 
-/* The opening animation (js/loading.js) goes once the views, the plugins and the
-   day's data are in; the connection says for itself in the header how it is. */
-Promise.all([pluginsIn, store.load()]).catch(function () {}).then(function () {
+/* The opening animation (js/loading.js) goes once the views, the plugins with
+   their styles and the day's data are in; one of them failing does not end the
+   wait for the others. The connection says for itself in the header how it is. */
+Promise.allSettled([pluginsIn, store.load()]).then(pluginsShown).catch(function () {}).then(function () {
   if (window.kaceyLoading) window.kaceyLoading.done();
 });
 

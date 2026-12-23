@@ -178,3 +178,14 @@ ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && sud
 
 **The phone** is separate: the installed app shows the new page at once; its own screens and icon
 change after `android/app/build/outputs/apk/debug/app-debug.apk` (1.1) is installed over it.
+
+## KC 2.0.18: the opening animation on every load
+
+Only files of the page changed (`public/`), nothing on the server and no data, so no new backup. The
+owner runs it from this PC, one line; `git switch kacey-signal` first, so the way back never moves:
+
+```
+git push; if ($?) { ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && sudo -v && git switch kacey-signal && git fetch origin && git merge --ff-only origin/claude/kacey-signal-redesign && sudo systemctl restart kacey.service" }
+```
+
+(`git push` in this branch's folder.) The way back is the same as above.

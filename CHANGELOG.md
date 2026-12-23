@@ -22,6 +22,12 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.18 — 2026-12-23
+
+- **Úvodní animace při každém načtení:** ukáže se i po znovunačtení stránky a v bublině a zmizí, až jsou
+  na místě všechny pluginy, jejich vzhled a data. Dřív po znovunačtení nebyla a aplikace vypadala chvíli prázdná.
+- **Rychlejší načtení:** pluginy se stahují všechny najednou, ne jeden po druhém.
+
 ## KC 2.0.17 — 2026-12-23
 
 - **Chat na užší obrazovce:** slunce a měsíc už nezasahují do textu.

@@ -1012,17 +1012,21 @@ function ordered(list) {
   return out;
 }
 
-async function loadOne(info, bust) {
-  var rec = recordFor(info);
-  var k = makeK(info);
-  if (!info.entry) { rec.status = 'running'; return rec; }
+/** Fetch a plugin's client. Never rejects: { url, mod } or { url, error }. */
+function fetchClient(info, bust) {
   /* A candidate or a reloaded plugin is imported below its revision, so its
      nested modules are fetched anew too (core/routes/assets.js). */
   var from = info.rev && (bust || info.candidate) ? info.base.replace(/\/client\/$/, '/~' + info.rev + '/client/') : info.base;
-  var url = from + info.entry + '?v=' + encodeURIComponent(((rec.manifest || {}).version || '0') + (bust ? '.' + bust : ''));
-  var mod;
-  try { mod = await import(url); }
-  catch (e) { rec.status = 'failed'; rec.error = String(e && e.message || e); fail(rec.id, 'import ' + url, e); return rec; }
+  var url = from + info.entry + '?v=' + encodeURIComponent(((info.manifest || {}).version || '0') + (bust ? '.' + bust : ''));
+  return import(url).then(function (mod) { return { url: url, mod: mod }; }, function (e) { return { url: url, error: e || new Error('import failed') }; });
+}
+
+async function loadOne(info, client) {
+  var rec = recordFor(info);
+  var k = makeK(info);
+  if (!info.entry) { rec.status = 'running'; return rec; }
+  var got = await client, mod = got.mod, e = got.error;
+  if (e) { rec.status = 'failed'; rec.error = String(e.message || e); fail(rec.id, 'import ' + got.url, e); return rec; }
   var register = mod && (typeof mod.default === 'function' ? mod.default : mod.register);
   if (typeof register !== 'function') {
     rec.status = 'failed'; rec.error = 'client/index.js has no default export register(k)';
@@ -1030,7 +1034,7 @@ async function loadOne(info, bust) {
     return rec;
   }
   try { await register(k); rec.status = 'running'; }
-  catch (e) { rec.status = 'failed'; rec.error = String(e && e.message || e); fail(rec.id, 'register', e); }
+  catch (err) { rec.status = 'failed'; rec.error = String(err && err.message || err); fail(rec.id, 'register', err); }
   return rec;
 }
 
@@ -1071,9 +1075,11 @@ async function doLoad() {
   });
 
   var fresh = ordered(list.filter(function (p) { return !registry.plugins.has(keyOf(p)); }));
-  for (var i = 0; i < fresh.length; i++) {
-    await loadOne(fresh[i], loadSeq > 1 ? loadSeq : 0);
-  }
+  /* All at once over the network (one after another is seconds of an empty app
+     on a phone away from home), registered in order. */
+  var bust = loadSeq > 1 ? loadSeq : 0;
+  var clients = fresh.map(function (p) { return p.entry ? fetchClient(p, bust) : null; });
+  for (var i = 0; i < fresh.length; i++) await loadOne(fresh[i], clients[i]);
   changed();
   return registry;
 }
@@ -1092,6 +1098,20 @@ export async function loadPlugins() {
     } finally { loading = null; }
   })();
   return loading;
+}
+
+/** After loadPlugins(): the plugins' styles are in and the view on screen has
+    built itself, so there is something to look at. */
+export function pluginsShown() {
+  var waits = Array.prototype.map.call(document.querySelectorAll('link[data-plugin]'), function (link) {
+    return link.sheet ? null : new Promise(function (resolve) {
+      link.addEventListener('load', resolve);
+      link.addEventListener('error', resolve);
+    });
+  });
+  var view = registry.views.get(router.currentView());
+  if (view) waits.push(view.mounted);
+  return Promise.all(waits);
 }
 
 /* v2.0 addition (self-build plugin lane): what a plugin has on this page, for
