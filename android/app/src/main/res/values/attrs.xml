@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="kBg" format="color" />
+    <attr name="kField" format="color" />
+    <attr name="kLine" format="color" />
+    <attr name="kLine2" format="color" />
+    <attr name="kInk" format="color" />
+    <attr name="kInk3" format="color" />
+    <attr name="kAcc" format="color" />
+    <attr name="kPx1" format="color" />
+    <attr name="kPx2" format="color" />
+    <attr name="kSpark" format="color" />
+    <attr name="kErr" format="color" />
+    <attr name="kOnErr" format="color" />
+    <!-- The sun by day, the moon in the evening. -->
+    <attr name="kEmblem" format="reference" />
+</resources>

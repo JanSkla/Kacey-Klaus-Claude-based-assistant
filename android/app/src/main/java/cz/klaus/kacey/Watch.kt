@@ -55,6 +55,7 @@ object Watch {
             val a = alerts.optJSONObject(i) ?: continue
             val n = NotificationCompat.Builder(ctx, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat)
+                .setColor(ctx.getColor(R.color.icon))
                 .setContentTitle(a.optString("title", "Nová zpráva"))
                 .setContentText(a.optString("text", ""))
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)

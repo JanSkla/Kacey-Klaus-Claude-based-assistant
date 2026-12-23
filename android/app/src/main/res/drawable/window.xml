@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A window: 2dp white edge. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="?attr/kBg" />
+    <stroke android:width="2dp" android:color="?attr/kInk" />
+</shape>

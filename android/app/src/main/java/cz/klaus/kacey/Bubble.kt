@@ -130,6 +130,7 @@ object Bubble {
 
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
+            .setColor(ctx.getColor(R.color.icon))
             .setContentTitle("Kacey")
             .setContentText(ctx.getString(R.string.bubble_text))
             .setContentIntent(pi)

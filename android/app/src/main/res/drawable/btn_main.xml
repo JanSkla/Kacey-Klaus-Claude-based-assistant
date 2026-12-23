@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The main button: white, its words in the main colour. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+            <shape android:shape="rectangle">
+                <solid android:color="?attr/kSpark" />
+                <stroke android:width="1.6dp" android:color="?attr/kInk" />
+            </shape>
+    </item>
+    <item android:state_focused="true">
+            <shape android:shape="rectangle">
+                <solid android:color="?attr/kInk" />
+                <stroke android:width="3dp" android:color="?attr/kAcc" />
+            </shape>
+    </item>
+    <item>
+            <shape android:shape="rectangle">
+                <solid android:color="?attr/kInk" />
+                <stroke android:width="1.6dp" android:color="?attr/kInk" />
+            </shape>
+    </item>
+</selector>

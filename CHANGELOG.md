@@ -22,6 +22,18 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.15 — 2026-12-23
+
+Nový vzhled „Signál“, krok 6 ze 7: aplikace v telefonu (1.1).
+
+- **Úvodní obrazovka:** nahoře bublina jako velká plocha, pod ní stav čtyř věcí
+  a adresa serveru. Když bublina nejde zobrazit, okno řekne proč.
+- **Bez spojení:** stránka „Kacey není k zastižení“ má nový vzhled i písma.
+- **Den a večer:** aplikace se řídí stejně jako stránka, i tvou ruční volbou.
+- **Ikona:** Kaceyina hvězdička na ploše, v bublině, v oznámeních i na dlaždici.
+
+Do telefonu je potřeba nainstalovat nové APK. Se starým Kacey funguje dál.
+
 ## KC 2.0.14 — 2026-12-23
 
 Nový vzhled „Signál“, krok 5 ze 7, pátá část: hudba, plánovač rutiny a lístečky.

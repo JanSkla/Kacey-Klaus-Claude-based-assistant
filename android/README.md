@@ -13,6 +13,7 @@ folder.
 |---|---|---|
 | Bubble | `Bubble.kt` | Android's Bubbles API: a conversation shortcut plus a notification with BubbleMetadata. The system draws the bubble, lets you drag it, and dismisses it at the bottom. |
 | The page | `WebHostActivity.kt` | WebView with the microphone (server Whisper STT, since a WebView has no SpeechRecognition), the paperclip's file picker, back, an offline page, and `window.KaceyNative`. It only ever loads Kacey's origin. |
+| Look | `Look.kt`, `Sun.kt` | Day or evening for the app's own screens. The page hands over the choice (Podle času / Den / Večer) and the place through `KaceyNative.setTheme`; the sun is the same sum as `public/js/core/sun.js`. Colours in `res/values/colors.xml`, the same as the page's. |
 | Bubble window | `BubbleActivity` in `Activities.kt` | The page inside the bubble. |
 | Full screen | `KaceyActivity` | The page full screen. A share goes here if bubbles are off. |
 | Share | `ShareActivity`, `ShareStore.kt` | Takes images and text from the share sheet, shrinks each image to 1568 px PNG, and opens the bubble. The page picks the share up with `KaceyNative.takeShare()` ([public/js/ui/share.js](../public/js/ui/share.js)), puts it in the composer, and waits for your optional note. |
@@ -43,6 +44,7 @@ JAVA_HOME="/c/Program Files/Android/Android Studio/jbr" ./gradlew assembleDebug
 ```
 
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+`./gradlew testDebugUnitTest` checks the sunrise and sunset against the page's.
 
 ## Install
 
@@ -57,11 +59,11 @@ allow installs from that app.
 
 ## First run
 
-1. Open **Kacey** and tap **Povolit oznámení a mikrofon**.
-2. Tap **Nastavení bublin v systému** and choose **Všechny konverzace mohou
+1. Open **Kacey**. Under **Stav**, tap **Povolit** at Oznámení and at Mikrofon.
+2. At **Bubliny v systému** tap **Nastavit** and choose **Všechny konverzace mohou
    vytvářet bubliny** (All conversations can bubble). If you choose
    "Selected", switch on the Kacey conversation instead.
-3. Tap **Zobrazit bublinu**. The Kacey square floats over everything; tap it to
+3. Tap **Zobrazit bublinu**. Kacey's star floats over everything; tap it to
    open Kacey, and tap it again or swipe back to fold it away.
 4. Optional: add the **Kacey bublina** tile to Quick Settings.
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The system's own splash screen: the page's black and the icon, day and
+         evening (the loading animation is the page's). -->
+    <style name="Theme.Kacey" parent="Theme.Kacey.Base">
+        <item name="android:windowSplashScreenBackground">@color/day_bg</item>
+    </style>
+</resources>

@@ -29,10 +29,17 @@ export function refreshTheme() {
   root.setAttribute('data-theme', now.theme);
   var meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim() || '#08080B');
-  if (!forced) write(LS_THEME_NOW, JSON.stringify({ theme: now.theme, until: now.next }));
+  if (!forced) { write(LS_THEME_NOW, JSON.stringify({ theme: now.theme, until: now.next })); tellPhone(); }
   // At most an hour ahead: a timer does not know about sleep or a changed clock.
   timer = setTimeout(refreshTheme, now.next ? Math.min(HOUR, Math.max(1000, now.next - Date.now() + 500)) : HOUR);
   fns.forEach(function (fn) { fn(themeInfo()); });
+}
+
+/* The Android app draws a few screens of its own (android/…/Look.kt): it does
+   the same sum from the same choice and place. An older app has no setTheme. */
+function tellPhone() {
+  var phone = window.KaceyNative;
+  try { if (phone && phone.setTheme) phone.setTheme(mode, place.lat, place.lon); } catch (e) { /* the page's own look stands */ }
 }
 
 export function themeInfo() { return { mode: mode, theme: now.theme, next: now.next, ok: now.ok, place: place, forced: !!forced }; }

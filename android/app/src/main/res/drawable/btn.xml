@@ -1,16 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- .btn: l2 fill, 1px line2 border, square. -->
+<!-- A button: the page showing through, a white edge. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+            <shape android:shape="rectangle">
+                <solid android:color="@android:color/transparent" />
+                <stroke android:width="1.6dp" android:color="?attr/kLine2" />
+            </shape>
+    </item>
     <item android:state_pressed="true">
-        <shape android:shape="rectangle">
-            <solid android:color="@color/l3" />
-            <stroke android:width="1dp" android:color="@color/line2" />
-        </shape>
+            <shape android:shape="rectangle">
+                <solid android:color="?attr/kField" />
+                <stroke android:width="1.6dp" android:color="?attr/kInk" />
+            </shape>
+    </item>
+    <item android:state_focused="true">
+            <shape android:shape="rectangle">
+                <solid android:color="@android:color/transparent" />
+                <stroke android:width="3dp" android:color="?attr/kInk" />
+            </shape>
     </item>
     <item>
-        <shape android:shape="rectangle">
-            <solid android:color="@color/l2" />
-            <stroke android:width="1dp" android:color="@color/line2" />
-        </shape>
+            <shape android:shape="rectangle">
+                <solid android:color="@android:color/transparent" />
+                <stroke android:width="1.6dp" android:color="?attr/kInk" />
+            </shape>
     </item>
 </selector>

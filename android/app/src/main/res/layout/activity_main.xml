@@ -1,182 +1,230 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The launcher screen, from Claude Design "Kacey Android" 1a–1c: the state
-     leads (a STAV list, each fix next to what it fixes), one primary action,
-     the server address, and a footer pinned to the bottom. -->
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The launcher screen (Signál, obrazky/android): the bubble as the main panel,
+     the state of four things, each with what fixes it, and the server address.
+     MainActivity fills it. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
-    android:fillViewport="true">
+    android:background="?attr/kBg">
 
-    <LinearLayout
+    <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:clipToPadding="false">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-            <View
-                android:layout_width="14dp"
-                android:layout_height="14dp"
-                android:background="@color/acc" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:letterSpacing="0.04"
-                android:text="@string/app_name"
-                android:textColor="@color/ink"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Bublina nad jakoukoli aplikací, sdílení snímků obrazovky a čtení oznámení."
-            android:textColor="@color/ink2"
-            android:textSize="14sp" />
-
-        <!-- STAV -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:letterSpacing="0.08"
-            android:text="STAV"
-            android:textColor="@color/ink3"
-            android:textSize="12sp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:background="@drawable/box_l1"
             android:orientation="vertical"
-            android:padding="1dp">
-            <include android:id="@+id/rowNotif" layout="@layout/status_row" />
-            <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/divider" />
-            <include android:id="@+id/rowMic" layout="@layout/status_row" />
-            <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/divider" />
-            <include android:id="@+id/rowBubbles" layout="@layout/status_row" />
-            <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/divider" />
-            <include android:id="@+id/rowBubble" layout="@layout/status_row" />
-            <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/divider" />
-            <include android:id="@+id/rowRelay" layout="@layout/status_row" />
-        </LinearLayout>
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="16dp">
 
-        <Button
-            android:id="@+id/bubble"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/btn_accent"
-            android:text="Zobrazit bublinu"
-            android:textAllCaps="false"
-            android:textColor="@color/on_acc"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="52dp"
+                android:orientation="horizontal">
+                <ImageView
+                    android:layout_width="92dp"
+                    android:layout_height="20.6dp"
+                    android:contentDescription="@string/app_name"
+                    android:src="@drawable/logo" />
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:gravity="end"
+                    android:text="aplikace v telefonu"
+                    android:textColor="?attr/kInk3"
+                    android:textSize="11sp" />
+            </LinearLayout>
 
-        <TextView
-            android:id="@+id/bubbleNote"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Nejdřív zapni bubliny v systému."
-            android:textColor="@color/ink3"
-            android:textSize="13sp"
-            android:visibility="gone" />
+            <!-- The bubble can be shown, or is on. -->
+            <LinearLayout
+                android:id="@+id/bubblePanel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/kAcc"
+                android:orientation="vertical"
+                android:padding="14dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <ImageView
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:importantForAccessibility="no"
+                        android:src="?attr/kEmblem" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/bubbleTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:accessibilityHeading="true"
+                            android:accessibilityLiveRegion="polite"
+                            android:fontFamily="@font/handjet"
+                            android:includeFontPadding="false"
+                            android:textAllCaps="true"
+                            android:textColor="?attr/kInk"
+                            android:textFontWeight="600"
+                            android:textSize="30sp" />
+                        <TextView
+                            android:id="@+id/bubbleSub"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textColor="?attr/kInk"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+                <Button
+                    android:id="@+id/bubble"
+                    style="@style/Btn"
+                    android:layout_marginTop="14dp" />
+            </LinearLayout>
 
-        <Button
-            android:id="@+id/open"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/btn"
-            android:text="Otevřít na celou obrazovku"
-            android:textAllCaps="false"
-            android:textColor="@color/ink"
-            android:textSize="14sp" />
+            <!-- It cannot be shown yet. -->
+            <LinearLayout
+                android:id="@+id/bubbleOff"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/window"
+                android:orientation="vertical"
+                android:padding="2dp"
+                android:visibility="gone">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:background="?attr/kAcc"
+                    android:fontFamily="@font/handjet"
+                    android:gravity="center_vertical"
+                    android:minHeight="28dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="Bublina nejde zobrazit"
+                    android:textAllCaps="true"
+                    android:textColor="?attr/kInk"
+                    android:textFontWeight="600"
+                    android:textSize="19sp" />
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="2dp"
+                    android:background="?attr/kInk" />
+                <TextView
+                    android:id="@+id/bubbleNote"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="12dp"
+                    android:textColor="?attr/kInk"
+                    android:textSize="13sp" />
+                <Button
+                    style="@style/Btn"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="12dp"
+                    android:layout_marginBottom="12dp"
+                    android:enabled="false"
+                    android:text="Zobrazit bublinu"
+                    android:textColor="?attr/kInk3" />
+            </LinearLayout>
 
-        <!-- SERVER -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:letterSpacing="0.08"
-            android:text="SERVER"
-            android:textColor="@color/ink3"
-            android:textSize="12sp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:orientation="horizontal">
-            <EditText
-                android:id="@+id/url"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:background="@drawable/input"
-                android:importantForAutofill="no"
-                android:inputType="textUri"
-                android:singleLine="true"
-                android:textColor="@color/ink"
-                android:textColorHint="@color/ink3"
-                android:textSize="16sp" />
             <Button
-                android:id="@+id/save"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="48dp"
-                android:layout_marginStart="8dp"
-                android:background="@drawable/btn"
-                android:minWidth="0dp"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
-                android:text="Uložit"
-                android:textAllCaps="false"
-                android:textColor="@color/ink"
-                android:textSize="14sp" />
+                android:id="@+id/open"
+                style="@style/Btn"
+                android:layout_marginTop="8dp"
+                android:text="Otevřít na celou obrazovku" />
+
+            <TextView
+                style="@style/Heading"
+                android:layout_marginBottom="2dp"
+                android:text="Stav" />
+            <include android:id="@+id/rowNotif" layout="@layout/status_row" />
+            <include android:id="@+id/rowMic" layout="@layout/status_row" />
+            <include android:id="@+id/rowBubbles" layout="@layout/status_row" />
+            <include android:id="@+id/rowRelay" layout="@layout/status_row" />
+
+            <TextView
+                style="@style/Heading"
+                android:labelFor="@id/url"
+                android:text="Server" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+                <EditText
+                    android:id="@+id/url"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/input"
+                    android:fontFamily="@font/instrument_sans"
+                    android:importantForAutofill="no"
+                    android:inputType="textUri"
+                    android:minHeight="48dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:singleLine="true"
+                    android:textColor="?attr/kInk"
+                    android:textSize="13sp" />
+                <Button
+                    android:id="@+id/save"
+                    style="@style/Btn"
+                    android:layout_width="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:text="Uložit" />
+            </LinearLayout>
+            <TextView
+                android:id="@+id/urlNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textColor="?attr/kInk3"
+                android:textSize="11sp" />
+
+            <TextView
+                style="@style/Heading"
+                android:layout_marginBottom="4dp"
+                android:text="Dobré vědět" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingMultiplier="1.15"
+                android:text="Snímek obrazovky pošleš přes Sdílet a Kacey. Odtaženou bublinu vrátí dlaždice „Kacey bublina“ v rychlém nastavení. Oznámení z vybraných aplikací čte Kacey jen po povolení. Když je server pryč, počkají ve frontě."
+                android:textColor="?attr/kInk3"
+                android:textSize="12sp" />
         </LinearLayout>
+    </ScrollView>
 
-        <TextView
-            android:id="@+id/urlNote"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Adresa kaceybody v tailnetu, https."
-            android:textColor="@color/ink3"
-            android:textSize="13sp" />
-
-        <!-- Pushes the footer to the bottom when there is room. -->
-        <Space
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:minHeight="16dp" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@color/line" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingTop="16dp"
-            android:lineSpacingMultiplier="1.3"
-            android:text="Snímek obrazovky pošleš přes Sdílet → Kacey. Odtaženou bublinu vrátí dlaždice „Kacey bublina“ v rychlém nastavení. Oznámení z vybraných aplikací čte Kacey jen po povolení; když je server pryč, počkají ve frontě."
-            android:textColor="@color/ink3"
-            android:textSize="13sp" />
-    </LinearLayout>
-</ScrollView>
+    <TextView
+        android:id="@+id/toast"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="10dp"
+        android:layout_marginBottom="24dp"
+        android:accessibilityLiveRegion="polite"
+        android:background="@drawable/toast"
+        android:paddingStart="18dp"
+        android:paddingTop="11dp"
+        android:paddingEnd="18dp"
+        android:paddingBottom="11dp"
+        android:textColor="?attr/kAcc"
+        android:textFontWeight="600"
+        android:textSize="13sp"
+        android:visibility="gone" />
+</FrameLayout>

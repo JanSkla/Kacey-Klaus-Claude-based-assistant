@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A small button in a row: 30dp to look at, 48dp to touch. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+            <inset android:insetTop="9dp" android:insetBottom="9dp">
+                <shape android:shape="rectangle">
+                    <solid android:color="?attr/kField" />
+                    <stroke android:width="1.6dp" android:color="?attr/kInk" />
+                </shape>
+            </inset>
+    </item>
+    <item android:state_focused="true">
+            <inset android:insetTop="9dp" android:insetBottom="9dp">
+                <shape android:shape="rectangle">
+                    <solid android:color="@android:color/transparent" />
+                    <stroke android:width="3dp" android:color="?attr/kInk" />
+                </shape>
+            </inset>
+    </item>
+    <item>
+            <inset android:insetTop="9dp" android:insetBottom="9dp">
+                <shape android:shape="rectangle">
+                    <solid android:color="@android:color/transparent" />
+                    <stroke android:width="1.6dp" android:color="?attr/kLine2" />
+                </shape>
+            </inset>
+    </item>
+</selector>

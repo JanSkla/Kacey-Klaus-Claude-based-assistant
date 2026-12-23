@@ -7,10 +7,14 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.TextUtils
+import android.util.Base64
+import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
@@ -25,6 +29,7 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import java.io.ByteArrayOutputStream
 
 /**
  * Kacey's page in a WebView — the same page the desktop and the kiosk run,
@@ -36,7 +41,9 @@ import androidx.core.view.WindowInsetsCompat
  *    (public/js/voice/server-stt.js), which needs just the microphone;
  *  - a file picker for the composer's paperclip;
  *  - window.KaceyNative.takeShare() for a screenshot shared from another app;
- *  - back = the page's own history (its views are #hash routes).
+ *  - back = the page's own history (its views are #hash routes);
+ *  - window.KaceyNative.setTheme(): the page says which look it wears, so the
+ *    system bars, the offline page and the launcher screen wear it too (Look.kt).
  *
  * Only Kacey's own origin loads here. Any other link opens in the browser, so
  * the bridge is never handed to a page that is not Kacey's.
@@ -44,6 +51,8 @@ import androidx.core.view.WindowInsetsCompat
 abstract class WebHostActivity : Activity() {
 
     protected lateinit var web: WebView
+    private lateinit var root: FrameLayout
+    private var evening = false
     private var micRequest: PermissionRequest? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var backCallback: OnBackInvokedCallback? = null
@@ -53,14 +62,14 @@ abstract class WebHostActivity : Activity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
+        evening = Look.wear(this)
         super.onCreate(savedInstanceState)
 
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
 
         web = WebView(this)
-        web.setBackgroundColor(getColor(R.color.bg))
-        val root = FrameLayout(this)
-        root.setBackgroundColor(getColor(R.color.bg))
+        root = FrameLayout(this)
+        paint()
         root.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
 
@@ -105,7 +114,23 @@ abstract class WebHostActivity : Activity() {
        page checks the date then (public/js/core/clock.js). */
     override fun onResume() {
         super.onResume()
+        followLook()
         web.evaluateJavascript("window.dispatchEvent(new Event('kacey-resume'))", null)
+    }
+
+    /* Behind the page and under the system bars: the page's own black, so
+       nothing else flashes before it is drawn. */
+    private fun paint() {
+        val bg = Look.color(this, evening, R.attr.kBg)
+        web.setBackgroundColor(bg)
+        root.setBackgroundColor(bg)
+        @Suppress("DEPRECATION") // Below API 35; from there the bars show the root.
+        run { window.statusBarColor = bg; window.navigationBarColor = bg }
+    }
+
+    private fun followLook() {
+        val now = Look.evening(this)
+        if (now != evening) { evening = now; paint() }
     }
 
     /** Tell an open page a share is waiting; a page still loading takes it on start. */
@@ -195,47 +220,74 @@ abstract class WebHostActivity : Activity() {
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (!request.isForMainFrame) return
-            view.loadDataWithBaseURL(null, offlinePage(error.description?.toString() ?: ""), "text/html", "utf-8", null)
+            followLook()
+            // The base lets the page read the app's own fonts; there is no server to give it any.
+            view.loadDataWithBaseURL("file:///android_res/", offlinePage(error.description?.toString() ?: ""), "text/html", "utf-8", null)
         }
     }
 
     /**
-     * No Kacey (no Tailscale, kaceybody asleep). Claude Design "Kacey Android"
-     * 2b: a 52px bar with the state dot (as .bleedbar), the error as a .readout,
-     * what to check, and one accent action at the bottom, in thumb's reach.
-     * The accent is hue 193 baked in: this page has no --h (DESIGN.md §7).
+     * No Kacey (no Tailscale, kaceybody asleep): the red window with the
+     * address and the error, what to check, and one button at the bottom, in
+     * thumb's reach. The colours are those of the look in force (Look.kt).
      */
     private fun offlinePage(why: String): String {
         val url = Prefs.url(this)
         val esc = { s: String -> s.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;").replace("'", "&#39;") }
-        val lbl = "font-size:12px;letter-spacing:.08em;color:#9a9a9a"
-        val hollow = "width:8px;height:8px;flex:none;border-radius:50%;border:1px solid #9a9a9a"
-        return """<!doctype html><html lang="cs"><meta name="viewport" content="width=device-width,initial-scale=1">
-<body style="margin:0;min-height:100vh;display:flex;flex-direction:column;background:#161616;color:#f4f4f4;font:15px/1.5 Consolas,'SFMono-Regular',Menlo,ui-monospace,monospace;-webkit-font-smoothing:antialiased">
-<div style="height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 16px;background:#242424;border-bottom:1px solid #414141">
-<span style="width:12px;height:12px;background:#5cd4f5"></span><b style="font-size:15px;font-weight:600;letter-spacing:.04em">Kacey</b>
-<span style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.08em;color:#fa4d56"><span style="width:8px;height:8px;border-radius:50%;background:#fa4d56"></span>NEDOSTUPNÁ</span>
-</div>
-<div style="flex:1;display:flex;flex-direction:column;gap:14px;padding:20px 16px">
-<p style="margin:0;font-size:17px;font-weight:600">Kacey není k zastižení.</p>
-<div style="background:#242424;border:1px solid #414141;font-size:13px">
-<div style="display:grid;grid-template-columns:72px 1fr;gap:10px;padding:10px 14px;border-bottom:1px solid #2e2e2e"><span style="$lbl">ADRESA</span><span style="color:#c6c6c6;overflow-wrap:anywhere">${esc(url)}</span></div>
-<div style="display:grid;grid-template-columns:72px 1fr;gap:10px;padding:10px 14px"><span style="$lbl">CHYBA</span><span style="color:#c6c6c6;overflow-wrap:anywhere">${esc(why.ifBlank { "—" })}</span></div>
-</div>
-<div style="display:flex;flex-direction:column;gap:8px">
-<span style="$lbl">ZKONTROLUJ</span>
-<span style="display:flex;align-items:center;gap:10px;font-size:14px;color:#c6c6c6"><span style="$hollow"></span>Tailscale v telefonu je zapnutý</span>
-<span style="display:flex;align-items:center;gap:10px;font-size:14px;color:#c6c6c6"><span style="$hollow"></span>kaceybody běží</span>
-</div>
-<button onclick="location.href='${esc(url)}/#main'" style="margin-top:auto;height:52px;font:inherit;font-size:15px;font-weight:600;border:0;background:#5cd4f5;color:#161616">Zkusit znovu</button>
-</div>
+        val c = { attr: Int -> Look.css(this, evening, attr) }
+        return """<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kacey není k zastižení</title>
+<style>
+@font-face{font-family:"Instrument Sans";src:url("font/instrument_vf.ttf");font-weight:400 700}
+@font-face{font-family:Handjet;src:url("font/handjet_vf.ttf");font-weight:100 900}
+:root{color-scheme:dark;--bg:${c(R.attr.kBg)};--line:${c(R.attr.kLine)};--ink:${c(R.attr.kInk)};--ink3:${c(R.attr.kInk3)};--acc:${c(R.attr.kAcc)};--err:${c(R.attr.kErr)};--on-err:${c(R.attr.kOnErr)}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:0 14px 16px;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:13px/18px "Instrument Sans",system-ui,sans-serif}
+header{flex:none;min-height:52px;display:flex;align-items:center;font-weight:500;font-size:12px}
+header span{margin-left:auto;display:flex;align-items:center;gap:7px}
+i{flex:none;width:8px;height:8px;background:var(--err)}
+section{margin-top:28px;border:2px solid var(--err)}
+h1{margin:0;padding:0 12px;background:var(--err);color:var(--on-err);font:600 19px/28px Handjet,sans-serif;text-transform:uppercase}
+dl{margin:0;padding:12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 20px;font-size:12px;line-height:17px}
+dt{color:var(--ink3)}dd{margin:0;overflow-wrap:anywhere}
+h2{margin:22px 0 2px;font-size:13px;font-weight:600}
+ul{margin:0;padding:0;list-style:none}
+li{min-height:40px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+li i{background:none;border:1.5px solid var(--ink3)}
+.gap{flex:1;min-height:24px}
+button{flex:none;width:100%;min-height:48px;padding:0;border:0;border-radius:0;background:var(--ink);color:var(--acc);font:inherit;font-weight:600}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:-6px}
+</style></head><body>
+<header>${logoImg()}<span><i></i>nedostupná</span></header>
+<section><h1>Kacey není k zastižení</h1>
+<dl><dt>Adresa</dt><dd>${esc(url)}</dd><dt>Chyba</dt><dd>${esc(why.ifBlank { "neznámá" })}</dd></dl></section>
+<h2>Zkontroluj</h2>
+<ul><li><i></i>Tailscale v telefonu je zapnutý</li><li><i></i>kaceybody běží</li></ul>
+<div class="gap"></div>
+<button onclick="location.href='${esc(url)}/#main'">Zkusit znovu</button>
 </body></html>"""
     }
 
-    /** window.KaceyNative — what public/js/ui/share.js looks for. */
+    /** The same drawing as the launcher screen's, as a picture in the page. */
+    private fun logoImg(): String {
+        val m = resources.displayMetrics
+        val w = (92 * m.density).toInt()
+        val h = (20.6f * m.density).toInt()
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        ContextThemeWrapper(this, Look.style(evening)).getDrawable(R.drawable.logo)!!.apply { setBounds(0, 0, w, h); draw(Canvas(bmp)) }
+        val png = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        return "<img alt=\"Kacey\" width=\"92\" height=\"20.6\" src=\"data:image/png;base64,${Base64.encodeToString(png, Base64.NO_WRAP)}\">"
+    }
+
+    /** window.KaceyNative — what public/js/ui/share.js and theme.js look for. */
     private inner class Bridge {
         @JavascriptInterface fun takeShare(): String = ShareStore.take() ?: ""
         @JavascriptInterface fun isBubble(): Boolean = inBubble
+
+        /** public/js/ui/theme.js: the owner's choice and the place whose sun decides. */
+        @JavascriptInterface fun setTheme(mode: String, lat: Double, lon: Double) {
+            Prefs.setTheme(this@WebHostActivity, mode, lat, lon)
+            runOnUiThread { followLook() }
+        }
     }
 
     companion object {
