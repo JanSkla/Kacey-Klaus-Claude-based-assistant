@@ -21,8 +21,8 @@ import {
   openBoard, newBoard, currentBoardId, turnContextData
 } from './whiteboard.js';
 import {
-  initBoards, disposeBoards, load as loadBoards, onFrame as listFrame, renderChatCard, boardDrawing,
-  onListChange, snapshot, whiteboardu, when
+  initBoards, disposeBoards, load as loadBoards, onFrame as listFrame, renderChatCard,
+  onListChange, snapshot, when
 } from './boards.js';
 
 export default async function register(k) {
@@ -54,27 +54,16 @@ export default async function register(k) {
     var top = s.boards.slice(0, 4);
     var body;
     if (top.length) {
-      body = el('div.wb-recent__list', top.map(function (b) {
-        return el('button.wb-recent__tile', {
-          type: 'button', title: b.name,
-          onclick: function () { openBoard(b.id); }
-        }, [
-          el('span.wbtile__frame', boardDrawing(b.preview)),
-          el('span.wb-recent__name', b.name)
-        ]);
+      body = el('div.lines', top.map(function (b) {
+        return ui.row({ title: b.name, trailing: when(b.updated_at), onClick: function () { openBoard(b.id); } });
       }));
     } else {
       body = ui.empty({ inline: true, text: s.failed ? 'Whiteboardy se nepodařilo načíst.'
         : s.loaded ? 'Zatím žádný whiteboard.' : 'Načítám…' });
     }
     ui.card({
-      host: host, class: 'wb-recent', data: { plugin: 'whiteboards' }, title: 'Whiteboardy',
-      meta: el('span.muted.push', s.boards.length ? whiteboardu(s.boards.length) + ', ' + when(s.boards[0].updated_at) : ''),
-      pad: true, body: body,
-      foot: [
-        { label: 'Nový whiteboard', kind: 'accent', onClick: function () { newBoard(); } },
-        { label: 'Všechny', onClick: function () { go('boards'); } }
-      ]
+      host: host, data: { plugin: 'whiteboards' }, title: 'Whiteboardy', bare: true, body: body,
+      action: { label: 'Nový', onClick: function () { newBoard(); } }
     });
   }
 

@@ -87,6 +87,3 @@
 
 /* The "Hraje" block (music.now): a .card with what plays, built from existing
    pieces (.card, .card__head, .card__title, .card__meta, .muted, .muted-3, .btn). */
-.musicnow__body { display: grid; gap: 4px; }
-.musicnow__title { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
-.musicnow__foot { display: flex; gap: 8px; margin-top: 10px; }

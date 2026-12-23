@@ -1,7 +1,7 @@
 {
   "id": "music",
   "name": "Hudba",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Co hraje na kaceybody (nowplayingd): přehrávač v hlavičce, vinyl přes celou obrazovku a ztlumení hudby, když Kacey poslouchá nebo mluví.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
@@ -36,7 +36,7 @@
   },
   "surfaces": {
     "views": [],
-    "blocks": [{ "id": "now", "title": "Hraje", "minSpan": 3, "prefSpan": 4, "rows": 2 }],
+    "blocks": [{ "id": "now", "title": "Hraje", "minSpan": 3, "prefSpan": 6, "rows": 2, "home": [5, 2] }],
     "headerChips": [{ "id": "mini", "title": "Přehrávač", "order": 10 }],
     "chatCards": [],
     "overlays": [],

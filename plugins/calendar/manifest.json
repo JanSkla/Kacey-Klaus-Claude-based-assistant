@@ -1,7 +1,7 @@
 {
   "id": "calendar",
   "name": "Kalendář",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Kalendář z klaus_memory (Google osobní/práce, TimeTree rodina): měsíc, denní pás s rutinou a úkoly, úprava a mazání událostí, nejisté události, synchronizace a pozvánky bez odpovědi. Poskytuje calendar.v1.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
@@ -32,7 +32,7 @@
     ],
     "blocks": [
       { "id": "today", "title": "Dnes", "minSpan": 3, "prefSpan": 4, "rows": 4 },
-      { "id": "next", "title": "Další v kalendáři", "minSpan": 2, "prefSpan": 3, "rows": 1 }
+      { "id": "next", "title": "Další v kalendáři", "minSpan": 2, "prefSpan": 6, "rows": 1, "home": [2, 1] }
     ],
     "headerChips": [],
     "chatCards": [],

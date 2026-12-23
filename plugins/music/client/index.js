@@ -94,17 +94,13 @@ export default function register(k) {
   function paintBlock(host) {
     var st = mini.status, track = st && st.track;
     var title = !mini.show ? 'Přehrávač je vypnutý' : track ? (track.title || 'Neznámá skladba') : 'Nic nehraje';
-    var meta = !mini.show ? 'Pluginy → Hudba' : track ? (track.artist || '') : (st ? 'kaceybody' : 'přehrávač neodpovídá');
-    var foot = el('div.musicnow__foot');
-    if (mini.show && track) {
-      foot.appendChild(ui.button({ label: st.playing ? 'Pauza' : 'Hrát', size: 'sm', onClick: function () { mini.toggle(); } }));
-      foot.appendChild(ui.button({ label: 'Dál', size: 'sm', onClick: function () { mini.action('next'); } }));
-    }
-    if (mini.show) foot.appendChild(ui.button({ label: 'Otevřít', size: 'sm', onClick: openVisual }));
+    var meta = !mini.show ? 'zapneš ho v Pluginech u Hudby' : track ? (track.artist || '') : (st ? 'kaceybody' : 'přehrávač neodpovídá');
+    var on = mini.show && track;
     ui.card({
-      host: host, data: { plugin: 'music' }, title: 'Hraje',
-      meta: el('span.card__meta', track ? (st.playing ? 'hraje' : 'pozastaveno') + (st.device ? ' · ' + st.device : '') : ''),
-      bare: true, body: [el('div.musicnow__body', [el('p.musicnow__title', title), el('span.muted-3', meta)]), foot]
+      host: host, data: { plugin: 'music' }, title: 'Hraje', bare: true,
+      action: on ? [{ label: st.playing ? 'Pauza' : 'Hrát', onClick: function () { mini.toggle(); } },
+        { label: 'Dál', onClick: function () { mini.action('next'); } }] : null,
+      body: el('div.lines', ui.row({ title: title, meta: meta, trailing: on ? (st.playing ? 'hraje' : 'pozastaveno') : null, onClick: mini.show ? openVisual : null }))
     });
   }
   k.block({

@@ -1,8 +1,2 @@
-/* weather — the "Počasí" block (weather.now). Built only from existing
-   components (.card, .card__head, .big, .muted, .btn--sm); these rules just
-   fit them into a block cell. Literals follow DESIGN.md §2 (10px 14px card
-   padding, 13px meta, 20px .big). design: pending. */
-
-.weather .card__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.weather__temp { line-height: 1.2; }
-.weather__sum { margin: 0; }
+/* weather: the block Počasí (weather.now), from the shared pieces. */
+.weather__sum { margin: 6px 0 0; font-size: 12px; color: var(--ink3); }

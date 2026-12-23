@@ -1,7 +1,7 @@
 {
   "id": "weather",
   "name": "Počasí",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Předpověď na logický den z Open-Meteo (bez klíče), česky v pár slovech: pro ranní obrazovku, brief a blok Počasí.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
@@ -30,7 +30,7 @@
   },
   "surfaces": {
     "views": [],
-    "blocks": [{ "id": "now", "title": "Počasí", "minSpan": 2, "prefSpan": 3, "rows": 2 }],
+    "blocks": [{ "id": "now", "title": "Počasí", "minSpan": 2, "prefSpan": 3, "rows": 2, "home": [1, 6] }],
     "headerChips": [],
     "chatCards": [],
     "overlays": [],

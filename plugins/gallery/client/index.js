@@ -19,7 +19,7 @@
 import { el, ui, go } from '/js/sdk/kit.js';
 import {
   initGallery, disposeGallery, load, onFrame, renderChatCard, openPhoto, openFromChat, showSearch,
-  uploadFiles, shoot, pickFiles, snapshot, onListChange, fotek, dayLabel
+  uploadFiles, shoot, pickFiles, snapshot, onListChange
 } from './gallery.js';
 
 export default async function register(k) {
@@ -44,28 +44,22 @@ export default async function register(k) {
 
   function renderBlock(host) {
     var s = snapshot();
-    var list = s.photos.slice(0, 6);
+    var list = s.photos.slice(0, 3);
     var body;
     if (list.length) {
-      body = el('div.gallery-recent__strip', list.map(function (p) {
-        return el('button.gchat__hit', {
-          type: 'button', title: p.title || 'Fotka',
-          onclick: function () { openFromChat(p); }
-        }, [
-          el('img', { src: p.thumb_url, alt: p.title || '', loading: 'lazy' }),
-          el('span', p.status === 'ready' ? p.title : p.status === 'failed' ? 'Bez popisu' : 'Popisuji…')
+      body = el('div.pics', list.map(function (p) {
+        return el('button.pic', { type: 'button', title: p.title || 'Fotka', onclick: function () { openFromChat(p); } }, [
+          el('span.pic__img', el('img', { src: p.thumb_url, alt: '', loading: 'lazy' })),
+          el('span.pic__name', p.status === 'ready' ? p.title : p.status === 'failed' ? 'Bez popisu' : 'Popisuji…')
         ]);
       }));
     } else {
       body = ui.empty({ inline: true, text: !s.loaded && s.stale ? 'Galerii se nepodařilo načíst.'
         : s.loaded ? 'Galerie je zatím prázdná.' : 'Načítám…' });
     }
-    var newest = list[0];
     ui.card({
-      host: host, class: 'gallery-recent', data: { plugin: 'gallery' }, title: 'Galerie',
-      meta: el('span.muted.push', s.total ? fotek(s.total) + (newest ? ', ' + dayLabel(newest.taken_at || newest.created_at) : '') : ''),
-      pad: true, body: body,
-      foot: [{ label: 'Vyfotit', kind: 'accent', onClick: shoot }, { label: 'Galerie', onClick: function () { go('gallery'); } }]
+      host: host, data: { plugin: 'gallery' }, title: 'Poslední fotky', bare: true, body: body,
+      action: { label: 'Vyfotit', onClick: shoot }
     });
   }
 

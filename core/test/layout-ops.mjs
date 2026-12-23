@@ -87,6 +87,42 @@ t('default layout: no rail → chat full width; phone; bubble', () => {
   assert.equal(defaultLayout(blocks, 'nonsense').pages[0].blocks[0].span, 8);
 });
 
+t('default layout: blocks with a place on it (home: [wide, phone])', () => {
+  const placed = [
+    ...blocks,
+    { id: 'calendar.next', prefSpan: 6, rows: 1, home: [2, 1] },
+    { id: 'gallery.recent', prefSpan: 3, rows: 2, home: [1, 2] },
+  ];
+  assert.deepEqual(defaultLayout(placed, 'desktop').pages[0].blocks, [
+    { block: 'gallery.recent', span: 3, rows: 2 }, { block: 'calendar.next', span: 6, rows: 1 },
+  ]);
+  assert.deepEqual(defaultLayout(placed, 'phone').pages[0].blocks.map((b) => b.block + b.span), ['calendar.next4', 'gallery.recent4']);
+  assert.deepEqual(defaultLayout(placed, 'bubble').pages[0].blocks, [{ block: 'core.chat', span: 4, rows: 'fill' }]);
+});
+
+t('columns: the same width stands under each other', () => {
+  const col = (list, cols, lead) => layoutOps.columns(list.map(([span, h]) => ({ span, h })), cols, lead);
+  // the default page: 3 · 6 · 3, the button on top of the right column
+  assert.deepEqual(col([[3, 200], [6, 100], [3, 200], [3, 300], [6, 200], [3, 200], [6, 200], [3, 300]], 12, { x: 9, span: 3, h: 50 }),
+    [0, 3, 9, 0, 3, 9, 3, 9]);
+  // three thirds, then the lowest place that fits
+  assert.deepEqual(col([[4, 300], [4, 300], [4, 300], [4, 100], [12, 100]], 12), [0, 4, 8, 0, 0]);
+  // a full column does not hold the rest: past 160 px a free place wins
+  assert.deepEqual(col([[8, 800], [4, 800], [4, 300], [4, 300]], 12), [0, 8, 8, 0]);
+  // the phone is one column
+  assert.deepEqual(col([[4, 10], [4, 10]], 4), [0, 0]);
+});
+
+t('narrow: a twelve-column page as two even columns', () => {
+  const at = (list, lead) => layoutOps.narrow(list.map(([span, h]) => ({ span, h })), lead).map((p) => p.x + ':' + p.span);
+  // the default page: the wide blocks left, the narrow ones right
+  assert.deepEqual(at([[3, 200], [6, 100], [3, 200], [6, 200]], 50), ['5:3', '0:5', '5:3', '0:5']);
+  // only narrow blocks: two halves, the shorter side first
+  assert.deepEqual(at([[4, 300], [4, 100], [3, 100], [4, 300]]), ['0:4', '4:4', '4:4', '4:4']);
+  // a wide one goes over both
+  assert.deepEqual(at([[4, 300], [12, 400], [4, 100]]), ['0:4', '0:8', '0:4']);
+});
+
 t('normalize', () => {
   assert.equal(normalize(null, 'desktop'), null);
   assert.equal(normalize({ pages: [] }, 'desktop'), null);

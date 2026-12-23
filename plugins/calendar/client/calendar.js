@@ -1481,20 +1481,12 @@ function renderAgendaInto(host, o) {
 var nextHosts = [];
 
 export function mountNextBlock(card) {
-  var entry = { card: card, title: el('p.big'), meta: el('p.muted'), ask: null };
-  entry.ask = ui.button({
-    label: 'Zeptat se na to',
-    onClick: function () {
-      var n = nextUp();
-      if (!n) return;
-      askAbout(n.title);
-    }
-  });
+  var entry = { card: card, lines: el('div.lines') };
   ui.card({
-    host: card, class: 'cal-next', title: 'Další v kalendáři',
-    action: { label: 'Kalendář', data: { go: 'calendar' } },
-    bodyClass: 'cal-next__body', body: [entry.title, entry.meta, entry.ask]
+    host: card, class: 'cal-next', title: 'Další v kalendáři', bare: true, body: entry.lines,
+    action: { label: 'Zeptat se', onClick: function () { var n = nextUp(); if (n) askAbout(n.title); } }
   });
+  entry.ask = card.querySelector('.card__head .link');
   card.__calNext = entry;
   nextHosts.push(entry);
   paintNext(entry);
@@ -1510,9 +1502,19 @@ export function unmountNextBlock(card) {
 function paintNext(entry) {
   if (!entry.card.isConnected) return;
   var n = nextUp();
-  entry.title.textContent = n ? n.title : 'Nic dalšího dnes';
-  entry.meta.textContent = n ? n.meta : (payload ? 'Kalendář je na dnešek prázdný.' : noPayloadText());
-  entry.ask.disabled = !n;
+  entry.ask.hidden = !n;
+  keepNext(entry.lines, n
+    ? { title: n.title, meta: [inWords(n.at - nowMinutes()), n.event ? [unsureWord(n.event).replace(' · ', ''), sourceOf(n.event)].filter(Boolean).join(', ') : 'úkol'].join(', '),
+      trailing: clock9(n.at), onClick: function () { go(n.event ? 'calendar' : 'tasks'); } }
+    : { title: 'Dnes už nic', meta: payload ? 'kalendář je na dnešek prázdný' : noPayloadText(), onClick: function () { go('calendar'); } });
+}
+
+/* One line, drawn again only when it says something else (it is repainted every minute). */
+function keepNext(host, row) {
+  var key = [row.title, row.meta, row.trailing].join('|');
+  if (host.getAttribute('data-says') === key) return;
+  host.setAttribute('data-says', key);
+  fill(host, ui.row(row));
 }
 
 function renderBlocks() {

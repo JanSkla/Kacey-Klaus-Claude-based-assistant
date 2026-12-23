@@ -428,7 +428,7 @@ function paintViewActions(list, pid) {
 var viewNotes = {};
 function paintViewNote() {
   var node = document.getElementById('viewNote');
-  if (node) node.textContent = viewNotes[router.currentView()] || '';
+  if (node) node.textContent = viewNotes[String(router.currentView()).split('/')[0]] || '';
 }
 /** The same words for a view of the shell's own (Nastavení, Pluginy). */
 export function setViewNote(view, text) { viewNotes[view] = text == null ? '' : String(text); paintViewNote(); }

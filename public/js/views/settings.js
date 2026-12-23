@@ -241,6 +241,9 @@ export function initSettings(restartSession) {
     say('Přehrávám zkušební větu.');
   });
 
+  $('layoutOpen').addEventListener('click', function () {
+    import('../core/layout.js').then(function (m) { m.openLayoutWindow(); });
+  });
   $('restartSession').addEventListener('click', function () {
     confirmSheet('Otevře se nová konverzace. Paměť, úkoly i kalendář zůstanou.',
       { title: 'Restartovat relaci', ok: 'Restartovat relaci', cancel: 'Nechat', danger: true }).then(function (yes) {

@@ -16,7 +16,7 @@
 
 import { el, ui as kitUi } from '/js/sdk/kit.js';
 import { createStorageView } from './view.js';
-import { size, souboru, when, FROM } from './util.js';
+import { size, when, FROM } from './util.js';
 import { viewOf } from '../shared/filekind.js';
 
 export default async function register(k) {
@@ -40,28 +40,19 @@ export default async function register(k) {
     var list = s.files.slice(0, 5);
     var body;
     if (list.length) {
-      body = el('ul.strecent__list', list.map(function (f) {
-        var shows = !!viewOf(f.name);
-        return el('li.strecent__row', [
-          el('button.strecent__name', {
-            type: 'button', title: f.name,
-            onclick: function () { if (ui) { if (shows) ui.open(f.id); else k.nav.go('storage'); } }
-          }, f.name),
-          el('span.strecent__meta.num', size(f.bytes) + ', ' + when(f.created_at) + (FROM[f.device] ? ', ' + FROM[f.device] : ''))
-        ]);
+      body = el('div.lines', list.map(function (f) {
+        return kitUi.row({
+          title: f.name, tip: f.name + ', ' + when(f.created_at) + (FROM[f.device] ? ', ' + FROM[f.device] : ''), trailing: size(f.bytes),
+          onClick: function () { if (ui) { if (viewOf(f.name)) ui.open(f.id); else k.nav.go('storage'); } }
+        });
       }));
     } else {
       body = kitUi.empty({ inline: true, text: s.failed ? 'Úložiště se nepodařilo načíst.'
         : s.loaded ? 'Úložiště je prázdné.' : 'Načítám…' });
     }
     kitUi.card({
-      host: host, class: 'strecent', data: { plugin: 'storage' }, title: 'Úložiště',
-      meta: el('span.muted.num.push', s.loaded && s.files.length ? souboru(s.files.length) + ' · ' + size(s.total_bytes) : ''),
-      bodyClass: 'strecent__body', body: body,
-      foot: [
-        { label: 'Nahrát soubory', kind: 'accent', onClick: function () { if (ui) ui.upload(); } },
-        { label: 'Úložiště', onClick: function () { k.nav.go('storage'); } }
-      ]
+      host: host, data: { plugin: 'storage' }, title: 'Úložiště', bare: true, body: body,
+      action: { label: 'Nahrát', onClick: function () { if (ui) ui.upload(); } }
     });
   }
 

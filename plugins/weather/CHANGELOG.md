@@ -1,5 +1,9 @@
 # weather — changelog
 
+## 1.0.2 — 2026-12-23
+
+- Nový vzhled „Signál“: blok na stránce Domů bez rámečku, nadpis a řádky.
+
 ## 1.0.1
 
 - The block `weather.now` is composed from `k.ui` (card, text, loading, empty); no

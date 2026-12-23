@@ -70,21 +70,18 @@ export default async function register(k) {
   function paint(entry) {
     var day = clock.today();
     var view = routineDay.effectiveDay(store.data.routine || {}, day);
+    var at = new Date(), now = at.getHours() * 60 + at.getMinutes();
+    if (at.getDate() !== Number(day.slice(8))) now += 1440;      // after midnight it is still the same day
     var rows = view.blocks.map(function (b) {
       var off = !routineDay.isActive(b);
       var cat = CATS[b.cat] || { label: b.cat, color: 'var(--line2)' };
       var where = [b.room, b.who].filter(Boolean).join(' · ');
-      return el('div.rtoday__row' + (off ? '.is-off' : ''), [
-        el('span.rtoday__time.num', hhmm(b.s) + '–' + hhmm(b.e)),
-        el('i.swatch', { style: 'background:' + cat.color }),
-        el('span.rtoday__name', [
-          el('b', b.note || cat.label),
-          where ? el('em', where) : null,
-          off && b.reason ? el('em', b.reason) : null
-        ])
-      ]);
+      return ui.row({
+        title: b.note || cat.label, color: cat.color, past: off || b.e <= now, trailing: hhmm(b.s),
+        meta: [off ? 'zrušeno' : '', off && b.reason, b.room, b.who].filter(Boolean).join(', ') || null
+      });
     });
-    entry.card.update({ body: rows.length ? rows : ui.empty('Dnes nic natřeného. Rutinu namaluješ v plánovači.') });
+    entry.card.update({ body: rows.length ? el('div.lines', rows) : ui.empty({ inline: true, text: 'Dnes nic natřeného. Rutinu namaluješ v plánovači.' }) });
     entry.state.textContent = view.altered ? 'dnes upraveno' : '';
   }
 
@@ -96,11 +93,11 @@ export default async function register(k) {
   k.block({
     id: 'today',
     mount: function (host) {
-      var state = el('span.muted-3.rtoday__state');
+      var state = el('span.card__aside');
       var card = ui.card({
-        host: host, class: 'rtoday', title: 'Rutina dnes', meta: state,
-        action: { label: 'Upravit rutinu', onClick: function () { openRoutine(true); } },
-        scroll: true, bodyClass: 'rtoday__list', body: []
+        host: host, title: 'Rutina dnes', meta: state,
+        action: { label: 'Upravit', onClick: function () { openRoutine(true); } },
+        scroll: true, body: []
       });
       var entry = { card: card, state: state };
       card.__routineToday = entry;

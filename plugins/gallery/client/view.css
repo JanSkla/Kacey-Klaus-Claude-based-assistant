@@ -40,9 +40,8 @@
 .gchat--hits > .link { margin: 10px 12px 12px; }
 
 /* Block gallery.recent: the newest photos as small squares. */
-.gallery-recent__strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 
 @media (max-width: 760px) {
   .gview__img { max-height: 46dvh; }
-  .gchat__strip, .gallery-recent__strip { grid-template-columns: repeat(3, 1fr); }
+  .gchat__strip { grid-template-columns: repeat(3, 1fr); }
 }

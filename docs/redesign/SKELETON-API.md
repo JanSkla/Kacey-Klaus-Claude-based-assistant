@@ -593,7 +593,7 @@ storage plugin used it). The storage plugin reads its Kacey 1 bytes folder from
 | Surface | Where | Notes |
 |---|---|---|
 | view | routed full screen `#<viewId>` | nav entry generated from `surfaces.views[].nav` |
-| block | a cell in a layout page | `minSpan`, `prefSpan` (of 12), `rows` (1 row = 96 px, `"fill"` = stretch) |
+| block | a cell in a layout page | `minSpan`, `prefSpan` (of 12), `rows` (at most; 1 row = 96 px, `"fill"` = stretch), `home` (`[wide, phone]`: its place on the default page) |
 | headerChip | right side of the top bar | ordered by `order` |
 | chatCard | chat log, keyed by frame type | also used when replaying history |
 | overlay | `#overlayLayer` (z 25) | stickies, checklist runwins; skeleton owns drag/positions |
@@ -607,15 +607,22 @@ storage plugin used it). The storage plugin reads its Kacey 1 bytes folder from
 - A layout = ordered list of **pages**: `{ id, title, icon, nav: true, blocks: [{ block: '<plugin>.<blockId>', span, rows }] }`.
   Pages appear in the nav next to plugin views; route `#page/<id>`. `home` is the
   default page (the chat is the core block `core.chat`).
-- Mesh: CSS grid, 12 columns desktop/kiosk, 8 tablet, 4 phone; `grid-auto-flow:
-  row dense`; spans clamp to the column count; phone without its own layout uses
-  the desktop order as one column.
+- Mesh: 12 columns desktop/kiosk, 4 phone; spans clamp to the column count. Blocks
+  of the same width stand under each other (`layoutOps.columns`); between 761 and
+  1100 px the page is two columns (`layoutOps.narrow`). A block is as high as what
+  it holds, `rows` is the most it may take, then it scrolls; `"fill"` = the rest of
+  the page. A block draws `k.ui.card({ host, title, bare: true, body })`: the mesh
+  shows it without a frame, as a heading over lines (`el('div.lines', rows)`).
+- Default page: the blocks whose manifest entry has `"home": [wide, phone]` (their
+  order on a wide page and on the phone), with their `prefSpan` and `rows`. The
+  bubble starts with the chat. A saved layout is never changed.
 - A view can be placed as a block (`<plugin>.view:<viewId>`, maximised).
 - Placing ≠ enabling: an enabled plugin's tools, jobs, chat cards and takeovers run
   even when none of its blocks are placed. A disabled plugin's placed block shows
   a muted "Plugin je vypnutý" placeholder.
-- Editing: "Upravit rozložení" mode (add block, move ←/→, span −/+, rows −/+,
-  remove, add/rename/remove page, reset to default) and the core agent tool
+- Editing: the window "Stránky a rozložení" (button "Upravit rozložení" on the page,
+  Otevřít in Nastavení, `openLayoutWindow()`): add block, Výš/Níž, width, height,
+  remove, add/rename/remove page, reset to default, undo; and the core agent tool
   `layout_edit` (same operations, undoable).
 - API: `GET /api/layouts/:role`, `PUT /api/layouts/:role`, `POST /api/layouts/:role/reset`.
 

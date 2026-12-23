@@ -17,7 +17,7 @@ import { el, fill, ui } from '/js/sdk/kit.js';
 import { iconHtml } from '/js/sdk/ui.js';
 import { mountLights, enterLights, unmountLights } from './lights.js';
 import { enabled, initShow, onShowChange, setShow } from './show.js';
-import { known, chipLabel, chipShort, chipAria, chipTitle, sentence } from '../shared/format.js';
+import { known, chipLabel, chipShort, chipAria, chipTitle, modeWord } from '../shared/format.js';
 
 var POLL_MS = 30000;
 var BULB = iconHtml('bulb').replace('class="ic"', 'class="ic lightchip__bulb"');
@@ -67,21 +67,15 @@ export default function register(k) {
   /* ---- the Světlo block ----------------------------------------------- */
   function paintBlock(host) {
     var ok = known(st) && enabled();
-    var sw = el('span.lightchip__sw', { 'aria-hidden': 'true' });
-    if (ok && st.on && st.css) sw.style.background = st.css;
-    var bulb = el('span');
-    bulb.innerHTML = BULB;
-    var btn = el('button.p-lights-room' + (ok && st.on ? '.is-on' : '') + (ok ? '' : '.is-down'), {
-      type: 'button', 'data-plugin': 'lights', title: 'Světla, otevřít ovládání',
-      onclick: function () { k.nav.go('lights'); }
-    }, [
-      bulb.firstChild, sw,
-      el('span.p-lights-room__text', [
-        el('span.strong', !enabled() ? 'Světla jsou vypnutá' : st ? sentence(st) : 'Načítám…'),
-        el('span.muted-3', 'Otevřít ovládání')
-      ])
-    ]);
-    fill(host, btn);
+    ui.card({
+      host: host, data: { plugin: 'lights' }, title: 'Světlo', bare: true,
+      body: el('div.lines', ui.row({
+        title: !enabled() ? 'Světla jsou vypnutá' : ok ? st.name || 'Lampa' : st ? 'Světla neodpovídají' : 'Načítám…',
+        meta: ok && st.on ? modeWord(st) : enabled() ? null : 'zapneš je v Pluginech',
+        trailing: ok ? (st.on ? st.brightness + ' %' : 'vypnuto') : null,
+        onClick: function () { k.nav.go('lights'); }
+      }))
+    });
   }
 
   k.block({

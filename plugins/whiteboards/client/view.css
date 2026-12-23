@@ -215,12 +215,6 @@ body[data-view="board"] .top, body[data-view="board"] .sidenav, body[data-view="
 .wbchat { display: flex; flex-direction: column; gap: 4px; }
 
 /* Block whiteboards.recent: the newest boards as small drawings with their names. */
-.wb-recent__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
-.wb-recent__tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; background: none; border: 0; color: var(--ink2); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
-.wb-recent__tile .wbtile__frame { aspect-ratio: 16 / 10; }
-.wb-recent__tile:hover .wbtile__frame { box-shadow: 0 0 0 2px var(--ink); }
-.wb-recent__tile span.wb-recent__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 @media (max-width: 760px) {
-  .wb-recent__list { grid-template-columns: repeat(2, 1fr); }
 }

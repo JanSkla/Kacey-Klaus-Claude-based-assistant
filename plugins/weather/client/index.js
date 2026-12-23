@@ -3,7 +3,7 @@
    kept forecast in the morning's words ("11 °C" / "odpoledne přeháňky"),
    the place, and Obnovit. Kacey 1 showed the weather only on the morning
    screen and in the Brief (both night-and-morning's); this block is new and
-   built from existing components (.card, .big, .muted, .btn) — design: pending.
+   built from the shared pieces (Signál: a heading, the temperature in pixels, one line).
 
    Data: GET /p/weather/day (fetches once when nothing is kept), POST
    /p/weather/refresh. Follows the server event 'weather.changed' (a newer
@@ -25,21 +25,21 @@ export default function register(k) {
     else if (!w) body = ui.empty({ text: data.enabled === false ? 'Předpověď je vypnutá.' : 'Předpověď na dnešek zatím nemám.', inline: true });
     else {
       body = [
-        w.temp_c != null ? ui.text({ text: w.temp_c + ' °C', kind: 'big', class: 'num weather__temp' }) : null,
+        w.temp_c != null ? ui.text({ text: w.temp_c + ' °C', kind: 'big' }) : null,
         ui.text({ text: w.summary_day || weatherLine(w), class: 'weather__sum' })
       ];
     }
 
     ui.card({
-      host: host, fill: true, class: 'weather', data: { plugin: 'weather' },
-      title: 'Počasí', titleMeta: place ? ' · ' + place : null,
+      host: host, data: { plugin: 'weather' },
+      title: 'Počasí', meta: place || null,
       action: {
-        label: busy ? 'Stahuji…' : 'Obnovit', kind: 'plain', size: 'sm',
+        label: busy ? 'Stahuji…' : 'Obnovit',
         disabled: !!(busy || (data && data.enabled === false)),
         tip: data && data.enabled === false ? 'Předpověď je vypnutá v nastavení pluginu.' : 'Stáhnout novou předpověď',
         onClick: function () { refreshNow(host); }
       },
-      pad: true, center: true, body: body
+      bare: true, body: body
     });
   }
 
@@ -49,7 +49,7 @@ export default function register(k) {
       if (data && data.ok) host.__weather = data;
       render(host, data && data.ok ? data : { error: (data && data.error) || 'Předpověď se nenačetla.' });
     }).catch(function () {
-      if (mounted.has(host)) render(host, { error: 'Jsem offline — předpověď se nenačetla.' });
+      if (mounted.has(host)) render(host, { error: 'Jsem offline, předpověď se nenačetla.' });
     });
   }
 
@@ -61,12 +61,12 @@ export default function register(k) {
         k.ui.toast((data && data.error) || 'Předpověď se nestáhla.');
         return load(host);
       }
-      if (!data.fresh) k.ui.toast('Novou předpověď se nepodařilo stáhnout — ukazuji uloženou.');
+      if (!data.fresh) k.ui.toast('Novou předpověď se nepodařilo stáhnout, ukazuji uloženou.');
       var shown = Object.assign({ enabled: true }, data);
       host.__weather = shown;
       render(host, shown);
     }).catch(function () {
-      k.ui.toast('Jsem offline — předpověď se nestáhla.');
+      k.ui.toast('Jsem offline, předpověď se nestáhla.');
       load(host);
     });
   }

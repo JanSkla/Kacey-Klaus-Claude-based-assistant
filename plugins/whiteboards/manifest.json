@@ -1,7 +1,7 @@
 {
   "id": "whiteboards",
   "name": "Whiteboardy",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Pojmenované volné plochy na třídění myšlenek: karty s textem, barevné obdélníky, obrázky, dokumenty a šipky. Kacey je čte a upravuje z chatu.",
   "engines": {
     "kacey": "^2.0.0"
@@ -67,8 +67,8 @@
         "id": "recent",
         "title": "Whiteboardy",
         "minSpan": 3,
-        "prefSpan": 4,
-        "rows": 2
+        "prefSpan": 3,
+        "rows": 2, "home": [6, 9]
       }
     ],
     "headerChips": [],

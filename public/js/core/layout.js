@@ -2,8 +2,9 @@
    The layout mesh (docs/redesign/SKELETON-API.md §5.4).
 
    A layout is an ordered list of pages; a page is an ordered list of blocks
-   placed on a CSS grid — 12 columns on a desktop or the kiosk, 8 between
-   761 and 1100 px, 4 on a phone. Each device role (phone, desktop, kiosk,
+   on 12 columns on a desktop or the kiosk, 8 between 761 and 1100 px, 4 on a
+   phone. A block is as high as what it holds, at most its rows; blocks of the
+   same width stand under each other (`columns`), a thin line between columns. Each device role (phone, desktop, kiosk,
    bubble) keeps its own layout on the server (GET/PUT /api/layouts/:role);
    a role without one gets a default built from the registered blocks.
 
@@ -20,11 +21,15 @@
    window is scaled to 8 columns. Rows: 1 row = 96 px, 'fill' = the height of
    the page.
 
+   Pages and blocks are changed in the window "Stránky a rozložení"
+   (openLayoutWindow), or by Kacey through layout_edit.
+
    The pure half (layoutOps) has no DOM and is what the core agent tool
    layout_edit runs too; core/test/layout-ops.mjs covers it.
    ========================================================================= */
 
 import { el, fill } from './el.js';
+import * as ui from '../sdk/ui.js';
 
 export var ROLES = ['phone', 'desktop', 'kiosk', 'bubble'];
 var ROW_PX = 96;
@@ -63,8 +68,9 @@ function slug(text) {
 
 function clone(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
 
-/* A block descriptor is { id: '<plugin>.<blockId>', title?, minSpan?, prefSpan?, rows? }.
-   prefSpan/minSpan are in twelfths (the manifest's unit). */
+/* A block descriptor is { id: '<plugin>.<blockId>', title?, minSpan?, prefSpan?, rows?, home? }.
+   prefSpan/minSpan are in twelfths (the manifest's unit). home: [a, b] puts the
+   block on the default page, a-th on a wide one and b-th on the phone. */
 function prefSpanFor(b, role) {
   var cols = roleCols(role);
   if (cols < 12) return cols;
@@ -77,6 +83,13 @@ function defaultLayout(blocks, role) {
   var cols = roleCols(role);
   var has = function (id) { return list.some(function (b) { return b && b.id === id; }); };
   var placed = [];
+  var at = cols === 12 ? 0 : 1;
+  var home = role === 'bubble' ? [] : list.filter(function (b) { return b && b.id && Array.isArray(b.home) && !b.candidate; });
+  if (home.length) {
+    placed = home.sort(function (a, b) { return a.home[at] - b.home[at]; })
+      .map(function (b) { return { block: b.id, span: prefSpanFor(b, role), rows: clampRows(b.rows != null ? b.rows : 3) }; });
+    return { pages: [{ id: 'home', title: 'Domů', icon: 'home', nav: true, blocks: placed }] };
+  }
   if (cols === 12) {
     placed.push({ block: CORE_CHAT, span: has(CORE_RAIL) ? 8 : 12, rows: 'fill' });
     if (has(CORE_RAIL)) placed.push({ block: CORE_RAIL, span: 4, rows: 'fill' });
@@ -271,6 +284,51 @@ function renderSpan(span, role, cols, minSpan) {
   return clampSpan(s, cols);
 }
 
+/**
+ * A 12-column page on 8 columns: two columns under each other's edges, 5 + 3
+ * when the page has a wide block (half a page and more), otherwise 4 + 4. What
+ * takes three quarters and more goes over the whole width. → [{ x, span }]
+ */
+function narrow(items, lead) {
+  var full = function (it) { return it.span >= 9; };
+  var main = items.some(function (it) { return !full(it) && it.span >= 6; }) ? 5 : 4;
+  var left = 0, right = lead || 0;
+  return items.map(function (it) {
+    if (full(it)) { left = right = Math.max(left, right) + it.h; return { x: 0, span: 8 }; }
+    if (main === 5 ? it.span >= 6 : left <= right) { left += it.h; return { x: 0, span: main }; }
+    right += it.h;
+    return { x: main, span: 8 - main };
+  });
+}
+
+/**
+ * The first column of every item, in order. items: [{ span, h }] with the
+ * height the layout gives them (not what they hold: a block whose content
+ * arrives later must not jump to another column). lead: { x, span, h },
+ * something that already stands at the top. A place under a block of the same
+ * width is worth going 160 px lower.
+ */
+function columns(items, cols, lead) {
+  var sky = [], used = [];
+  for (var i = 0; i < cols; i++) sky.push(0);
+  function topOf(x, span) { return Math.max.apply(null, sky.slice(x, x + span)); }
+  function put(x, span, h) {
+    var y = topOf(x, span) + h;
+    for (var k = x; k < x + span; k++) sky[k] = y;
+    used.push(x + ':' + span);
+  }
+  if (lead) put(lead.x, lead.span, lead.h);
+  return items.map(function (it) {
+    var best = 0, cost = Infinity;
+    for (var x = 0; x + it.span <= cols; x++) {
+      var y = topOf(x, it.span), c = y + (y && used.indexOf(x + ':' + it.span) === -1 ? 160 : 0);
+      if (c < cost) { cost = c; best = x; }
+    }
+    put(best, it.span, it.h);
+    return best;
+  });
+}
+
 export var layoutOps = {
   apply: apply,
   clampSpan: clampSpan,
@@ -278,6 +336,8 @@ export var layoutOps = {
   defaultLayout: defaultLayout,
   normalize: normalize,
   renderSpan: renderSpan,
+  columns: columns,
+  narrow: narrow,
   roleCols: roleCols,
   gridCols: gridCols
 };
@@ -312,16 +372,18 @@ var coreBlocks = new Map();     // id -> { title, node | mount, minSpan, prefSpa
 var registry = null;            // plugins.js registry, when it loaded
 var host = null;                // the container given to initLayout
 var parkEl = null;              // hidden holder for core nodes the page does not show
-var gridEl = null, barEl = null, pickerEl = null;
+var gridEl = null, dockEl = null;
+var plug = null;                // core/plugins.js (windows, the note in the header)
+var win = null;                 // the window Stránky a rozložení, while it is open
 var role = null, cols = 12;
 var layout = null, isDefault = true;
 var pageId = 'home';
-var editing = false;
 var undoStack = [];
 var mounted = new Map();        // key -> { block, cell, def, inner, size }
 var pageListeners = [];
 var renderQueued = false;
-var fillObserver = null;
+var sizeObserver = null;
+var tiles = [];                 // [{ cell, x, span, fill }] of the page on screen
 
 /**
  * A core block: existing DOM the integrator hands over.
@@ -345,7 +407,7 @@ export function availableBlocks() {
       var id = blockKey(d, key);
       out.push({
         id: id, title: d.title || (d.manifest && d.manifest.title) || id,
-        minSpan: d.minSpan, prefSpan: d.prefSpan, rows: d.rows, plugin: pluginOf(id),
+        minSpan: d.minSpan, prefSpan: d.prefSpan, rows: d.rows, home: d.meta && d.meta.home, plugin: pluginOf(id),
         candidate: !!d.candidate || /@candidate\./.test(id)
       });
     });
@@ -499,9 +561,6 @@ function goPage(id) {
   }).catch(viaHash);
 }
 
-export function enterEditMode() { editing = true; render(); }
-export function exitEditMode() { editing = false; closePicker(); render(); }
-
 /**
  * Run layout_edit ops against the current role's layout, save it, re-render.
  * Accepts one op or an array; { op: 'undo' } undoes the last applied batch.
@@ -552,15 +611,17 @@ export async function initLayout(opts) {
   host = opts && opts.container;
   if (!host) throw new Error('initLayout: chybí container');
   host.classList.add('mesh');
-  barEl = el('div.mesh__bar');
   gridEl = el('div.mesh__grid');
+  dockEl = el('div.pagedock.mesh__dock', { hidden: true });
   parkEl = el('div.mesh__park', { hidden: true, 'aria-hidden': 'true' });
-  pickerEl = el('div.mesh__picker', { hidden: true });
-  fill(host, [barEl, pickerEl, gridEl, parkEl]);
+  fill(host, [gridEl, dockEl, parkEl]);
+  if (typeof ResizeObserver === 'function') sizeObserver = new ResizeObserver(function () { arrange(); });
 
   try {
     var mod = await import('./plugins.js');
+    plug = mod;
     registry = mod.registry || null;
+    mod.setViewNote('page', 'bloky si skládáš po svém');
     watchRegistry();
   } catch (e) { console.warn('[kacey] layout: plugins.js not available yet', e); }
 
@@ -574,10 +635,6 @@ export async function initLayout(opts) {
 
   wireRouter();
   wireResize();
-  if (typeof ResizeObserver === 'function') {
-    fillObserver = new ResizeObserver(sizeFill);
-    fillObserver.observe(gridEl);
-  }
   window.addEventListener('kacey:plugins-changed', scheduleRender);
   wireLayoutChanged();
   render();
@@ -585,14 +642,14 @@ export async function initLayout(opts) {
 }
 
 /* Another device of this role saved or reset its layout (the server emits
-   'layout.changed' { role }): follow it, unless we are mid-edit here. */
+   'layout.changed' { role }): follow it, unless its window is open here. */
 function wireLayoutChanged() {
   import('./bus.js').then(function (bus) {
     if (!bus || typeof bus.on !== 'function') return;
     bus.on('layout.changed', function (p) {
-      if (!p || p.role !== role || editing) return;
+      if (!p || p.role !== role || win) return;
       fetchLayout(role).then(function (got) {
-        if (editing) return;
+        if (win) return;
         layout = got.layout; isDefault = got.isDefault;
         if (!current().pages.some(function (pg) { return pg.id === pageId; })) pageId = current().pages[0].id;
         render();
@@ -664,15 +721,6 @@ async function onResize() {
   }
 }
 
-/* 'fill' blocks span as many 96 px rows as the page is tall. */
-function sizeFill() {
-  if (!gridEl || !host) return;
-  var gap = parseFloat(getComputedStyle(gridEl).rowGap) || 8;
-  var h = gridEl.clientHeight;
-  var rows = Math.max(3, Math.floor((h + gap) / (ROW_PX + gap)));
-  gridEl.style.setProperty('--mesh-fill', String(rows));
-}
-
 /* ---------------------------------------------------------------------------
    Rendering
    --------------------------------------------------------------------------- */
@@ -683,18 +731,16 @@ function render() {
   var page = lay.pages.filter(function (p) { return p.id === pageId; })[0] || lay.pages[0];
   pageId = page.id;
   host.setAttribute('data-role', role);
-  host.classList.toggle('is-editing', editing);
-  gridEl.style.setProperty('--mesh-cols', String(cols));
-  renderBar(lay, page);
 
   var keep = new Map();
   var cells = [];
+  tiles = [];
   var occurrences = {};
   for (var i = 0; i < page.blocks.length; i++) {
     var b = page.blocks[i];
     var n = occurrences[b.block] = (occurrences[b.block] || 0) + 1;
     var key = page.id + '|' + b.block + '|' + n;
-    cells.push(renderCell(b, i, page.blocks.length, key, keep));
+    cells.push(renderCell(b, key, keep));
   }
 
   // Whatever this page no longer shows: core nodes go to the park, plugin
@@ -712,25 +758,64 @@ function render() {
 
   // Core nodes about to be re-homed are moved, not re-created: append to the
   // new cells first, then drop the old cells.
+  if (sizeObserver) sizeObserver.disconnect();
   gridEl.textContent = '';
+  var phone = roleCols(role) === 4;
+  var edit = role === 'bubble' ? null : el('button.btn', { type: 'button', onclick: openLayoutWindow }, 'Upravit rozložení');
+  fill(dockEl, phone && edit ? [edit] : []);
+  dockEl.hidden = !(phone && edit);
+  // On a wide page the button stands on top of the outer column.
+  var lead = !phone && edit ? { x: 9, span: 3, h: 50 } : null;
+  if (lead) gridEl.appendChild(el('div.mesh__cell', [el('div.pagedock', [edit])]));
   for (var c = 0; c < cells.length; c++) gridEl.appendChild(cells[c]);
-  if (!page.blocks.length) {
-    gridEl.appendChild(el('p.empty.mesh__empty', editing
-      ? 'Stránka je prázdná. Přidej blok tlačítkem „Přidat blok“.'
-      : 'Stránka je prázdná. Bloky přidáš v „Upravit rozložení“.'));
+  var items = tiles.map(function (t) { return { span: t.span, h: t.fill ? 800 : t.max }; });
+  if (cols === 8) {
+    narrow(items, lead && lead.h).forEach(function (p, k) { tiles[k].x = p.x; tiles[k].span = p.span; });
+    if (lead) { lead.span = tiles.some(function (t) { return t.span === 5; }) ? 3 : 4; lead.x = 8 - lead.span; }
+  } else columns(items, cols, lead).forEach(function (x, k) { tiles[k].x = x; });
+  if (lead) tiles.unshift({ cell: gridEl.firstChild, x: lead.x, span: lead.span });
+  if (!page.blocks.length) gridEl.appendChild(el('p.muted-3.mesh__empty', 'Stránka je prázdná. Bloky přidáš v „Upravit rozložení“.'));
+  tiles.forEach(function (t) {
+    t.cell.style.left = (t.x / cols * 100) + '%';
+    t.cell.style.width = (t.span / cols * 100) + '%';
+  });
+  // A line between two columns, where no block crosses it.
+  for (var b2 = 1; b2 < cols; b2++) {
+    if (tiles.some(function (t) { return t.x < b2 && b2 < t.x + t.span; })) continue;
+    if (!tiles.some(function (t, k) { return !(lead && k === 0) && (t.x === b2 || t.x + t.span === b2); })) continue;
+    gridEl.appendChild(el('i.mesh__rule', { 'aria-hidden': 'true', style: 'left:' + (b2 / cols * 100) + '%' }));
   }
-  sizeFill();
+  arrange();
+  if (sizeObserver) { sizeObserver.observe(gridEl); tiles.forEach(function (t) { sizeObserver.observe(t.cell); }); }
+  if (win) paintWindow();
 }
 
-function renderCell(b, index, count, key, keep) {
+/* The tops, from how high the blocks really are. Runs again whenever one grows. */
+function arrange() {
+  if (!gridEl || !gridEl.clientWidth) return;
+  var H = gridEl.clientHeight, sky = [], bottom = H;
+  for (var i = 0; i < cols; i++) sky.push(0);
+  var tops = tiles.map(function (t) {
+    var y = Math.max.apply(null, sky.slice(t.x, t.x + t.span));
+    var h;
+    if (t.fill) { h = Math.max(3 * ROW_PX, y < H / 2 ? H - y : H); t.cell.style.height = h + 'px'; } else h = t.cell.offsetHeight;
+    for (var k = t.x; k < t.x + t.span; k++) sky[k] = y + h;
+    bottom = Math.max(bottom, y + h);
+    return y;
+  });
+  tiles.forEach(function (t, k) { t.cell.style.top = tops[k] + 'px'; });
+  [].forEach.call(gridEl.querySelectorAll('.mesh__rule'), function (r) { r.style.height = bottom + 'px'; });
+}
+
+function renderCell(b, key, keep) {
   var found = findBlockDef(b.block);
   var def = found && found.def;
-  var span = found && found.kind === 'view' ? cols : renderSpan(b.span, role, cols, def && def.minSpan);
+  var span = cols === 8 ? b.span : renderSpan(b.span, role, cols, def && def.minSpan);
   var rows = found && found.kind === 'view' ? 'fill' : b.rows;
   var cell = el('div.mesh__cell', { 'data-block': b.block });
-  cell.style.gridColumn = 'span ' + span;
-  if (rows === 'fill') cell.classList.add('is-fill');
-  else cell.style.gridRow = 'span ' + rows;
+  var max = rows === 'fill' ? 0 : rows * (ROW_PX + 8) + 12;
+  if (max) cell.style.maxHeight = max + 'px';
+  tiles.push({ cell: cell, x: 0, span: span, fill: rows === 'fill', max: max });
 
   var size = { span: span, cols: cols, rows: rows, rowPx: ROW_PX };
   var prev = mounted.get(key);
@@ -762,11 +847,9 @@ function renderCell(b, index, count, key, keep) {
     cell.appendChild(viewCard(found));
   } else {
     var core = b.block.indexOf('core.') === 0;
-    cell.classList.add('is-missing');
     cell.appendChild(placeholder(core || pluginEnabled(b.block) ? 'Blok není k dispozici.' : 'Plugin je vypnutý'));
   }
 
-  if (editing) cell.appendChild(controls(b, index, count, def));
   return cell;
 }
 
@@ -779,17 +862,15 @@ function safeMount(def, inner, size) {
   }
 }
 
-function placeholder(text) {
-  return el('div.mesh__ph', [el('p.mesh__phtext', text)]);
-}
+function placeholder(text) { return el('p.muted-3.mesh__inner', text); }
 
 /* A routed view placed as a block: the view itself stays routed (the chat and
    editors keep one home), the cell is its doorway. */
 function viewCard(found) {
   var title = found.def.title || found.view;
-  return el('div.card.card--pad.mesh__view', [
-    el('h2.card__title', title),
-    el('button.btn.btn--outlineaccent', { type: 'button', onclick: function () { location.hash = '#' + found.view; } }, 'Otevřít')
+  return el('div.mesh__inner', [
+    el('h2.sideh', title),
+    el('div.lines', ui.row({ title: 'Otevřít stránku', onClick: function () { location.hash = '#' + found.view; } }))
   ]);
 }
 
@@ -799,154 +880,119 @@ function titleOf(id, def) {
   return hit ? hit.title : id;
 }
 
-function controls(b, index, count, def) {
-  var run = function (op) { return function () { applyLayoutOps(Object.assign({ page: pageId }, op)); }; };
-  var base = roleCols(role);
-  var span = clampSpan(b.span, base);
-  var rowsNum = b.rows === 'fill' ? null : b.rows;
-  var btn = function (label, aria, fn, disabled) {
-    return el('button.btn.btn--sm.mesh__ctl', { type: 'button', 'aria-label': aria, title: aria, onclick: fn, disabled: !!disabled }, label);
-  };
-  return el('div.mesh__edit', [
-    el('p.mesh__edtitle', titleOf(b.block, def)),
-    el('div.mesh__ctls', [
-      btn('←', 'Posunout dopředu', run({ from: index, index: index - 1, op: 'move' }), index === 0),
-      btn('→', 'Posunout dozadu', run({ from: index, index: index + 1, op: 'move' }), index >= count - 1),
-      btn('−', 'Užší', run({ op: 'resize', index: index, span: span - 1 }), span <= 1),
-      el('span.mesh__val.num', { title: 'Šířka ve sloupcích' }, 'š ' + span + '/' + base),
-      btn('+', 'Širší', run({ op: 'resize', index: index, span: span + 1 }), span >= base),
-      btn('−', 'Nižší', run({ op: 'resize', index: index, rows: rowsNum == null ? 6 : rowsNum - 1 }), rowsNum === 1),
-      el('span.mesh__val.num', { title: 'Výška v řádcích' }, 'v ' + (rowsNum == null ? 'vše' : String(rowsNum))),
-      btn('+', 'Vyšší', run({ op: 'resize', index: index, rows: rowsNum == null ? 'fill' : (rowsNum >= MAX_ROWS ? 'fill' : rowsNum + 1) }), rowsNum == null),
-      btn('×', 'Odebrat blok', run({ op: 'remove', index: index }))
-    ])
-  ]);
-}
+/* ---------------------------------------------------------------------------
+   The window Stránky a rozložení
+   --------------------------------------------------------------------------- */
 
-/* ---- the page toolbar ------------------------------------------------------ */
+var ROLE_WORDS = { phone: 'telefon', desktop: 'počítač', kiosk: 'obrazovku u postele', bubble: 'bublinu' };
+var focusNext = null;           // what gets the focus after the next repaint
 
-var barMode = null;   // null | 'rename' | 'addPage'
-var confirmTimer = 0;
-
-function renderBar(lay, page) {
-  var kids = [];
-  if (lay.pages.length > 1 || editing) {
-    var tabs = el('div.mesh__pages', { role: 'tablist', 'aria-label': 'Stránky' });
-    lay.pages.forEach(function (p) {
-      tabs.appendChild(el('button.seg__opt.mesh__page', {
-        type: 'button', role: 'tab', 'aria-pressed': String(p.id === page.id), 'aria-selected': String(p.id === page.id),
-        onclick: function () { goPage(p.id); }
-      }, p.title));
-    });
-    kids.push(tabs);
-  }
-
-  if (!editing) {
-    kids.push(el('button.btn.btn--sm.mesh__editbtn.push', { type: 'button', onclick: enterEditMode }, 'Upravit rozložení'));
-    fill(barEl, kids);
-    return;
-  }
-
-  if (barMode === 'rename' || barMode === 'addPage') {
-    var rename = barMode === 'rename';
-    var input = el('input.input.mesh__name', {
-      type: 'text', maxlength: '40', 'aria-label': rename ? 'Název stránky' : 'Název nové stránky',
-      placeholder: rename ? 'Název stránky' : 'Název nové stránky', value: rename ? page.title : ''
-    });
-    kids.push(el('form.row.mesh__form', {
-      onsubmit: function (ev) {
-        ev.preventDefault();
-        var t = input.value.trim();
-        if (!t) return;
-        barMode = null;
-        if (rename) applyLayoutOps({ op: 'renamePage', page: page.id, title: t });
-        else {
-          var before = current().pages.map(function (p) { return p.id; });
-          applyLayoutOps({ op: 'addPage', title: t }).then(function (r) {
-            if (!r.ok) return;
-            var added = r.layout.pages.filter(function (p) { return before.indexOf(p.id) === -1; })[0];
-            if (added) goPage(added.id);
-          });
-        }
-      }
-    }, [
-      input,
-      el('button.btn.btn--accent', { type: 'submit' }, rename ? 'Přejmenovat' : 'Přidat'),
-      el('button.btn', { type: 'button', onclick: function () { barMode = null; render(); } }, 'Zrušit')
-    ]));
-    fill(barEl, kids);
-    setTimeout(function () { try { input.focus(); input.select(); } catch (e) { /* gone */ } }, 0);
-    return;
-  }
-
-  var del = el('button.btn.btn--dangerghost', {
-    type: 'button', disabled: page.id === 'home' || lay.pages.length < 2,
-    onclick: function () {
-      if (del.getAttribute('data-armed') === '1') {
-        clearTimeout(confirmTimer);
-        // The address must not keep pointing at the page that is gone.
-        applyLayoutOps({ op: 'removePage', page: page.id }).then(function (r) { if (r.ok) goPage('home'); });
-        return;
-      }
-      del.setAttribute('data-armed', '1');
-      del.textContent = 'Opravdu smazat?';
-      clearTimeout(confirmTimer);
-      confirmTimer = setTimeout(function () { del.removeAttribute('data-armed'); del.textContent = 'Smazat stránku'; }, 4000);
-    }
-  }, 'Smazat stránku');
-
-  var reset = el('button.btn.btn--dangerghost', {
-    type: 'button',
-    onclick: function () {
-      if (reset.getAttribute('data-armed') === '1') { applyLayoutOps({ op: 'reset' }); return; }
-      reset.setAttribute('data-armed', '1');
-      reset.textContent = 'Opravdu obnovit?';
-      setTimeout(function () { reset.removeAttribute('data-armed'); reset.textContent = 'Obnovit výchozí'; }, 4000);
-    }
-  }, 'Obnovit výchozí');
-
-  kids.push(el('div.row.mesh__tools', [
-    el('button.btn.btn--outlineaccent', { type: 'button', 'aria-expanded': String(!pickerEl.hidden), onclick: togglePicker }, 'Přidat blok'),
-    el('button.btn', { type: 'button', onclick: function () { barMode = 'addPage'; render(); } }, 'Nová stránka'),
-    el('button.btn', { type: 'button', onclick: function () { barMode = 'rename'; render(); } }, 'Přejmenovat'),
-    del,
-    undoStack.length ? el('button.btn', { type: 'button', onclick: function () { undoLayout(); } }, '↶ Vrátit') : null,
-    reset,
-    el('button.btn.btn--accent.push', { type: 'button', onclick: exitEditMode }, 'Hotovo')
-  ].filter(Boolean)));
-  fill(barEl, kids);
-}
-
-/* ---- the block picker ------------------------------------------------------ */
-
-function togglePicker() {
-  if (!pickerEl.hidden) { closePicker(); render(); return; }
-  var lay = current();
-  var page = lay.pages.filter(function (p) { return p.id === pageId; })[0];
-  var placed = page ? page.blocks.map(function (b) { return b.block; }) : [];
-  var list = availableBlocks();
-  var rows = list.map(function (b) {
-    var here = placed.indexOf(b.id) !== -1;
-    return el('button.mesh__pick', {
-      type: 'button',
-      onclick: function () {
-        closePicker();
-        applyLayoutOps({ op: 'add', page: pageId, block: b.id });
-      }
-    }, [
-      el('span.mesh__picktitle', b.title),
-      el('span.mesh__pickmeta', (b.core ? 'jádro' : (b.plugin || '')) + (b.candidate ? ' · kandidát' : '') + (here ? ' · už na stránce' : ''))
-    ]);
+export function openLayoutWindow() {
+  if (win || !plug || !host) return;
+  win = plug.openModal({
+    title: 'Stránky a rozložení', wide: true,
+    onClose: function () { win = null; },
+    actions: [
+      { label: 'Hotovo', kind: 'accent' },
+      { label: 'Nová stránka', run: addPage },
+      { label: 'Obnovit výchozí', run: function () {
+        plug.confirmSheet('Stránky pro ' + ROLE_WORDS[role] + ' budou zase takové, jak přišly s Kacey. Data v blocích zůstanou.',
+          { title: 'Obnovit výchozí rozložení', ok: 'Obnovit', cancel: 'Nechat', danger: true })
+          .then(function (yes) { if (yes) applyLayoutOps({ op: 'reset' }).then(told); });
+      } },
+      { label: 'Smazat stránku', kind: 'dangerghost', run: function () {
+        var page = pageNow();
+        plug.confirmSheet('Bloky z ní zmizí, jejich data zůstanou.',
+          { title: 'Smazat stránku ' + page.title, ok: 'Smazat', cancel: 'Nechat', danger: true })
+          // The address must not keep pointing at the page that is gone.
+          .then(function (yes) { if (yes) applyLayoutOps({ op: 'removePage', page: page.id }).then(function (r) { told(r); if (r.ok) goPage('home'); }); });
+      } }
+    ]
   });
-  fill(pickerEl, [
-    el('div.card__head', [
-      el('h2.card__title', 'Přidat blok'),
-      el('button.btn.btn--sm.push', { type: 'button', 'aria-label': 'Zavřít', onclick: function () { closePicker(); render(); } }, '×')
-    ]),
-    rows.length ? el('div.mesh__picklist', rows) : el('p.empty', 'Žádné bloky nejsou k dispozici.')
-  ]);
-  pickerEl.hidden = false;
-  render();
+  paintWindow();
 }
 
-function closePicker() { if (pickerEl) { pickerEl.hidden = true; pickerEl.textContent = ''; } }
+function told(r) { if (r && !r.ok && r.error) toast(r.error); }
+function pageNow() {
+  var lay = current();
+  return lay.pages.filter(function (p) { return p.id === pageId; })[0] || lay.pages[0];
+}
+
+function addPage() {
+  var before = current().pages.map(function (p) { return p.id; });
+  applyLayoutOps({ op: 'addPage', title: 'Nová stránka' }).then(function (r) {
+    if (!r.ok) { told(r); return; }
+    var added = r.layout.pages.filter(function (p) { return before.indexOf(p.id) === -1; })[0];
+    focusNext = 'name';
+    if (added) goPage(added.id);
+  });
+}
+
+function paintWindow() {
+  var body = win.body, page = pageNow(), lay = current();
+  var base = roleCols(role), all = availableBlocks();
+  // The control that was used keeps the focus over the repaint.
+  var at = document.activeElement, held = at && body.contains(at) && at.closest('[data-f]');
+  var want = focusNext || (held && held.getAttribute('data-f'));
+  var nth = held && !focusNext ? [].indexOf.call(held.querySelectorAll('button'), at) : -1;
+  var run = function (op) { applyLayoutOps(Object.assign({ page: page.id }, op)).then(told); };
+  var link = function (f, label, name, fn, off, danger) {
+    return el('button.linkbtn' + (danger ? '.linkbtn--danger' : ''), { type: 'button', 'data-f': f, 'aria-label': label + ': ' + name, disabled: !!off, onclick: fn }, label);
+  };
+
+  var name = el('input.input', { type: 'text', maxlength: '40', value: page.title, 'data-f': 'name', onchange: function () {
+    var t = name.value.trim();
+    if (t && t !== page.title) run({ op: 'renamePage', title: t }); else name.value = page.title;
+  } });
+
+  var rows = page.blocks.map(function (b, i) {
+    var found = findBlockDef(b.block), title = titleOf(b.block, found && found.def);
+    var span = clampSpan(b.span, base), high = b.rows === 'fill' ? MAX_ROWS + 1 : b.rows;
+    return ui.setting({
+      title: title, meta: found ? null : 'plugin je vypnutý',
+      control: [
+        ui.stepper({ label: 'Šířka: ' + title, data: { f: 'w' + i }, value: span, min: base === 12 && found && found.def.minSpan || 1, max: base, text: span + ' sl.',
+          onStep: function (d) { run({ op: 'resize', index: i, span: span + d }); } }),
+        ui.stepper({ label: 'Výška: ' + title, data: { f: 'h' + i }, value: high, min: 1, max: MAX_ROWS + 1, text: high > MAX_ROWS ? 'celá' : high + ' ř.',
+          onStep: function (d) { run({ op: 'resize', index: i, rows: high > MAX_ROWS ? 6 : high + d > MAX_ROWS ? 'fill' : high + d }); } }),
+        link('up' + i, 'Výš', title, function () { focusNext = i > 1 ? 'up' + (i - 1) : 'down0'; run({ op: 'move', from: i, index: i - 1 }); }, i === 0),
+        link('down' + i, 'Níž', title, function () { focusNext = i < page.blocks.length - 2 ? 'down' + (i + 1) : 'up' + (i + 1); run({ op: 'move', from: i, index: i + 1 }); }, i >= page.blocks.length - 1),
+        link('del' + i, 'Odebrat', title, function () { focusNext = page.blocks.length > 1 ? 'del' + Math.min(i, page.blocks.length - 2) : 'name'; run({ op: 'remove', index: i }); }, false, true)
+      ]
+    });
+  });
+
+  var free = all.filter(function (b) { return !page.blocks.some(function (x) { return x.block === b.id; }); });
+  var chips = function (list) {
+    return el('div.chips', list.map(function (b) {
+      return el('button.chip', { type: 'button', 'data-f': 'add:' + b.id, onclick: function () { focusNext = 'del' + page.blocks.length; run({ op: 'add', block: b.id }); } }, b.title.replace(' (celá obrazovka)', ''));
+    }));
+  };
+  var blocks = free.filter(function (b) { return !b.view; }), views = free.filter(function (b) { return b.view; });
+  var wasOpen = body.querySelector('details[open]');
+
+  fill(body, [
+    el('div.lines', lay.pages.map(function (p) {
+      var r = ui.row({ title: p.title, meta: p.id === 'home' ? 'domovská stránka' : p.blocks.length ? p.blocks.length + (p.blocks.length === 1 ? ' blok' : p.blocks.length < 5 ? ' bloky' : ' bloků') : 'zatím prázdná', data: { f: 'page:' + p.id }, onClick: function () { goPage(p.id); } });
+      if (p.id === page.id) { r.classList.add('is-current'); r.setAttribute('aria-current', 'true'); }
+      return r;
+    })),
+    ui.field({ label: 'Název stránky', control: name }),
+    el('h3.sideh', ['Bloky', el('span.muted-3', 'pro ' + ROLE_WORDS[role] + ', šířka ve sloupcích z ' + base + ', výška nejvýš tolik řádků'),
+      undoStack.length ? el('button.link', { type: 'button', 'data-f': 'undo', onclick: function () { undoLayout().then(told); } }, 'Vrátit') : null]),
+    rows.length ? el('div.lines.meshwin', rows) : el('p.muted-3', 'Na stránce nic není. Přidej první blok.'),
+    el('h3.sideh', 'Přidat blok'),
+    blocks.length ? chips(blocks) : el('p.muted-3', 'Všechny bloky už na stránce jsou.'),
+    views.length ? el('details.plugwin__all', { open: wasOpen ? true : null }, [el('summary', 'Odkaz na celou stránku'), chips(views)]) : null
+  ]);
+  var foot = win.el.querySelector('.btn--dangerghost');
+  if (foot) foot.disabled = page.id === 'home' || lay.pages.length < 2;
+
+  if (want) {
+    var target = body.querySelector('[data-f="' + CSS.escape(want) + '"]');
+    if (target && nth >= 0) target = target.querySelectorAll('button')[nth] || target;
+    if (target && (target.disabled || !target.focus)) target = null;
+    if (target) { target.focus({ preventScroll: true }); if (want === 'name' && focusNext && page.title === 'Nová stránka') target.select(); }
+    focusNext = null;
+  }
+}

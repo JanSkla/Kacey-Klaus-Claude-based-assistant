@@ -49,16 +49,6 @@
 
 .daypaint, .daypick { display: none; }
 
-/* Rutina dnes (block routine.today) — [design: pending]. */
-.rtoday__state { font-size: 12px; }
-.rtoday__list { display: flex; flex-direction: column; gap: 2px; }
-.rtoday__row { display: flex; align-items: center; gap: 10px; min-height: 32px; }
-.rtoday__row .swatch { flex: 0 0 auto; }
-.rtoday__time { flex: 0 0 auto; min-width: 92px; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
-.rtoday__name { display: flex; flex-direction: column; min-width: 0; }
-.rtoday__name b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rtoday__name em { font-size: 12px; font-style: normal; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rtoday__row.is-off b { text-decoration: line-through; color: var(--ink3); }
 
 @media (max-width: 760px) {
   /* The planner: one day at a time, painted downwards (planner.js). */

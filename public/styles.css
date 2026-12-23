@@ -636,6 +636,13 @@ a.linkbtn { display: inline-flex; align-items: center; text-decoration: none; }
 /* The one that is open, or being read. */
 .lines > .is-current { padding-left: 10px; background: var(--l2); box-shadow: inset 2px 0 0 var(--ink); }
 .lines .rowbtn:disabled { color: var(--ink3); cursor: default; }
+/* A line with its colour in front (today's routine). */
+.lines > .listrow:has(> .rowbtn--slot) { margin: 0; background: none; border-bottom: 1px solid var(--line); }
+.lines > .listrow > .rowbtn--slot { display: grid; grid-template-columns: 4px minmax(0, 1fr); align-items: center; gap: 0 10px; margin: 0; background: none; }
+.lines > .listrow > .rowbtn--slot::before { content: ""; grid-row: 1 / span 2; width: 4px; height: 20px; background: var(--slot); }
+.lines > .listrow > .rowbtn--slot > :only-child { grid-row: 1 / span 2; }
+.lines .rowbtn--slot .rowbtn__meta { grid-column: 2; white-space: normal; }
+.lines .rowbtn--slot.is-past::before { opacity: .45; }
 /* A window lying in the page: a title bar and what it says under it. */
 .box { margin: 8px 0; background: var(--bg); border: 2px solid var(--ink); }
 .box__head { margin: 0; padding: 0 12px; background: var(--acc); color: var(--on-acc); font-family: var(--pix); font-size: 18px; font-weight: 600; line-height: 32px; text-transform: uppercase; }

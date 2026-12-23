@@ -34,9 +34,6 @@
 .jrlib .link--danger { min-height: 32px; padding: 0 6px; }
 
 /* ---- the block ------------------------------------------------------------ */
-.journal-today__body { overflow: auto; padding: 0 14px 10px; }
-.journal-today__line { margin: 0 0 6px; color: var(--ink2); }
-.journal-today__line b { color: var(--ink); font-weight: 600; }
 
 @media (max-width: 760px) {
   /* The side column is only its KC chat window here. */

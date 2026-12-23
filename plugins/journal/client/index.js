@@ -52,26 +52,18 @@ export default function register(k) {
     var all = entries();
     var open = all.filter(function (e) { return e.unfinished; }).pop() || null;
     var last = all.length ? all[all.length - 1] : null;
-    var lines = [];
-    if (open) {
-      lines.push(el('p.journal-today__line', ['Rozepsané: ', el('b', open.title || 'Bez názvu'), ', ' + wordCount(open.text) + ' slov']));
-    }
-    if (last && last !== open) {
-      lines.push(el('p.journal-today__line', ['Poslední: ', el('b', last.title || 'Bez názvu'), ', ' + whenLabel(last.created)]));
-    }
-    if (!lines.length) lines.push(el('p.muted-3.journal-today__line', 'Zatím žádný zápis.'));
-
+    var line = function (e, meta, when) {
+      return ui.row({ title: e.title || 'Bez názvu', meta: meta, trailing: when, onClick: function () { openEntry(e.id); go('journal'); } });
+    };
+    var words = open ? wordCount(open.text) : 0;
     ui.card({
-      host: host, fill: true, class: 'journal-today', data: { plugin: 'journal' }, title: 'Deník',
-      meta: el('span.muted.push', all.length + ' zápisů'),
-      bodyClass: 'journal-today__body', body: lines,
-      foot: [
-        {
-          label: open ? 'Pokračovat' : 'Nový zápis', kind: 'accent',
-          onClick: function () { if (open) openEntry(open.id); else newEntry(); go('journal'); }
-        },
-        { label: 'Knihovna', onClick: function () { go('library'); } }
-      ]
+      host: host, data: { plugin: 'journal' }, title: 'Naposledy v deníku', bare: true,
+      action: { label: 'Nový zápis', onClick: function () { newEntry(); go('journal'); } },
+      body: el('div.lines', [
+        open ? line(open, 'rozepsané, ' + words + (words === 1 ? ' slovo' : words > 1 && words < 5 ? ' slova' : ' slov'), whenLabel(open.created)) : null,
+        last && last !== open ? line(last, null, whenLabel(last.created)) : null,
+        last ? null : ui.row({ title: 'Zatím žádný zápis', onClick: function () { go('journal'); } })
+      ])
     });
   }
 

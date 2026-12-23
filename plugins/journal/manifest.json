@@ -1,7 +1,7 @@
 {
   "id": "journal",
   "name": "Deník",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Deník: jeden zápis po druhém, psaný nebo průběžně diktovaný („konec“ ukončí), ukládá se sám; rozepsané zápisy, otázka na Kacey k zápisu, knihovna všech zápisů s hledáním, štítky a exportem. Kacey ukládá zápis jen na požádání.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
@@ -29,7 +29,7 @@
       { "id": "library", "title": "Knihovna deníku", "label": "knihovna deníku", "className": "view--wide", "nav": { "order": 44, "icon": "book", "group": "files", "badge": true } }
     ],
     "blocks": [
-      { "id": "today", "title": "Deník", "minSpan": 3, "prefSpan": 4, "rows": 2 }
+      { "id": "today", "title": "Naposledy v deníku", "minSpan": 3, "prefSpan": 6, "rows": 2, "home": [10, 5] }
     ],
     "headerChips": [],
     "chatCards": [],

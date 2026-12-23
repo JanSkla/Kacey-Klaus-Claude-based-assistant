@@ -1,5 +1,9 @@
 # journal — changelog
 
+## 1.0.6 — 2026-12-23
+
+- Nový vzhled „Signál“: blok na stránce Domů bez rámečku, nadpis a řádky.
+
 ## 1.0.5 — 2026-12-23
 
 - Nový vzhled „Signál“, krok 4: ráno, noc, brief, návrhy a pravidla (KC 2.0.9).

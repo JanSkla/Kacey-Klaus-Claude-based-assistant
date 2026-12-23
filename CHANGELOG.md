@@ -22,6 +22,16 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.12 — 2026-12-23
+
+Nový vzhled „Signál“, krok 5 ze 7, třetí část: Domů a rozložení.
+
+- **Domů:** bloky bez rámečků, nadpis a řádky, ve třech sloupcích; na telefonu pod sebou.
+  Blok je vysoký podle toho, co v něm je. Výchozí stránka má počasí, rutinu, další událost,
+  hudbu, časovače, světlo, deník, fotky, whiteboardy a soubory. Uložené rozložení zůstává.
+- **Stránky a rozložení:** jedno okno na stránky i bloky (pořadí, šířka, výška, přidat,
+  odebrat, přejmenovat, vrátit). Otevřeš ho na stránce i v Nastavení.
+
 ## KC 2.0.11 — 2026-12-23
 
 Nový vzhled „Signál“, krok 5 ze 7, druhá část: Nastavení a Pluginy.

@@ -38,19 +38,17 @@ export default async function register(k) {
 
   function paint(host) {
     var list = activeTimers();
-    var body = list.length ? el('div.tmblock__list', list.slice(0, 4).map(function (t) {
-      var done = t.left === 0;
-      return el('div.tmblock__row' + (done ? '.is-done' : t.running ? '' : '.is-paused'), [
-        el('b', t.label || ('Časovač ' + mmss(t.total))),
-        el('button.link', { type: 'button', onclick: function () { toggle(t.id); } }, done ? 'Znovu' : t.running ? 'Pauza' : 'Pokračovat'),
-        el('span.tmblock__left', mmss(t.left))
-      ]);
-    })) : el('p.muted-3.tmblock__list', 'Nic neběží.');
+    var body = el('div.lines', list.length ? list.slice(0, 4).map(function (t) {
+      var done = t.left === 0, name = t.label || 'Časovač ' + mmss(t.total);
+      return ui.row({
+        title: name, meta: done ? 'doběhl' : t.running ? null : 'stojí', onClick: function () { k.nav.go('timer'); },
+        trailing: [el('button.linkbtn', { type: 'button', 'aria-label': (done ? 'Znovu' : t.running ? 'Pauza' : 'Pokračovat') + ': ' + name, onclick: function () { toggle(t.id); } },
+          done ? 'Znovu' : t.running ? 'Pauza' : 'Pokračovat'), el('span.num', mmss(t.left))]
+      });
+    }) : ui.row({ title: 'Nic neběží', onClick: function () { k.nav.go('timer'); } }));
     ui.card({
-      host: host, class: 'tmblock', data: { plugin: 'timers' }, title: 'Časovače',
-      action: { label: 'Otevřít', onClick: function () { k.nav.go('timer'); } },
+      host: host, data: { plugin: 'timers' }, title: 'Časovače',
       bare: true, body: body,
-      footClass: 'tmblock__quick',
       foot: BLOCK_QUICK.map(function (secs) {
         return { label: (secs / 60) + ' min', onClick: function () { startTimer(secs, ''); } };
       })

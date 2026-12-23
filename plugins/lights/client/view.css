@@ -18,14 +18,6 @@
 .lightchip[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--ink); }
 
 /* The Světlo block: the same facts as the chip, glanceable in a layout cell. */
-.p-lights-room { display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; text-align: left; cursor: pointer; font: inherit; color: var(--ink2); }
-.p-lights-room:hover { background: var(--l2); }
-.p-lights-room .lightchip__bulb { color: var(--ink3); }
-.p-lights-room.is-on .lightchip__bulb { color: var(--mark); }
-.p-lights-room.is-on .lightchip__sw { border-color: transparent; }
-.p-lights-room__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.p-lights-room__text .strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.p-lights-room.is-down .strong { color: var(--ink3); }
 
 /* The page: lightsd itself under one quiet line. */
 .lightspage > .tabs { padding: 0 24px; }

@@ -7,13 +7,6 @@
 .timers__note { margin-top: 10px; }
 
 /* block timers.running (Kacey 2) */
-.tmblock__list { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; }
-.tmblock__row { display: flex; align-items: baseline; gap: 10px; }
-.tmblock__row b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 400; font-size: 14px; }
-.tmblock__left { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.tmblock__row.is-done .tmblock__left { color: var(--mark); }
-.tmblock__row.is-paused .tmblock__left { color: var(--ink3); }
-.tmblock__quick { flex-wrap: wrap; gap: 6px; }
 
 @media (max-width: 760px) {
   #activeTimers .panel .row { flex-wrap: wrap; margin-left: 0; }
