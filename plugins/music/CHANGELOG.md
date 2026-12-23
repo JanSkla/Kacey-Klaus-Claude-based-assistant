@@ -1,5 +1,9 @@
 # music — changelog
 
+## 1.0.4 — 2026-12-23
+
+- Nový vzhled „Signál“: místo v menu a prvky v horní liště podle nového návrhu.
+
 ## 1.0.3 — 2026-12-23
 
 - Colours and shared pieces of the new look "Signál" (KC 2.0.6): what the accent said in a line or a word is now `--mark`, literals became tokens. No change in function.

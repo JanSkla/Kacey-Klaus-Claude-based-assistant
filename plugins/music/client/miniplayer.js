@@ -15,6 +15,8 @@
    stays as an idle bar: "Nic nehraje" and Otevřít.
    ========================================================================= */
 
+import { iconHtml } from '/js/sdk/ui.js';
+
 var VOLUME_STEP = 5;
 var SEEK_STEP = 5000;       // arrow keys move five seconds, thirty with Shift
 
@@ -123,7 +125,7 @@ export function createMiniPlayer(k, opts) {
     q('miniArtist').textContent = track.artist || '';
     q('miniBigTitle').textContent = track.title || 'Neznámá skladba';
     q('miniBigArtist').textContent = track.artist || '';
-    q('miniPlay').textContent = playing ? 'Pauza' : 'Hrát';
+    q('miniPlay').innerHTML = iconHtml(playing ? 'pause' : 'play');
     q('miniPlay').setAttribute('aria-label', playing ? 'Pozastavit' : 'Přehrát');
     q('miniOpen').title = 'Klepnutí: přehrávač · dvojklepnutí: celá obrazovka';
     q('miniToggle').textContent = playing ? 'Pauza' : 'Přehrát';
@@ -253,7 +255,7 @@ export function createMiniPlayer(k, opts) {
     mount: function (node, html) {
       node.innerHTML = html;
       root = node;
-      canvases = [q('miniDeck'), q('miniBig')];
+      canvases = [q('miniBig')];
       sheetSrc = null;
       q('miniLink').href = opts.visualUrl();
       q('miniLink').addEventListener('click', function (ev) {

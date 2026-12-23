@@ -61,9 +61,10 @@ function reloadForDay() {
   });
 }
 
-/* The phone header has room for three words, not a sentence. */
+/* Kacey's state in the header: a word beside its square. While she only waits, the
+   voice plugin's chip says whether she hears „KC“, and this one steps back (.conn, styles.css). */
 var STATE_SHORT = {
-  idle: 'čekám na „KC“', listening: 'poslouchám', thinking: 'přemýšlím',
+  idle: 'připravená', listening: 'poslouchám', thinking: 'přemýšlím',
   speaking: 'mluvím', offline: 'offline', error: 'chyba', boot: 'startuju'
 };
 

@@ -7,18 +7,18 @@
 .upchipwrap { position: relative; display: flex; }
 .upchip {
   position: relative; overflow: hidden; display: flex; align-items: center; gap: 8px;
-  height: 34px; padding: 0 12px; font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer;
-  color: var(--ink); background: var(--acc-dim); border: 1px solid var(--mark);
+  height: 30px; padding: 0 10px; font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer;
+  color: var(--ink); background: none; border: 1px solid var(--line2);
 }
-.upchip__dot { width: 8px; height: 8px; flex: none; background: var(--acc); }
-.upchip[data-st="busy"] .upchip__dot { animation: pulseDot 1.4s infinite; }
-.upchip__prog { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--acc); transition: width 150ms cubic-bezier(.2, 0, .38, .9); }
-.upchip[data-st="review"] { background: var(--warn-dim); border-color: var(--warn); }
-.upchip[data-st="review"] .upchip__dot { background: var(--warn); }
-.upchip[data-st="ready"] { background: var(--ok-dim); border-color: var(--ok); }
-.upchip[data-st="ready"] .upchip__dot { background: var(--ok); }
-.upchip[data-st="failed"] { background: var(--l2); border-color: var(--err); }
-.upchip[data-st="failed"] .upchip__dot { background: var(--err); }
+.upchip:hover { background: var(--l2); }
+.upchip__dot { width: 7px; height: 7px; flex: none; border: 1px solid var(--ink); }
+.upchip[data-st="busy"] .upchip__dot { background: var(--ink); animation: pulseDot 1.4s infinite; }
+.upchip__prog { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--ink); transition: width 150ms cubic-bezier(.2, 0, .38, .9); }
+/* Waiting for you: filled and framed in white. */
+.upchip:is([data-st="review"], [data-st="ready"]) { border-color: var(--ink); }
+.upchip:is([data-st="review"], [data-st="ready"]) .upchip__dot { background: var(--ink); }
+.upchip[data-st="failed"] { border-color: var(--err); }
+.upchip[data-st="failed"] .upchip__dot { border-color: var(--err); background: var(--err); }
 
 .updrop {
   position: absolute; top: calc(100% + 10px); right: 0; z-index: 20; width: 340px; max-width: calc(100vw - 24px);
@@ -193,9 +193,8 @@
 .is-embed .upchipwrap, .is-embed .uptoast, .is-embed .upmodal { display: none !important; }
 
 @media (max-width: 760px) {
-  .upchip { height: 32px; padding: 0 8px; font-size: 12px; gap: 6px; }
+  .upchip { padding: 0 8px; font-size: 11px; gap: 6px; }
   .upchip__dot { width: 6px; height: 6px; }
-  .top__end .upchipwrap { margin-right: 8px; }
 
   .upmodal { padding: 0; place-items: end stretch; }
   .updlg { width: 100%; max-height: calc(100% - 70px); border: 0; border-top: 1px solid var(--line2); padding-bottom: env(safe-area-inset-bottom); }
@@ -258,7 +257,7 @@
 /* ---- the plugin lane (builds.js): the chip, the card (#builds), the comparison ---- */
 .upchip--build { max-width: 260px; }
 .upchip__name { overflow: hidden; text-overflow: ellipsis; }
-.upchip__x { width: 34px; height: 34px; margin-left: -1px; background: var(--l2); border: 1px solid var(--line2); color: var(--ink2); font: inherit; font-size: 16px; cursor: pointer; }
+.upchip__x { width: 30px; height: 30px; margin-left: -1px; background: none; border: 1px solid var(--line2); color: var(--ink2); font: inherit; font-size: 16px; cursor: pointer; }
 .upchip__x:hover { background: var(--l3); color: var(--ink); }
 
 .view--builds { display: flex; flex-direction: column; gap: var(--gap); overflow-y: auto; }
@@ -282,7 +281,6 @@
 
 @media (max-width: 760px) {
   .upchip--build { max-width: 130px; }
-  .upchip__x { width: 32px; height: 32px; }
   .bcols, .bcmp__pair { grid-template-columns: minmax(0, 1fr); }
   .bcmp[data-show="new"] .bcmp__pair:not(.bcmp__pair--one) .bcmp__cell--old,
   .bcmp[data-show="old"] .bcmp__pair:not(.bcmp__pair--one) .bcmp__cell--new { display: none; }

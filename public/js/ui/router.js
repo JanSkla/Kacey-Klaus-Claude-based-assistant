@@ -27,18 +27,19 @@ import { closeSheet } from './psheet.js';
    (plugins/whiteboards), storage the storage plugin's (plugins/storage), timer the timers plugin's (plugins/timers), lights the lights plugin's (plugins/lights), brief, morning,
    proposals and rules the night-and-morning plugin's (plugins/night-and-morning), upgrade
    (the comparison) the self-build plugin's (plugins/self-build): registered at load. */
-var VIEWS = ['main', 'controller'];
+var VIEWS = ['main', 'controller', 'more'];
 
 var LABELS = {
   main: 'main',
-  controller: 'nastavení'
+  controller: 'nastavení',
+  more: 'víc'
 };
 
-/* What the phone header says. The desktop header keeps the small label on the
-   right; a phone has room for one word, so it is the view's name. */
+/* What the header says: the page's name (on the phone's Chat the logo instead). */
 var TITLES = {
-  main: 'Kacey',
-  controller: 'Nastavení'      // Kacey 1's Controller; the route keeps its id
+  main: 'Chat',
+  controller: 'Nastavení',     // Kacey 1's Controller; the route keeps its id
+  more: 'Víc'                  // the phone's menu (ui/sidenav.js); the web has it on the left
 };
 
 var PAGE = 'page/';
@@ -181,6 +182,10 @@ export function go(view, params) {
   seq++;
   if (pending && pending.seq !== seq) pending = null;
 
+  /* The phone's back arrow: pages off the tab bar remember where you came from. */
+  if (isTab(view)) trail = [];
+  else if (!goingBack && started && current !== view && trail[trail.length - 1] !== hashOf(current, currentParams)) trail.push(hashOf(current, currentParams));
+
   var left = current;
   var leftParams = currentParams;
   current = view;
@@ -216,6 +221,17 @@ export function go(view, params) {
   }
 }
 
+var trail = [], goingBack = false;
+
+function isTab(view) { return !!document.querySelector('.tab[data-tab="' + String(view).replace(/["\\]/g, '') + '"]'); }
+
+/** Back from a page that is not on the tab bar: where you came from, or Víc. */
+export function back() {
+  var to = parseHash(trail.pop() || 'more');
+  goingBack = true;
+  try { go(to.view, to.params); } finally { goingBack = false; }
+}
+
 /* The tab bar mirrors the router rather than holding its own state. Views
    reachable only from "Víc" light no tab, which is honest — none of the five
    is where you are. */
@@ -226,9 +242,10 @@ function paintTabs(view) {
     if (tabs[i].getAttribute('data-tab') === view) { tabs[i].setAttribute('aria-current', 'true'); onTab = true; }
     else tabs[i].removeAttribute('aria-current');
   }
+  document.body.toggleAttribute('data-sub', !onTab);     // a page with a way back (phone)
   // A view reached from "Víc" lights the Víc tab: that is where you are.
   var more = $('tabMore');
-  if (more) { if (onTab) more.removeAttribute('aria-current'); else more.setAttribute('aria-current', 'true'); }
+  if (more && !onTab) more.setAttribute('aria-current', 'true');
   var rows = document.querySelectorAll('.morelist__row[data-tab]');
   for (var r = 0; r < rows.length; r++) {
     if (rows[r].getAttribute('data-tab') === view) rows[r].setAttribute('aria-current', 'true');
@@ -246,16 +263,6 @@ function paintTabs(view) {
 /** Repaint the current item after the nav was regenerated (ui/sidenav.js). */
 export function repaintNav() { paintTabs(current); }
 
-function openMore(open) {
-  var sheet = $('moreSheet'), button = $('tabMore');
-  if (!sheet) return;
-  sheet.hidden = !open;
-  if (button) button.setAttribute('aria-expanded', String(open));
-  // The open sheet lights its tab; closing it gives the light back to the view's own.
-  if (open && button) button.setAttribute('aria-current', 'true');
-  else paintTabs(current);
-}
-
 export function initRouter() {
   /* One delegated listener for every [data-go] in the document, so a view can
      add navigation buttons without wiring anything. */
@@ -267,18 +274,8 @@ export function initRouter() {
     go(p.view, p.params);
   });
 
-  var more = $('tabMore');
-  if (more) more.addEventListener('click', function () { openMore($('moreSheet').hidden); });
-  var moreClose = $('moreClose');
-  if (moreClose) moreClose.addEventListener('click', function () { openMore(false); });
-  var moreSheet = $('moreSheet');
-  if (moreSheet) {
-    moreSheet.addEventListener('click', function (ev) { if (ev.target === moreSheet) openMore(false); });
-    // Any destination inside it closes it on the way out.
-    moreSheet.addEventListener('click', function (ev) {
-      if (ev.target.closest && ev.target.closest('[data-go]')) openMore(false);
-    });
-  }
+  var backBtn = $('backBtn');
+  if (backBtn) backBtn.addEventListener('click', back);
 
   var ctrl = $('controllerBtn');
   if (ctrl) ctrl.addEventListener('click', function () {

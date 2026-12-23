@@ -7,11 +7,12 @@
 
    The header's lights chip is the lights plugin's (plugins/lights).
 
-   Kacey 2: the nav also lists what is not in the markup — plugin views whose
-   manifest gives them a `nav` entry (registry in core/plugins.js), the layout
-   pages (core/layout.js; `#page/<id>`), and Pluginy. They are generated into
-   the sidebar's DALŠÍ group and the phone's Víc sheet, after the static
-   items, and regenerated whenever the plugins or the pages change.
+   The nav lists the plugin views whose manifest gives them a `nav` entry
+   (registry in core/plugins.js), the layout pages (core/layout.js;
+   `#page/<id>`), Pluginy and Nastavení. All of it is generated, into the
+   sidebar and into the phone's page Víc, in the same groups (GROUPS), and
+   regenerated whenever the plugins or the pages change: a plugin that is off
+   is not there. nav = { order, icon, group, label?, badge?, primary? }.
    A view whose nav entry says `primary: true` (v2.0 addition) is a big item
    instead: in the sidebar's top group and on the phone's tab bar, placed by
    `order` among the static ones (their data-nav-order), with its `icon` and
@@ -23,6 +24,7 @@ import { $ } from '../core/dom.js';
 import * as store from '../core/store.js';
 import { repaintNav } from './router.js';
 import { el } from '../core/el.js';
+import { icon } from '../core/icons.js';
 import { registry, navBadges } from '../core/plugins.js';
 import * as bus from '../core/bus.js';
 import { today } from '../core/clock.js';
@@ -38,21 +40,16 @@ function paintPluginBadges() {
   for (var i = 0; i < nodes.length; i++) nodes[i].textContent = navBadges.get(nodes[i].getAttribute('data-nav-badge')) || '';
 }
 
-/* Icons for primary nav items, by the manifest's icon name (DESIGN.md: 20/22px, stroke 1.6). */
-var ICONS = {
-  check: 'M4 7h4v4H4zM4 14h4v4H4zM11 9h9M11 16h9',
-  book: 'M6 4h11a1 1 0 0 1 1 1v15H6zM6 4a2 2 0 0 0-2 2v14h2'
-};
-function navIcon(name, size) {
-  var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  if (size) { svg.setAttribute('width', size); svg.setAttribute('height', size); }
-  svg.setAttribute('aria-hidden', 'true');
-  var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', ICONS[name] || 'M5 5h14v14H5z');
-  svg.appendChild(path);
-  return svg;
-}
+/* The menu's groups, in order. A plugin names one in its nav entry (group);
+   one it does not name, or names wrong, goes under Další. An empty group is
+   not drawn. */
+var GROUPS = [
+  { id: 'day', label: 'Ráno a noc' },
+  { id: 'files', label: 'Soubory' },
+  { id: 'home', label: 'Doma a venku' },
+  { id: 'more', label: 'Další' },
+  { id: 'kacey', label: 'Kacey' }
+];
 
 /* Insert `node` among the children of `host` that carry data-nav-order, by order. */
 function placeByOrder(host, node, order, fallbackBefore) {
@@ -75,17 +72,24 @@ export function setNavPages(pages) {
   renderNav();
 }
 
-/* [{ go, label, order }]: layout pages first (their own order), then plugin views by nav.order. */
+/* [{ go, label, order, group, icon }]: layout pages first (their own order), then
+   plugin views by nav.order, then the core's own two. */
 function generated() {
-  var out = [];
+  var out = [
+    { go: 'plugins', label: 'Pluginy', order: 9000, kind: 'core', group: 'kacey', icon: 'plug' },
+    { go: 'controller', label: 'Nastavení', order: 9001, kind: 'core', group: 'kacey', icon: 'set' }
+  ];
   navPages.forEach(function (p, i) {
-    out.push({ go: 'page/' + p.id, label: p.title || p.id, order: -1000 + i, kind: 'page' });
+    out.push({ go: 'page/' + p.id, label: p.title || p.id, order: -1000 + i, kind: 'page', group: 'kacey', icon: 'rect' });
   });
   registry.views.forEach(function (v) {
     var nav = v.meta && v.meta.nav;
     if (!nav) return;                                     // views without a nav entry stay off the nav
     if (v.id.indexOf('@candidate') !== -1) return;        // candidates are reached from Pluginy
-    out.push({ go: v.id, label: v.title || v.id, order: Number(nav.order) || 0, kind: 'view', primary: !!nav.primary, icon: nav.icon || null });
+    out.push({
+      go: v.id, label: nav.label || v.title || v.id, order: Number(nav.order) || 0, kind: 'view', primary: !!nav.primary, icon: nav.icon || null,
+      group: GROUPS.some(function (g) { return g.id === nav.group; }) ? nav.group : 'more'
+    });
   });
   out.sort(function (a, b) { return a.order - b.order; });
   return out;
@@ -96,13 +100,27 @@ function clearGenerated(host) {
   for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
 }
 
-/* The generic Pluginy entry, made once, after the static items. */
-function ensurePluginsEntry(host, make) {
-  var existing = host.querySelector('[data-go="plugins"]');
-  if (existing) return existing;
-  var node = make();
-  host.appendChild(node);
-  return node;
+/* One host's groups: a small heading, then its items. */
+function drawGroups(host, items, head, make) {
+  clearGenerated(host);
+  GROUPS.forEach(function (g) {
+    var mine = items.filter(function (it) { return it.group === g.id; });
+    if (!mine.length) return;
+    host.appendChild(el(head, { 'data-nav-gen': 'head' }, g.label));
+    mine.forEach(function (it) { host.appendChild(make(it)); });
+  });
+}
+
+function sideItem(it) {
+  return el('button.sidenav__item', { type: 'button', 'data-go': it.go, 'data-nav-gen': it.kind }, [
+    icon(it.icon), el('span.sidenav__label', it.label), el('span.sidenav__badge', { 'data-nav-badge': it.go })
+  ]);
+}
+
+function moreRow(it) {
+  return el('button.morelist__row', { type: 'button', 'data-go': it.go, 'data-tab': it.go, 'data-nav-gen': it.kind }, [
+    icon(it.icon), el('span.morelist__label', it.label), el('span.morelist__meta', { 'data-nav-badge': it.go })
+  ]);
 }
 
 export function renderNav() {
@@ -115,11 +133,9 @@ export function renderNav() {
   if (top) {
     clearGenerated(top);
     primary.forEach(function (it) {
-      var node = el('button.sidenav__item.sidenav__item--big', { type: 'button', 'data-go': it.go, 'data-nav-gen': 'view', 'data-nav-order': String(it.order) }, [
-        el('span.sidenav__label', it.label),
-        el('span.sidenav__badge', { 'data-nav-badge': it.go })
-      ]);
-      node.insertBefore(navIcon(it.icon, 20), node.firstChild);
+      var node = sideItem(it);
+      node.classList.add('sidenav__item--big');
+      node.setAttribute('data-nav-order', String(it.order));
       placeByOrder(top, node, it.order);
     });
   }
@@ -128,39 +144,17 @@ export function renderNav() {
     clearGenerated(tabbar);
     primary.forEach(function (it) {
       var tab = el('button.tab', { type: 'button', 'data-go': it.go, 'data-tab': it.go, 'data-nav-gen': 'view', 'data-nav-order': String(it.order) }, [
-        el('span', it.label)
+        icon(it.icon), el('span', it.label)
       ]);
-      tab.insertBefore(navIcon(it.icon), tab.firstChild);
       placeByOrder(tabbar, tab, it.order, $('tabMore'));
     });
   }
 
   var side = document.querySelector('.sidenav .sidenav__group--more');
-  if (side) {
-    clearGenerated(side);
-    var sideEnd = ensurePluginsEntry(side, function () {
-      return el('button.sidenav__item', { type: 'button', 'data-go': 'plugins' }, 'Pluginy');
-    });
-    items.forEach(function (it) {
-      /* v2.0 addition (plugin gallery): a smaller item carries k.nav.badge too (Kacey 1: navBadgeGallery). */
-      side.insertBefore(el('button.sidenav__item', { type: 'button', 'data-go': it.go, 'data-nav-gen': it.kind }, [
-        it.label, el('span.sidenav__badge', { 'data-nav-badge': it.go })
-      ]), sideEnd);
-    });
-  }
+  if (side) drawGroups(side, items, 'h2.sidenav__head', sideItem);
 
-  var more = document.querySelector('#moreSheet .morelist');
-  if (more) {
-    clearGenerated(more);
-    var moreEnd = ensurePluginsEntry(more, function () {
-      return el('button.morelist__row', { type: 'button', 'data-go': 'plugins', 'data-tab': 'plugins' }, 'Pluginy');
-    });
-    items.forEach(function (it) {
-      more.insertBefore(el('button.morelist__row', { type: 'button', 'data-go': it.go, 'data-tab': it.go, 'data-nav-gen': it.kind }, [
-        it.label + ' ', el('span.morelist__meta', { 'data-nav-badge': it.go })
-      ]), moreEnd);
-    });
-  }
+  var more = document.querySelector('.view[data-view="more"] .morelist');
+  if (more) drawGroups(more, items, 'h2.morelist__head', moreRow);
 
   paintPluginBadges();
   repaintNav();

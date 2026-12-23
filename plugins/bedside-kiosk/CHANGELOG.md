@@ -1,5 +1,9 @@
 # Changelog — bedside-kiosk
 
+## 1.0.2 — 2026-12-23
+
+- Nový vzhled „Signál“: místo v menu a prvky v horní liště podle nového návrhu.
+
 ## 1.0.1
 
 - The settings group "Druhý monitor" is composed from `k.ui` (setting, switch, text).

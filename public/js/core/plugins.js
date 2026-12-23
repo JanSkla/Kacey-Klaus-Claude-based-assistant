@@ -394,7 +394,8 @@ export function collectTurnContext() {
 
 /**
  * A modal `.sheet` (DESIGN.md §3 Layout). opts: { title, wide, mount(body),
- * actions: [{ label, kind: 'accent'|'danger'|'', run(close) }], onClose }.
+ * actions: [{ label, kind: 'accent'|'danger'|'', run(close) }], onClose,
+ * danger: true for what cannot be undone — the window is red }.
  * Returns { el, body, close }.
  */
 export function openModal(opts) {
@@ -412,12 +413,14 @@ export function openModal(opts) {
   function onKey(ev) { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } }
   var foot = null;
   if (opts.actions && opts.actions.length) {
-    foot = el('div.sheet__foot', opts.actions.map(function (a, i) {
-      var cls = 'button.btn' + (a.kind === 'accent' ? '.btn--accent' : a.kind === 'danger' ? '.btn--dangerfill' : '') + (i === 0 ? '.push' : '');
+    // The main answer stands first, whatever order the caller listed them in.
+    var main = function (a) { return a.kind === 'accent' || a.kind === 'danger' ? 0 : 1; };
+    foot = el('div.sheet__foot', opts.actions.slice().sort(function (a, b) { return main(a) - main(b); }).map(function (a) {
+      var cls = 'button.btn' + (a.kind === 'accent' ? '.btn--accent' : a.kind === 'danger' ? '.btn--dangerfill' : '');
       return el(cls, { type: 'button', onclick: function () { if (a.run) a.run(close); else close(); } }, a.label);
     }));
   }
-  root = el('div.sheet', { role: 'presentation' },
+  root = el('div.sheet' + (opts.danger ? '.sheet--danger' : ''), { role: 'presentation' },
     el('div.sheet__box' + (opts.wide ? '.sheet__box--wide' : '.sheet__box--narrow'), { role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title || 'Kacey' }, [
       el('div.sheet__head', [
         el('h2.sheet__title', opts.title || ''),
@@ -440,6 +443,7 @@ export function confirmSheet(text, opts) {
     var answered = false;
     openModal({
       title: opts.title || 'Potvrdit',
+      danger: !!opts.danger,
       mount: function (body) { body.appendChild(el('p.muted', String(text == null ? '' : text))); },
       actions: [
         { label: opts.cancel || 'Zrušit', run: function (close) { answered = true; close(); resolve(false); } },
@@ -645,6 +649,7 @@ export function makeK(pluginInfo) {
       if (!def || !def.id) return;
       var host = headerChipHost();
       var node = el('span.hchips__chip', { 'data-plugin': pid, 'data-chip': def.id });
+      node.style.order = Number(def.order) || 0;
       var entry = { plugin: pid, id: pid + '.' + def.id, order: Number(def.order) || 0, el: node, def: def };
       registry.headerChips.push(entry);
       registry.headerChips.sort(function (a, b) { return a.order - b.order; });

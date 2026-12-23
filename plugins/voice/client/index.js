@@ -11,7 +11,7 @@
      inputFilter  "počkej" / "ticho" / "to je vše" in the composer never reach Kacey
      block        voice.controls — the Controller's Hlas rows (its slot holds it)
      group        voice.voice — the same rows on the Pluginy page
-     chip         voice.wakeoff — "KC neposlouchá" in the header
+     chip         voice.wakeoff — "slyším na „KC“" / "KC neposlouchá" in the header
      frames       stt (Přepis řeči switched), voice_volume (Hlasitost Kacey moved)
 
    Core keeps: TTS playback and sentences, the chimes and the shared
@@ -171,12 +171,11 @@ export default async function register(k) {
   });
 
   k.headerChip({
-    id: 'wakeoff', order: 5,
+    id: 'wakeoff', order: 20,
     mount: function (node) {
-      var chip = kit.el('button.topchip#wakeOffChip', {
-        type: 'button', title: 'Znovu poslouchat „KC“', hidden: true,
-        onclick: function () { toggleWake(); }
-      }, 'KC neposlouchá');
+      var chip = kit.el('button.statebtn#wakeOffChip', {
+        type: 'button', hidden: true, onclick: function () { toggleWake(); }
+      }, [kit.el('span.statebtn__sq', { 'aria-hidden': 'true' }), kit.el('span', '')]);
       node.appendChild(chip);
       applyWakeUI();
     }

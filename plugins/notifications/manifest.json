@@ -1,7 +1,7 @@
 {
   "id": "notifications",
   "name": "Oznámení z telefonu",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Kopie oznámení z telefonu (přeposílá je aplikace Kacey na Androidu na /api/notify): uložená bez duplicit, zprávy z Instagramu po vláknech, přihlašovací kódy jen lokálně. Kacey je čte a shrnuje. Hlídač zpráv: dá vědět, až napíše vybraný člověk.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
@@ -30,7 +30,7 @@
     }
   },
   "surfaces": {
-    "views": [{ "id": "watch", "title": "Hlídač zpráv", "label": "hlídač zpráv", "nav": { "order": 64, "icon": "bell" } }],
+    "views": [{ "id": "watch", "title": "Hlídač zpráv", "label": "hlídač zpráv", "nav": { "order": 60, "icon": "eye", "group": "home" } }],
     "blocks": [],
     "headerChips": [],
     "chatCards": [],

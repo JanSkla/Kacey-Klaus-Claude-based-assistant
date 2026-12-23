@@ -33,6 +33,7 @@ export function syncOrb() {
   if (next !== current) {
     current = next;
     dom.orb.setAttribute('data-state', next);
+    dom.conn.setAttribute('data-orb', next);
     startAmpLoop();
   }
   // Emitted on every call, not only on a transition: the followers below track

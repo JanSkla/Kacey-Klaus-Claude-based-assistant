@@ -242,6 +242,8 @@ export function initSettings(restartSession) {
     $('themeSay').textContent = themeSentence(info);
   });
 
+  $('introPlay').addEventListener('click', function () { if (window.kaceyLoading) window.kaceyLoading.play(); });
+
   $('testVoice').addEventListener('click', function () {
     primeTTS();
     cancelSpeech();

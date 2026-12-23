@@ -467,6 +467,9 @@ k.voice.speak(text)  k.voice.lease(priority) ... (re-exports of the core voice s
 - `k.alive()` — false once the plugin is disposed on this page (for listeners on
   the store/bus that cannot be unsubscribed); `k.onDispose(fn)`.
 - `k.nav.badge(viewId, text)` — the small text beside the view's nav entry ('' clears).
+- `surfaces.views[].nav` = `{ order, icon, group, label?, badge? }`: `group` is `day` (Ráno a noc), `files` (Soubory),
+  `home` (Doma a venku) or `kacey`; without one the entry goes under Další. `icon` is a name from `core/icons.js`,
+  `label` a menu name other than the view's `title`.
 - `surfaces.views[].nav` may say `primary: true` (+ `icon`, `order`): a big item in
   the sidebar's top group and on the phone's tab bar, placed by `order` among the
   static ones (Chat 0, Kalendář 10, Deník 30 — `data-nav-order`).
@@ -494,7 +497,7 @@ knows the manifest icon `book`.
 checks and downscale; resolves when they are in), `composer.focus()` puts the caret in
 the input (test `core/test/kit-composer.mjs`); `kit.dictation` / `kit.composer` are on the
 `kit` object too. A plugin view's smaller (non-primary) generated nav entries — the
-sidebar's Další group and the phone's Víc sheet — carry a `[data-nav-badge]` span, so
+sidebar's groups and the phone's page Víc — carry a `[data-nav-badge]` span, so
 `k.nav.badge` shows there as well (test `core/test/sidenav-badges.mjs`).
 
 **v2.0 addition (plugin timers):** `kit.voice.chime()` plays the short two-note
@@ -655,9 +658,10 @@ Rules:
 | `loading` | `text`, `inline` |
 | `error` | `text`, `inline`, `onRetry`, `retryLabel` |
 | `chatCard` | what a `k.chatCard` renderer returns: `kicker`, `title`, `text`, `image: { src, alt }` or `thumb`, `onOpen`, `thumbLabel`, `chips`, `children`, `actions` |
+| `icon`, `iconHtml` | `icon(name, size)` → an 18px `<svg>`; `iconHtml` the same as markup. Names: `public/js/core/icons.js` (`chat`, `cal`, `list`, `book`, `bulb`, `clock`, `plus`, `x`, `play`, `pause`, `find`, …) |
 | `render` | `render(spec, { on })` — the blocks from data, below |
 
-Beside them: `k.ui.toast(text, { action: { label, run }, open })`, `k.ui.sheet({ title, mount(body, close), actions, onClose, wide })`,
+Beside them: `k.ui.toast(text, { action: { label, run }, open })`, `k.ui.sheet({ title, mount(body, close), actions, onClose, wide, danger })`,
 `k.ui.confirm(text, { title, ok, cancel, danger })` → promise of a boolean, `k.ui.psheet.open(el, onClose)` / `.close()`,
 `k.ui.linePlayer`. A day lane is the calendar's client service (`calendar.v1` `renderDayTimeline`), not a building block.
 

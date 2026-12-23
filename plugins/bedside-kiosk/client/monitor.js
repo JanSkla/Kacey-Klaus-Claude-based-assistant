@@ -4,11 +4,10 @@
 
 /** The screen with a padlock: shut while the screen may not go dark. */
 export function lockSvg() {
-  return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' +
-    '<path d="M2.5 4h19v12.5h-19z M8.5 20.5h7 M12 16.5v4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' +
-    '<rect x="8.5" y="10" width="7" height="5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' +
-    '<g id="screenLockShut" style="display:none"><path d="M10 10V8.4a2 2 0 0 1 4 0V10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></g>' +
-    '<g id="screenLockOpen"><path d="M10 10V8.4a2 2 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></g>' +
+  return '<svg class="ic" viewBox="-9 -9 18 18" width="18" height="18" aria-hidden="true">' +
+    '<path d="M-6,-1 L6,-1 L6,7 L-6,7 Z"/>' +
+    '<g id="screenLockShut" style="display:none"><path d="M-4,-1 L-4,-7 L4,-7 L4,-1"/></g>' +
+    '<g id="screenLockOpen"><path d="M-4,-1 L-4,-7 L4,-7 L4,-4"/></g>' +
     '</svg>';
 }
 

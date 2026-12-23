@@ -22,6 +22,23 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.7 — 2026-12-23
+
+Nový vzhled „Signál“, krok 2 ze 7: kostra aplikace.
+
+- Menu na webu má skupiny Ráno a noc, Soubory, Doma a venku a Kacey, s novými
+  ikonami. Přibyly v něm Návrhy od Kacey a Vylepšení. V užším okně zůstanou ikony.
+- Horní lišta ukazuje jméno stránky a stav Kacey slovem („slyším na „KC““,
+  „přemýšlím“). Verze, model a počet tahů jsou v liště jen v Nastavení.
+- Na telefonu je Víc stránka místo výsuvného panelu a stránky mimo spodní lištu
+  mají šipku zpět.
+- Okna mají barevnou lištu se jménem, červenou jen u toho, co nejde vrátit.
+  Hlavní odpověď stojí vždy první. Hlášky jsou bílé s barevnými hranami.
+- Úvodní animace s logem při startu; klepnutí nebo klávesa ji přeskočí
+  a Nastavení → Úvodní animace ji přehraje znovu. Nové ikony aplikace.
+- Pro pluginy: `nav.group` a `nav.label` v manifestu, `k.ui.icon`,
+  `danger` u `k.ui.sheet`.
+
 ## KC 2.0.6 — 2026-12-23
 
 The new look "Signál", step 1 of 7 (docs/redesign, DESIGN.md §2):

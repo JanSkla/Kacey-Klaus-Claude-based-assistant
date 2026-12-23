@@ -1,7 +1,7 @@
 {
   "id": "lights",
   "name": "Světla",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Světla v místnosti z lightsd: rámeček jeho stránky (/lights/), čip v hlavičce, blok Světlo, posluchač tlačítka Spát a svítání (služba lights.v1).",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
@@ -32,7 +32,7 @@
     }
   },
   "surfaces": {
-    "views": [{ "id": "lights", "title": "Světla", "label": "světla", "className": "view--full", "nav": { "order": 90, "icon": "bulb" } }],
+    "views": [{ "id": "lights", "title": "Světla", "label": "světla", "className": "view--full", "nav": { "order": 62, "icon": "bulb", "group": "home" } }],
     "blocks": [{ "id": "room", "title": "Světlo", "minSpan": 2, "prefSpan": 3, "rows": 1 }],
     "headerChips": [{ "id": "room", "order": 30 }],
     "chatCards": [],

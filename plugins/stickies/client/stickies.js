@@ -25,6 +25,7 @@
    ========================================================================= */
 
 import { $, el, bus, say } from '/js/sdk/kit.js';
+import { iconHtml } from '/js/sdk/ui.js';
 import { MAX, SIZE, count } from '../shared/stickies.js';
 
 var W = SIZE.w, H = SIZE.h;
@@ -412,7 +413,7 @@ function onConn(st) {
 export var CHIP_HTML =
   '<span class="stickyall desk-only" id="stickyAll">' +
     '<button type="button" class="iconbtn stickyall__btn" id="stickyAllBtn" aria-label="Smazat všechny lístečky" title="Žádné lístečky ke smazání" aria-expanded="false" aria-controls="stickyAllDrop" disabled>' +
-      '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' +
+      '' + iconHtml('bin') + '' +
     '</button>' +
     '<div class="stickyall__drop confirm" id="stickyAllDrop" role="alertdialog" aria-labelledby="stickyAllTitle" hidden>' +
       '<span><b id="stickyAllTitle">Smazat všechny lístečky?</b>' +
@@ -422,7 +423,7 @@ export var CHIP_HTML =
     '</div>' +
   '</span>' +
   '<button type="button" class="iconbtn desk-only" id="stickyBtn" aria-label="Nový lísteček" title="Nový lísteček — zůstane na očích na každé stránce">' +
-    '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 4h16v10l-6 6H4z M14 20v-6h6 M8 9h8 M8 12.5h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' +
+    '' + iconHtml('note') + '' +
   '</button>';
 
 var winOnline = function () { if (alive()) flushAll(); };

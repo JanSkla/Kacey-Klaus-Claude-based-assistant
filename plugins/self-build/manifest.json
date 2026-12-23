@@ -1,7 +1,7 @@
 {
   "id": "self-build",
   "name": "Vylepšování aplikace",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "Vylepšení aplikace z chatu: nový plugin nebo změnu napíše programátorský agent jako kandidáta, který běží vedle současné verze, dokud ho nepřijmeš; změny skeletonu jdou přes vlastní větev a náhled.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
@@ -24,7 +24,7 @@
   "appSections": [],
   "settings": {},
   "surfaces": {
-    "views": [{ "id": "upgrade", "title": "Porovnání", "label": "porovnání verzí" }, { "id": "builds", "title": "Sestavení", "label": "sestavení pluginů" }],
+    "views": [{ "id": "upgrade", "title": "Porovnání", "label": "porovnání verzí" }, { "id": "builds", "title": "Sestavení", "label": "sestavení pluginů", "nav": { "order": 70, "icon": "plus", "group": "kacey", "label": "Vylepšení", "badge": true } }],
     "blocks": [],
     "headerChips": [{ "id": "job", "order": 10 }, { "id": "build", "order": 11 }],
     "chatCards": [],

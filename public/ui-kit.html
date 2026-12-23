@@ -27,6 +27,7 @@
 <p class="toast" id="log" role="status" hidden></p>
 <script type="module">
 import * as ui from './js/sdk/ui.js';
+import { ICONS } from './js/core/icons.js';
 
 var kit = document.getElementById('kit');
 var log = document.getElementById('log');
@@ -64,6 +65,21 @@ ui.card({
 });
 
 show('stack', ui.stack([ui.text('stack: věci pod sebou s mezerou,'), ui.button({ label: 'třeba v sheetu', size: 'sm' })]));
+
+/* ---- icons, windows ---- */
+show('icon', ui.actions({ items: Object.keys(ICONS).map(function (n) { var i = ui.icon(n); i.setAttribute('role', 'img'); i.setAttribute('aria-label', n); return i; }) }));
+show('iconHtml', (function () { var d = document.createElement('div'); d.innerHTML = ui.iconHtml('sun', 36) + ui.iconHtml('moon', 36); d.className = 'row'; return d; })());
+function win(danger) {
+  var w = document.createElement('div');
+  w.className = 'sheet__box' + (danger ? '' : ' sheet__box--narrow');
+  w.innerHTML = '<div class="sheet__head"><h2 class="sheet__title">' + (danger ? 'Odinstalovat' : 'Nový úkol') + '</h2><button type="button" class="sheet__close" aria-label="Zavřít">×</button></div>' +
+    '<div class="sheet__body"><p class="muted">' + (danger ? 'Červené okno je jen pro to, co nejde vrátit.' : 'Okno: jméno v barevné liště, hlavní odpověď první.') + '</p></div>' +
+    '<div class="sheet__foot"><button type="button" class="btn ' + (danger ? 'btn--dangerfill">Odinstalovat' : 'btn--accent">Uložit') + '</button><button type="button" class="btn">Nechat</button></div>';
+  if (!danger) return w;
+  var red = document.createElement('div'); red.className = 'sheet--danger'; red.appendChild(w); return red;
+}
+show('okno (k.ui.sheet)', win(false));
+show('okno, které nejde vzít zpět (danger)', win(true));
 
 /* ---- section, list, row, check ---- */
 show('section', [

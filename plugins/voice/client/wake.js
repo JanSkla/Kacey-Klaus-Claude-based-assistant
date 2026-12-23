@@ -234,7 +234,13 @@ export function applyWakeUI() {
       : on ? 'mikrofon čeká na „KC“' : 'mikrofon je zavřený — mluvit jde jen tlačítkem';
   }
   var chip = document.getElementById('wakeOffChip');
-  if (chip) chip.hidden = on || !SR;
+  if (chip) {
+    chip.hidden = !SR;
+    chip.setAttribute('aria-pressed', String(on));
+    chip.lastChild.textContent = on ? 'slyším na „KC“' : 'KC neposlouchá';
+    chip.title = wakeBlocked ? label : on ? 'Přestat poslouchat „KC“' : 'Znovu poslouchat „KC“';
+    chip.disabled = wakeBlocked;
+  }
   refreshVoiceStateLabel();
 }
 

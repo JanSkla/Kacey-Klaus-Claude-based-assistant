@@ -6,19 +6,16 @@
 
 /* The room light (lightsd, read only — client/chip.js): opens the Lights view. */
 .lightchip {
-  display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px;
-  font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer;
-  background: var(--l2); border: 1px solid var(--line2); color: var(--ink3);
+  display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 8px;
+  font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; background: none; border: 0; color: var(--ink3);
 }
 .lightchip[hidden] { display: none; }
-.lightchip:hover { background: var(--l3); }
+.lightchip:hover { background: var(--l2); }
 .lightchip.is-on { color: var(--ink); }
-.lightchip__bulb { flex: none; }
-.lightchip.is-on .lightchip__bulb { color: var(--mark); }
-/* The lamp's own colour, round like a status dot. */
-.lightchip__sw { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 1px solid var(--ink3); }
-.lightchip.is-on .lightchip__sw { border-color: transparent; }
-.lightchip[aria-current="page"] { background: var(--acc-dim); border-color: var(--mark); }
+/* The lamp's own colour, round like a status dot; only when it shines. */
+.lightchip__sw { display: none; width: 8px; height: 8px; flex: none; border-radius: 50%; }
+.lightchip.is-on .lightchip__sw { display: block; }
+.lightchip[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--ink); }
 
 /* The Světlo block: the same facts as the chip, glanceable in a layout cell. */
 .p-lights-room { display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; text-align: left; cursor: pointer; font: inherit; color: var(--ink2); }
@@ -40,11 +37,6 @@
   .view[data-view="lights"] .viewbar .link { min-height: 44px; }
   .view[data-view="lights"] .embed { flex: 1 0 auto; min-height: 80vh; }
 
-  /* header: the lights chip at the right (Kacey Phone residuals 2026-10-08) */
-  .lightchip { height: auto; min-height: 44px; margin-right: -8px; padding: 0 10px; gap: 6px; }
-  .lightchip__bulb { width: 20px; height: 20px; }
-  .lightchip__sw { display: none; }
-  .lightchip.is-on { background: var(--acc-dim); border-color: var(--mark); color: var(--ink); }
-  .lightchip.is-on .lightchip__bulb { color: currentColor; }
-  .lightchip:not(.is-on) { background: var(--l2); border-color: var(--line2); color: var(--ink3); }
+  .lightchip { height: 44px; padding: 0 6px; gap: 4px; font-size: 11px; }
+  .lightchip.is-on .lightchip__sw { display: none; }
 }

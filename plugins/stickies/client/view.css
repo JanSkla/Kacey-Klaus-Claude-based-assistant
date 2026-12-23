@@ -18,8 +18,7 @@
 /* Smazat všechny lístečky: the header bin and its question dropping below it (like .mini__drop). */
 .stickyall { position: relative; display: flex; }
 .stickyall__btn:hover:not(:disabled), .stickyall__btn[aria-expanded="true"] { color: var(--err); }
-.stickyall__btn:disabled { opacity: .45; cursor: default; background: var(--l2); color: var(--ink2); }
-.stickyall__btn[aria-expanded="true"] { border-color: var(--err); }
+.stickyall__btn:disabled { cursor: default; background: none; color: var(--ink3); }
 .stickyall__drop {
   position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; width: 360px;
   border: 1px solid var(--line2); border-left: 4px solid var(--err); border-bottom-color: var(--err);

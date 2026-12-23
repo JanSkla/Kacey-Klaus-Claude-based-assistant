@@ -14,12 +14,15 @@
      - a value change is drawn at once; when onChange returns a promise that
        rejects or resolves to false, the control goes back to what it was
 
-   Pure: imports nothing but el.js, so the catalogue (/ui-kit.html) and the
+   Pure: imports nothing but el.js and icons.js, so the catalogue (/ui-kit.html) and the
    tests run it without a session. toast / sheet / psheet / confirm /
    linePlayer join it on k.ui in core/plugins.js.
    ========================================================================= */
 
 import { el, append } from '../core/el.js';
+
+/** icon(name, size) -> <svg>; iconHtml(name, size) -> the same as markup. Names: core/icons.js. */
+export { icon, iconHtml } from '../core/icons.js';
 
 /* ---- helpers ------------------------------------------------------------ */
 

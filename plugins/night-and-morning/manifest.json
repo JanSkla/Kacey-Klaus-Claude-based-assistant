@@ -1,7 +1,7 @@
 {
   "id": "night-and-morning",
   "name": "Noc a ráno",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Usínání a spánek, noční plánování (D.R.E.A.M.): pravidla → úkoly, návrhy od Kacey, ranní brief s předem namluveným hlasem, ranní obrazovka s checklistem, noční pohled a časová osa noci. Poskytuje night.v1.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
@@ -49,10 +49,10 @@
   },
   "surfaces": {
     "views": [
-      { "id": "brief", "title": "Ranní brief", "label": "ranní brief", "className": "view--triple", "nav": { "order": 50, "icon": "sun" } },
-      { "id": "morning", "title": "Ráno", "label": "ráno", "className": "view--bleed", "nav": { "order": 51, "icon": "sun", "badge": true } },
-      { "id": "rules", "title": "Pravidla", "label": "pravidla", "className": "view--rules", "nav": { "order": 52, "icon": "list", "badge": true } },
-      { "id": "proposals", "title": "Návrhy", "label": "návrhy", "className": "view--bleed" }
+      { "id": "brief", "title": "Ranní brief", "label": "ranní brief", "className": "view--triple", "nav": { "order": 52, "icon": "doc", "group": "day" } },
+      { "id": "morning", "title": "Ráno", "label": "ráno", "className": "view--bleed", "nav": { "order": 50, "icon": "sun", "group": "day", "badge": true } },
+      { "id": "rules", "title": "Pravidla", "label": "pravidla", "className": "view--rules", "nav": { "order": 53, "icon": "rule", "group": "day", "badge": true } },
+      { "id": "proposals", "title": "Návrhy", "label": "návrhy", "className": "view--bleed", "nav": { "order": 51, "icon": "tick2", "group": "day", "label": "Návrhy od Kacey", "badge": true } }
     ],
     "blocks": [
       { "id": "settings", "title": "Noc a ráno", "minSpan": 3, "prefSpan": 4, "rows": 3 },

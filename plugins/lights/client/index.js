@@ -14,12 +14,13 @@
    ========================================================================= */
 
 import { el, fill } from '/js/sdk/kit.js';
+import { iconHtml } from '/js/sdk/ui.js';
 import { mountLights, enterLights, unmountLights } from './lights.js';
 import { enabled, initShow, onShowChange, setShow } from './show.js';
 import { known, chipLabel, chipShort, chipAria, chipTitle, sentence } from '../shared/format.js';
 
 var POLL_MS = 30000;
-var BULB = '<svg class="lightchip__bulb" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+var BULB = iconHtml('bulb').replace('class="ic"', 'class="ic lightchip__bulb"');
 
 export default function register(k) {
   var st = null;            // the last GET /api/lights/state body

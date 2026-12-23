@@ -161,13 +161,17 @@ initCoreBlocks();     // the chat and the rail, lent to the layout mesh's pages
 initClock();          // after every view: they listen for 'day' and 'clock' on the bus
 /* The plugins load over the network; the router does not wait for them — a
    hash naming a plugin view opens once that view registers (router.js). */
-loadPlugins().catch(function (e) { console.warn('[kacey] plugins did not load', e); });
+var pluginsIn = loadPlugins().catch(function (e) { console.warn('[kacey] plugins did not load', e); });
 initLayout({ container: document.getElementById('layoutHost') })
   .catch(function (e) { console.warn('[kacey] layout mesh did not start', e); });
 initRouter();
 initShare();          // after the router: a share lands in the chat view
 
-store.load();
+/* The opening animation (js/loading.js) goes once the views, the plugins and the
+   day's data are in; the connection says for itself in the header how it is. */
+Promise.all([pluginsIn, store.load()]).catch(function () {}).then(function () {
+  if (window.kaceyLoading) window.kaceyLoading.done();
+});
 
 /* ---- Kacey 2: the core blocks of the layout mesh ----------------------
 

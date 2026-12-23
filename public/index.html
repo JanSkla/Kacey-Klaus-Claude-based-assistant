@@ -35,41 +35,61 @@
      the interface reads data-state off it.
      ============================================================ -->
 
+<!-- The first thing on the screen, until the app is really there (js/loading.js). -->
+<div class="loading" id="loading" role="status" aria-label="Načítá se" hidden>
+  <span class="loading__bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+  <button type="button" class="loading__skip" aria-label="Přeskočit úvodní animaci"></button>
+</div>
+<script src="js/loading.js"></script>
+
+<!-- ================= NAVIGATION (web) =================
+     The phone has the tab bar and the page Víc instead. router.js marks the
+     current item; ui/sidenav.js draws everything but Chat and keeps the badges. -->
+<nav class="sidenav" aria-label="Hlavní navigace">
+  <svg class="logo" role="img" aria-label="Kacey"><use href="icons/logo.svg#logo"/></svg>
+  <div class="sidenav__group">
+    <button type="button" class="sidenav__item sidenav__item--big" data-go="main" data-nav-order="0">
+      <svg class="ic" viewBox="-9 -9 18 18" width="18" height="18" aria-hidden="true"><path d="M-7,-6 L7,-6 L7,4 L-2,4 L-6,7 L-6,4 L-7,4 Z"/></svg>
+      <span class="sidenav__label">Chat</span><span class="sidenav__badge" id="navBadgeMain"></span>
+    </button>
+  </div>
+  <div class="sidenav__group sidenav__group--more"></div>
+</nav>
+
 <header class="top">
-  <span class="top__brand">
-    <span class="top__mark" aria-hidden="true"></span>
-    <b class="top__name">Kacey</b>
-    <b class="top__title" id="viewTitle">Kacey</b>
-  </span>
+  <button type="button" class="iconbtn top__back" id="backBtn" aria-label="Zpět">
+    <svg class="ic" viewBox="-9 -9 18 18" width="18" height="18" aria-hidden="true"><path d="M2.5,-5 L-2.5,0 L2.5,5"/></svg>
+  </button>
+  <svg class="logo top__logo" role="img" aria-label="Kacey"><use href="icons/logo.svg#logo"/></svg>
+  <h1 class="top__title" id="viewTitle">Chat</h1>
+  <span class="top__badge" id="mockBadge" hidden>mock</span>
 
-  <span class="conn" id="conn" data-state="connecting">
-    <span class="orb" id="orb" data-state="boot">
-      <span class="orb__amp" id="orbAmp"><span class="conn__dot" aria-hidden="true"></span></span>
-    </span>
-    <span class="conn__label" id="connLabel">Connecting…</span>
-    <span class="conn__short" id="stateShort"></span>
-  </span>
-
-  <button type="button" class="topchip" id="mutedChip" title="Zapnout čtení odpovědí" hidden>bez hlasu</button>
-
+  <!-- What runs underneath: in the bar on Nastavení only. -->
   <span class="top__stats">
     <span>KC <b id="topVersion">—</b></span>
     <span>model <b id="topModel">—</b></span>
     <span>mcp <b id="topMcp" class="is-ok">—</b></span>
     <span>turns <b id="topTurns">0</b></span>
-    <span class="top__badge" id="mockBadge" hidden>mock</span>
   </span>
 
   <span class="top__end">
-    <span class="top__view" id="viewLabel">main</span>
-    <!-- Kacey 2: the plugins' header chips (k.headerChip, core/plugins.js). -->
+    <!-- The plugins' header chips (k.headerChip, core/plugins.js): self-build's jobs,
+         the mini player, "slyším na KC", the lights, the screen lock, the stickies.
+         They and Kacey's state share one row, ordered by their `order`. -->
     <span class="hchips" id="headerChips"></span>
-    <!-- Improving the app (the job chip): the self-build plugin's header chip. -->
-    <!-- The mini player (what nowplayingd plays): the music plugin's header chip. -->
-    <!-- Lístečky (the bin and the note button): the stickies plugin's header chip. -->
-    <!-- The screen lock: the bedside-kiosk plugin's header chip. -->
+
+    <!-- Kacey's state: a word with a small square. #orb carries the state. -->
+    <span class="conn" id="conn" data-state="connecting" role="status">
+      <span class="orb" id="orb" data-state="boot">
+        <span class="orb__amp" id="orbAmp"><span class="conn__dot" aria-hidden="true"></span></span>
+      </span>
+      <span class="conn__label" id="connLabel">Connecting…</span>
+      <span class="conn__short" id="stateShort"></span>
+    </span>
+    <button type="button" class="topchip" id="mutedChip" title="Zapnout čtení odpovědí" hidden>bez hlasu</button>
+
     <button type="button" class="iconbtn" id="controllerBtn" aria-label="Nastavení" title="Nastavení">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      <svg class="ic" viewBox="-9 -9 18 18" width="18" height="18" aria-hidden="true"><path d="M-7,-4 L7,-4 M-7,4 L7,4 M-4,-6 L0,-6 L0,-2 L-4,-2 Z M1,2 L5,2 L5,6 L1,6 Z"/></svg>
     </button>
   </span>
 </header>
@@ -77,26 +97,6 @@
 <!-- The music visual over the kiosk page: the music plugin's takeover. -->
 
 <main class="views" id="views">
-
-<!-- ================= NAVIGATION (desktop) =================
-     The phone has the tab bar and "Víc" instead. router.js marks the
-     current item; ui/sidenav.js keeps the badges. -->
-<nav class="sidenav" aria-label="Hlavní navigace">
-  <div class="sidenav__group">
-    <button type="button" class="sidenav__item sidenav__item--big" data-go="main" data-nav-order="0">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>
-      <span class="sidenav__label">Chat</span><span class="sidenav__badge" id="navBadgeMain"></span>
-    </button>
-    <!-- Kalendář (order 10) is the calendar plugin's view: generated here by ui/sidenav.js (nav.primary). -->
-    <!-- Úkoly (order 20) is the tasks plugin's view: generated here by ui/sidenav.js (nav.primary). -->
-    <!-- Deník (order 30) is the journal plugin's view: generated here by ui/sidenav.js (nav.primary). -->
-  </div>
-  <div class="sidenav__group sidenav__group--more">
-    <p class="sidenav__head">DALŠÍ</p>
-    <!-- Ranní brief, Ráno and Pravidla: generated by ui/sidenav.js from the night-and-morning plugin's views. -->
-    <button type="button" class="sidenav__item" data-go="plugins">Pluginy</button>
-  </div>
-</nav>
 
 <!-- ================= MAIN ================= -->
 <section class="view view--home" data-view="main">
@@ -288,6 +288,7 @@
           <button type="button" class="seg__opt" data-theme-mode="evening">Večer</button>
         </div>
         <p class="muted" id="themeSay" aria-live="polite"></p>
+        <button type="button" class="btn" id="introPlay">Úvodní animace</button>
       </div>
     </section>
     <section class="card">
@@ -311,6 +312,8 @@
      Layout pages (#page/<id>): the mesh host (core/layout.js); the chat and
      the rail are lent to it while a page is showing (app.js). Plugin views
      add their own sections here at runtime (core/plugins.js). -->
+<!-- Víc: the phone's menu, drawn by ui/sidenav.js in the sidebar's groups. -->
+<section class="view view--full" data-view="more" hidden><div class="morelist"></div></section>
 <section class="view view--full" data-view="plugins" hidden></section>
 <section class="view view--full view--page" data-view="page" hidden>
   <div class="mesh" id="layoutHost"></div>
@@ -324,37 +327,20 @@
      A phone has no room for the function rail, and burying the
      only way between views at the bottom of a scroll is how the
      first pass got it wrong. Five thumb-reachable destinations,
-     the sixth ("Víc") opening the rest. Hidden on desktop, where
+     the last ("Víc") the page with the rest. Hidden on desktop, where
      the rail does this job better.
      ============================================================ -->
 <nav class="tabbar" id="tabbar" aria-label="Hlavní navigace">
   <button type="button" class="tab" data-go="main" data-tab="main" data-nav-order="0">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>
+    <svg class="ic" viewBox="-9 -9 18 18" width="18" height="18" aria-hidden="true"><path d="M-7,-6 L7,-6 L7,4 L-2,4 L-6,7 L-6,4 L-7,4 Z"/></svg>
     <span>Chat</span>
   </button>
-  <!-- Kalendář (order 10): generated by ui/sidenav.js from the calendar plugin's view. -->
-  <!-- Úkoly (order 20): generated by ui/sidenav.js from the tasks plugin's view. -->
-  <!-- Deník (order 30): generated by ui/sidenav.js from the journal plugin's view. -->
-  <button type="button" class="tab" id="tabMore" aria-expanded="false" aria-controls="moreSheet">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>
+  <!-- Kalendář, Úkoly, Deník: generated by ui/sidenav.js (nav.primary). -->
+  <button type="button" class="tab" id="tabMore" data-go="more" data-tab="more">
+    <svg class="ic" viewBox="-9 -9 18 18" width="18" height="18" aria-hidden="true"><path d="M-7,-1 L-5,-1 L-5,1 L-7,1 Z M-1,-1 L1,-1 L1,1 L-1,1 Z M5,-1 L7,-1 L7,1 L5,1 Z"/></svg>
     <span>Víc</span>
   </button>
 </nav>
-
-<div class="sheet sheet--bottom" id="moreSheet" hidden>
-  <div class="sheet__box sheet__box--sheetbottom" role="dialog" aria-modal="true" aria-label="Další funkce">
-    <div class="sheet__head">
-      <h2 class="sheet__title">Další</h2>
-      <button type="button" class="sheet__close push" id="moreClose" aria-label="Zavřít">×</button>
-    </div>
-    <!-- Rows, not buttons: the current view's row is lit (router.js paints aria-current). -->
-    <div class="morelist">
-      <!-- Ranní brief, Ráno and Pravidla: generated by ui/sidenav.js (the night-and-morning plugin). -->
-      <button type="button" class="morelist__row" data-go="controller" data-tab="controller">Nastavení</button>
-      <button type="button" class="morelist__row" data-go="plugins" data-tab="plugins">Pluginy</button>
-    </div>
-  </div>
-</div>
 
 <!-- The Úložiště náhled sheet (#stView) is the storage plugin's: plugins/storage/client/sheet.html. -->
 

@@ -1,7 +1,7 @@
 {
   "id": "timers",
   "name": "Časovače",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Kuchyňské časovače: rychlé délky, vlastní minuty a sekundy, pojmenované uložené časovače. Běžící časovače žijí jen ve stránce; doběhnutý časovač cinkne a ohlásí se.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
@@ -24,7 +24,7 @@
   "appSections": ["timers"],
   "settings": {},
   "surfaces": {
-    "views": [{ "id": "timer", "title": "Časovače", "label": "časovače", "className": "view--split", "nav": { "order": 55, "icon": "clock" } }],
+    "views": [{ "id": "timer", "title": "Časovače", "label": "časovače", "className": "view--split", "nav": { "order": 61, "icon": "clock", "group": "home" } }],
     "blocks": [{ "id": "running", "title": "Časovače", "minSpan": 2, "prefSpan": 3, "rows": 2 }],
     "headerChips": [],
     "chatCards": [],

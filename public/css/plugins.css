@@ -13,8 +13,8 @@
 /* ---- the layers ---------------------------------------------------------- */
 
 /* Header chips (k.headerChip), right side of the top bar, ordered by `order`. */
-.hchips { display: flex; align-items: center; gap: 10px; }
-.hchips:empty { display: none; }
+/* Laid out by .top__end itself, so the core's own state sits among them. */
+.hchips { display: contents; }
 .hchips__chip { display: flex; align-items: center; }
 .hchips__chip:empty { display: none; }
 
