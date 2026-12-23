@@ -1,7 +1,7 @@
 {
   "id": "stickies",
   "name": "Lístečky",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Lístečky na ploše počítače: poznámky, které visí přes všechny stránky, dokud je pán nesmaže. Kacey je píše, přepisuje, maže a vrací.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",

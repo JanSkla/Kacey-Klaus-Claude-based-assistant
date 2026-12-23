@@ -180,7 +180,7 @@ try {
   });
 
   await test('client files are served; server code is not', async () => {
-    for (const f of ['client/index.js', 'client/planner.js', 'client/planner.html', 'client/view.css']) {
+    for (const f of ['client/index.js', 'client/planner.js', 'client/view.css']) {
       const r = await fetch(`${url}/plugins/routine/${f}`);
       assert.equal(r.status, 200, f);
     }

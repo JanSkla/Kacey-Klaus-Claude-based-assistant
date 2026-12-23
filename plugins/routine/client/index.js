@@ -2,10 +2,9 @@
    routine — client entry (Kacey 1: public/js/views/routine.js and the
    #routinePanel sheet of index.html).
 
-   - the planner sheet (planner.html + planner.js): the default week painted
-     in 15-minute slots, wake / sleep hours, notes / room / teacher / class
-     type. A modal .sheet of the plugin's own on <body> (sheets are not a
-     layout surface); opened through the client service below;
+   - the window Plánovač rutiny (planner.js): the default week painted by
+     hours and quarters, wake / sleep hours, notes / room / teacher / class
+     type; opened through the client service below;
    - block: today (Rutina dnes) — today's blocks as the date really has
      them (core/routine-day.js effectiveDay: overrides applied), with
      "Upravit rutinu";
@@ -34,28 +33,8 @@ export default async function register(k) {
   document.head.appendChild(link);
   k.onDispose(function () { if (link.parentNode) link.parentNode.removeChild(link); });
 
-  /* The sheet: the plugin's own template, appended to <body> like any modal. */
-  var holder = document.createElement('div');
-  holder.setAttribute('data-plugin', k.id);
-  try {
-    var res = await fetch(k.base + 'planner.html', { cache: 'no-cache' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    holder.innerHTML = await res.text();             // the plugin's own template, not user text
-  } catch (e) {
-    console.error('[plugin routine] planner.html', e);
-  }
-  // A stale copy (a reload of this plugin on the same page) goes first: ids must stay unique.
-  var old = document.getElementById('routinePanel');
-  if (old && old.parentNode) old.parentNode.removeChild(old);
-  var sheet = holder.querySelector('#routinePanel');
-  if (sheet) {
-    document.body.appendChild(sheet);
-    initRoutine();
-  }
-  k.onDispose(function () {
-    disposeRoutine();
-    if (sheet && sheet.parentNode) sheet.parentNode.removeChild(sheet);
-  });
+  initRoutine();
+  k.onDispose(disposeRoutine);
 
   k.provide('routine.v1', {
     open: function (show) { openRoutine(show !== false); },

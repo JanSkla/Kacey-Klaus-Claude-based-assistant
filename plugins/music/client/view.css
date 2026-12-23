@@ -5,9 +5,8 @@
 /* The mini player (Claude Design "MiniVinyl", miniplayer.js): what is
    playing on kaceybody, in the header before Controller. It sits in the header
    row -- never over content -- and its panel drops below it. */
-.mini { position: relative; display: flex; }
+.mini { display: flex; align-items: stretch; max-width: 250px; height: 30px; box-sizing: border-box; border: 1px solid var(--line2); }
 .mini[hidden] { display: none; }
-.mini__bar { max-width: 250px; height: 30px; display: flex; align-items: stretch; border: 1px solid var(--line2); }
 .mini__open {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 10px;
   background: none; border: 0; color: var(--ink); cursor: pointer; font: inherit; font-size: 12px; text-align: left;
@@ -18,59 +17,26 @@
 .mini__artist { color: var(--ink3); }
 .mini__play { flex: none; display: grid; place-items: center; min-width: 32px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 /* A narrow web window: the page's name needs the room more. */
-@media (max-width: 1000px) { .mini__bar { max-width: 130px; } }
+@media (max-width: 1000px) { .mini { max-width: 130px; } }
 /* Nothing playing: the bar is a way through to the player page. */
 .mini.is-idle .mini__text b { font-weight: 400; color: var(--ink3); }
 .mini.is-idle .mini__play { padding: 0 10px 0 6px; text-decoration: underline; text-underline-offset: 3px; }
 
-.mini__drop {
-  position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; width: 340px;
-  background: var(--l1); border: 1px solid var(--line2); box-shadow: 0 8px 24px rgb(0 0 0 / .5);
-}
-.mini__row { padding: 10px 14px; border-top: 1px solid var(--line); }
-.mini__head { display: flex; align-items: center; justify-content: space-between; border-top: 0; }
-.mini__state, .mini__label { font-size: 12px; letter-spacing: .06em; color: var(--ink3); }
-.mini__stage { height: 190px; overflow: hidden; position: relative; background: var(--bg); border-top: 1px solid var(--line); }
-.mini__big { position: absolute; width: 400px; height: 225px; left: calc(50% - 200px); top: calc(50% - 112.5px); image-rendering: pixelated; }
-.mini__meta { display: grid; gap: 4px; }
-.mini__bigtitle { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
-.mini__meta .mini__artist { font-size: 13px; }
-.mini__progress { height: 4px; }
-/* The progress bar is a seek slider: a 24px-tall hit area around the 4px bar.
-   Hovered, focused or dragged, the bar thickens to 6px, a square --ink thumb
-   ringed in --bg sits at the playhead, and a time label rides above the pointer.
-   Paused, the fill goes --ink3. */
-.mini__seek { position: relative; display: flex; align-items: center; height: 24px; margin-top: 6px; cursor: pointer; touch-action: none; }
-.mini__seek .mini__progress { flex: 1 1 auto; }
-.mini__seek:hover .mini__progress, .mini__seek.is-seeking .mini__progress { height: 6px; }
-.mini__seek.is-paused .mini__fill { background: var(--ink3); }
-.mini__thumb { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); opacity: 0; pointer-events: none; }
-.mini__seek:hover .mini__thumb, .mini__seek:focus-visible .mini__thumb, .mini__seek.is-seeking .mini__thumb { opacity: 1; }
-.mini__tip {
-  position: absolute; bottom: calc(100% + 2px); width: 44px; padding: 2px 0; text-align: center; pointer-events: none;
-  background: var(--ink); color: var(--on-acc); font-size: 12px; font-weight: 600;
-}
-.mini__seek.is-seeking + .mini__times #miniNow { color: var(--ink); font-weight: 600; }
-.mini__fill { transition: none; }
-.mini__times { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink3); }
-.mini__error { font-size: 12px; color: var(--err); }
-.mini__transport { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); }
-.mini__transport button {
-  height: 44px; background: none; border: 0; border-left: 1px solid var(--line);
-  color: var(--ink); font-size: 13px; cursor: pointer;
-}
-.mini__transport button:first-child { border-left: 0; }
-.mini__transport button:hover { background: var(--l2); }
-.mini__vol { display: flex; align-items: center; gap: 10px; }
-.mini__vol[hidden] { display: none; }
-.mini__step { width: 32px; height: 32px; padding: 0; }
-.mini__volnum { width: 44px; text-align: right; font-size: 13px; color: var(--ink2); }
-.mini__link {
-  display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-top: 1px solid var(--line);
-  gap: 8px; color: var(--mark); font-size: 13px; text-decoration: none; white-space: nowrap;
-}
-.mini__link:hover { background: var(--l2); }
-.mini__hint { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--ink3); }
+/* The window Hraje: the band, the live turntable, two sliders under their names. */
+.playwin__now { min-height: 82px; }
+.playwin__now .panel__n { font-size: 58px; line-height: 58px; }
+.playwin__now .panel__text { flex: 1; }
+.playwin__now .panel__text b { font-size: 15px; line-height: 20px; overflow-wrap: anywhere; }
+.playwin__now > .btn { flex: none; }
+.playwin__deck { position: relative; height: 150px; overflow: hidden; border: 1px solid var(--line); border-top: 0; }
+.playwin__deck[hidden] { display: none; }
+.playwin__deck canvas { position: absolute; left: calc(50% - 200px); top: calc(50% - 112px); width: 400px; height: 225px; image-rendering: pixelated; }
+.playwin__row { display: grid; grid-template-columns: 1fr auto; margin-top: 6px; font-size: 13px; line-height: 20px; }
+.playwin__row[hidden] { display: none; }
+.playwin__row > .slider { display: contents; }
+.playwin__row .vol { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+.playwin__row .srow__value { font-size: 12px; font-weight: 600; }
+.playwin__error { margin: 6px 0; font-size: 12px; color: var(--err); }
 
 /* The music visual over the kiosk page: a frame, not a second window, because
    cage 0.2 crashes on one. The visual closes it by postMessage. Kacey 2: it

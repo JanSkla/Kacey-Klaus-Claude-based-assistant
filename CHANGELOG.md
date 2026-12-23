@@ -22,6 +22,16 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.14 — 2026-12-23
+
+Nový vzhled „Signál“, krok 5 ze 7, pátá část: hudba, plánovač rutiny a lístečky.
+
+- **Hraje:** přehrávač se otevírá jako okno, nově i na telefonu z bloku Hraje. Kde
+  skladba je, hlasitost, Zpět, Dál a celá obrazovka.
+- **Plánovač rutiny:** týden se natírá po hodinách, vybraný den pod ním po čtvrthodinách.
+  Blok, který chceš pojmenovat, vybereš klepnutím. Funguje prstem, myší i z klávesnice.
+- **Lístečky:** vypadají jako ostatní okna. Smazání všech potvrzuješ v červeném okně.
+
 ## KC 2.0.13 — 2026-12-23
 
 Nový vzhled „Signál“, krok 5 ze 7, čtvrtá část: Vylepšení a Porovnání.

@@ -1,8 +1,8 @@
 # routine — Rutina
 
-The shape of a normal week, painted rather than typed (the planner sheet:
-days down, hours across, 15-minute slots by category; sleep hours hatched and
-not paintable), and the routine on concrete dates layered on it
+The shape of a normal week, painted rather than typed (the window Plánovač
+rutiny: days down, hours across, the chosen day by quarters; sleep hours are
+grey and cannot be painted), and the routine on concrete dates layered on it
 (docs/routine-divergence.drawio): a change for one date only (cancel, sick
 range, add, move — overlaps with a default block stay pending until Kacey
 decides), and the history: every finished logical day (04:00) is cemented
@@ -75,7 +75,7 @@ runs every 30 s (a no-op until a day has ended).
 
 ## Client
 
-- The planner sheet (`client/planner.html`, `planner.js`), on `<body>`.
+- The window Plánovač rutiny (`client/planner.js`).
 - Block `routine.today` — **Rutina dnes**: today's blocks as the date has them.
 - Client service `routine.v1`: `open(show?)`, `blocksFor(day)`,
   `dayIndexOfDate(date)`, `CATS`.

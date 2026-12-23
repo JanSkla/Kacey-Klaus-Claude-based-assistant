@@ -1,35 +1,31 @@
 /* =========================================================================
-   music — the mini player in the header (Claude Design "MiniVinyl").
-   Moved from Kacey 1 public/js/views/miniplayer.js (KC 1.0.23).
+   music — the mini player in the header and the window Hraje.
 
-   What is playing on kaceybody, from nowplayingd. Kacey 2: the status comes
-   from the plugin's server (the `music.status` frame and GET /p/music/status)
-   instead of every browser opening :8081/ws; the controls and the turntable
-   sprite sheet go through /p/music/… . Only the full-screen visual itself is
-   still nowplayingd's own page on its port (framed on the kiosk, a tab
-   elsewhere).
+   What is playing on kaceybody, from nowplayingd. The status comes from the
+   plugin's server (the `music.status` frame and GET /p/music/status); the
+   controls and the turntable sprite sheet go through /p/music/… . Only the
+   full-screen visual itself is nowplayingd's own page on its port (framed on
+   the kiosk, a tab elsewhere).
 
-   Collapsed it is a 250×34 bar: a window onto the live turntable, the title,
-   and Pauza/Hrát. Tapped, it drops a panel with the turntable at full size,
-   progress, transport and volume. Nothing playing (or nowplayingd down), it
-   stays as an idle bar: "Nic nehraje" and Otevřít.
+   In the header it is a bar with the title and Pauza / Hrát. Tapped, it opens
+   the window: how far the song is, the turntable, the place in the song, the
+   volume, Zpět · Dál · Celá obrazovka. Nothing playing (or nowplayingd down),
+   the bar says so and leads to the player's own page.
    ========================================================================= */
 
-import { iconHtml } from '/js/sdk/ui.js';
+import { el, fill, openModal, ui } from '/js/sdk/kit.js';
 
 var VOLUME_STEP = 5;
-var SEEK_STEP = 5000;       // arrow keys move five seconds, thirty with Shift
+var SEEK_STEP = 5;          // the arrow keys move five seconds, thirty with Shift
 
 export function createMiniPlayer(k, opts) {
-  var root = null;
-  var q = function (id) { return root ? root.querySelector('#' + id) : null; };
+  var bar = null;            // the header bar: { box, title, artist, play, open }
+  var win = null;            // the open window and its parts
   var status = null, show = true;
   var playing = false;
   var progressBase = 0, progressAt = 0, duration = 0;
-  var seekingTo = null;
-  var volumePending = null, volumeTimer = 0;
+  var touched = 0;           // when the place in the song was last dragged
   var sheet = null, anim = null, position = 0, drawnFrame = -1, lastDrawAt = 0, sheetSrc = null;
-  var canvases = [];
   var raf = 0;
   var listeners = [];
 
@@ -51,7 +47,9 @@ export function createMiniPlayer(k, opts) {
     image.src = src;
   }
   function clearAll() {
-    canvases.forEach(function (c) { if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height); });
+    if (!win) return;
+    win.deck.hidden = true;
+    win.canvas.getContext('2d').clearRect(0, 0, win.canvas.width, win.canvas.height);
   }
   function advance(now) {
     var dt = now - lastDrawAt;
@@ -65,14 +63,11 @@ export function createMiniPlayer(k, opts) {
     var f = Math.floor(position);
     if (f === drawnFrame) return;
     drawnFrame = f;
-    var col = f % anim.cols, row = Math.floor(f / anim.cols);
-    canvases.forEach(function (c) {
-      if (!c) return;
-      var g = c.getContext('2d');
-      g.imageSmoothingEnabled = false;
-      g.clearRect(0, 0, anim.width, anim.height);
-      g.drawImage(sheet, col * anim.width, row * anim.height, anim.width, anim.height, 0, 0, anim.width, anim.height);
-    });
+    var g = win.canvas.getContext('2d');
+    win.deck.hidden = false;
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, anim.width, anim.height);
+    g.drawImage(sheet, f % anim.cols * anim.width, Math.floor(f / anim.cols) * anim.height, anim.width, anim.height, 0, 0, anim.width, anim.height);
   }
 
   function mmss(ms) {
@@ -82,23 +77,18 @@ export function createMiniPlayer(k, opts) {
 
   function tick(now) {
     raf = 0;
-    if (!root) return;
-    if (status) {
-      advance(now);
-      if (!q('miniDrop').hidden && duration > 0) {
-        var elapsed = seekingTo !== null ? seekingTo : elapsedNow();
-        var pct = (Math.min(elapsed / duration, 1) * 100) + '%';
-        q('miniFill').style.width = pct;
-        q('miniThumb').style.left = pct;
-        q('miniNow').textContent = mmss(elapsed);
-        q('miniEnd').textContent = mmss(duration);
-        var seek = q('miniSeek');
-        seek.setAttribute('aria-valuemax', String(Math.round(duration / 1000)));
-        seek.setAttribute('aria-valuenow', String(Math.round(elapsed / 1000)));
-        seek.setAttribute('aria-valuetext', mmss(elapsed) + ' z ' + mmss(duration));
-      }
-    }
+    if (!win) return;
+    advance(now);
+    if (duration > 0 && now - touched > 1500) paintTime(elapsedNow());
     raf = requestAnimationFrame(tick);
+  }
+  function paintTime(ms) {
+    var at = Math.floor(ms / 1000);
+    if (win.at === at) return;
+    win.at = at;
+    win.seek.update({ value: at });
+    var n = win.panel.querySelector('.panel__n');
+    if (n) n.textContent = mmss(at * 1000);
   }
 
   function elapsedNow() {
@@ -108,64 +98,97 @@ export function createMiniPlayer(k, opts) {
   /* ---- render ---------------------------------------------------------- */
   function render() {
     listeners.forEach(function (fn) { try { fn(status, show); } catch (e) { console.error('[plugin music]', e); } });
-    if (!root) return;
-    var track = status && status.track;
-    q('mini').hidden = !show;
-    q('mini').classList.toggle('is-idle', !track);
-    if (!show) { setOpen(false); return; }
-    if (!track) { renderIdle(); return; }
-
-    playing = !!status.playing;
-    progressBase = status.progress_ms || 0;
+    var track = show && status && status.track;
+    playing = !!(track && status.playing);
+    progressBase = track && status.progress_ms || 0;
     progressAt = performance.now();
-    duration = track.duration_ms || 0;
+    duration = track && track.duration_ms || 0;
+    paintBar(track);
+    if (win && !track) win.close();
+    else if (win) paintWindow(track);
+  }
+
+  function paintBar(track) {
+    if (!bar) return;
+    bar.box.hidden = !show;
+    bar.box.classList.toggle('is-idle', !track);
+    bar.title.textContent = track ? track.title || 'Neznámá skladba' : 'Nic nehraje';
+    bar.artist.textContent = track ? track.artist || '' : status ? '' : '· přehrávač neodpovídá';
+    fill(bar.play, track ? ui.icon(playing ? 'pause' : 'play') : 'Otevřít');
+    bar.play.setAttribute('aria-label', !track ? 'Otevřít přehrávač' : playing ? 'Pozastavit' : 'Přehrát');
+    bar.open.title = track ? 'Klepnutí: přehrávač · dvojklepnutí: celá obrazovka' : 'Otevřít přehrávač';
+  }
+
+  function paintWindow(track) {
     loadDeck(status.vinyl);
-
-    q('miniTitle').textContent = track.title || 'Neznámá skladba';
-    q('miniArtist').textContent = track.artist || '';
-    q('miniBigTitle').textContent = track.title || 'Neznámá skladba';
-    q('miniBigArtist').textContent = track.artist || '';
-    q('miniPlay').innerHTML = iconHtml(playing ? 'pause' : 'play');
-    q('miniPlay').setAttribute('aria-label', playing ? 'Pozastavit' : 'Přehrát');
-    q('miniOpen').title = 'Klepnutí: přehrávač · dvojklepnutí: celá obrazovka';
-    q('miniToggle').textContent = playing ? 'Pauza' : 'Přehrát';
-    q('miniState').textContent = (playing ? 'HRAJE' : 'POZASTAVENO') + (status.device ? ' · ' + status.device : '');
-    q('miniSeek').classList.toggle('is-paused', !playing);
-
-    var volume = volumePending !== null ? volumePending : status.volume_percent;
-    q('miniVol').hidden = typeof volume !== 'number';
-    if (typeof volume === 'number') {
-      q('miniVolFill').style.width = volume + '%';
-      q('miniVolNum').textContent = volume + ' %';
-    }
-    q('miniError').textContent = status.spotify_error || '';
-    q('miniError').hidden = !status.spotify_error;
+    win.title.textContent = playing ? 'Hraje' : 'Pozastaveno';
+    win.panel.update({
+      number: mmss(elapsedNow()), title: track.title || 'Neznámá skladba',
+      text: [track.artist, duration ? 'celkem ' + mmss(duration) : null, status.device].filter(Boolean).join(', ')
+    });
+    win.toggle.update({ label: playing ? 'Pauza' : 'Hrát' });
+    win.seek.update({ max: Math.max(1, Math.floor(duration / 1000)), disabled: !(duration > 0) });
+    win.seek.firstChild.max = String(Math.max(1, Math.floor(duration / 1000)));
+    win.at = -1;
+    var volume = status.volume_percent;
+    win.volumeRow.hidden = typeof volume !== 'number';
+    if (typeof volume === 'number' && document.activeElement !== win.volume.firstChild) win.volume.update({ value: volume });
+    showError(status.spotify_error || '');
   }
 
-  function renderIdle() {
-    setOpen(false);
-    playing = false;
-    duration = 0;
-    loadDeck(null);
-    q('miniTitle').textContent = 'Nic nehraje';
-    q('miniArtist').textContent = status ? '' : '· přehrávač neodpovídá';
-    q('miniPlay').textContent = 'Otevřít';
-    q('miniPlay').setAttribute('aria-label', 'Otevřít přehrávač');
-    q('miniOpen').title = 'Otevřít přehrávač';
-  }
-
-  function idle() { return !(status && status.track); }
-
-  function setOpen(open) {
-    if (!root) return;
-    q('miniDrop').hidden = !open;
-    q('miniOpen').setAttribute('aria-expanded', String(open));
-  }
+  function idle() { return !(show && status && status.track); }
 
   function showError(text) {
-    if (!root) return;
-    q('miniError').textContent = text;
-    q('miniError').hidden = false;
+    if (!win) { if (text) ui.toast(text); return; }
+    win.error.textContent = text;
+    win.error.hidden = !text;
+  }
+
+  /* ---- the window ---------------------------------------------------------- */
+  function open() {
+    if (win) return;
+    if (idle()) { opts.openVisual(); return; }
+    var w = win = { at: -1 };
+    w.toggle = ui.button({ label: 'Pauza', kind: 'accent', onClick: toggle });
+    w.panel = ui.panel({ class: 'panel--band playwin__now', number: '0:00', title: ' ', children: w.toggle });
+    w.canvas = el('canvas', { width: '400', height: '225' });
+    w.deck = el('div.playwin__deck', { 'aria-hidden': 'true', hidden: true }, w.canvas);
+    w.seek = ui.slider({ label: 'Pozice ve skladbě', min: 0, max: 1, step: 1, value: 0,
+      format: function (v) { return mmss(v * 1000) + (duration ? ' z ' + mmss(duration) : ''); },
+      onInput: function () { touched = performance.now(); },
+      onChange: function (v) { touched = 0; seekTo(v * 1000); } });
+    w.seek.firstChild.addEventListener('keydown', function (ev) {
+      var step = { ArrowLeft: -SEEK_STEP, ArrowDown: -SEEK_STEP, ArrowRight: SEEK_STEP, ArrowUp: SEEK_STEP }[ev.key];
+      if (!step) return;
+      ev.preventDefault();
+      seekTo(elapsedNow() + step * (ev.shiftKey ? 6 : 1) * 1000);
+    });
+    w.volume = ui.slider({ label: 'Hlasitost', min: 0, max: 100, step: VOLUME_STEP, value: 0, unit: '%',
+      onChange: function (v) { return post('volume', { percent: v }); } });
+    w.volumeRow = el('div.playwin__row', [el('span', 'Hlasitost'), w.volume]);
+    w.error = el('p.playwin__error', { role: 'alert', hidden: true });
+    var modal = openModal({
+      title: 'Hraje',
+      mount: function (body) {
+        fill(body, [
+          w.panel, w.deck,
+          el('div.playwin__row', [el('span', 'Pozice ve skladbě'), w.seek]),
+          w.volumeRow, w.error,
+          el('div.row', [
+            ui.button({ label: 'Zpět', onClick: function () { return action('previous'); } }),
+            ui.button({ label: 'Dál', onClick: function () { return action('next'); } }),
+            ui.button({ label: 'Celá obrazovka', onClick: function () { w.close(); opts.openVisual(); } })
+          ]),
+          el('p.muted-3', 'Když Kacey poslouchá, hudba se ztlumí na ' + opts.duck() + ' %. Změníš to v Pluginech u Hudby.')
+        ]);
+      },
+      onClose: function () { win = null; sheet = null; sheetSrc = null; if (raf) cancelAnimationFrame(raf); raf = 0; }
+    });
+    w.close = modal.close;
+    w.title = modal.el.querySelector('.sheet__title');
+    drawnFrame = -1;
+    paintWindow(status.track);
+    raf = requestAnimationFrame(tick);
   }
 
   /* ---- controls (through the plugin: /p/music/player|seek|volume) ------- */
@@ -174,8 +197,9 @@ export function createMiniPlayer(k, opts) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (res.ok) { if (data && typeof data === 'object' && !data.dryRun) status = data; render(); }
         else showError(data.error || 'Příkaz se nepovedl.');
+        return res.ok;
       });
-    }).catch(function () { showError('nowplayingd neodpovídá.'); });
+    }).catch(function () { showError('Přehrávač neodpovídá.'); return false; });
   }
   function toggle() { return post('player', { action: playing ? 'pause' : 'play' }); }
   function action(a) { return post('player', { action: a }); }
@@ -187,112 +211,22 @@ export function createMiniPlayer(k, opts) {
     post('seek', { position_ms: ms });
   }
 
-  function initSeek() {
-    var bar = q('miniSeek');
-    var tip = q('miniTip');
-    function at(ev) {
-      var r = bar.getBoundingClientRect();
-      return Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * duration;
-    }
-    function showTip(ev) {
-      if (!(duration > 0)) { tip.hidden = true; return; }
-      var ms = seekingTo !== null ? seekingTo : at(ev);
-      tip.textContent = mmss(ms);
-      tip.style.left = 'clamp(0px, calc(' + (ms / duration * 100) + '% - 22px), calc(100% - 44px))';
-      tip.hidden = false;
-    }
-    bar.addEventListener('pointerdown', function (ev) {
-      if (!(duration > 0) || ev.button !== 0) return;
-      ev.preventDefault();
-      bar.setPointerCapture(ev.pointerId);
-      bar.classList.add('is-seeking');
-      seekingTo = at(ev);
-      showTip(ev);
-    });
-    bar.addEventListener('pointermove', function (ev) {
-      if (seekingTo !== null) seekingTo = at(ev);
-      showTip(ev);
-    });
-    bar.addEventListener('pointerleave', function () { if (seekingTo === null) tip.hidden = true; });
-    function end(ev, commit) {
-      if (seekingTo === null) return;
-      var target = ev && ev.clientX !== undefined ? at(ev) : seekingTo;
-      seekingTo = null;
-      bar.classList.remove('is-seeking');
-      tip.hidden = true;
-      if (commit) seekTo(target);
-    }
-    bar.addEventListener('pointerup', function (ev) { end(ev, true); });
-    bar.addEventListener('pointercancel', function () { end(null, false); });
-    bar.addEventListener('keydown', function (ev) {
-      if (!(duration > 0)) return;
-      var step = { ArrowLeft: -SEEK_STEP, ArrowDown: -SEEK_STEP, ArrowRight: SEEK_STEP, ArrowUp: SEEK_STEP }[ev.key];
-      if (ev.key === 'Home') { ev.preventDefault(); seekTo(0); return; }
-      if (ev.key === 'End') { ev.preventDefault(); seekTo(duration); return; }
-      if (!step) return;
-      ev.preventDefault();
-      seekTo(elapsedNow() + step * (ev.shiftKey ? 6 : 1));
-    });
-  }
-
-  function nudgeVolume(delta) {
-    var base = volumePending !== null ? volumePending : (status && status.volume_percent) || 0;
-    volumePending = Math.max(0, Math.min(100, Math.round((base + delta) / VOLUME_STEP) * VOLUME_STEP));
-    render();
-    clearTimeout(volumeTimer);
-    volumeTimer = setTimeout(function () {
-      post('volume', { percent: volumePending }).then(function () { volumePending = null; render(); });
-    }, 300);
-  }
-
-  function onKey(ev) { if (ev.key === 'Escape') setOpen(false); }
-  function onDown(ev) {
-    if (root && !q('miniDrop').hidden && !q('mini').contains(ev.target)) setOpen(false);
-  }
-
   return {
-    /** Put the bar into the header chip's node (markup: mini.html). */
-    mount: function (node, html) {
-      node.innerHTML = html;
-      root = node;
-      canvases = [q('miniBig')];
-      sheetSrc = null;
-      q('miniLink').href = opts.visualUrl();
-      q('miniLink').addEventListener('click', function (ev) {
-        if (!opts.inline()) return;           // a tab of its own (the link's own target)
-        ev.preventDefault();
-        setOpen(false);
-        opts.openVisual();
-      });
-      q('miniOpen').addEventListener('click', function () {
-        if (idle()) { setOpen(false); opts.openVisual(); return; }
-        setOpen(q('miniDrop').hidden);
-      });
-      /* Double-click goes straight to the vinyl, full screen. */
-      q('miniOpen').addEventListener('dblclick', function (ev) {
-        ev.preventDefault();
-        if (!idle()) { setOpen(false); opts.openVisual(); }
-      });
-      initSeek();
-      q('miniClose').addEventListener('click', function () { setOpen(false); });
-      q('miniPlay').addEventListener('click', function () { if (idle()) opts.openVisual(); else toggle(); });
-      q('miniToggle').addEventListener('click', toggle);
-      q('miniPrev').addEventListener('click', function () { action('previous'); });
-      q('miniNext').addEventListener('click', function () { action('next'); });
-      q('miniVolDown').addEventListener('click', function () { nudgeVolume(-VOLUME_STEP); });
-      q('miniVolUp').addEventListener('click', function () { nudgeVolume(VOLUME_STEP); });
-      document.addEventListener('keydown', onKey);
-      document.addEventListener('pointerdown', onDown);
+    /** Put the bar into the header chip's node. */
+    mount: function (node) {
+      bar = { title: el('b'), artist: el('span.mini__artist') };
+      bar.open = el('button.mini__open', { type: 'button', 'aria-haspopup': 'dialog', onclick: open,
+        // Double-click goes straight to the vinyl, full screen.
+        ondblclick: function (ev) { ev.preventDefault(); if (!idle()) { if (win) win.close(); opts.openVisual(); } } },
+        el('span.mini__text', [bar.title, ' ', bar.artist]));
+      bar.play = el('button.mini__play', { type: 'button', onclick: function () { if (idle()) opts.openVisual(); else toggle(); } });
+      bar.box = el('span.mini', [bar.open, bar.play]);
+      fill(node, bar.box);
       render();
-      if (!raf) raf = requestAnimationFrame(tick);
     },
     unmount: function () {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onDown);
-      if (raf) cancelAnimationFrame(raf);
-      raf = 0;
-      root = null;
-      canvases = [];
+      if (win) win.close();
+      bar = null;
     },
     /** A status from the server: { show, status }. */
     set: function (next) {
@@ -301,7 +235,7 @@ export function createMiniPlayer(k, opts) {
       status = next.status || null;
       render();
     },
-    refreshLink: function () { if (root) q('miniLink').href = opts.visualUrl(); },
+    open: open,
     get status() { return status; },
     get show() { return show; },
     onRender: function (fn) { listeners.push(fn); },

@@ -76,16 +76,12 @@ export default function register(k) {
 
   /* ---- the header mini player ------------------------------------------ */
   var mini = createMiniPlayer(k, {
-    visualUrl: visualUrl,
-    inline: function () { return KIOSK; },
+    duck: function () { return settings.duckPercent; },
     openVisual: openVisual
   });
-  var html = fetch(k.base + 'mini.html').then(function (r) { return r.text(); }).catch(function () { return ''; });
   k.headerChip({
     id: 'mini', order: 10,
-    mount: function (node) {
-      html.then(function (h) { if (h && k.alive()) mini.mount(node, h); });
-    },
+    mount: function (node) { mini.mount(node); },
     unmount: function () { mini.unmount(); }
   });
 
@@ -100,7 +96,7 @@ export default function register(k) {
       host: host, data: { plugin: 'music' }, title: 'Hraje', bare: true,
       action: on ? [{ label: st.playing ? 'Pauza' : 'Hrát', onClick: function () { mini.toggle(); } },
         { label: 'Dál', onClick: function () { mini.action('next'); } }] : null,
-      body: el('div.lines', ui.row({ title: title, meta: meta, trailing: on ? (st.playing ? 'hraje' : 'pozastaveno') : null, onClick: mini.show ? openVisual : null }))
+      body: el('div.lines', ui.row({ title: title, meta: meta, trailing: on ? (st.playing ? 'hraje' : 'pozastaveno') : null, onClick: mini.show ? mini.open : null }))
     });
   }
   k.block({
@@ -120,20 +116,12 @@ export default function register(k) {
     id: 'music',
     mount: function (host) {
       function draw() {
-        var box = el('input', { type: 'checkbox' });
-        box.checked = settings.showPlayer !== false;
-        box.addEventListener('change', function () { putSettings({ showPlayer: box.checked }).then(draw); });
-        var pct = el('input.input', { type: 'number', min: '0', max: '100', step: '5', value: String(settings.duckPercent),
-          'aria-label': 'Hlasitost hudby, když Kacey poslouchá (%)', style: 'width:72px' });
-        pct.addEventListener('change', function () {
-          var n = Math.max(0, Math.min(100, Math.round(Number(pct.value))));
-          if (Number.isFinite(n)) putSettings({ duckPercent: n }).then(draw);
-        });
-        fill(host, [
-          el('label.row', [box, el('span', [el('span.strong', 'Hudba — Spotify'),
-            el('span.muted-3', ' · nowplayingd :' + port + ' · barvy obalu do světel')])]),
-          el('label.row', [el('span', [el('span.strong', 'Když Kacey poslouchá'), el('span.muted-3', ' · hudba ztiší na')]), pct, el('span', '%')])
-        ]);
+        fill(host, el('div.lines', [
+          ui.setting({ title: 'Přehrávač v horní liště', meta: 'co hraje na Spotify, barvy obalu jdou do světel',
+            control: ui['switch']({ on: settings.showPlayer !== false, label: 'Přehrávač v horní liště', onChange: function (on) { return putSettings({ showPlayer: on }); } }) }),
+          ui.setting({ title: 'Když Kacey poslouchá', meta: 'hudba se ztlumí na',
+            control: ui.slider({ label: 'Hlasitost hudby, když Kacey poslouchá', min: 0, max: 100, step: 5, unit: '%', value: settings.duckPercent, onChange: function (n) { return putSettings({ duckPercent: n }); } }) })
+        ]));
       }
       k.api.json('/api/plugins/' + encodeURIComponent(k.id) + '/settings')
         .then(function (b) { if (b && b.ok && b.values) settings = b.values; })
@@ -145,7 +133,7 @@ export default function register(k) {
   /* ---- data ------------------------------------------------------------- */
   k.api.json('status').then(function (b) {
     if (!b || !b.ok) return;
-    if (b.port) { port = b.port; mini.refreshLink(); }
+    if (b.port) port = b.port;
     mini.set({ show: b.show, status: b.status });
   }).catch(function () { mini.set({ status: null }); });
   k.on('music.status', function (f) { mini.set({ show: f.show, status: f.status }); });

@@ -1,95 +1,26 @@
 /* =========================================================================
-   routine — the planner sheet and the Rutina dnes block.
-   Moved from public/styles.css (KC 1.0.23) by selector: the week grid, the
-   cells, the note editor, the week totals, the phone's day painter.
-   .dirty, .confirm, .swatch, .bar and .sheet* stay in the shell (shared).
+   routine — the window Plánovač rutiny (planner.js). The block Rutina dnes is
+   made of the shell's pieces.
    ========================================================================= */
 
-.grid { min-width: 760px; display: grid; grid-template-columns: 52px minmax(0, 1fr) 54px; gap: 0 10px; align-items: center; }
-.grid__heads { display: grid; }
-.grid__heads span { font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; padding-bottom: 4px; grid-column: span 4; }
-.grid__day { font-size: 13px; color: var(--ink2); }
-.grid__day.is-today { color: var(--mark); font-weight: 600; }
-.grid__hours { font-size: 13px; color: var(--ink3); font-variant-numeric: tabular-nums; text-align: right; }
-.grid__row { position: relative; min-width: 0; }
-.grid__cells { display: grid; gap: 1px 0; border: 1px solid var(--line); margin-bottom: 4px; }
-.cell { height: 44px; padding: 0; border: 0; cursor: crosshair; background: var(--l2); }
-/* A block's name on the row. pointer-events:none, or the label eats the drag. */
-.grid__label {
-  position: absolute; top: 1px; height: 44px; pointer-events: none; overflow: hidden;
-  display: flex; flex-direction: column; justify-content: center; padding: 0 5px;
-  border-left: 3px solid var(--line2);
-}
-.grid__label b { font-size: 12px; font-weight: 600; line-height: 1.25; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.grid__label em { font-size: 11px; font-style: normal; line-height: 1.25; color: var(--ink2); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
-/* Naming a block: opens under it, clamped inside the row. */
-.noteedit {
-  position: absolute; z-index: 8; top: 48px; width: 300px;
-  display: flex; flex-direction: column; gap: 6px; padding: 10px;
-  background: var(--l1); border: 1px solid var(--mark); border-left: 6px solid var(--mark);
-  box-shadow: 0 2px 6px rgb(0 0 0 / .5); font-size: 12px;
-}
-.noteedit .row { flex-wrap: nowrap; gap: 6px; }
-.noteedit__info { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.noteedit__field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.noteedit__field > span { font-size: 11px; letter-spacing: .08em; color: var(--ink3); }
-.noteedit__field--wide { grid-column: 1 / -1; }
-.noteedit__info .select { font-size: 13px; padding: 6px 8px; }
-.noteedit__info .input { min-width: 0; }
-.cell.is-mark { border-right: 1px solid #3a3a3a; }
-.cell.is-asleep { cursor: not-allowed; background: repeating-linear-gradient(135deg, #1c1c1c 0 4px, #242424 4px 8px); }
-.cell.is-sel { outline: 1px solid var(--mark); outline-offset: -1px; }
+.rcell { display: block; min-width: 0; height: 26px; padding: 0; border: 0; border-left: 1px solid var(--line); background: none; cursor: crosshair; touch-action: pan-y; }
+.rcell.is-asleep { cursor: not-allowed; }
+.rcell.is-sel { box-shadow: inset 0 -3px 0 var(--ink); }
+.rcell:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--ink); outline-offset: -2px; }
 
-.weektotals { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
-.weektotals > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 24px; }
-.wtrow { display: flex; align-items: center; gap: 10px; }
-.wtrow b { font-size: 13px; color: var(--ink2); min-width: 74px; font-weight: 400; }
-.wtrow .bar { flex: 1; min-width: 0; }
-.wtrow em { font-size: 13px; font-style: normal; font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }
+/* the week: a row per day, a cell per hour */
+.rweek { display: grid; grid-template-columns: 26px minmax(0, 1fr); margin-top: 8px; user-select: none; }
+.rweek__row { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.rweek__heads { border: 0; font-size: 11px; line-height: 16px; color: var(--ink3); }
+.rweek__heads span { min-width: 0; white-space: nowrap; }
+.rweek__day { padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink3); font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
+.rweek__day:is(:hover, [aria-pressed="true"]) { color: var(--ink); }
 
-.daypaint, .daypick { display: none; }
+/* the chosen day: three columns of hours, four quarters each */
+.rquart { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), auto); grid-auto-columns: minmax(0, 1fr); gap: 0 12px; margin-top: 4px; user-select: none; }
+.rquart__hour { display: grid; grid-template-columns: 20px repeat(4, minmax(0, 1fr)); align-items: center; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--ink3); }
 
-
-@media (max-width: 760px) {
-  /* The planner: one day at a time, painted downwards (planner.js). */
-  #routinePanel .grid { display: none; }
-  #routinePanel .sheet__bar:first-of-type .chips { flex: 1 1 100%; order: -1; }
-  #routinePanel .sheet__bar .btn--sm { flex: 1 1 0; min-height: 44px; }
-  #routinePanel .sheet__bar .chips .btn { flex: 0 0 auto; }
-  .daypick { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
-  .daypick__day {
-    min-height: 48px; font: inherit; font-size: 14px; cursor: pointer;
-    background: var(--l2); border: 1px solid var(--line2); color: var(--ink);
-  }
-  .daypick__day span { display: block; }
-  .daypick__day em { display: block; font-size: 11px; font-style: normal; color: var(--ink3); }
-  .daypick__day[aria-pressed="true"] { background: var(--acc-dim); border-color: var(--mark); color: var(--mark); }
-  .daypaint__lede { padding: 10px 0 0; font-size: 12px; line-height: 1.6; }
-  .daypaint__lede b { color: var(--ink2); }
-  .daypaint { display: flex; flex-direction: column; margin: 10px 0 0 52px; border: 1px solid var(--line); }
-  .cell--v {
-    position: relative; display: block; width: 100%; height: 22px; padding: 0 8px; text-align: left;
-    border-top: 1px solid transparent; touch-action: none;
-  }
-  .cell--v.is-hour { border-top-color: #3a3a3a; }
-  .cell__time {
-    position: absolute; left: -52px; top: -8px; width: 44px; text-align: right; pointer-events: none;
-    font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums;
-  }
-  .cell__name { pointer-events: none; font-size: 12px; font-weight: 600; line-height: 22px; color: var(--ink); white-space: nowrap; }
-  .noteedit--inline { position: static; width: auto; margin: 2px 0; font-size: 12px; }
-  .noteedit--inline .input { min-height: 44px; }
-  .weektotals > div { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-
-  /* routine planner */
-  #brushes .btn { min-height: 44px; padding: 0 12px; gap: 8px; font-size: 13px; }
-  #brushes .btn[aria-pressed="true"] { background: var(--l3); color: var(--ink); }
-  #brushes .swatch { width: 11px; height: 11px; }
-  #routinePanel .btn--step { width: 40px; height: 40px; min-height: 40px; padding: 0; background: var(--l2); }
-  #cancelClearGrid { background: var(--l3); }
-  .weektotals > div { gap: 0; }
-  .wtrow { gap: 8px; padding: 3px 0; }
-  .wtrow b { min-width: 64px; }
-  .weektotals .label { margin: 0 0 8px; }
-  #revertRoutine:disabled { opacity: 1; background: none; border-color: var(--line); color: var(--ink3); cursor: default; }
-}
+/* naming a block */
+.rfields { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 6px; }
+.rfields[hidden] { display: none; }
+.rfields > .fieldrow { margin: 0; }

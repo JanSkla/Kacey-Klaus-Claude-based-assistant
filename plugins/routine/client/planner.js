@@ -1,49 +1,45 @@
 /* =========================================================================
-   THE ROUTINE PLANNER.
+   THE ROUTINE PLANNER — the window Plánovač rutiny.
 
    The shape of a normal week, painted rather than typed: days run down, hours
-   run across, and you drag sideways to paint a range in fifteen-minute slots.
-   A calendar tells you what is booked; this tells Kacey what your week
-   normally looks like, so she can book around it and warn when something lands
-   on a protected block.
+   run across, a brush is a kind of time. The week is painted by hours, the
+   chosen day under it by quarters. A calendar tells you what is booked; this
+   tells Kacey what your week normally looks like, so she can book around it
+   and warn when something lands on a protected block.
 
    The grid is a flat map, '<day>-<slot>' -> category, where slot is the index
    of a 15-minute step from midnight (0..95). Flat because that is what makes
    painting cheap: a drag writes single keys, and the contiguous blocks are
-   derived on read by blocksFor().
+   derived on read by blocksFor(). A block's note, room, teacher and kind are
+   kept under the key of its first slot.
 
-   Sleep hours cannot be painted. That is not a rule about tidiness — the
-   calendar lane draws them as hatching and would otherwise show a work block
-   inside a night.
+   Sleep hours cannot be painted: the calendar lane greys them out and would
+   otherwise show a work block inside a night.
 
-   Kacey 2 (plugin routine): moved from public/js/views/routine.js (KC 1.0.23).
-   Imports only the kit. The sheet (planner.html) is the plugin's own
-   element on <body>, put there by index.js; the "Upravit rutinu" button in
-   the calendar opens it through the client service routine.v1 (open()).
-   The data is the legacy app section `routine` in the kit's store.
+   The data is the app section `routine` in the kit's store. The "Upravit
+   rutinu" buttons open the window through the client service routine.v1.
    ========================================================================= */
 
-import { $, el, fill, hhmm, store, say, isPhone, routineCats, bus, clock, due } from '/js/sdk/kit.js';
+import { el, fill, hhmm, store, say, ui, openModal, confirm, routineCats, bus, clock, due } from '/js/sdk/kit.js';
 
 var CATS = routineCats.CATS, KINDS = routineCats.KINDS, KIND_KEYS = routineCats.KIND_KEYS;
 var today = clock.today, dowOf = due.dowOf;
-var alive = true;          // false once the plugin is disabled on this page (store/bus listeners cannot be removed)
-var cleanups = [];
 
 var DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
+var DAY_NAMES = ['Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota', 'Neděle'];
 
+var alive = false;         // the plugin is on this page (store/bus listeners cannot be removed)
+var hooked = false;
+var win = null;            // the open window and its parts
 var brush = 'work';
-var noteSel = null;
-var noteDraft = null;      // the note being typed, kept across re-renders
-var infoDraft = null;      // { room, who } being typed, the same way
-var painting = false;
-var lastSlot = -1;         // where the current drag was last seen
-var sheet = null;
+var day = 0;               // the day painted by quarters
+var sel = null;            // the block being named, by its key
+var draft = null;          // what is being typed about it: { note, room, who, kind }
+var stroke = null;         // the drag under way
 /* The routine as it was when the planner opened. Every stroke is saved as it
-   is painted, so "undo" cannot mean "don't save" — it means "put back what
-   was there when I opened this", for as long as the planner stays open. */
+   is painted, so "undo" cannot mean "don't save": it means "put back what was
+   there when I opened this", for as long as the planner stays open. */
 var snapshot = null;
-var phoneDay = dowOf(today());   // the one day a phone paints at a time
 
 /** Monday-first weekday index of a 'YYYY-MM-DD'. Exported for the calendar. */
 export function dayIndexOfDate(date) {
@@ -76,560 +72,327 @@ export function blocksFor(day) {
   });
 }
 
-/* ---- painting ----------------------------------------------------------- */
+/* A block painted under a category that is no longer here still shows. */
+function catOf(key) { return CATS[key] || { label: key, color: 'var(--line2)' }; }
+function asleep(slot) {
+  var r = store.data.routine;
+  return slot * 15 < r.wake || slot * 15 >= r.sleep;
+}
+function hours(mins) { return (mins / 60).toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' h'; }
+function minutesOf(d, cat) {
+  return blocksFor(d).reduce(function (a, b) { return a + (!cat || b.cat === cat ? b.e - b.s : 0); }, 0);
+}
+function blockAt(d, slot) {
+  return blocksFor(d).filter(function (b) { return slot * 15 >= b.s && slot * 15 < b.e; })[0] || null;
+}
 
-/**
- * Paint one slot, and every slot between it and where the drag was last seen.
- *
- * The gap-filling is not a nicety: mouseenter fires per element, and a quick
- * drag across the row skips most of them, which leaves a painted block full of
- * holes. Filling the span is what makes a fast drag paint the same range a slow
- * one does.
- */
-function paint(day, slot) {
+/* ---- painting ------------------------------------------------------------- */
+
+/** Paint a span of one day in one go: a quick drag skips cells, the span does not. */
+function paintSpan(d, from, to) {
   var routine = store.data.routine;
-
-  if (brush === 'text') {
-    var minute = slot * 15;
-    if (minute < routine.wake || minute >= routine.sleep) return;
-    var hit = blocksFor(day).filter(function (b) { return minute >= b.s && minute < b.e; })[0];
-    saveNote();
-    noteSel = hit ? hit.key : null;
-    noteDraft = null; infoDraft = null;
-    render();
-    return;
-  }
-
-  var from = (painting && lastSlot >= 0) ? Math.min(lastSlot, slot) : slot;
-  var to = (painting && lastSlot >= 0) ? Math.max(lastSlot, slot) : slot;
-  lastSlot = slot;
-
-  var grid = Object.assign({}, routine.grid);
-  var changed = false;
-
+  var grid = Object.assign({}, routine.grid), changed = false;
   for (var i = from; i <= to; i++) {
-    var m = i * 15;
-    if (m < routine.wake || m >= routine.sleep) continue;   // sleep is not paintable
-    var key = day + '-' + i;
-    if (brush === 'erase') {
-      if (!(key in grid)) continue;
-      delete grid[key];
-    } else {
-      if (grid[key] === brush) continue;
-      grid[key] = brush;
-    }
+    var key = d + '-' + i;
+    if (asleep(i) || (brush === 'erase' ? !(key in grid) : grid[key] === brush)) continue;
+    if (brush === 'erase') delete grid[key]; else grid[key] = brush;
     changed = true;
   }
-
   if (changed) store.patch('routine', Object.assign({}, routine, { grid: grid }));
 }
 
-/* ---- painting with a finger ---------------------------------------------
-   A touch drag fires touchmove and nothing else: mouseenter never happens, so
-   the mouse path above paints exactly one cell on a phone and the rest of the
-   stroke is lost. A tap still works through synthesised mouse events; this is
-   what makes dragging work.
-
-   The gesture is ambiguous at the first move — sideways means "paint this
-   range", up and down means "scroll the sheet", and the grid also scrolls
-   sideways because it is wider than the screen. So the direction is decided
-   once, on the first movement past a small threshold, and then held:
-
-     mostly horizontal -> paint, and preventDefault so the grid stops scrolling
-     mostly vertical   -> leave it alone and let the browser scroll
-
-   Deciding once is what stops a stroke turning into a scroll halfway across
-   the row. */
-
-function cellAt(x, y) {
-  var node = document.elementFromPoint(x, y);
-  if (!node || !node.classList || !node.classList.contains('cell')) return null;
-  var key = node.getAttribute('data-cell');
-  if (!key) return null;
-  var parts = key.split('-');
-  return { day: Number(parts[0]), slot: Number(parts[1]) };
+function cellAt(node) {
+  node = node && node.closest ? node.closest('.rcell') : null;
+  return node && win && win.grids.contains(node)
+    ? { node: node, week: node.dataset.day !== '', day: node.dataset.day === '' ? day : Number(node.dataset.day), slot: Number(node.dataset.slot), n: Number(node.dataset.n) } : null;
 }
 
-function initTouchPainting(host) {
-  var startX = 0, startY = 0;
-  var decided = null;          // null | 'paint' | 'scroll'
-  var strokeDay = -1;          // a stroke belongs to the row it started in
+function begin() {
+  var c = stroke.cell;
+  saveNote();
+  stroke.live = true;
+  stroke.last = c.slot;
+  day = c.day;                               // the row painted is the day shown by quarters
+  paintSpan(c.day, c.slot, c.slot + c.n - 1);
+  refresh();
+}
 
-  host.addEventListener('touchstart', function (ev) {
-    if (ev.touches.length !== 1) { decided = 'scroll'; return; }
-    startX = ev.touches[0].clientX;
-    startY = ev.touches[0].clientY;
-    decided = null;
-    painting = false;
-    lastSlot = -1;
-    strokeDay = -1;
-  }, { passive: true });
+function finish() {
+  var c = stroke.cell;
+  stroke = null;
+  var hit = blockAt(c.day, Math.min(Math.max(c.slot, Math.ceil(store.data.routine.wake / 15)), c.slot + c.n - 1));
+  sel = hit ? hit.key : null;                // what was just painted can be named at once
+  refresh();
+}
 
-  host.addEventListener('touchmove', function (ev) {
-    if (decided === 'scroll' || ev.touches.length !== 1) return;
-    var touch = ev.touches[0];
-
-    if (decided === null) {
-      var dx = Math.abs(touch.clientX - startX);
-      var dy = Math.abs(touch.clientY - startY);
-      if (dx < 8 && dy < 8) return;            // too small to read yet
-      decided = dx > dy ? 'paint' : 'scroll';
-      if (decided === 'scroll') return;
-
-      // Start from where the finger went down, so the first few pixels of the
-      // drag are not dropped.
-      var origin = cellAt(startX, startY);
-      if (!origin) { decided = 'scroll'; return; }
-      strokeDay = origin.day;
-      paint(origin.day, origin.slot);
-      painting = true;
-      lastSlot = origin.slot;
-    }
-
-    ev.preventDefault();                       // this gesture is ours now
-    var cell = cellAt(touch.clientX, touch.clientY);
-    // A finger that strays into the row above must not repaint that day.
-    if (cell && cell.day === strokeDay) paint(cell.day, cell.slot);
-  }, { passive: false });
-
-  function end() {
-    if (painting) { painting = false; lastSlot = -1; render(); }
-    decided = null;
-    strokeDay = -1;
+/* A mouse paints from the press. A finger paints once it moves sideways, or on
+   a tap: up and down stays the window's own scrolling (touch-action: pan-y
+   ends such a gesture with pointercancel). */
+function onDown(ev) {
+  var cell = ev.button === 0 && cellAt(ev.target);
+  if (!cell) return;
+  stroke = { cell: cell, id: ev.pointerId, x: ev.clientX, live: false };
+  if (ev.pointerType === 'mouse') { ev.preventDefault(); begin(); }
+}
+function onMove(ev) {
+  if (!stroke || ev.pointerId !== stroke.id) return;
+  if (!stroke.live) {
+    if (Math.abs(ev.clientX - stroke.x) < 8) return;
+    begin();
   }
-  host.addEventListener('touchend', end);
-  host.addEventListener('touchcancel', end);
+  var cell = cellAt(document.elementFromPoint(ev.clientX, ev.clientY));
+  // A stroke belongs to the day it started in: straying into the next row repaints nothing.
+  if (!cell || cell.week !== stroke.cell.week || cell.day !== stroke.cell.day || cell.slot === stroke.last) return;
+  paintSpan(cell.day, Math.min(stroke.last, cell.slot), Math.max(stroke.last, cell.slot) + cell.n - 1);
+  stroke.last = cell.slot;
+}
+function onUp(ev) {
+  if (!stroke || ev.pointerId !== stroke.id) return;
+  if (!stroke.live) { if (ev.type === 'pointercancel') { stroke = null; return; } begin(); }
+  finish();
 }
 
-/* ---- rendering ---------------------------------------------------------- */
-
-function renderBrushes() {
-  var keys = Object.keys(CATS).concat(['erase', 'text']);
-  fill($('brushes'), keys.map(function (k) {
-    var on = brush === k;
-    var colour = (k === 'erase' || k === 'text') ? 'var(--line2)' : CATS[k].color;
-    return el('button.btn.btn--sm', {
-      type: 'button', 'aria-pressed': String(on),
-      style: 'border-color:' + (on ? colour : 'var(--line2)'),
-      onclick: function () { brush = k; renderBrushes(); }
-    }, [
-      el('i.swatch', { style: 'background:' + (k === 'erase' || k === 'text' ? 'transparent' : colour) + ';border:1px solid ' + colour }),
-      k === 'erase' ? 'Guma' : k === 'text' ? 'Poznámka' : CATS[k].label
-    ]);
-  }));
+/* The keyboard: one cell of each grid is in the tab order, arrows move, Enter and space paint. */
+function onKey(ev) {
+  var cell = cellAt(ev.target);
+  if (!cell) return;
+  if (ev.key === 'Enter' || ev.key === ' ') {
+    ev.preventDefault();
+    stroke = { cell: cell };
+    begin(); finish();
+    return;
+  }
+  var list = cell.week ? win.weekCells : win.quarterCells, row = cell.week ? list.length / 7 : 4;
+  var step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -row, ArrowDown: row }[ev.key];
+  var next = step && list[list.indexOf(cell.node) + step];
+  if (!step) return;
+  ev.preventDefault();
+  if (!next) return;
+  list.forEach(function (n) { n.tabIndex = n === next ? 0 : -1; });
+  next.focus();
 }
 
-function renderGrid() {
-  var routine = store.data.routine;
-  var wake = routine.wake, sleep = routine.sleep;
-
-  // Show an hour either side of the waking day, snapped to whole hours.
-  var gStart = Math.max(0, Math.floor((wake - 60) / 60) * 60);
-  var gEnd = Math.min(1440, Math.ceil((sleep + 60) / 60) * 60);
-  var slots = (gEnd - gStart) / 15;
-  var todayIdx = dowOf(today());   // the logical day: at 01:30 it is still yesterday's row
-
-  var heads = el('div.grid__heads', { style: 'grid-template-columns:repeat(' + slots + ',1fr)' },
-    Array.from({ length: Math.ceil(slots / 4) }, function (_, i) {
-      return el('span', ('0' + Math.floor((gStart + i * 60) / 60)).slice(-2));
-    }));
-
-  var nodes = [el('span'), heads, el('span')];
-
-  DAYS.forEach(function (name, day) {
-    var blocks = blocksFor(day);
-    var hours = Math.round(blocks.reduce(function (a, b) { return a + (b.e - b.s); }, 0) / 6) / 10;
-
-    var cells = [];
-    for (var n = 0; n < slots; n++) {
-      (function (slot) {
-        var minute = slot * 15;
-        var asleep = minute < wake || minute >= sleep;
-        var cat = store.data.routine.grid[day + '-' + slot];
-        var selected = noteSel && blocks.some(function (b) {
-          return b.key === noteSel && minute >= b.s && minute < b.e;
-        });
-        cells.push(el('button.cell' +
-          ((slot + 1) % 4 === 0 ? '.is-mark' : '') +
-          (asleep ? '.is-asleep' : '') +
-          (selected ? '.is-sel' : ''), {
-          type: 'button', 'aria-label': 'Natřít ' + name + ' ' + hhmm(minute),
-          'data-cell': day + '-' + slot,
-          style: asleep ? '' : 'background:' + (cat ? CATS[cat].color + '66' : 'var(--l2)'),
-          onmousedown: function (ev) {
-            ev.preventDefault();
-            painting = false; lastSlot = -1;   // a new drag starts from here
-            paint(day, slot);
-            painting = true; lastSlot = slot;
-          },
-          onmouseenter: function () { if (painting) paint(day, slot); }
-        }));
-      })(gStart / 15 + n);
-    }
-
-    /* Each block names itself on the row, so the week reads without hovering.
-       pointer-events:none in the CSS — the label must not eat the drag. */
-    var span = gEnd - gStart;
-    var labels = blocks.map(function (b) {
-      var len = b.e - b.s;
-      return el('span.grid__label', {
-        title: [b.note || CATS[b.cat].label, b.kind && KINDS[b.kind] ? KINDS[b.kind].label : '', b.room, b.who].filter(Boolean).join(' · '),
-        style: 'left:calc(' + ((b.s - gStart) / span * 100) + '% + 1px);' +
-               'width:calc(' + (len / span * 100) + '% - 2px);border-left-color:' + CATS[b.cat].color
-      }, [
-        el('b', b.note || CATS[b.cat].label),
-        el('em', len >= 60 ? hhmm(b.s) + '–' + hhmm(b.e) : hhmm(b.s))
-      ]);
-    });
-
-    var row = [el('div.grid__cells', { style: 'grid-template-columns:repeat(' + slots + ',1fr)' }, cells)].concat(labels);
-    var noteBlock = noteSel && blocks.filter(function (b) { return b.key === noteSel; })[0];
-    if (noteBlock && !isPhone()) row.push(noteEditor(day, noteBlock, (noteBlock.s - gStart) / span * 100));
-
-    nodes.push(el('span.grid__day' + (day === todayIdx ? '.is-today' : ''), name));
-    nodes.push(el('div.grid__row', row));
-    nodes.push(el('span.grid__hours', hours + ' h'));
-  });
-
-  fill($('routineGrid'), nodes);
-  $('wakeLabelR').textContent = hhmm(wake);
-  $('sleepLabelR').textContent = hhmm(sleep);
-}
-
-/* ---- naming a block -----------------------------------------------------
-   Opens under the block it names. The note is saved on Hotovo, on Enter, or
-   when another block is picked — not per keystroke: every store write
-   rebuilds the grid, and the field would be rebuilt under the cursor.
-   Room and teacher (a class in the timetable) are saved the same way. */
-
-function infoField(key, saved, placeholder, label) {
-  var input = el('input.input', {
-    type: 'text', autocomplete: 'off', maxlength: '80',
-    value: infoDraft && infoDraft[key] != null ? infoDraft[key] : saved,
-    placeholder: placeholder,
-    oninput: function () { infoDraft = Object.assign({}, infoDraft); infoDraft[key] = input.value; }
-  });
-  return el('label.noteedit__field', [el('span', label.toUpperCase()), input]);
-}
-
-/* The class's type: a tag at the top of the block's edge in the calendar. */
-function kindField(saved) {
-  var current = infoDraft && infoDraft.kind != null ? infoDraft.kind : saved;
-  var select = el('select.select', {
-    onchange: function () { infoDraft = Object.assign({}, infoDraft); infoDraft.kind = select.value; }
-  }, [el('option', { value: '' }, '—')].concat(KIND_KEYS.map(function (k) {
-    return el('option', { value: k, selected: current === k ? '' : null }, KINDS[k].label + ' · ' + KINDS[k].word);
-  })));
-  return el('label.noteedit__field.noteedit__field--wide', [el('span', 'TYP VÝUKY'), select]);
-}
-
-function noteEditor(day, block, leftPct, inline) {
-  var saved = (store.data.routine.notes || {})[block.key] || '';
-  var input = el('input.input#noteValue', {
-    type: 'text', autocomplete: 'off', value: noteDraft != null ? noteDraft : saved,
-    placeholder: 'Poznámka — „Laborka“…', 'aria-label': 'Poznámka k bloku',
-    oninput: function () { noteDraft = input.value; }
-  });
-  var where = el('span.noteedit__info', [
-    infoField('room', block.room, 'T2:C2-85', 'Místnost'),
-    infoField('who', block.who, 'Fischer J.', 'Vyučující'),
-    kindField(block.kind)
-  ]);
-  return el('form.noteedit' + (inline ? '.noteedit--inline' : ''), {
-    style: (inline ? '' : 'left:clamp(0px, calc(' + leftPct + '% - 0px), calc(100% - 300px));') +
-           'border-left-color:' + CATS[block.cat].color,
-    onsubmit: function (ev) { ev.preventDefault(); closeNote(); }
-  }, [
-    el('span.is-acc', DAYS[day] + ' ' + hhmm(block.s) + '–' + hhmm(block.e) + ' · ' + CATS[block.cat].label),
-    el('span.row', [input, el('button.btn.btn--accent.btn--sm', { type: 'submit' }, 'Hotovo')]),
-    where
-  ]);
-}
+/* ---- the note, room, teacher and kind of a block ----------------------------
+   Kept while it is typed and saved when a field is left, another block is
+   picked or the window closes. */
 
 function saveNote() {
-  if (!noteSel || (noteDraft == null && infoDraft == null)) return;
-  var r = store.data.routine;
+  if (!sel || !draft) return;
+  var r = store.data.routine, d = draft, key = sel;
+  draft = null;
   var notes = Object.assign({}, r.notes), info = Object.assign({}, r.info);
-  var changed = false;
+  var note = d.note != null ? d.note.trim() : notes[key] || '';
+  var was = info[key] || {}, next = {};
+  ['room', 'who', 'kind'].forEach(function (f) {
+    var v = d[f] != null ? d[f].trim() : was[f] || '';
+    if (v) next[f] = v;
+  });
+  if (note) notes[key] = note; else delete notes[key];
+  if (Object.keys(next).length) info[key] = next; else delete info[key];
+  store.patch('routine', Object.assign({}, r, { notes: notes, info: info }));
+}
+function type(field, value) { draft = Object.assign({}, draft); draft[field] = value; }
 
-  if (noteDraft != null) {
-    var value = noteDraft.trim();
-    if ((notes[noteSel] || '') !== value) {
-      if (value) notes[noteSel] = value; else delete notes[noteSel];
-      changed = true;
-    }
-  }
-  if (infoDraft != null) {
-    var was = info[noteSel] || {};
-    var next = {};
-    ['room', 'who', 'kind'].forEach(function (k) {
-      var v = infoDraft[k] != null ? infoDraft[k].trim() : (was[k] || '');
-      if (v) next[k] = v;
-    });
-    if ((was.room || '') !== (next.room || '') || (was.who || '') !== (next.who || '') || (was.kind || '') !== (next.kind || '')) {
-      if (next.room || next.who || next.kind) info[noteSel] = next; else delete info[noteSel];
-      changed = true;
-    }
-  }
-  noteDraft = null; infoDraft = null;
-  if (changed) store.patch('routine', Object.assign({}, r, { notes: notes, info: info }));
+function buildFields() {
+  var make = function (field, label, placeholder) {
+    var control = ui.input({ maxlength: field === 'note' ? null : 80, placeholder: placeholder,
+      onInput: function (v) { type(field, v); }, onChange: saveNote, onEnter: saveNote });
+    win.inputs[field] = control;
+    return ui.field({ label: label, control: control });
+  };
+  win.kinds = ui.chips({ label: 'Typ výuky', value: null,
+    options: KIND_KEYS.map(function (key) { return { value: key, label: KINDS[key].label.replace(/^./, function (c) { return c.toUpperCase(); }) }; }),
+    onChange: function (v) { type('kind', v || ''); saveNote(); } });
+  win.pick = ui.chips({ kind: 'filter', label: 'Který blok', onChange: function (key) { saveNote(); sel = key || sel; refresh(); } });
+  return [win.pick, el('div.fieldrow', [make('note', 'Poznámka k bloku', 'Třeba Laborka'), make('room', 'Místnost'), make('who', 'Vyučující')]), win.kinds];
 }
 
-function closeNote() {
-  saveNote();
-  noteSel = null;
-  render();
+/* ---- drawing ---------------------------------------------------------------- */
+
+/* The cells stand while the hours do, only their colours change: a drag travels
+   over them, and replacing them under it would end it. */
+function buildGrids() {
+  var r = store.data.routine;
+  var from = Math.max(0, Math.floor((r.wake - 60) / 60)), to = Math.min(24, Math.ceil(r.sleep / 60));
+  if (win.from === from && win.to === to) return;
+  win.from = from; win.to = to;
+  var n = to - from, cell = function (d, slot, len) {
+    return el('button.rcell', { type: 'button', tabindex: '-1', 'data-day': d, 'data-slot': slot, 'data-n': len });
+  };
+  var span = Array.from({ length: n }, function (_, i) { return from + i; });
+  win.days = DAYS.map(function (name, d) {
+    return el('button.rweek__day', { type: 'button', 'aria-label': DAY_NAMES[d], onclick: function () { saveNote(); day = d; sel = null; refresh(); } }, name);
+  });
+  var rows = DAYS.map(function (_, d) { return span.map(function (h) { return cell(String(d), h * 4, 4); }); });
+  var quarters = span.map(function (h) { return [0, 1, 2, 3].map(function (q) { return cell('', h * 4 + q, 1); }); });
+  win.weekCells = [].concat.apply([], rows);
+  win.quarterCells = [].concat.apply([], quarters);
+  win.weekCells[0].tabIndex = win.quarterCells[0].tabIndex = 0;
+
+  win.week.style.setProperty('--n', n);
+  fill(win.week, [el('span'), el('div.rweek__row.rweek__heads', { 'aria-hidden': 'true' }, span.map(function (h, i) { return el('span', i % 3 ? '' : String(h)); }))]
+    .concat([].concat.apply([], rows.map(function (cells, d) { return [win.days[d], el('div.rweek__row', cells)]; }))));
+  win.quarters.style.setProperty('--rows', Math.ceil(n / 3));
+  fill(win.quarters, quarters.map(function (cells, i) { return el('div.rquart__hour', [el('span', String(span[i]))].concat(cells)); }));
 }
 
-/* ---- undo to the state at open ------------------------------------------ */
+function colourOf(d, slot) {
+  if (asleep(slot)) return 'var(--line)';
+  var cat = (store.data.routine.grid || {})[d + '-' + slot];
+  return cat ? catOf(cat).color : 'transparent';
+}
+
+function paintCells() {
+  var chosen = sel ? blocksFor(day).filter(function (b) { return b.key === sel; })[0] : null;
+  win.weekCells.concat(win.quarterCells).forEach(function (node) {
+    var week = node.dataset.day !== '', d = week ? Number(node.dataset.day) : day, slot = Number(node.dataset.slot), n = Number(node.dataset.n);
+    var c = [];
+    for (var i = 0; i < n; i++) c.push(colourOf(d, slot + i));
+    // An hour painted only in part says which part.
+    node.style.background = c.every(function (x) { return x === c[0]; }) ? c[0]
+      : 'linear-gradient(90deg,' + c.map(function (x, i) { return x + ' ' + i * 25 + '% ' + (i + 1) * 25 + '%'; }).join(',') + ')';
+    var hit = c.map(function (_, i) { return blockAt(d, slot + i); }).filter(Boolean)[0];
+    var night = c.every(function (x) { return x === 'var(--line)'; });
+    var words = DAY_NAMES[d] + ' ' + hhmm(slot * 15) + ', ' + (night ? 'spánek' : hit ? [hit.note, catOf(hit.cat).label].filter(Boolean).join(', ') : 'volné');
+    node.setAttribute('aria-label', words);
+    node.title = hit && !night ? words : '';
+    node.classList.toggle('is-asleep', night);
+    node.classList.toggle('is-sel', !!chosen && !week && slot * 15 >= chosen.s && slot * 15 < chosen.e);
+  });
+  win.days.forEach(function (b, d) { b.setAttribute('aria-pressed', String(d === day)); });
+}
 
 function shape(r) {
   return JSON.stringify({ grid: r.grid || {}, notes: r.notes || {}, info: r.info || {}, wake: r.wake, sleep: r.sleep });
 }
+function isDirty() { return !!snapshot && shape(store.data.routine) !== shape(snapshot); }
 
-function isDirty() {
-  return !!snapshot && shape(store.data.routine) !== shape(snapshot);
+function refresh() {
+  if (!win) return;
+  buildGrids();
+  if (!stroke) {
+    var blocks = blocksFor(day);
+    if (!blocks.some(function (b) { return b.key === sel; })) { sel = blocks.length ? blocks[0].key : null; draft = null; }
+  }
+  paintCells();
+  fill(win.dayHead, [DAY_NAMES[day] + ' po čtvrthodinách', el('span.muted-3', hours(minutesOf(day)))]);
+  if (!stroke) paintFields();
+  var r = store.data.routine;
+  win.wake.update({ text: hhmm(r.wake) });
+  win.sleep.update({ text: hhmm(r.sleep) });
+  win.totals.update({ rows: Object.keys(CATS).map(function (key) {
+    var mins = 0;
+    for (var d = 0; d < 7; d++) mins += minutesOf(d, key);
+    return mins ? [CATS[key].label, hours(mins)] : null;
+  }) });
+  var dirty = isDirty();
+  win.revert.disabled = !dirty;
+  win.revert.textContent = dirty ? 'Vrátit změny' : 'Beze změn';
 }
 
-function renderDirty() {
-  var dirty = isDirty();
-  $('routineDirty').hidden = !dirty;
-  var btn = $('revertRoutine');
-  btn.disabled = !dirty;
-  btn.textContent = dirty ? '↶ Vrátit změny' : 'Beze změn';
-  btn.classList.toggle('btn--outlineaccent', dirty);
+function paintFields() {
+  var blocks = blocksFor(day), b = blocks.filter(function (x) { return x.key === sel; })[0];
+  win.fields.hidden = !b;
+  if (!b) return;
+  win.pick.update({ value: sel, options: blocks.map(function (x) {
+    return { value: x.key, label: hhmm(x.s) + ' ' + (x.note || catOf(x.cat).label), color: catOf(x.cat).color };
+  }) });
+  // The field being typed in is left alone.
+  ['note', 'room', 'who'].forEach(function (f) {
+    if (document.activeElement !== win.inputs[f] || !draft) win.inputs[f].update({ value: draft && draft[f] != null ? draft[f] : b[f] });
+  });
+  win.kinds.update({ value: b.kind || null });
+}
+
+/* ---- the window --------------------------------------------------------------- */
+
+function shiftTime(key, dir) {
+  var r = store.data.routine, next = Object.assign({}, r);
+  if (key === 'wake') next.wake = Math.max(180, Math.min(r.sleep - 240, r.wake + dir * 15));
+  else next.sleep = Math.max(r.wake + 240, Math.min(1395, r.sleep + dir * 15));
+  store.patch('routine', next);
 }
 
 function revert() {
   if (!isDirty()) return;
-  noteSel = null; noteDraft = null; infoDraft = null;
-  $('confirmClear').hidden = true;
+  sel = null; draft = null;
   store.patch('routine', Object.assign({}, store.data.routine, JSON.parse(shape(snapshot))));
-  say('Rutina vrácena do stavu při otevření.');
+  say('Rutina je zpátky, jak byla při otevření.');
 }
 
-/* ---- the phone: one day, top to bottom -----------------------------------
-   A week of hours does not fit across 375px, and scrolling a grid sideways
-   while painting it is two gestures fighting. So a phone picks a day and
-   paints it as one column: the hours run down, the finger drags down. */
-
-function renderDayPainter() {
-  var routine = store.data.routine;
-  var wake = routine.wake, sleep = routine.sleep;
-  var gStart = Math.max(0, Math.floor((wake - 60) / 60) * 60);
-  var gEnd = Math.min(1440, Math.ceil((sleep + 60) / 60) * 60);
-  var day = phoneDay;
-  var blocks = blocksFor(day);
-
-  fill($('routineDays'), DAYS.map(function (name, d) {
-    var mins = blocksFor(d).reduce(function (a, b) { return a + (b.e - b.s); }, 0);
-    return el('button.daypick__day', {
-      type: 'button', 'aria-pressed': String(d === day),
-      onclick: function () { saveNote(); noteSel = null; phoneDay = d; render(); }
-    }, [el('span', name), el('em', (Math.round(mins / 6) / 10) + ' h')]);
-  }));
-
-  var nodes = [];
-  for (var slot = gStart / 15; slot < gEnd / 15; slot++) {
-    (function (slot) {
-      var minute = slot * 15;
-      var asleep = minute < wake || minute >= sleep;
-      var cat = routine.grid[day + '-' + slot];
-      var start = blocks.filter(function (b) { return b.s === minute; })[0];
-      var selected = noteSel && blocks.some(function (b) {
-        return b.key === noteSel && minute >= b.s && minute < b.e;
-      });
-      nodes.push(el('button.cell.cell--v' +
-        (minute % 60 === 0 ? '.is-hour' : '') + (asleep ? '.is-asleep' : '') + (selected ? '.is-sel' : ''), {
-        type: 'button', 'aria-label': 'Natřít ' + DAYS[day] + ' ' + hhmm(minute),
-        'data-cell': day + '-' + slot,
-        style: asleep ? '' : 'background:' + (cat ? CATS[cat].color + '66' : 'var(--l2)'),
-        onmousedown: function (ev) {
-          ev.preventDefault();
-          painting = false; lastSlot = -1;
-          paint(day, slot);
-          painting = true; lastSlot = slot;
-        },
-        onmouseenter: function () { if (painting) paint(day, slot); }
-      }, [
-        minute % 60 === 0 ? el('span.cell__time', hhmm(minute)) : null,
-        start ? el('span.cell__name', (start.note || CATS[start.cat].label) +
-          (start.e - start.s >= 60 ? '  ' + hhmm(start.s) + '–' + hhmm(start.e) : '')) : null
-      ]));
-      if (start && start.key === noteSel && isPhone()) nodes.push(noteEditor(day, start, 0, true));
-    })(slot);
-  }
-  fill($('routineCol'), nodes);
-}
-
-/* Touch on the column: every move paints. The cells carry touch-action:none,
-   so the browser does not scroll under the finger; the time gutter beside
-   them and the rest of the sheet still scroll normally. */
-function initColumnTouch(host) {
-  var strokeDay = -1;
-  host.addEventListener('touchstart', function (ev) {
-    var cell = ev.touches.length === 1 && cellAt(ev.touches[0].clientX, ev.touches[0].clientY);
-    if (!cell) return;
-    ev.preventDefault();
-    painting = false; lastSlot = -1;
-    paint(cell.day, cell.slot);
-    painting = true; lastSlot = cell.slot; strokeDay = cell.day;
-  }, { passive: false });
-  host.addEventListener('touchmove', function (ev) {
-    if (!painting || ev.touches.length !== 1) return;
-    ev.preventDefault();
-    var cell = cellAt(ev.touches[0].clientX, ev.touches[0].clientY);
-    if (cell && cell.day === strokeDay) paint(cell.day, cell.slot);
-  }, { passive: false });
-  function end() {
-    if (painting) { painting = false; lastSlot = -1; render(); }
-    strokeDay = -1;
-  }
-  host.addEventListener('touchend', end);
-  host.addEventListener('touchcancel', end);
-}
-
-/* Repaint the cells without rebuilding them.
-   A full render mid-drag replaces the very elements the drag is travelling
-   over, and the new ones never receive the mouseenter that was already on its
-   way — so the stroke dies after one cell. */
-function repaintCells() {
-  var routine = store.data.routine;
-  var cells = sheet.querySelectorAll('.cell');
-  for (var i = 0; i < cells.length; i++) {
-    var node = cells[i];
-    if (node.classList.contains('is-asleep')) continue;
-    var cat = routine.grid[node.getAttribute('data-cell')];
-    node.style.background = cat ? CATS[cat].color + '66' : 'var(--l2)';
-  }
-  renderHourTotals();
-}
-
-function renderHourTotals() {
-  var labels = $('routineGrid').querySelectorAll('.grid__hours');
-  for (var d = 0; d < labels.length; d++) {
-    var mins = blocksFor(d).reduce(function (a, b) { return a + (b.e - b.s); }, 0);
-    labels[d].textContent = (Math.round(mins / 6) / 10) + ' h';
-  }
-}
-
-function renderTotals() {
-  var rows = Object.keys(CATS).map(function (k) {
-    var mins = 0;
-    for (var d = 0; d < 7; d++) {
-      blocksFor(d).forEach(function (b) { if (b.cat === k) mins += b.e - b.s; });
-    }
-    return el('span.wtrow', [
-      el('i.swatch', { style: 'background:' + CATS[k].color }),
-      el('b', CATS[k].label),
-      el('span.bar', el('span.bar__fill', {
-        // 40 h is a full bar: enough headroom for a working week without
-        // flattening everything else against the left edge.
-        style: 'width:' + Math.min(100, Math.round(mins / 2400 * 100)) + '%;background:' + CATS[k].color
-      })),
-      el('em', (Math.round(mins / 6) / 10) + ' h')
-    ]);
+function clearAll() {
+  confirm('Každý natřený blok i jeho poznámka zmizí. Kalendářních událostí se to netýká. Do zavření plánovače to jde vrátit.',
+    { title: 'Vymazat rutinu', ok: 'Vymazat vše', cancel: 'Nechat být', danger: true }).then(function (yes) {
+    if (!yes) return;
+    sel = null; draft = null;
+    store.patch('routine', Object.assign({}, store.data.routine, { grid: {}, notes: {}, info: {} }));
+    say('Rutina je vymazaná. Do zavření plánovače ji jde vrátit.');
   });
-  fill($('weekTotals'), rows);
 }
-
-function render() {
-  if (!sheet || sheet.hidden) return;
-  if (painting) { repaintCells(); renderTotals(); renderDirty(); return; }
-  var hadFocus = document.activeElement && document.activeElement.id === 'noteValue';
-  renderBrushes();
-  renderGrid();
-  renderDayPainter();
-  renderTotals();
-  renderDirty();
-  if (hadFocus && $('noteValue')) $('noteValue').focus();
-}
-
-/* ---- open / close ------------------------------------------------------- */
 
 export function openRoutine(open) {
-  if (!sheet) return;
-  if (!open) saveNote();
-  sheet.hidden = !open;
-  snapshot = open ? JSON.parse(shape(store.data.routine)) : null;
-  noteSel = null; noteDraft = null; infoDraft = null;
-  $('confirmClear').hidden = true;
-  if (open) render();
+  if (!open) { if (win) win.close(); return; }
+  if (win || !alive) return;
+  snapshot = JSON.parse(shape(store.data.routine));
+  sel = null; draft = null; stroke = null;
+  day = dowOf(today());
+  var w = win = { inputs: {}, week: el('div.rweek'), quarters: el('div.rquart'), dayHead: el('h3.sideh'), fields: el('div.rfields') };
+  w.grids = el('div', [w.week, w.dayHead, w.quarters]);
+  w.wake = ui.stepper({ label: 'Vstávání', onStep: function (dir) { shiftTime('wake', dir); } });
+  w.sleep = ui.stepper({ label: 'Spánek', onStep: function (dir) { shiftTime('sleep', dir); } });
+  w.totals = ui.readout({ rows: [] });
+  fill(w.fields, buildFields());
+  w.grids.addEventListener('pointerdown', onDown);
+  w.grids.addEventListener('keydown', onKey);
+  ['pointermove', 'pointerup', 'pointercancel'].forEach(function (t) { window.addEventListener(t, t === 'pointermove' ? onMove : onUp); });
+
+  var modal = openModal({
+    title: 'Plánovač rutiny', wide: true,
+    mount: function (body) {
+      fill(body, [
+        el('p.muted-3', 'Vyber štětec a natři hodiny, tažením do strany víc najednou. Šedé hodiny jsou spánek.'),
+        ui.chips({ label: 'Štětec', value: brush,
+          options: Object.keys(CATS).map(function (key) { return { value: key, label: CATS[key].label, color: CATS[key].color }; }).concat([{ value: 'erase', label: 'Guma' }]),
+          onChange: function (v, node) { if (v) brush = v; else node.update({ value: brush }); } }),
+        w.grids, w.fields,
+        el('div.lines', [ui.setting({ title: 'Vstávání', control: w.wake }), ui.setting({ title: 'Spánek', control: w.sleep })]),
+        el('h3.sideh', 'Týden v kostce'),
+        w.totals
+      ]);
+    },
+    actions: [
+      { label: 'Hotovo', kind: 'accent' },
+      { label: 'Beze změn', run: revert },
+      { label: 'Vymazat vše', kind: 'dangerghost', run: clearAll }
+    ],
+    onClose: function () {
+      saveNote();
+      ['pointermove', 'pointerup', 'pointercancel'].forEach(function (t) { window.removeEventListener(t, t === 'pointermove' ? onMove : onUp); });
+      win = null; snapshot = null; stroke = null; sel = null;
+    }
+  });
+  w.close = modal.close;
+  w.revert = modal.el.querySelectorAll('.sheet__foot .btn')[1];
+  refresh();
 }
 
-/* ---- wiring ------------------------------------------------------------- */
+/* ---- the page's side ------------------------------------------------------------ */
 
 export function initRoutine() {
-  sheet = $('routinePanel');
-  if (!sheet) return;
   alive = true;
-
-  $('routineClose').addEventListener('click', function () { openRoutine(false); });
-  $('routineDone').addEventListener('click', function () { openRoutine(false); });
-  sheet.addEventListener('click', function (ev) { if (ev.target === sheet) openRoutine(false); });
-
-  /* Capture phase, like the other sheets: Escape has to close this rather than
-     reach the interrupt handler on document. */
-  function onKey(ev) {
-    if (ev.key === 'Escape' && sheet && !sheet.hidden) {
-      openRoutine(false);
-      ev.stopImmediatePropagation();
-      ev.preventDefault();
-    }
-  }
-  document.addEventListener('keydown', onKey, true);
-  cleanups.push(function () { document.removeEventListener('keydown', onKey, true); });
-
-  initTouchPainting($('routineGrid'));
-  initColumnTouch($('routineCol'));
-
-  // A drag that ends outside the grid still has to stop painting.
-  function onUp() {
-    if (!painting) return;
-    painting = false; lastSlot = -1;
-    render();                         // one full rebuild when the stroke ends
-  }
-  window.addEventListener('mouseup', onUp);
-  cleanups.push(function () { window.removeEventListener('mouseup', onUp); });
-
-  function shiftTime(key, delta) {
-    var r = store.data.routine;
-    var next = Object.assign({}, r);
-    if (key === 'wake') next.wake = Math.max(180, Math.min(r.sleep - 240, r.wake + delta));
-    else next.sleep = Math.max(r.wake + 240, Math.min(1395, r.sleep + delta));
-    store.patch('routine', next);
-  }
-
-  $('wakeDownR').addEventListener('click', function () { shiftTime('wake', -15); });
-  $('wakeUpR').addEventListener('click', function () { shiftTime('wake', 15); });
-  $('sleepDownR').addEventListener('click', function () { shiftTime('sleep', -15); });
-  $('sleepUpR').addEventListener('click', function () { shiftTime('sleep', 15); });
-
-  $('revertRoutine').addEventListener('click', revert);
-  $('revertRoutineStrip').addEventListener('click', revert);
-
-  $('askClearGrid').addEventListener('click', function () { $('confirmClear').hidden = false; });
-  $('cancelClearGrid').addEventListener('click', function () { $('confirmClear').hidden = true; });
-  $('clearGrid').addEventListener('click', function () {
-    noteSel = null; noteDraft = null; infoDraft = null;
-    $('confirmClear').hidden = true;
-    store.patch('routine', Object.assign({}, store.data.routine, { grid: {}, notes: {}, info: {} }));
-    say('Rutina vymazána. Do zavření plánovače jde vrátit.');
-  });
-
-  store.onChange(function () { if (alive) render(); });
-  /* A new day (core/clock.js) moves the grid's "today" mark; a phone left on
-     today's column follows it into the next one, one moved by hand stays. */
+  if (hooked) return;
+  hooked = true;
+  store.onChange(function () { if (alive) refresh(); });
+  // A new day (core/clock.js): a planner left on today's row follows it into the next one.
   bus.on('day', function (d) {
-    if (!alive) return;
-    if (phoneDay === dowOf(d.from)) phoneDay = dowOf(d.to);
-    render();
+    if (!alive || !win) return;
+    if (day === dowOf(d.from)) { saveNote(); day = dowOf(d.to); sel = null; }
+    refresh();
   });
 }
 
-/** The plugin went away on this page: listeners that cannot be removed go quiet. */
+/** The plugin went away on this page: its window closes, its listeners go quiet. */
 export function disposeRoutine() {
+  openRoutine(false);
   alive = false;
-  cleanups.splice(0).forEach(function (fn) { try { fn(); } catch (e) { /* gone */ } });
-  sheet = null;
 }

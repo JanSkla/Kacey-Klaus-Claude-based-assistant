@@ -1,7 +1,7 @@
 {
   "id": "tasks",
   "name": "Úkoly",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Úkoly s termínem a štítkem, seznam u úkolu (běžec na telefonu, plovoucí okna na počítači), focus, dnešní úkoly. Poskytuje tasks.v1 (revize + 409, generované úkoly noci).",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",

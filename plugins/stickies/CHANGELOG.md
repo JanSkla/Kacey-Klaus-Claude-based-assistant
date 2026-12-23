@@ -1,5 +1,9 @@
 # Changelog — stickies
 
+## 1.0.2 — 2026-12-23
+
+- Nový vzhled „Signál“ (KC 2.0.14). Lístečky vypadají jako ostatní okna, smazání všech se potvrzuje v červeném okně.
+
 ## 1.0.1 — 2026-12-23
 
 - Nový vzhled „Signál“: místo v menu a prvky v horní liště podle nového návrhu.

@@ -7,7 +7,7 @@
    desktops — until the owner deletes it: × in the corner asks "Smazat
    lísteček?" in a strip under the bar (Nechat · Smazat), every note, until
    answered. The header's bin, left of the note button and dimmed while there
-   is no note, deletes them all — after its own question — and its Vrátit
+   is no note, deletes them all (a red window asks first) and its Vrátit
    brings the whole batch back. Kacey writes and clears them too (app_sticky).
 
    Kacey 2: the stickies plugin (client/index.js mounts the header chip and
@@ -24,7 +24,7 @@
    on a 390px one.
    ========================================================================= */
 
-import { $, el, bus, say } from '/js/sdk/kit.js';
+import { $, el, bus, say, confirm } from '/js/sdk/kit.js';
 import { iconHtml } from '/js/sdk/ui.js';
 import { MAX, SIZE, count } from '../shared/stickies.js';
 
@@ -73,7 +73,7 @@ function load() {
   }).catch(function (err) {
     loadFailed = true;
     paintAll();
-    if (!isNetwork(err)) say('Lístečky se nepodařilo načíst — ' + err.message);
+    if (!isNetwork(err)) say('Lístečky se nepodařilo načíst: ' + err.message);
   });
 }
 
@@ -99,7 +99,7 @@ function flush(id, keepalive) {
   var opts = json('PATCH', part);
   if (keepalive) opts.keepalive = true;
   return api('/' + encodeURIComponent(id), opts).then(function () {
-    if (offlineSaid && !Object.keys(dirty).length) { offlineSaid = false; say('Připojeno — lístečky jsou uložené.'); }
+    if (offlineSaid && !Object.keys(dirty).length) { offlineSaid = false; say('Připojeno, lístečky jsou uložené.'); }
   }).catch(function (err) {
     if (err.status === 404) {
       // Deleted elsewhere in the meantime: it goes here too.
@@ -110,8 +110,8 @@ function flush(id, keepalive) {
     // Kept, under anything typed since, for the next try.
     dirty[id] = Object.assign({}, part, dirty[id] || {});
     if (isNetwork(err)) {
-      if (!offlineSaid) { offlineSaid = true; say('Jsi offline — lísteček uložím, až se připojím.'); }
-    } else say('Lísteček se nepodařilo uložit — ' + err.message);
+      if (!offlineSaid) { offlineSaid = true; say('Jsi offline, lísteček uložím, až se připojím.'); }
+    } else say('Lísteček se nepodařilo uložit: ' + err.message);
     clearTimeout(flushTimer[id]);
     flushTimer[id] = setTimeout(function () { flush(id); }, 15000);
   });
@@ -123,8 +123,8 @@ function flushAll(keepalive) { Object.keys(dirty).forEach(function (id) { flush(
 
 function create() {
   if (creating) return;
-  if (notes.length >= MAX) { say('Víc lístečků se nevejde — nejdřív nějaký smaž.'); return; }
-  if (!online) { say('Jsi offline — lísteček přidám, až se připojím.'); return; }
+  if (notes.length >= MAX) { say('Víc lístečků se nevejde, nejdřív nějaký smaž.'); return; }
+  if (!online) { say('Jsi offline, lísteček přidám, až se připojím.'); return; }
   var k = notes.length % 6;
   creating = true;
   api('', json('POST', { x: Math.max(0, window.innerWidth - W - 32 - k * 28), y: 72 + k * 28, w: W, h: H }))
@@ -135,7 +135,7 @@ function create() {
       if (rec) rec.text.focus();
     })
     .catch(function (err) {
-      say(isNetwork(err) ? 'Jsi offline — lísteček přidám, až se připojím.' : err.message);
+      say(isNetwork(err) ? 'Jsi offline, lísteček přidám, až se připojím.' : err.message);
     })
     .then(function () { creating = false; });
 }
@@ -151,7 +151,7 @@ function remove(id) {
   }).catch(function (err) {
     if (err.status === 404) { gone(id); return; }
     if (rec) disarm(rec);
-    say(isNetwork(err) ? 'Jsi offline — smazat půjde, až se připojím.' : 'Smazat se nepovedlo — ' + err.message);
+    say(isNetwork(err) ? 'Jsi offline, smazat půjde, až se připojím.' : 'Smazat se nepovedlo: ' + err.message);
   });
 }
 
@@ -164,18 +164,12 @@ function gone(id) {
 /* ---- Smazat všechny lístečky --------------------------------------------- */
 
 
-function askAll(open) {
-  var drop = $('stickyAllDrop'), btn = $('stickyAllBtn');
-  if (!drop) return;
-  if (open && !notes.length) open = false;
-  drop.hidden = !open;
-  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-  if (open) {
-    $('stickyAllTitle').textContent = notes.length === 1 ? 'Smazat lísteček?' : 'Smazat všechny lístečky?';
-    $('stickyAllSub').textContent = count(notes.length) + ' zmizí ze všech stránek i z ostatních počítačů. Hned potom je půjde vrátit.';
-    $('stickyAllGo').textContent = notes.length === 1 ? 'Smazat' : 'Smazat všechny';
-    $('stickyAllKeep').focus();
-  }
+function askAll() {
+  if (!notes.length) return;
+  var one = notes.length === 1;
+  confirm((one ? 'Lísteček zmizí' : 'Všechny lístečky zmizí') + ' ze všech stránek i z ostatních počítačů. Hned potom ' + (one ? 'ho' : 'je') + ' půjde vrátit.',
+    { title: one ? 'Smazat lísteček' : 'Smazat lístečky', ok: one ? 'Smazat' : 'Smazat všechny', cancel: 'Nechat', danger: true })
+    .then(function (yes) { if (yes) removeAll(); });
 }
 
 /** The header bin stays put (nothing beside it moves) and follows the notes: dimmed while there is none. */
@@ -184,15 +178,11 @@ function paintAll() {
   if (!btn) return;
   btn.disabled = !notes.length;
   btn.title = notes.length ? 'Smazat všechny lístečky'
-    : loadFailed ? 'Lístečky se nenačetly — zkusím to znovu, až se připojím.' : 'Žádné lístečky ke smazání';
-  if (!notes.length) askAll(false);
-  else if (!$('stickyAllDrop').hidden) askAll(true);
+    : loadFailed ? 'Lístečky se nenačetly, zkusím to znovu, až se připojím.' : 'Žádné lístečky ke smazání';
 }
 
 function removeAll() {
-  if (!online) { askAll(false); say('Jsi offline — smazat půjde, až se připojím.'); return; }
-  var go = $('stickyAllGo');
-  go.disabled = true;
+  if (!online) { say('Jsi offline, smazat půjde, až se připojím.'); return; }
   // What is still on its way out goes first, so Vrátit brings back the last text.
   Promise.all(Object.keys(dirty).map(function (id) { return flush(id); })).then(function () {
     return api('?origin=' + ORIGIN, { method: 'DELETE' });
@@ -201,16 +191,14 @@ function removeAll() {
     Object.keys(flushTimer).forEach(function (id) { clearTimeout(flushTimer[id]); });
     notes = [];
     dirty = {};
-    askAll(false);
     paint();
     if (list.length) {
       offerBackAll(list.map(function (n) { return n.id; }),
         list.length === 1 ? 'Lísteček smazán.' : 'Smazáno ' + count(list.length) + '.');
     }
   }).catch(function (err) {
-    askAll(false);
-    say(isNetwork(err) ? 'Jsi offline — smazat půjde, až se připojím.' : 'Smazat se nepovedlo — ' + err.message);
-  }).then(function () { go.disabled = false; });
+    say(isNetwork(err) ? 'Jsi offline, smazat půjde, až se připojím.' : 'Smazat se nepovedlo: ' + err.message);
+  });
 }
 
 /* Vrátit for a whole batch: one request, as many as fit back (POST /api/stickies/restore). */
@@ -222,30 +210,12 @@ function offerBackAll(ids, msg) {
         var back = out.stickies || [];
         back.forEach(function (n) { if (n && !noteOf(n.id)) notes.push(n); });
         paint();
-        if (back.length < ids.length) say('Vrátila jsem ' + count(back.length) + ' — víc se nevejde.');
+        if (back.length < ids.length) say('Vrátila jsem ' + count(back.length) + ', víc se nevejde.');
       }).catch(function (err) {
-        say(isNetwork(err) ? 'Jsi offline — vrátit půjde, až se připojím.' : err.message);
+        say(isNetwork(err) ? 'Jsi offline, vrátit půjde, až se připojím.' : err.message);
       });
     }
   });
-}
-
-function initAll() {
-  var btn = $('stickyAllBtn');
-  if (!btn) return;
-  btn.addEventListener('click', function () { askAll($('stickyAllDrop').hidden); });
-  $('stickyAllKeep').addEventListener('click', function () { askAll(false); btn.focus(); });
-  $('stickyAllGo').addEventListener('click', removeAll);
-  docKey = function (ev) {
-    var drop = $('stickyAllDrop');
-    if (ev.key === 'Escape' && drop && !drop.hidden) { askAll(false); btn.focus(); }
-  };
-  docDown = function (ev) {
-    var drop = $('stickyAllDrop');
-    if (drop && !drop.hidden && !ev.target.closest('#stickyAll')) askAll(false);
-  };
-  document.addEventListener('keydown', docKey);
-  document.addEventListener('pointerdown', docDown);
 }
 
 function offerBack(note, msg) {
@@ -254,7 +224,7 @@ function offerBack(note, msg) {
     run: function () {
       api('/' + encodeURIComponent(note.id) + '/restore', json('POST', {}))
         .then(function (out) { if (!noteOf(out.sticky.id)) notes.push(out.sticky); paint(); })
-        .catch(function (err) { say(isNetwork(err) ? 'Jsi offline — vrátit půjde, až se připojím.' : err.message); });
+        .catch(function (err) { say(isNetwork(err) ? 'Jsi offline, vrátit půjde, až se připojím.' : err.message); });
     }
   });
 }
@@ -295,7 +265,7 @@ function build(n) {
   var rec = {};
   var text = el('textarea.sticky__text', {
     'aria-label': 'Text lístečku', maxlength: '2000',
-    placeholder: 'Napiš si, co chceš mít na očích…'
+    placeholder: 'Napiš si, co chceš mít na očích'
   });
   text.value = n.text || '';
   text.addEventListener('input', function () { change(id, { text: text.value }, 600); });
@@ -317,7 +287,7 @@ function build(n) {
   }, '×');
 
   var bar = el('div.sticky__bar', [
-    el('span.sticky__kicker', 'LÍSTEČEK'),
+    el('span.sticky__kicker', 'Lísteček'),
     x
   ]);
   var box = el('div.sticky', { role: 'note', 'data-id': id }, [bar, ask, text]);
@@ -409,27 +379,14 @@ function onConn(st) {
   else reloadSoon();
 }
 
-/** The header chip: the bin (Smazat všechny lístečky, with its question) and the note button. */
+/** The header chip: the bin (Smazat všechny lístečky) and the note button. */
 export var CHIP_HTML =
-  '<span class="stickyall desk-only" id="stickyAll">' +
-    '<button type="button" class="iconbtn stickyall__btn" id="stickyAllBtn" aria-label="Smazat všechny lístečky" title="Žádné lístečky ke smazání" aria-expanded="false" aria-controls="stickyAllDrop" disabled>' +
-      '' + iconHtml('bin') + '' +
-    '</button>' +
-    '<div class="stickyall__drop confirm" id="stickyAllDrop" role="alertdialog" aria-labelledby="stickyAllTitle" hidden>' +
-      '<span><b id="stickyAllTitle">Smazat všechny lístečky?</b>' +
-      '<em id="stickyAllSub">Zmizí ze všech stránek i z ostatních počítačů. Hned potom je půjde vrátit.</em></span>' +
-      '<button type="button" class="btn push" id="stickyAllKeep">Nechat</button>' +
-      '<button type="button" class="btn btn--dangerfill" id="stickyAllGo">Smazat všechny</button>' +
-    '</div>' +
-  '</span>' +
-  '<button type="button" class="iconbtn desk-only" id="stickyBtn" aria-label="Nový lísteček" title="Nový lísteček — zůstane na očích na každé stránce">' +
-    '' + iconHtml('note') + '' +
-  '</button>';
+  '<button type="button" class="iconbtn desk-only stickyall" id="stickyAllBtn" aria-label="Smazat všechny lístečky" title="Žádné lístečky ke smazání" disabled>' + iconHtml('bin') + '</button>' +
+  '<button type="button" class="iconbtn desk-only" id="stickyBtn" aria-label="Nový lísteček" title="Nový lísteček, zůstane na očích na každé stránce">' + iconHtml('note') + '</button>';
 
 var winOnline = function () { if (alive()) flushAll(); };
 var winHide = function () { flushAll(true); };
 var winResize = function () { paint(); };
-var docKey = null, docDown = null;
 var connHooked = false;   // core/bus has no off(): hooked once per page, guarded by alive()
 
 /** Mount the header chip (chipEl gets CHIP_HTML) and the notes layer (inside layerHost).
@@ -442,7 +399,8 @@ export function initStickies(chipEl, layerHost, isAlive) {
   layerHost.appendChild(layer);
   var btn = $('stickyBtn');
   if (btn) btn.addEventListener('click', create);
-  initAll();
+  var bin = $('stickyAllBtn');
+  if (bin) bin.addEventListener('click', askAll);
   if (!connHooked) { connHooked = true; bus.on('conn', onConn); }
   window.addEventListener('online', winOnline);
   window.addEventListener('pagehide', winHide);
@@ -458,8 +416,6 @@ export function disposeStickies() {
   window.removeEventListener('online', winOnline);
   window.removeEventListener('pagehide', winHide);
   window.removeEventListener('resize', winResize);
-  if (docKey) document.removeEventListener('keydown', docKey);
-  if (docDown) document.removeEventListener('pointerdown', docDown);
   if (layer && layer.parentNode) layer.parentNode.removeChild(layer);
   layer = null; notes = []; nodes = {}; dirty = {}; flushTimer = {};
 }

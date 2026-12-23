@@ -1,32 +1,21 @@
 /* =========================================================================
-   Lístečky — the note-only rules (stickies plugin; moved from public/styles.css,
-   Kacey 1 2026-10-22). The floating window itself (.stickies layer, .sticky,
-   __bar, __kicker, __x) stays in the shell's styles.css: the tasks plugin's
-   runwins share it. The notes' layer sits in the skeleton's #overlayLayer.
+   Lístečky — the note-only rules. The floating window itself (.stickies layer,
+   .sticky, __bar, __kicker, __x) stays in the shell's styles.css: the tasks
+   plugin's lists share it. The notes' layer sits in the skeleton's #overlayLayer.
    ========================================================================= */
 .overlaylayer__item > .stickies { pointer-events: none; }
-/* × asks in a strip under the bar: the .confirm look, small enough for a 180px note. */
-.sticky__ask {
-  flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 6px 6px; padding: 8px 8px 8px 10px;
-  background: var(--l2); border-left: 4px solid var(--err); border-bottom: 1px solid var(--err); cursor: default;
-}
+/* × asks in a strip under the bar, small enough for a 180px note. */
+.sticky__ask { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 10px; border-bottom: 2px solid var(--err); cursor: default; }
+.sticky__ask[hidden] { display: none; }
 .sticky__ask b { flex: 1; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .sticky__askbtns { display: flex; gap: 6px; margin-left: auto; }
 .sticky__askbtns .btn { min-height: 26px; padding: 2px 10px; font-size: 12px; }
-.sticky.is-asking { border-color: var(--err); border-top-color: var(--c); }
+.sticky.is-asking { border-color: var(--err); }
+.sticky.is-asking .sticky__bar { background: var(--err); color: var(--on-err); border-color: var(--err); }
 .sticky.is-asking .sticky__text { opacity: .5; }
-/* Smazat všechny lístečky: the header bin and its question dropping below it (like .mini__drop). */
-.stickyall { position: relative; display: flex; }
-.stickyall__btn:hover:not(:disabled), .stickyall__btn[aria-expanded="true"] { color: var(--err); }
-.stickyall__btn:disabled { cursor: default; background: none; color: var(--ink3); }
-.stickyall__drop {
-  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; width: 360px;
-  border: 1px solid var(--line2); border-left: 4px solid var(--err); border-bottom-color: var(--err);
-  box-shadow: 0 8px 24px rgb(0 0 0 / .5); gap: 12px;
-}
-.stickyall__drop > span { flex: 1 0 100%; }
+.stickyall:disabled { cursor: default; background: none; color: var(--ink3); }
 .sticky__text {
-  flex: 1; min-height: 0; width: 100%; padding: 2px 12px 14px; resize: none; border: 0; outline: none;
-  background: none; color: var(--ink); font: inherit; font-size: 14px; line-height: 1.5;
+  flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: 8px 12px; resize: none; border: 0; outline: none;
+  background: none; color: var(--ink); font: inherit; font-size: 13px; line-height: 19px;
 }
 .sticky__text::placeholder { color: var(--ink3); }

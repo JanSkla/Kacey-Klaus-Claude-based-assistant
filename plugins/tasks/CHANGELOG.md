@@ -1,5 +1,9 @@
 # tasks — changelog
 
+## 1.0.5 — 2026-12-23
+
+- Nový vzhled „Signál“ (KC 2.0.14). Seznamy na stránce mají rámeček a stín stejný jako lístečky.
+
 ## 1.0.4 — 2026-12-23
 
 - Nový vzhled „Signál“ (KC 2.0.8).

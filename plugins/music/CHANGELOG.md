@@ -1,5 +1,9 @@
 # music — changelog
 
+## 1.0.7 — 2026-12-23
+
+- Nový vzhled „Signál“ (KC 2.0.14). Přehrávač se otevírá jako okno Hraje, i na telefonu. Nastavení má přepínač a posuvník.
+
 ## 1.0.6 — 2026-12-23
 
 - Přehrávač v horní liště je v užším okně (do 1000 px) kratší, aby se vešel název stránky.

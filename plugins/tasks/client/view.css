@@ -97,12 +97,10 @@ body[data-view="focus"] :is(.top, .sidenav, .tabbar) { display: none; }
 .runpage__in { width: min(560px, 100%); }
 .runpage__in > .row { margin-top: 10px; }
 
-.runwin { min-width: 280px; min-height: 240px; background: var(--bg); border: 2px solid var(--ink); box-shadow: none; }
-.runwin.is-dragging { border-color: var(--ink); }
-.runwin:focus-within { border-color: var(--ink); outline: 0; }
+.runwin { min-width: 280px; min-height: 240px; }
 .runwin.is-flash { animation: runwinFlash 600ms cubic-bezier(.2, 0, .38, .9); }
-@keyframes runwinFlash { 0%, 40% { box-shadow: -5px 0 0 var(--px1), 5px 0 0 var(--px2); } 100% { box-shadow: 0 0 0 transparent; } }
-.runwin__bar { height: 30px; gap: 12px; padding: 0 0 0 12px; background: var(--acc); color: var(--on-acc); border-bottom: 2px solid var(--ink); box-sizing: border-box; }
+@keyframes runwinFlash { 0%, 40% { box-shadow: -5px 0 0 var(--px1), 5px 0 0 var(--px2); } }
+.runwin__bar { gap: 12px; }
 .runwin__title { flex: 1; min-width: 0; margin: 0; font-family: var(--pix); font-size: 18px; font-weight: 600; line-height: 28px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .runwin__count { flex: none; font-size: 11px; }
 .runwin__body { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px 0; }
