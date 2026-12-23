@@ -4,10 +4,7 @@
    banner, and the Pluginy page (views/plugins.js). Linked at boot by
    views/plugins.js / core/plugins.js.
 
-   Tokens and components only (DESIGN.md §2, §3): square, monospace, the one
-   accent; rows are `.srow` + `.switch`, confirmations `.confirm`, the banner
-   is drawn like `.uptoast`. Mobile first; the desktop additions sit in the
-   min-width: 761px block at the end.
+   Tokens and components only (DESIGN.md §2, §3).
    ========================================================================= */
 
 /* ---- the layers ---------------------------------------------------------- */
@@ -35,130 +32,32 @@
 .msg--card { display: flex; flex-direction: column; gap: 4px; }
 .msg--card > * { max-width: 100%; }
 
-/* ---- the restart banner (global, drawn like .uptoast) -------------------- */
+/* ---- the restart notice (global): a window in the corner ------------------- */
 
-.rbanner {
-  position: fixed; left: 10px; right: 10px; top: calc(62px + env(safe-area-inset-top)); z-index: 40; display: flex;
-  background: var(--l1); border: 1px solid var(--line2); border-left: 3px solid var(--warn); box-shadow: 0 2px 6px rgb(0 0 0 / .5);
-}
+.rbanner { position: fixed; left: 10px; right: 10px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 40; background: var(--bg); }
 .rbanner[hidden] { display: none; }
-.rbanner[data-st="busy"] { border-left-color: var(--mark); }
-.rbanner__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; }
-.rbanner__title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
-.rbanner__sub { margin: 0; font-size: 13px; color: var(--ink2); }
-.rbanner__list { margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink2); }
-.rbanner__list b { font-weight: 600; color: var(--ink); }
-.rbanner__acts { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
-.rbanner__acts .btn { min-height: 44px; padding: 0 16px; }
-.rbanner__dot { width: 10px; height: 10px; flex: none; background: var(--acc); animation: pulseDot 1.4s infinite; }
+.rbanner__body { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px 14px; }
+.rbanner__body .row { margin-top: 8px; }
 .is-embed .rbanner { display: none !important; }
-/* On the Pluginy page its own strip carries the button; the banner shows only while restarting. */
+/* The Pluginy page has the same under Změny; there it shows only while restarting. */
 body[data-view="plugins"] .rbanner:not([data-st]) { display: none; }
 
-/* ---- the Pluginy page ----------------------------------------------------- */
+/* ---- a plugin's window (Pluginy) -------------------------------------------- */
 
-.view--plugins { grid-template-columns: minmax(0, 1fr); }
-.plugins { min-height: 0; }
-.plugins__meta { font-size: 13px; }
-.plugins__body { display: flex; flex-direction: column; gap: 12px; padding: 4px 12px 16px; }
+.plugwin { display: flex; flex-direction: column; gap: 6px; }
+.plugwin > * { flex: none; }
+.plugwin__err { margin: 6px 0; font-size: 12px; line-height: 1.5; color: var(--err); overflow-wrap: anywhere; }
+.plugwin__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 10px; margin: 8px 0; }
+.plugwin__fields > .field.field { margin: 0; }
+.plugwin__all { margin-top: 6px; }
+.plugwin__all summary { min-height: 32px; display: flex; align-items: center; font-size: 12px; font-weight: 600; cursor: pointer; }
+.plugwin__all summary::before { content: "+"; width: 16px; font-weight: 500; color: var(--ink3); }
+.plugwin__all[open] summary::before { content: "−"; }
+.plugwin__all .readout__row { align-items: baseline; }
+.plugwin__all dt { flex: 0 0 auto; max-width: 50%; overflow-wrap: anywhere; }
+.plugwin__all dd { min-width: 0; text-align: right; color: var(--ink2); overflow-wrap: anywhere; }
+.plugwin__stage { min-height: calc(var(--rows, 2) * 96px); padding: 10px; border: 1px dashed var(--line2); overflow: auto; }
+.plugwin__stage[hidden] { display: none; }
 
-/* The page's own copy of the restart notice (stays when the banner is put off). */
-.plugins__restart {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; padding: 10px 14px;
-  background: var(--warn-dim); border-left: 3px solid var(--warn);
-}
-.plugins__restart[hidden] { display: none; }
-.plugins__restarttext { flex: 1 1 220px; min-width: 0; }
-.plugins__restarttext b { display: block; font-size: 14px; font-weight: 600; }
-.plugins__restarttext em { display: block; font-size: 13px; font-style: normal; color: var(--ink2); overflow-wrap: anywhere; }
-
-/* The import review report. */
-.plugins__review { margin-top: 8px; padding: 12px 14px; background: var(--l2); border-left: 3px solid var(--mark); }
-.plugins__review[hidden] { display: none; }
-.plugins__review[data-st="ok"] { border-left-color: var(--ok); }
-.plugins__review[data-st="err"] { border-left-color: var(--err); }
-.plugins__reviewhead { display: flex; align-items: center; gap: 12px; }
-.plugins__reviewhead b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
-
-.plugins__list { display: flex; flex-direction: column; }
-
-/* One plugin. */
-.plug { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
-.plug .srow { border-bottom: 0; }
-.plug__row { align-items: flex-start; }
-.plug__row .switch { margin-top: 2px; }
-.plug__row .srow__state { min-width: 0; padding-top: 2px; }
-.plug .plug__name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
-.plug__ver { font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
-.plug__badges { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-.plug__badge { padding: 1px 6px; font-size: 12px; color: var(--ink2); border: 1px solid var(--line2); white-space: nowrap; }
-.plug__badge--acc { color: var(--mark); border-color: var(--mark); }
-.plug__state--err { color: var(--err); }
-.plug[data-st="off"] .plug__name > span:first-child { color: var(--ink2); }
-.plug__err { margin: 0 0 8px; padding: 6px 10px; font-size: 13px; color: var(--ink); background: var(--l2); border-left: 3px solid var(--err); overflow-wrap: anywhere; }
-.plug__confirm { margin: 0 0 8px; padding: 12px 14px; }
-.plug__confirm > div { flex: 1 1 220px; min-width: 0; }
-.plug__acts { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 2px 0 6px; }
-.plug__acts .link { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
-.plug__tick { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; color: var(--ink2); cursor: pointer; }
-
-/* Inspect. */
-.plug__inspect { padding: 4px 0 12px; }
-.plug__inspect[hidden] { display: none; }
-.plug__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
-.plug__sec { min-width: 0; }
-.plug__cap2 { margin: 14px 0 6px; font-size: 11px; letter-spacing: .08em; color: var(--ink3); }
-.plug__cap2:first-child { margin-top: 4px; }
-.plug__dl { margin: 0; }
-.plug__dlrow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.plug__dlrow dt { font-size: 12px; letter-spacing: .06em; color: var(--ink3); }
-.plug__dlrow dd { margin: 0; min-width: 0; font-size: 13px; color: var(--ink2); overflow-wrap: anywhere; }
-.plug__chips { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; }
-.plug__code { font-family: var(--mono); font-size: 12px; padding: 1px 6px; background: var(--l2); color: var(--ink); overflow-wrap: anywhere; }
-.plug__none { margin: 0; font-size: 13px; color: var(--ink3); }
-.plug__live { font-size: 12px; color: var(--ok); }
-.plug__line { margin: 8px 0; font-size: 13px; color: var(--ink2); overflow-wrap: anywhere; }
-.plug__meta { font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-.plug__tables { display: flex; flex-direction: column; gap: 8px; }
-.plug__table { padding: 8px 10px; background: var(--l2); }
-.plug__tablehead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.plug__cols { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
-.plug__col { font-size: 12px; color: var(--ink3); }
-.plug__col b { font-weight: 400; color: var(--ink2); }
-
-.plug__tool .srow__text b, .plug__setting .srow__text b { font-size: 14px; }
-.plug__input { width: 160px; max-width: 45%; flex: none; }
-
-.plug__health { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; }
-.plug__dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--ink3); }
-.plug__health[data-ok="1"] .plug__dot { background: var(--ok); }
-.plug__health[data-ok="0"] { color: var(--err); }
-.plug__health[data-ok="0"] .plug__dot { background: var(--err); }
-
-.plug__groups { display: flex; flex-direction: column; gap: 8px; }
-.plug__preview { margin-top: 10px; min-height: calc(var(--rows, 2) * 96px); background: var(--bg); border: 1px dashed var(--line2); overflow: auto; }
-.plug__preview[hidden] { display: none; }
-
-.plug__files summary { min-height: 44px; display: flex; align-items: center; font-size: 13px; color: var(--mark); cursor: pointer; }
-.plug__filelist { margin: 0; padding: 0; list-style: none; max-height: 240px; overflow: auto; }
-.plug__filelist li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
-
-/* The capabilities sheet (enabling an imported plugin). */
-.plug__caps { display: flex; flex-direction: column; margin-top: 10px; }
-.plug__cap { display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink2); }
-.plug__capnote { margin: 12px 0 0; padding: 8px 10px; font-size: 13px; color: var(--ink2); background: var(--warn-dim); border-left: 3px solid var(--warn); }
-
-/* ---- desktop ---------------------------------------------------------- */
-
-@media (min-width: 761px) {
-  .rbanner { left: auto; top: auto; right: 20px; bottom: 20px; width: 420px; max-width: calc(100% - 40px); }
-  .rbanner__acts { display: flex; }
-  .rbanner__acts .btn { min-height: 40px; }
-  .plugins__body { padding: 4px 20px 20px; }
-  .plug__acts .link { min-height: 32px; }
-  .plug__grid { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px 28px; }
-  .plug__dlrow { grid-template-columns: 190px minmax(0, 1fr); gap: 12px; align-items: baseline; }
-  .plug__files summary { min-height: 32px; }
-  .plug__cap { min-height: 36px; }
-}
+@media (max-width: 760px) { .view--plugins > .page { order: -1; } }
+@media (min-width: 761px) { .rbanner { left: auto; right: 20px; bottom: 20px; width: 420px; max-width: calc(100% - 40px); } }

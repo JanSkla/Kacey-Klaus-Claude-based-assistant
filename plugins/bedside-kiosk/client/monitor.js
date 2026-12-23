@@ -31,24 +31,30 @@ export function whenWord(iso, now) {
   return ago === 0 ? 'v ' + hm : ago === 1 ? 'včera ' + hm : d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + hm;
 }
 
-/** The group's content: the switch row, the last change, the note. */
+/** "Obrazovka vždy zapnutá": the header's lock as a row. */
+export function lockView(ui, locked, onToggle) {
+  return ui.setting({
+    title: 'Obrazovka vždy zapnutá', meta: 'stejný zámek je i nahoře v liště',
+    control: ui['switch']({ on: locked, label: 'Obrazovka vždy zapnutá', onChange: function (v) { onToggle(v); } })
+  });
+}
+
+/** The second monitor: its row, the last change, how to end it. */
 export function monitorView(ui, monitor, busy, onToggle) {
   var m = monitor || {};
   var on = m.state === 'on';
   var usable = on || !!m.available;
   var meta = !monitor ? 'zjišťuji…'
     : !usable ? (m.why || 'tady nejde')
-    : busy ? (busy === 'on' ? 'spojuji s počítačem — asi 10 s' : 'vypínám — vrací se Kacey')
-    : on ? 'plocha počítače je na obrazovce u postele' : 'obrazovka u postele jako druhý monitor PC';
-  var last = !m.since ? '' : 'Naposledy: ' + (m.error ? m.error + ' · ' + whenWord(m.since).replace(/^v /, 'dnes ') : (on ? 'zapnuto ' : 'vypnuto ') + whenWord(m.since));
+    : busy ? (busy === 'on' ? 'spojuji s počítačem, asi 10 s' : 'vypínám, vrací se Kacey')
+    : on ? 'plocha počítače je na obrazovce u postele' : 'rozšíří plochu počítače, naběhne asi za 10 s';
+  var last = !m.since ? '' : 'Naposledy: ' + (m.error ? m.error + ', ' + whenWord(m.since).replace(/^v /, 'dnes ') : (on ? 'zapnuto ' : 'vypnuto ') + whenWord(m.since));
   return [
     ui.setting({
-      title: 'Obrazovka u postele', meta: meta, live: true,
-      state: busy ? '…' : on ? 'zapnuto' : usable ? 'vypnuto' : 'nenastaveno',
-      tone: on && !busy ? 'acc' : !usable && monitor ? 'planned' : null,
-      control: ui.switch({ on: on, label: 'Druhý monitor', disabled: !usable, busy: !!busy, onChange: function (v) { onToggle(v); } })
+      title: 'Druhý monitor', meta: meta,
+      control: ui['switch']({ on: on, label: 'Druhý monitor', disabled: !usable, busy: !!busy, onChange: function (v) { onToggle(v); } })
     }),
     last ? ui.text({ text: last, kind: 'last' }) : null,
-    ui.text({ kind: 'body', text: 'Obrazovka u postele rozšíří plochu počítače — obraz naběhne asi za 10 s. Ukončíš to tady, nebo na notebooku Ctrl+Alt+Shift+Q — pak se vrátí Kacey.' })
+    usable ? ui.text({ kind: 'last', text: 'Ukončíš ho tady, nebo na notebooku Ctrl+Alt+Shift+Q.' }) : null
   ];
 }

@@ -102,6 +102,8 @@ export function onServer(msg) {
       // The server's release; an old server without one shows a dash.
       var ver = document.getElementById('topVersion');
       if (ver) ver.textContent = typeof msg.version === 'string' ? msg.version : '—';
+      var verRow = document.getElementById('tmVersion');
+      if (verRow) verRow.textContent = typeof msg.version === 'string' ? 'KC ' + msg.version : '—';
       setMcp(msg.mcpServers);
       features = Array.isArray(msg.features) ? msg.features.filter(function (f) { return typeof f === 'string'; }) : [];
       flashHint(info, false, 4200);

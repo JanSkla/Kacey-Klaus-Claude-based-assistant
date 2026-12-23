@@ -92,7 +92,7 @@ export default function register(k) {
   ['settings', 'status', 'checklist'].forEach(function (kind) {
     k.block({
       id: kind,
-      mount: function (host) { mountControl(kind, host); },
+      mount: function (host, opts) { mountControl(kind, host, !!(opts && opts.size === 'slot')); },
       unmount: function (host) { unmountControl(kind, host); }
     });
   });

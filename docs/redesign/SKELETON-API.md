@@ -468,6 +468,8 @@ k.voice.speak(text)  k.voice.lease(priority) ... (re-exports of the core voice s
   the store/bus that cannot be unsubscribed); `k.onDispose(fn)`.
 - `k.nav.badge(viewId, text)` — the small text beside the view's nav entry ('' clears).
 - `k.viewNote(viewId, text)` — a few words beside the page's title in the header (the web only; '' clears).
+- `k.ui.sheet({ …, actions: [{ label, kind, run(close) }] })` — `kind`: '' · 'accent' · 'danger' · 'dangerghost'; with `run` the window stays open until `close()`.
+- `<div data-group-slot="<plugin>.<group>">` on a core page shows that plugin's settings group (heading + rows), like `data-block-slot` does a block.
 - `k.view({ …, actions: [{ icon, label, onClick }] })` — icon buttons in the phone's header while the view is open.
   `className` `view--fit` = on a phone the page fills the screen, its first column scrolls and a `.pagedock` in it stays.
 - `k.ui.sheet({ …, loud: true })` — the window in the main colour, for one thing worth stopping for.

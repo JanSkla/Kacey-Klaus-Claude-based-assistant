@@ -130,6 +130,27 @@ export function syncBlockSlots(root) {
       try { want.mount(slot, { size: 'slot' }); } catch (e) { console.error('[kacey] block slot ' + key + ' mount failed', e); }
     }
   }
+  /* The same for a plugin's settings group (Nastavení holds a few):
+     `<section data-group-slot="bedside-kiosk.monitor" hidden></section>`. */
+  var groups = (root || document).querySelectorAll('[data-group-slot]');
+  for (var g = 0; g < groups.length; g++) {
+    var host = groups[g];
+    var id = host.getAttribute('data-group-slot');
+    var group = registry.settingsGroups.get(id) || null;
+    var was = host.__slotGroup || null;
+    if (was === group) continue;
+    if (was) {
+      try { was.unmount(host.lastChild); } catch (e) { console.error('[kacey] group slot ' + id + ' unmount failed', e); }
+      while (host.firstChild) host.removeChild(host.firstChild);
+    }
+    host.__slotGroup = group;
+    host.hidden = !group;
+    if (group) {
+      host.appendChild(el('h2.sideh', group.title));
+      host.appendChild(el('div.lines'));
+      try { group.mount(host.lastChild); } catch (e) { console.error('[kacey] group slot ' + id + ' mount failed', e); }
+    }
+  }
 }
 
 /* ---- client services the shell itself provides or uses (v2.0 addition) --
@@ -409,6 +430,8 @@ function paintViewNote() {
   var node = document.getElementById('viewNote');
   if (node) node.textContent = viewNotes[router.currentView()] || '';
 }
+/** The same words for a view of the shell's own (Nastavení, Pluginy). */
+export function setViewNote(view, text) { viewNotes[view] = text == null ? '' : String(text); paintViewNote(); }
 router.onRoute(function (view) { if (!registry.views.has(view)) paintViewActions(null); paintViewNote(); });
 
 /* ---- modal sheets, for k.ui ------------------------------------------- */

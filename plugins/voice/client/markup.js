@@ -6,8 +6,8 @@
    enable of the plugin on the Pluginy page hands the SAME nodes back instead
    of a second copy with dead listeners.
 
-     controls()   #voiceControls — the Controller's Hlas rows (block voice.controls)
-     sheet()      #vwPanel — the voiceprint sheet, kept on <body>
+     controls()   #voiceControls — Nastavení's rows under Hlas (block voice.controls)
+     place()      puts the windows #vwPanel and #wmPanel on <body>
      ready(base)  loads wake-voice.js + closing.js (window.KaceyWakeVoice,
                   window.KaceyClosing) and view.html; resolves when both are in
    ========================================================================= */
@@ -35,12 +35,13 @@ function html(base) {
       tpl.innerHTML = text;
       var controls = tpl.content.querySelector('#voiceControls');
       var sheet = tpl.content.querySelector('#vwPanel');
-      if (!controls || !sheet) throw new Error('view.html: #voiceControls / #vwPanel missing');
-      nodes = { controls: controls, sheet: sheet };
+      var test = tpl.content.querySelector('#wmPanel');
+      if (!controls || !sheet || !test) throw new Error('view.html: #voiceControls / #vwPanel / #wmPanel missing');
+      nodes = { controls: controls, sheet: sheet, test: test };
     });
 }
 
-/** Scripts and markup, once per page. Resolves to { controls, sheet }. */
+/** Scripts and markup, once per page. Resolves to { controls, sheet, test }. */
 export function ready(base) {
   if (nodes) return Promise.resolve(nodes);
   if (!loading) {
@@ -82,6 +83,7 @@ function hold() {
 export function place() {
   if (!nodes) return;
   if (!nodes.sheet.isConnected) document.body.appendChild(nodes.sheet);
+  if (!nodes.test.isConnected) document.body.appendChild(nodes.test);
   if (!nodes.controls.isConnected) {
     var slot = document.querySelector('[data-block-slot="voice.controls"]');
     hold().appendChild(nodes.controls);

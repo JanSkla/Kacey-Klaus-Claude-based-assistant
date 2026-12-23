@@ -707,7 +707,6 @@ a.linkbtn { display: inline-flex; align-items: center; text-decoration: none; }
 .input--when { flex: 0 0 auto; width: auto; color-scheme: dark; }
 
 .groups { padding: 16px 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-content: start; }
-.groups--wide { gap: 26px; }
 .subhead--err { color: var(--err); }
 
 
@@ -739,8 +738,6 @@ a.linkbtn { display: inline-flex; align-items: center; text-decoration: none; }
 .tile em.is-ok { color: var(--ink); }
 .tile em.is-err { color: var(--err); }
 /* A box to tick beside a file or a permission: as .check, with its mark as text. */
-.tickbox { width: 18px; height: 18px; flex: none; display: grid; place-items: center; padding: 0; cursor: pointer; background: none; border: 1.6px solid var(--ink2); font: inherit; font-size: 11px; font-weight: 600; color: var(--ink); }
-.tickbox[aria-pressed="true"] { background: var(--line2); border-color: var(--line2); }
 
 /* =======================================================================
    VIEWBAR + EMBED — a framed app (the lights plugin's view uses them)
@@ -760,15 +757,11 @@ a.linkbtn { display: inline-flex; align-items: center; text-decoration: none; }
    CONTROLLER extras
    ======================================================================= */
 
-.denied { margin-top: 14px; }
-.denied__lede { margin: 0 0 4px; max-width: 60ch; font-size: 13px; color: var(--ink3); }
-.denied__list { margin: 0; font-size: 13px; color: var(--ink2); }
+.denied { margin-top: 10px; }
 /* The Oprávnění paragraph, read rather than skimmed. */
 .ctrl__lede { margin: 12px 0 14px; max-width: 60ch; font-size: 12px; line-height: 1.5; color: var(--ink2); }
 .denied:empty { display: none; }
 
-.ctrlrow { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-.ctrlrow > * { flex: 1 1 140px; }
 
 .readout { margin: 0; }
 .readout__row { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; padding: 3px 0; }
@@ -781,14 +774,17 @@ a.linkbtn { display: inline-flex; align-items: center; text-decoration: none; }
 /* A wide control (a slider, a segment) goes under the text rather than squeeze it. */
 .srow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 40px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .srow__text { flex: 1 1 130px; min-width: 0; }
-.srow__text b { display: block; font-size: 13px; font-weight: 600; }
-.srow__text em { display: block; font-size: 11px; font-style: normal; color: var(--ink2); }
+.srow__text b { display: block; font-size: 13px; font-weight: 500; line-height: 18px; }
+.srow__text em { display: block; font-size: 11px; font-style: normal; line-height: 15px; color: var(--ink3); }
 .srow__state { font-size: 11px; color: var(--ink2); min-width: 96px; text-align: right; }
 .srow__state.is-planned { color: var(--ink3); }
 .srow__state.is-acc { color: var(--mark); }
 .srow__state.is-on { color: var(--ok); }
-.srow__step { display: flex; align-items: center; gap: 6px; }
-.srow__value { min-width: 62px; text-align: center; font-size: 13px; font-weight: 600; }
+.srow__step { display: flex; align-items: center; gap: 0; }
+.srow__step > .btn { width: 28px; height: 28px; min-height: 0; padding: 0; background: none; border-color: transparent; font-size: 14px; }
+.srow__step > .btn:hover:not(:disabled), .srow__step > .btn:focus-visible { border-color: var(--ink); }
+@media (max-width: 760px) { .srow__step > .btn { width: 40px; height: 40px; } }
+.srow__value { min-width: 56px; text-align: center; font-size: 13px; font-weight: 600; }
 .srow__last { margin: 10px 0 0; font-size: 12px; color: var(--ink3); }
 .srow__note { margin: 10px 0 0; max-width: 60ch; font-size: 12px; line-height: 1.6; color: var(--ink2); }
 
@@ -814,7 +810,22 @@ a.linkbtn { display: inline-flex; align-items: center; text-decoration: none; }
 .slider .vol { flex: 1 1 auto; min-width: 80px; }
 
 
-.meter { display: flex; align-items: flex-end; gap: 3px; height: 28px; margin-top: 12px; }
+/* Nastavení: "Hlas" is one grid, so that the voice plugin's rows and the shell's
+   (Jazyk, the meter) stand in one order: rows, the two selects side by side, buttons. */
+.setpage__say { min-height: 32px; }
+.setpage > .sidecol > section:not([hidden], .voiceset) { display: flex; flex-direction: column; gap: 8px; }
+.setpage .lines > .srow { gap: 4px 10px; }
+.setpage .sidecol .srow__text { flex-basis: 100px; }
+.voiceset, .voice-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 10px; }
+.voiceset > *, .voice-controls > * { grid-column: 1 / -1; }
+.voiceset > .voice-slot:not([hidden]), .voiceset .voice-controls { display: contents; }
+.voiceset .field--half, .voice-controls > .field--half { grid-column: auto; order: 1; }
+.voiceset .field--half > .select, .voice-controls .field--half > .select { width: 100%; }
+.voice-controls > .row { order: 2; margin-top: 4px; }
+.voiceset > #testVoice { order: 2; justify-self: start; }
+.voiceset:has(.voice-controls) > #testVoice { display: none; }   /* the plugin's own "Vyzkoušet hlas" */
+.voiceset > .meter { order: 3; }
+.meter { display: flex; align-items: flex-end; gap: 3px; height: 16px; margin-top: 6px; }
 .meter__bar { flex: 1; height: 7%; min-height: 2px; background: var(--line2); transition: height 60ms linear; }
 .meter__bar.is-hot { background: var(--ink); }
 
@@ -1075,6 +1086,7 @@ body[data-view="morning"] .top { display: none; }
   .findbox { height: 40px; }
   .findbox__input { font-size: 16px; }
   .sidecol { padding: 0 14px 14px; }
+  .setpage > .setpage__main { order: -1; }
   .view[data-view="history"] { overflow: hidden; }
   .view[data-view="history"] > .histpage { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 
@@ -1093,22 +1105,8 @@ body[data-view="morning"] .top { display: none; }
   .view[data-view="controller"] > section.card > .card__head { padding: 0; border: 0; }
   .view[data-view="controller"] > section.card > .card__head .card__title { display: none; }
   .view[data-view="controller"] > section.card > .card__head .muted { margin: 0; }
-  .groups--wide { gap: 12px; }
-  .groups--wide > div { padding: 4px 14px 14px; }
-  .groups--wide .subhead { padding: 8px 0; }
-  .groups--wide > div > .muted.narrow { margin: 0 0 12px; font-size: 13px; }
-  .srow { min-height: 60px; padding: 8px 0; border-bottom: 0; border-top: 1px solid var(--line); }
-  .srow__text em { font-size: 12px; color: var(--ink3); }
+  .srow { min-height: 48px; }
   .srow__state { min-width: 0; }
-  .readout__row { font-size: 14px; padding: 8px 0; border-bottom: 0; border-top: 1px solid var(--line); }
-  .readout dt { font-size: 12px; letter-spacing: .06em; color: var(--ink3); }
-  .ctrlrow { flex-direction: column; }
-  .ctrlrow > * { flex: 1 1 auto; min-height: 48px; }
-  .ctrlrow:last-of-type { display: grid; grid-template-columns: 1fr 1fr; }
-  .view[data-view="controller"] > .col--rail .card:last-child { background: none; border: 0; }
-  .view[data-view="controller"] > .col--rail .card:last-child > .card__title--bar { display: none; }
-  .view[data-view="controller"] > .col--rail .card:last-child .fnlist { display: grid; grid-template-columns: 1fr 1fr; padding: 0; }
-  .view[data-view="controller"] > .col--rail .card:last-child .btn--fn { justify-content: center; }
 
   /* =====================================================================
      WINDOWS — above the tab bar, 40px short of the top
@@ -1165,11 +1163,9 @@ body[data-view="morning"] .top { display: none; }
   .switch::after { content: ""; position: absolute; inset: -11px -3px; }
   .srow { gap: 12px; }
   .srow__state { font-size: 12px; white-space: nowrap; }
-  .meter { height: 26px; margin-top: 8px; }
   #vwOpen { min-height: 48px; font-size: 14px; margin-top: 8px; }
   .chip--tool { min-height: 40px; padding: 0 10px; font-size: 12px; }
   .denied { margin-top: 12px; }
-  .denied__lede { font-size: 12px; margin: 0 0 2px; }
 
   /* the dirty strip and the confirm row (routine planner, stickies, whiteboard) */
   .dirty { padding: 6px 8px 6px 16px; gap: 8px; }

@@ -24,7 +24,7 @@ import { SR, nativeAvailable, startRecognition } from './recognition.js';
 import { monitorOn, monitorLog, monitorEngine } from './wake-monitor.js';
 import {
   voiceWakePriority, voiceWakeSupervise, voiceWakeStop, voiceWakeActive,
-  refreshVoiceStateLabel, wakeMode, voiceStatus
+  refreshVoiceStateLabel, wakeMode, voiceStatus, wakeWords
 } from './wake-panel.js';
 
 var WAKE_ENABLED_DEFAULT = true;
@@ -110,16 +110,16 @@ function buildWake() {
     }
     var hit = !!heard.trim() && isWakePhrase(heard);
 
-    // The Controller's test bench: show what the recogniser heard, and on a
+    // The test window: show what the recogniser heard, and on a
     // match chime rather than open dictation.
     if (monitorOn()) {
       if (hit) {
-        monitorLog('hit', '„KC“ poznáno v přepisu · „' + heard.trim() + '“');
+        monitorLog('hit', '„KC“ poznáno v přepisu', '„' + heard.trim() + '“');
         wakeHits++;
         if (!state.muted) playWakeChime();
         stopWake(true);              // a fresh result list, so it is not matched twice
       } else if (final && heard.trim()) {
-        monitorLog('heard', 'přepis: „' + heard.trim() + '“');
+        monitorLog('heard', '„' + heard.trim() + '“', 'přepis');
       }
       return;
     }
@@ -206,14 +206,14 @@ export function superviseWake() {
    first reason nobody does. */
 function describeListener() {
   var v = voiceStatus();
-  if (v.running) return 'hlas · ' + v.samples + ' vzorků · práh ' + v.threshold.toFixed(2);
-  if (wakeRunning) return 'přepis (Web Speech)';
-  if (wakeBlocked) return 'nic — mikrofon zamítnut';
-  if (state.listening || state.micDesired) return 'pauza — mikrofon má diktování';
-  if (state.ttsPending > 0 || state.streaming) return 'pauza — Kacey mluví';
-  if (v.supported && !v.enrolled && !nativeAvailable()) return 'nic — nahraj aspoň 3 vzorky „KC“';
-  if (!v.supported && !nativeAvailable()) return 'nic — prohlížeč neumí ani hlas, ani přepis';
-  return 'spouštím…';
+  if (v.running) return 'Porovnávám zvuk s ' + v.samples + ' vzorky, práh ' + v.threshold.toFixed(2).replace('.', ',') + '.';
+  if (wakeRunning) return 'Rozpoznává přepis v prohlížeči.';
+  if (wakeBlocked) return 'Neposlouchám, mikrofon není povolený.';
+  if (state.listening || state.micDesired) return 'Čekám, mikrofon má diktování.';
+  if (state.ttsPending > 0 || state.streaming) return 'Čekám, Kacey mluví.';
+  if (v.supported && !v.enrolled && !nativeAvailable()) return 'Neposlouchám, nahraj aspoň 3 vzorky „KC“.';
+  if (!v.supported && !nativeAvailable()) return 'Neposlouchám, tenhle prohlížeč neumí hlas ani přepis.';
+  return 'Spouštím mikrofon…';
 }
 
 export function applyWakeUI() {
@@ -226,12 +226,10 @@ export function applyWakeUI() {
   dom.wakeBtn.setAttribute('aria-label', label);
   dom.wakeBtn.title = label + ' · ' + t().wakeCfgHint;
   dom.wakeBtn.disabled = !SR || wakeBlocked;
-  var stateEl = document.getElementById('wakeState');
-  if (stateEl) {
-    stateEl.textContent = wakeBlocked ? 'nejde' : on ? 'zapnuto' : 'vypnuto';
-    stateEl.classList.toggle('is-acc', on);
-    document.getElementById('wakeMeta').textContent = wakeBlocked ? label
-      : on ? 'mikrofon čeká na „KC“' : 'mikrofon je zavřený — mluvit jde jen tlačítkem';
+  var metaEl = document.getElementById('wakeMeta');
+  if (metaEl) {
+    metaEl.textContent = wakeBlocked ? label
+      : on ? wakeWords() : 'mikrofon je zavřený, mluvit jde jen tlačítkem';
   }
   var chip = document.getElementById('wakeOffChip');
   if (chip) {

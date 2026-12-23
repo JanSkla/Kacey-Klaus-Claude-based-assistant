@@ -35,7 +35,7 @@ export function refreshTheme() {
   fns.forEach(function (fn) { fn(themeInfo()); });
 }
 
-export function themeInfo() { return { mode: mode, theme: now.theme, next: now.next, ok: now.ok, place: place }; }
+export function themeInfo() { return { mode: mode, theme: now.theme, next: now.next, ok: now.ok, place: place, forced: !!forced }; }
 
 /* fn(info) now and after every change; returns an unsubscribe. */
 export function onTheme(fn) {
@@ -53,6 +53,7 @@ export function setThemeMode(m) {
 /* "Teď je den. Večer začne se západem slunce, dnes v 16:02." */
 export function themeSentence(info, at) {
   if (info.mode !== 'auto') return info.theme === 'day' ? 'Pořád den, ať je kolik chce.' : 'Pořád večer, ať je kolik chce.';
+  if (info.forced) return 'Vzhled teď určuje odkaz, kterým se Kacey otevřela.';
   if (!info.ok || !info.next) return 'Západ slunce se nepodařilo spočítat, platí den. Místo se nastavuje u počasí.';
   var n = new Date(info.next), t = at || new Date();
   var when = (n.getDate() === t.getDate() ? 'dnes' : 'zítra') + ' v ' + n.getHours() + ':' + String(n.getMinutes()).padStart(2, '0');

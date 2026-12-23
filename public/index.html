@@ -205,110 +205,87 @@
 <!-- ================= NASTAVENÍ (route `controller`, Kacey 1's Controller) =================
      Zdroje dat, Sekce paměti and Oprávnění nástrojů are the core settings
      (GET/PUT /api/settings, views/settings.js); the rest is this device's.
-     Each plugin's own settings are on the Pluginy page. -->
-<section class="view view--wide" data-view="controller" hidden>
-  <section class="card">
-    <div class="card__head">
-      <h2 class="card__title card__title--lg">Nastavení</h2>
-      <span class="muted">Co je připojené a co smí Kacey použít · nastavení pluginů najdete v <button type="button" class="link" data-go="plugins">Pluginech</button></span>
-    </div>
-    <div class="card__body card__body--scroll groups groups--wide">
-
-      <div>
-        <h3 class="subhead">Zdroje dat</h3>
-        <div id="ctrlSources"></div>
+     The slots hold plugins' own controls while those plugins are on. Each
+     plugin's other settings are on the Pluginy page. -->
+<section class="view view--sides setpage" data-view="controller" hidden>
+  <div class="col sidecol">
+    <section>
+      <h2 class="sideh">Vzhled</h2>
+      <div class="seg" id="themeSeg" role="group" aria-label="Vzhled">
+        <button type="button" class="seg__opt" data-theme-mode="auto">Podle času</button>
+        <button type="button" class="seg__opt" data-theme-mode="day">Den</button>
+        <button type="button" class="seg__opt" data-theme-mode="evening">Večer</button>
       </div>
-
-      <div>
-        <h3 class="subhead">Sekce paměti</h3>
-        <div id="ctrlMemory"></div>
-      </div>
-
-      <div>
-        <h3 class="subhead">Link</h3>
-        <dl class="readout">
-          <div class="readout__row"><dt>STATE</dt><dd id="tmState">—</dd></div>
-          <div class="readout__row"><dt>MODEL</dt><dd id="tmModel">—</dd></div>
-          <div class="readout__row"><dt>MCP</dt><dd id="tmMcp">—</dd></div>
-          <div class="readout__row"><dt>SESSION</dt><dd id="tmSession">—</dd></div>
-          <div class="readout__row"><dt>TURNS</dt><dd id="tmTurns">0</dd></div>
-          <div class="readout__row"><dt>LAST TOOL</dt><dd id="tmTool">—</dd></div>
-          <div class="readout__row"><dt>CALLS</dt><dd id="tmToolCount">0</dd></div>
-        </dl>
-      </div>
-
-      <div>
-        <h3 class="subhead">Hlas</h3>
-        <div class="srow">
-          <span class="srow__text"><b>Číst odpovědi nahlas</b><em id="ttsMeta">—</em></span>
-          <span class="srow__state" id="ttsState" aria-live="polite">—</span>
-          <button type="button" class="switch" id="mute" aria-pressed="true"><span class="switch__knob"></span></button>
-        </div>
-        <!-- Hlasitost Kacey, Poslouchat „KC“, Přepis řeči, the voice select, the
-             voiceprint button and the wake test monitor: the voice plugin's rows
-             (plugins/voice, block voice.controls), mounted here while it is on. -->
-        <div class="voice-slot" data-block-slot="voice.controls" hidden></div>
-        <dl class="readout">
-          <div class="readout__row"><dt>SPEAKER</dt><dd id="tmVoice">—</dd></div>
-          <div class="readout__row"><dt>LANG</dt><dd id="tmLang">—</dd></div>
-          <div class="readout__row"><dt>QUEUE</dt><dd id="tmTts">0</dd></div>
-          <div class="readout__row"><dt>SYNTH</dt><dd id="tmSynth">—</dd></div>
-        </dl>
-
-        <div class="ctrlrow">
-          <label class="sr-only" for="lang" id="langLabel">Language</label>
-          <select class="select" id="lang">
-            <option value="cs-CZ">Čeština</option>
-            <option value="en-US">English</option>
-          </select>
-        </div>
-
-        <div class="meter" id="meter" aria-hidden="true">
-          <span class="meter__bar"></span><span class="meter__bar"></span>
-          <span class="meter__bar"></span><span class="meter__bar"></span>
-          <span class="meter__bar"></span><span class="meter__bar"></span>
-          <span class="meter__bar"></span><span class="meter__bar"></span>
-          <span class="meter__bar"></span><span class="meter__bar"></span>
-          <span class="meter__bar"></span><span class="meter__bar"></span>
-        </div>
-
-      </div>
-
-      <!-- Noc a ráno, Stav noci and Ranní checklist: the night-and-morning plugin's blocks
-           (plugins/night-and-morning: settings, status, checklist), mounted here while it is on. -->
-      <div data-block-slot="night-and-morning.settings" hidden></div>
-      <div data-block-slot="night-and-morning.status" hidden></div>
-      <div data-block-slot="night-and-morning.checklist" hidden></div>
-
-      <!-- Druhý monitor: the bedside-kiosk plugin's settings group. -->
-
-      <div>
-        <h3 class="subhead">Oprávnění nástrojů</h3>
-        <p class="ctrl__lede">Kacey nemá shell ani přístup k souborům. Tady jsou nástroje jádra — paměť a kalendář (klaus-memory) a aplikace (kacey-core); klepnutím nástroj povolíš nebo zakážeš, platí od příští relace. Nástroje pluginů (i web) se přepínají v Pluginech u každého pluginu.</p>
-        <div class="chips" id="ctrlTools"></div>
-        <div class="denied" id="ctrlDenied"></div>
-      </div>
-    </div>
-  </section>
-
-  <div class="col col--rail">
-    <section class="card">
-      <h2 class="card__title card__title--bar">Vzhled</h2>
-      <div class="card__foot card__foot--block">
-        <div class="seg" id="themeSeg" role="group" aria-label="Vzhled">
-          <button type="button" class="seg__opt" data-theme-mode="auto">Podle času</button>
-          <button type="button" class="seg__opt" data-theme-mode="day">Den</button>
-          <button type="button" class="seg__opt" data-theme-mode="evening">Večer</button>
-        </div>
-        <p class="muted" id="themeSay" aria-live="polite"></p>
+      <p class="muted-3 setpage__say" id="themeSay" aria-live="polite"></p>
+      <div class="row">
+        <button type="button" class="btn" id="themeFlip">Ukázat večer</button>
         <button type="button" class="btn" id="introPlay">Úvodní animace</button>
       </div>
     </section>
-    <section class="card">
-      <h2 class="card__title card__title--bar">Akce</h2>
-      <div class="fnlist">
-        <button type="button" class="btn btn--fn" id="testVoice">Test reproduktoru</button>
-        <button type="button" class="btn btn--fn btn--danger" id="restartSession">Restartovat relaci</button>
+    <section class="voiceset">
+      <h2 class="sideh">Hlas</h2>
+      <div class="srow">
+        <span class="srow__text"><b>Číst odpovědi nahlas</b><em id="ttsMeta">—</em></span>
+        <button type="button" class="switch" id="mute" aria-pressed="true"><span class="switch__knob"></span></button>
+      </div>
+      <!-- Poslouchat „KC“, Hlasitost Kacey, Přepis řeči, the voice select and the
+           windows for the word KC: the voice plugin's (block voice.controls). -->
+      <div class="voice-slot" data-block-slot="voice.controls" hidden></div>
+      <label class="field field--half"><span class="field__cap" id="langLabel">Jazyk</span>
+        <select class="select" id="lang">
+          <option value="cs-CZ">Čeština</option>
+          <option value="en-US">English</option>
+        </select>
+      </label>
+      <button type="button" class="btn" id="testVoice">Vyzkoušet hlas</button>
+      <div class="meter" id="meter" aria-hidden="true">
+        <span class="meter__bar"></span><span class="meter__bar"></span>
+        <span class="meter__bar"></span><span class="meter__bar"></span>
+        <span class="meter__bar"></span><span class="meter__bar"></span>
+        <span class="meter__bar"></span><span class="meter__bar"></span>
+        <span class="meter__bar"></span><span class="meter__bar"></span>
+        <span class="meter__bar"></span><span class="meter__bar"></span>
+      </div>
+    </section>
+  </div>
+
+  <div class="col page setpage__main">
+    <h2 class="sideh">Zdroje dat</h2>
+    <div class="lines" id="ctrlSources"></div>
+    <h2 class="sideh">Sekce paměti</h2>
+    <div class="lines" id="ctrlMemory"></div>
+    <h2 class="sideh">Oprávnění nástrojů</h2>
+    <p class="muted-3">Klepnutím nástroj povolíš nebo zakážeš, platí od příští relace. Nástroje pluginů se přepínají u každého pluginu.</p>
+    <div class="chips" id="ctrlTools"></div>
+    <div class="denied" id="ctrlDenied"></div>
+  </div>
+
+  <div class="col sidecol">
+    <!-- Noc a ráno, Stav noci, Ranní checklist: the night-and-morning plugin's blocks.
+         Obrazovka u postele: the bedside-kiosk plugin's settings group. -->
+    <section data-block-slot="night-and-morning.settings" hidden></section>
+    <section data-block-slot="night-and-morning.checklist" hidden></section>
+    <section data-block-slot="night-and-morning.status" hidden></section>
+    <section data-group-slot="bedside-kiosk.monitor" hidden></section>
+    <section>
+      <h2 class="sideh">Spojení</h2>
+      <dl class="readout">
+        <div class="readout__row"><dt>Stav</dt><dd id="tmState">—</dd></div>
+        <div class="readout__row"><dt>Verze</dt><dd id="tmVersion">—</dd></div>
+        <div class="readout__row"><dt>Model</dt><dd id="tmModel">—</dd></div>
+        <div class="readout__row"><dt>Paměť a kalendář</dt><dd id="tmMcp">—</dd></div>
+        <div class="readout__row"><dt>Relace</dt><dd id="tmSession">—</dd></div>
+        <div class="readout__row"><dt>Tahů v relaci</dt><dd id="tmTurns">0</dd></div>
+        <div class="readout__row"><dt>Poslední nástroj</dt><dd id="tmTool">—</dd></div>
+        <div class="readout__row"><dt>Použitých nástrojů</dt><dd id="tmToolCount">0</dd></div>
+        <div class="readout__row"><dt>Hlas</dt><dd id="tmVoice">—</dd></div>
+        <div class="readout__row"><dt>Jazyk</dt><dd id="tmLang">—</dd></div>
+        <div class="readout__row"><dt>Čeká na přečtení</dt><dd id="tmTts">0</dd></div>
+        <div class="readout__row"><dt>Příprava hlasu</dt><dd id="tmSynth">—</dd></div>
+      </dl>
+      <div class="row">
+        <button type="button" class="btn" id="layoutOpen">Stránky a rozložení</button>
+        <button type="button" class="btn btn--dangerghost" id="restartSession">Restartovat relaci</button>
       </div>
     </section>
   </div>

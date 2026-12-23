@@ -22,6 +22,19 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.11 — 2026-12-23
+
+Nový vzhled „Signál“, krok 5 ze 7, druhá část: Nastavení a Pluginy.
+
+- **Nastavení:** vlevo vzhled a hlas, uprostřed zdroje, paměť a nástroje, vpravo noc,
+  obrazovka u postele a spojení. Nástroje mají česká jména. Restart relace se nejdřív
+  zeptá.
+- **Hlas:** vzorky slova KC a jeho test jsou dvě okna. Smazaný vzorek jde vrátit.
+  Test běží, jen když je jeho okno otevřené.
+- **Pluginy:** jeden řádek na plugin, rozdělené do stejných skupin jako menu.
+  Nastavení, nástroje a data pluginu jsou v okně Podrobnosti. Při importu se plugin
+  zeptá na oprávnění hned.
+
 ## KC 2.0.10 — 2026-12-23
 
 Nový vzhled „Signál“, krok 5 ze 7, první část: soubory a věci kolem domova.

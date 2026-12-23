@@ -59,15 +59,13 @@ export function applyMuteToUI() {
   } else {
     dom.muteBtn.disabled = false;
   }
-  var stateEl = document.getElementById('ttsState');
-  if (stateEl) {
-    stateEl.textContent = state.muted ? 'vypnuto' : 'zapnuto';
-    stateEl.classList.toggle('is-acc', !state.muted);
+  var metaEl = document.getElementById('ttsMeta');
+  if (metaEl) {
     /* The voice select is the voice plugin's (#voice in its rows on Nastavení). */
     var sel = document.getElementById('voice');
     var voice = sel && sel.selectedOptions && sel.selectedOptions[0];
-    document.getElementById('ttsMeta').textContent = state.muted ? 'Kacey jen píše — nic nečte nahlas'
-      : 'odpovědi zní z reproduktorů' + (voice ? ' · ' + voice.textContent : '');
+    metaEl.textContent = state.muted ? 'Kacey jen píše, nic nečte nahlas'
+      : 'odpovědi zní z reproduktorů' + (voice ? ', ' + voice.textContent : '');
   }
   var chip = document.getElementById('mutedChip');
   if (chip) chip.hidden = !state.muted;

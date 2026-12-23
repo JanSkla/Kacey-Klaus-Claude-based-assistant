@@ -1,7 +1,7 @@
 {
   "id": "bedside-kiosk",
   "name": "Obrazovka u postele",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Obrazovka u postele: zámek obrazovky v hlavičce a druhý monitor (Moonlight přes kiosk, služba monitor.v1).",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
@@ -30,7 +30,7 @@
     "chatCards": [],
     "overlays": [],
     "takeovers": [],
-    "settingsGroups": [{ "id": "monitor", "title": "Druhý monitor" }]
+    "settingsGroups": [{ "id": "monitor", "title": "Obrazovka u postele" }]
   },
   "hostServices": [],
   "sideEffects": ["screen", "external"],

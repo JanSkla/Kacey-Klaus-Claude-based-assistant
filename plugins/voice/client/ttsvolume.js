@@ -19,7 +19,6 @@ import {
 } from './shell.js';
 import * as store from './volume.js';
 
-var STEP = kit.voicevolume.STEP;
 var clampVolume = kit.voicevolume.clampVolume;
 var volumeWords = kit.voicevolume.volumeWords;
 
@@ -48,20 +47,18 @@ function paint(v) {
   range.style.setProperty('--v', v + '%');
   range.setAttribute('aria-valuetext', words);
   $('ttsVolNum').textContent = words;
-  $('ttsVolDown').disabled = v <= 0;
-  $('ttsVolUp').disabled = v >= 100;
   $('ttsVol').classList.toggle('is-silent', v === 0);
 }
 
 function meta(v) {
   var s = store.volume();
-  if (store.unsaved()) return 'Offline — hlasitost platí tady, uložím ji, až se připojím.';
-  if (!store.isLoaded()) return 'Server neodpovídá — uloženou hlasitost načtu, až se připojím.';
-  if (state.muted) return 'Čtení nahlas je vypnuté — hlasitost se použije, až ho zapneš.';
+  if (store.unsaved()) return 'Offline, platí jen tady. Uložím ji, až se připojím.';
+  if (!store.isLoaded()) return 'Server neodpovídá, uloženou hlasitost načtu, až se připojím.';
+  if (state.muted) return 'Použije se, až čtení nahlas zapneš.';
   if (state.voice !== 'browser' && !mediaVolumeWorks()) return 'Na tomhle zařízení hlasitost řídí jen tlačítka telefonu.';
-  if (v === 0) return 'Ticho — odpovědi poběží, ale nebude je slyšet.';
-  if (s.by === 'kacey' && s.at) return 'Nastavila Kacey ' + whenWord(s.at) + ' · hudba má hlasitost vlastní.';
-  return 'Jen její hlas — hudba má hlasitost vlastní.';
+  if (v === 0) return 'Odpovědi poběží, ale nebude je slyšet.';
+  if (s.by === 'kacey' && s.at) return 'Nastavila Kacey ' + whenWord(s.at) + '.';
+  return '';
 }
 
 function render() {
@@ -106,13 +103,11 @@ export function initTtsVolume() {
     dragging = false;
     commit(Number(range.value));
   });
-  $('ttsVolDown').addEventListener('click', function () { commit(stored() - STEP); });
-  $('ttsVolUp').addEventListener('click', function () { commit(stored() + STEP); });
   // Released outside the page (a phone's thumb slides off): still saved.
   range.addEventListener('blur', function () { if (dragging) { dragging = false; commit(Number(range.value)); } });
 
   $('ttsVolTry').addEventListener('click', function () {
-    if (state.muted) { say('Čtení nahlas je vypnuté — zapni „Číst odpovědi nahlas“.'); return; }
+    if (state.muted) { say('Čtení nahlas je vypnuté, zapni „Číst odpovědi nahlas“.'); return; }
     primeTTS();
     cancelSpeech();
     feedTTS(stored() === 0 ? 'Teď mě neuslyšíš. ' : 'Takhle nahlas teď mluvím. ');

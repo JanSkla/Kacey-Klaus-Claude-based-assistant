@@ -1095,6 +1095,9 @@
     addSample: addSample,
     removeSample: removeSample,
     clearSamples: clearSamples,
+    /* "Vrátit" after a delete: the samples as they were. */
+    samples: function () { return templates.slice(); },
+    restore: function (list) { templates = list.slice(0, MAX_TEMPLATES); calibrate(); save(); },
     sampleStats: sampleStats,
     spread: function () { return selfSpread; },
     playSample: playSample,

@@ -1,116 +1,96 @@
 <!-- =========================================================================
-     voice — the plugin's markup (Kacey 1: public/index.html, moved verbatim).
+     voice — the plugin's markup.
 
-     #voiceControls  the Controller's Hlas rows: Hlasitost Kacey, Poslouchat
-                     „KC“ (the wake switch; long-press opens the voiceprint),
-                     Přepis řeči, the voice select, the WAKE WORD readout, the
-                     voiceprint button and the wake test monitor. Block
-                     voice.controls — the Controller's slot holds it.
-     #vwPanel        the voiceprint sheet (Hlasový podpis), on <body>.
+     #voiceControls  the rows under "Hlas" in Nastavení (block voice.controls):
+                     Poslouchat „KC“ (the wake switch; long-press opens the
+                     voiceprint), Hlasitost Kacey, Přepis řeči, the voice
+                     select, and the buttons Vyzkoušet hlas · Vzorky slova KC ·
+                     Test slova KC.
+     #vwPanel        the window "Hlasový podpis", on <body>.
+     #wmPanel        the window "Test budicího slova", on <body>.
      ========================================================================= -->
 <div class="voice-controls" id="voiceControls">
-        <!-- How loud Kacey's own voice is, saved by the voice plugin (ttsvolume.js, volume.js). -->
-        <div class="srow ttsvol" id="ttsVol">
-          <span class="srow__text"><b id="ttsVolLabel">Hlasitost Kacey</b><em id="ttsVolMeta">Jen její hlas — hudba má hlasitost vlastní.</em></span>
-          <span class="ttsvol__ctl">
-            <button type="button" class="btn btn--step ttsvol__step" id="ttsVolDown" aria-label="Tišeji">−</button>
-            <input type="range" class="vol ttsvol__range" id="ttsVolRange" min="0" max="100" step="5" value="100" aria-labelledby="ttsVolLabel" aria-valuetext="100 %" />
-            <button type="button" class="btn btn--step ttsvol__step" id="ttsVolUp" aria-label="Hlasitěji">+</button>
-            <span class="ttsvol__num num" id="ttsVolNum" aria-live="polite">100 %</span>
-          </span>
-          <button type="button" class="btn btn--sm ttsvol__try" id="ttsVolTry">Vyzkoušet</button>
-        </div>
-        <div class="srow">
-          <span class="srow__text"><b>Poslouchat „KC“</b><em id="wakeMeta">—</em></span>
-          <span class="srow__state" id="wakeState" aria-live="polite">—</span>
-          <button type="button" class="switch" id="wake" aria-pressed="true"><span class="switch__knob"></span></button>
-        </div>
-        <!-- Who turns speech into text: Whisper small, large v3 or turbo, or Parakeet, on kaceybody (stt-picker.js). -->
-        <div class="srow sttpick" id="sttPick" data-st="off">
-          <span class="srow__text"><b id="sttPickLabel">Přepis řeči</b><em id="sttPickMeta">Zjišťuji, jestli přepis řeči běží…</em></span>
-          <span class="srow__state sttpick__state" id="sttPickState" aria-live="polite">—</span>
-          <span class="seg sttpick__seg" role="group" aria-labelledby="sttPickLabel">
-            <button type="button" class="seg__opt" data-stt-model="small" aria-pressed="false" title="Whisper small — asi 5 s na větu, méně přesný">small</button>
-            <button type="button" class="seg__opt" data-stt-model="parakeet" aria-pressed="false" title="Nejrychlejší — pod sekundu na krátkou větu a přesnější než small, ale jazyk si určuje sám: občas větu napíše slovensky nebo polsky">Parakeet</button>
-            <button type="button" class="seg__opt" data-stt-model="large-v3" aria-pressed="false" title="Nejpřesnější, hlavně v češtině — na kaceybody přes půl minuty na větu">large v3</button>
-            <button type="button" class="seg__opt" data-stt-model="turbo" aria-pressed="false" title="Skoro stejně přesný jako large v3, ale na kaceybody pořád ~půl minuty na větu">turbo</button>
-          </span>
-        </div>
-        <div class="ctrlrow">
-          <label class="sr-only" for="voice" id="voiceLabel">Hlas</label>
-          <select class="select" id="voice"></select>
-        </div>
-        <dl class="readout">
-          <div class="readout__row"><dt>WAKE WORD</dt><dd id="vwState" class="is-acc">nenastaveno</dd></div>
-        </dl>
-        <button type="button" class="btn btn--outlineaccent btn--block" id="vwOpen" aria-expanded="false" aria-controls="vwPanel">Nahrát vzorky budicího slova</button>
-
-        <!-- The wake listener as a test bench while the Controller shows (wake-monitor.js). -->
-        <div class="wakemon" id="wakeMon">
-          <div class="wakemon__head"><span>TEST BUDICÍHO SLOVA</span><span class="wakemon__engine" id="wmEngine">—</span></div>
-          <span class="bar wakemon__level" aria-hidden="true"><span class="bar__fill" id="wmLevel"></span></span>
-          <p class="wakemon__note">Řekni „KC“. Tady se jen ukáže, jestli ho Kacey poznala — diktování se nespustí.</p>
-          <ol class="wakemon__log" id="wmLog" aria-live="polite"><li class="wakemon__empty">zatím nic</li></ol>
-        </div>
+  <div class="srow">
+    <span class="srow__text"><b>Poslouchat „KC“</b><em id="wakeMeta">—</em></span>
+    <button type="button" class="switch" id="wake" aria-pressed="true"><span class="switch__knob"></span></button>
+  </div>
+  <!-- How loud Kacey's own voice is, saved by the voice plugin (ttsvolume.js, volume.js). -->
+  <div class="ttsvol" id="ttsVol">
+    <span class="ttsvol__cap"><b id="ttsVolLabel">Hlasitost Kacey</b><b class="num" id="ttsVolNum" aria-live="polite">100 %</b></span>
+    <input type="range" class="vol" id="ttsVolRange" min="0" max="100" step="5" value="100" aria-labelledby="ttsVolLabel" aria-valuetext="100 %" />
+    <span class="muted-3" id="ttsVolMeta"></span>
+  </div>
+  <!-- Who turns speech into text: Whisper small, large v3 or turbo, or Parakeet, on kaceybody (stt-picker.js). -->
+  <div class="sttpick" id="sttPick" data-st="off">
+    <h3 class="sideh"><span id="sttPickLabel">Přepis řeči</span> <span class="muted-3" id="sttPickState" aria-live="polite">—</span></h3>
+    <span class="seg" role="group" aria-labelledby="sttPickLabel">
+      <button type="button" class="seg__opt" data-stt-model="small" aria-pressed="false" title="Whisper small, asi 5 s na větu, méně přesný">small</button>
+      <button type="button" class="seg__opt" data-stt-model="parakeet" aria-pressed="false" title="Nejrychlejší, pod sekundu na krátkou větu a přesnější než small, ale jazyk si určuje sám: občas větu napíše slovensky nebo polsky">Parakeet</button>
+      <button type="button" class="seg__opt" data-stt-model="large-v3" aria-pressed="false" title="Nejpřesnější, hlavně v češtině, na kaceybody ale přes půl minuty na větu">large v3</button>
+      <button type="button" class="seg__opt" data-stt-model="turbo" aria-pressed="false" title="Skoro stejně přesný jako large v3, na kaceybody pořád asi půl minuty na větu">turbo</button>
+    </span>
+    <p class="muted-3" id="sttPickMeta">Zjišťuji, jestli přepis řeči běží…</p>
+  </div>
+  <label class="field field--half"><span class="field__cap" id="voiceLabel">Hlas Kacey</span><select class="select" id="voice"></select></label>
+  <div class="row voice-controls__acts">
+    <button type="button" class="btn" id="ttsVolTry">Vyzkoušet hlas</button>
+    <button type="button" class="btn" id="vwOpen" aria-expanded="false" aria-controls="vwPanel">Vzorky slova KC</button>
+    <button type="button" class="btn" id="wmOpen" aria-expanded="false" aria-controls="wmPanel">Test slova KC</button>
+  </div>
 </div>
 
-<!-- ============================================================
-     VOICEPRINT — the wake word matched against the owner's own
-     recordings instead of against guessed spellings of "KC".
-     All local: nothing here reaches the network.
-     ============================================================ -->
+<!-- VOICEPRINT — the wake word matched against the owner's own recordings
+     instead of against guessed spellings of "KC". Nothing here reaches the network. -->
 <div class="sheet" id="vwPanel" hidden>
-  <div class="sheet__box sheet__box--wide" role="dialog" aria-modal="false" aria-labelledby="vwTitle">
+  <div class="sheet__box sheet__box--wide" role="dialog" aria-modal="true" aria-labelledby="vwTitle">
     <div class="sheet__head">
       <h2 class="sheet__title" id="vwTitle">Hlasový podpis</h2>
       <button type="button" class="sheet__close push" id="vwClose" aria-label="Zavřít">×</button>
     </div>
-
-    <p class="vw__lede">
-      Nahraj, jak říkáš „KC“. Kacey pak porovnává zvuk s tvými nahrávkami —
-      bez přepisu, bez sítě.<span class="desk-only"> Mluv tak, jak budeš mluvit potom, a v místnosti,
-      kde Kacey používáš.</span>
-    </p>
-
-    <div class="vw__modes" role="group" aria-label="Způsob rozpoznání">
-      <button type="button" class="vw__mode" id="vwModeVoice" aria-pressed="false">Můj hlas</button>
-      <button type="button" class="vw__mode" id="vwModeAsr" aria-pressed="true">Přepis</button>
-    </div>
-    <p class="vw__asrnote" id="vwAsrNote" hidden>Rozpoznávání přepisem porovnává slova, ne zvuk. Zapni ho jen tehdy, když porovnání zvuku v hlučné místnosti selhává.</p>
-
-    <div class="vw__rec">
-      <button type="button" class="btn btn--accent" id="vwRec">Nahrát vzorek</button>
-      <span class="vw__recNote" id="vwRecNote" aria-live="polite"></span>
-      <span class="vw__level" id="vwLevel" aria-hidden="true"></span>
-    </div>
-
-    <ul class="vw__list" id="vwList"></ul>
-    <p class="vw__spread" id="vwSpread">práh se spočítá ze tří a více vzorků</p>
-
-    <div class="vw__test">
-      <div class="vw__bar" aria-hidden="true">
-        <span class="vw__fill" id="vwFill"></span>
-        <span class="vw__thrMark"></span>
+    <div class="sheet__body vw">
+      <p class="muted-3">Nahraj, jak říkáš „KC“. Kacey pak porovnává zvuk s tvými nahrávkami, bez sítě. Mluv tak, jak budeš mluvit potom, a v místnosti, kde Kacey používáš.</p>
+      <div class="seg" role="group" aria-label="Způsob rozpoznání">
+        <button type="button" class="seg__opt" id="vwModeVoice" aria-pressed="false">Můj hlas</button>
+        <button type="button" class="seg__opt" id="vwModeAsr" aria-pressed="true">Přepis</button>
       </div>
-      <p class="vw__score" id="vwScore" aria-live="off">—</p>
+      <p class="muted-3" id="vwAsrNote" hidden>Rozpoznávání přepisem porovnává slova, ne zvuk. Zapni ho jen tehdy, když porovnání zvuku v hlučné místnosti selhává.</p>
+      <div class="lines" id="vwList"></div>
+      <p class="muted-3" id="vwSpread">Práh se spočítá ze tří a více vzorků.</p>
+      <div class="vw__test">
+        <span class="bar vw__bar" aria-hidden="true"><span class="bar__fill" id="vwFill"></span></span>
+        <p class="muted-3" id="vwScore" aria-live="off">—</p>
+      </div>
+      <label class="ttsvol" for="vwSens">
+        <span class="ttsvol__cap"><b>Citlivost</b><output class="num" id="vwSensVal">50</output></span>
+        <input type="range" class="vol" id="vwSens" min="0" max="100" step="1" value="50" />
+        <span class="muted-3">Příliš vysoká citlivost budí Kacey uprostřed hovoru.</span>
+      </label>
+      <p class="muted-3 vw__rec"><span id="vwRecNote" aria-live="polite"></span><span class="vw__level" id="vwLevel" aria-hidden="true"></span></p>
     </div>
-
-    <label class="vw__sens" for="vwSens">
-      Citlivost <input type="range" id="vwSens" min="0" max="100" step="1" value="50" />
-      <output id="vwSensVal">50 · 1.00×</output>
-    </label>
-
-    <div class="vw__foot">
+    <div class="sheet__foot">
+      <button type="button" class="btn btn--accent" id="vwRec">Nahrát vzorek</button>
+      <button type="button" class="btn" id="vwTry">Vyzkoušet</button>
       <button type="button" class="btn btn--dangerghost" id="vwClear">Smazat vše</button>
     </div>
+  </div>
+</div>
 
-    <p class="sheet__note">
-      <span class="desk-only">▶ přehraje vzorek — takhle přesně ho Kacey slyší. Prostřední číslo je
-      vzdálenost od tvého posledního pokusu (zeleně = tenhle vzorek by stačil),
-      pravé číslo vzdálenost od ostatních vzorků (červeně = řekl jsi to jinak).
-      Příliš vysoká citlivost budí Kacey uprostřed hovoru.</span><span class="phone-only">▶ přehraje vzorek. Prostřední číslo je
-      vzdálenost od posledního pokusu (zeleně = stačil by), pravé od ostatních vzorků
-      (červeně = řekl jsi to jinak).</span>
-    </p>
+<!-- The wake listener as a test bench while this window is open (wake-monitor.js). -->
+<div class="sheet" id="wmPanel" hidden>
+  <div class="sheet__box" role="dialog" aria-modal="true" aria-labelledby="wmTitle">
+    <div class="sheet__head">
+      <h2 class="sheet__title" id="wmTitle">Test budicího slova</h2>
+      <button type="button" class="sheet__close push" id="wmClose" aria-label="Zavřít">×</button>
+    </div>
+    <div class="sheet__body wakemon" id="wakeMon">
+      <p class="muted-3">Řekni „KC“. Tady se jen ukáže, jestli ho Kacey poznala, diktování se nespustí.</p>
+      <p class="big num" id="wmScore">—</p>
+      <span class="bar bar--boxes" id="wmBoxes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <p class="muted-3" id="wmSay" aria-live="polite">zatím nic</p>
+      <span class="bar" aria-hidden="true"><span class="bar__fill" id="wmLevel"></span></span>
+      <p class="muted-3" id="wmEngine">—</p>
+      <div class="lines" id="wmLog"></div>
+    </div>
+    <div class="sheet__foot"><button type="button" class="btn btn--accent" id="wmDone">Zavřít</button></div>
   </div>
 </div>

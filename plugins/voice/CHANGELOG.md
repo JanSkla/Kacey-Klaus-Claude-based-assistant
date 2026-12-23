@@ -1,5 +1,9 @@
 # voice — changelog
 
+## 1.0.4 — 2026-12-23
+
+- Vzhled Signál: okna a nastavení podle nového návrhu.
+
 ## 1.0.3 — 2026-12-23
 
 - Nový vzhled „Signál“: místo v menu a prvky v horní liště podle nového návrhu.

@@ -26,10 +26,11 @@
    ========================================================================= */
 
 import {
-  state, LS_WAKE_MODE, $, primeTTS, noteInteraction, playWakeChime, WAKE_CHIME_MS
+  state, LS_WAKE_MODE, $, say, primeTTS, noteInteraction, playWakeChime, WAKE_CHIME_MS
 } from './shell.js';
 import { startRecognition, nativeAvailable } from './recognition.js';
-import { monitorOn, monitorLevel, monitorScore } from './wake-monitor.js';
+import { monitorOn, monitorLevel, monitorScore, initMonitor, openMonitor } from './wake-monitor.js';
+import { el, fill, ui } from '/js/sdk/kit.js';
 import {
   wakeIsEnabled, wakeIsBlocked, setWakeBlocked, applyWakeUI, superviseWake
 } from './wake.js';
@@ -49,7 +50,7 @@ var vwPanelOpen = false;
 /* The panel's elements are the plugin's markup (view.html), in the page only
    once the plugin has mounted it: bound in initVoiceWake(). */
 var vwPanel = null, vwOpenBtn = null, vwCloseBtn = null;
-var vwState = null, vwList = null, vwRecBtn = null;
+var vwList = null, vwRecBtn = null;
 var vwRecNote = null, vwFill = null, vwScore = null;
 var vwSens = null, vwSensVal = null, vwClearBtn = null;
 var vwLevel = null, vwModeVoice = null, vwModeAsr = null;
@@ -58,7 +59,7 @@ var inited = false;
 
 function bindEls() {
   vwPanel = $('vwPanel'); vwOpenBtn = $('vwOpen'); vwCloseBtn = $('vwClose');
-  vwState = $('vwState'); vwList = $('vwList'); vwRecBtn = $('vwRec');
+  vwList = $('vwList'); vwRecBtn = $('vwRec');
   vwRecNote = $('vwRecNote'); vwFill = $('vwFill'); vwScore = $('vwScore');
   vwSens = $('vwSens'); vwSensVal = $('vwSensVal'); vwClearBtn = $('vwClear');
   vwLevel = $('vwLevel'); vwModeVoice = $('vwModeVoice'); vwModeAsr = $('vwModeAsr');
@@ -94,7 +95,7 @@ function voiceShouldRun() {
   if (state.ttsPending > 0 || state.streaming || document.hidden) return false;
   if (vwPanelOpen) return true;                 // tuning needs it live
   if (state.listening || state.micDesired) return false;
-  if (monitorOn()) return VW.enrolled();        // the Controller's test bench
+  if (monitorOn()) return VW.enrolled();        // the test window
   if (!wakeIsEnabled() || wakeIsBlocked()) return false;
   return VW.enrolled() && state.conn === 'online';
 }
@@ -138,7 +139,7 @@ export function onVoiceDetect(info) {
   // With the panel open this is a test bench, not a trigger: showing the score
   // is the whole point, and starting dictation would fight the tuning.
   if (vwPanelOpen) { flashVwHit(info); return; }
-  // The Controller is a test bench too: log it (onScore did) and chime, no dictation.
+  // The test window: log it (onScore did) and chime, no dictation.
   if (monitorOn()) { if (!state.muted) playWakeChime(); return; }
 
   noteInteraction('wake');
@@ -153,7 +154,12 @@ function voiceStateLabel() {
   if (!voiceWakeUsable()) return 'nepodporováno';
   var n = VW.count();
   if (!VW.enrolled()) return n ? n + '/' + VW.minSamples + ' vzorků' : 'nenastaveno';
-  return wantsVoice() ? n + ' vzorků · aktivní' : n + ' vzorků · vypnuto';
+  return n + (n < 5 ? ' vzorky' : ' vzorků') + (wantsVoice() ? ', práh se počítá sám' : ', rozpoznává přepis');
+}
+
+/** Under "Poslouchat „KC“" in Nastavení: which engine waits, and on how many samples. */
+export function wakeWords() {
+  return voiceWakeActive() ? voiceStateLabel() : 'mikrofon čeká na „KC“, rozpoznává přepis';
 }
 
 /* ---- panel ----------------------------------------------------------- */
@@ -163,96 +169,55 @@ function voiceStateLabel() {
    weight, and you can hear it and delete it instead of guessing. */
 var vwLastPer = null;
 
+function two(n) { return n.toFixed(2).replace('.', ','); }
+
+/* Delete with a way back: the recordings cannot be made again the same. */
+function dropSamples(words, fn) {
+  var had = VW.samples(), wasMode = mode;
+  fn();
+  vwLastPer = null;                 // indices no longer line up
+  renderVwList();
+  applyWakeUI();
+  say(words, { label: 'Vrátit', run: function () { VW.restore(had); setWakeMode(wasMode); vwLastPer = null; renderVwList(); } });
+}
+
+function sampleRow(s, i, thr) {
+  // How far the last attempt was from this one: under the threshold it would do.
+  var lv = vwLastPer && vwLastPer.length > i ? vwLastPer[i] : undefined;
+  var last = lv === undefined ? '' : lv === null ? ', naposledy jiná délka' : ', naposledy ' + two(lv) + (thr > 0 && lv <= thr ? ', stačil by' : '');
+  // A sample further from its neighbours than the threshold was said
+  // differently, clipped, or has a cough in it: worth recording again.
+  var off = !!(thr && s.nearest != null && s.nearest > thr);
+  var play = ui.button({
+    label: 'Přehrát', kind: 'link', ariaLabel: 'Přehrát vzorek ' + (i + 1), disabled: !s.audio,
+    tip: s.audio ? null : 'Tento vzorek je z dřívější verze a zvuk k němu není. Nahraj ho znovu.',
+    onClick: function () {
+      play.disabled = true;
+      VW.playSample(i).catch(function () {}).then(function () { play.disabled = false; });
+    }
+  });
+  play.className = 'linkbtn';
+  var del = el('button.linkbtn.linkbtn--danger', { type: 'button', 'aria-label': 'Smazat vzorek ' + (i + 1),
+    onclick: function () { dropSamples('Vzorek ' + (i + 1) + ' smazán', function () { VW.removeSample(i); }); } }, 'Smazat');
+  return ui.row({
+    title: 'Vzorek ' + (i + 1),
+    meta: two(s.ms / 1000) + ' s' + last + (off ? ', zní jinak než ostatní' : ''),
+    trailing: [s.nearest == null ? null : el('span', two(s.nearest) + ' od ostatních'), play, del]
+  });
+}
+
 function renderVwList() {
   if (!vwList) return;
-  vwList.innerHTML = '';
   var stats = VW ? VW.sampleStats() : [];
   var thr = VW ? VW.threshold() : 0;
-
-  stats.forEach(function (s, i) {
-    var li = document.createElement('li');
-    li.className = 'vw__item';
-
-    var play = document.createElement('button');
-    play.type = 'button';
-    play.className = 'vw__play';
-    play.textContent = '▶';
-    if (!s.audio) {
-      play.disabled = true;
-      play.title = 'Tento vzorek je z dřívější verze a zvuk k němu není. Nahraj ho znovu.';
-    } else {
-      play.title = 'Přehrát vzorek ' + (i + 1);
-    }
-    play.setAttribute('aria-label', 'Přehrát vzorek ' + (i + 1));
-    play.addEventListener('click', function () {
-      if (play.disabled) return;
-      li.setAttribute('data-playing', 'true');
-      play.textContent = '■';
-      VW.playSample(i).catch(function () {}).then(function () {
-        li.removeAttribute('data-playing');
-        play.textContent = '▶';
-      });
-    });
-
-    var name = document.createElement('span');
-    name.className = 'vw__itemName';
-    name.textContent = String(i + 1) + '.';
-
-    var len = document.createElement('span');
-    len.className = 'vw__itemLen';
-    len.textContent = (s.ms / 1000).toFixed(2) + ' s';
-
-    // live distance from the last attempt
-    var live = document.createElement('span');
-    live.className = 'vw__itemLive';
-    var lv = vwLastPer && vwLastPer.length > i ? vwLastPer[i] : undefined;
-    if (lv === undefined) live.textContent = '';
-    else if (lv === null) live.textContent = '·';        // gated out on length
-    else {
-      live.textContent = lv.toFixed(2);
-      live.setAttribute('data-match', String(thr > 0 && lv <= thr));
-    }
-
-    var fit = document.createElement('span');
-    fit.className = 'vw__itemFit';
-    if (s.nearest == null) fit.textContent = '—';
-    else {
-      fit.textContent = s.nearest.toFixed(2);
-      // A sample further from its neighbours than the threshold is an outlier:
-      // said differently, clipped, or with a cough in it. Worth re-recording.
-      if (thr && s.nearest > thr) fit.setAttribute('data-outlier', 'true');
-    }
-
-    var del = document.createElement('button');
-    del.type = 'button';
-    del.className = 'vw__del';
-    del.textContent = '×';
-    del.setAttribute('aria-label', 'Smazat vzorek ' + (i + 1));
-    del.addEventListener('click', function () {
-      VW.removeSample(i);
-      vwLastPer = null;                 // indices no longer line up
-      renderVwList();
-      applyWakeUI();
-    });
-
-    li.appendChild(play); li.appendChild(name); li.appendChild(len);
-    li.appendChild(live); li.appendChild(fit); li.appendChild(del);
-    vwList.appendChild(li);
-  });
-
-  if (!stats.length) {
-    var empty = document.createElement('li');
-    empty.className = 'vw__empty';
-    empty.textContent = 'žádné vzorky';
-    vwList.appendChild(empty);
-  }
+  fill(vwList, stats.length ? stats.map(function (s, i) { return sampleRow(s, i, thr); })
+    : el('p.muted-3', 'Zatím žádný vzorek. Nahraj aspoň ' + (VW ? VW.minSamples : 3) + '.'));
 
   if (vwSpread) {
     var sp = VW ? VW.spread() : null;
     vwSpread.textContent = sp
-      ? 'rozptyl vzorků ' + sp.mean.toFixed(2) + ' ±' + sp.sd.toFixed(2) +
-        ' · práh ' + thr.toFixed(2)
-      : 'práh se spočítá ze tří a více vzorků';
+      ? 'Vzorky se od sebe liší o ' + two(sp.mean) + ' ± ' + two(sp.sd) + ', práh ' + two(thr) + '.'
+      : 'Práh se spočítá ze tří a více vzorků.';
   }
   if (vwRecBtn) {
     vwRecBtn.disabled = !VW || VW.count() >= VW.maxSamples;
@@ -307,9 +272,8 @@ function showScore(info) {
   // Infinity is not "no reading" — it is the matcher giving up early because
   // the distance already ran far past the threshold. Say that, so a near miss
   // (a real number) is distinguishable from something else entirely.
-  vwScore.textContent = (isFinite(info.score) ? info.score.toFixed(2) : 'mimo rozsah') +
-    ' / práh ' + thr.toFixed(2) + ' · ' + (info.ms / 1000).toFixed(2) + ' s' +
-    (info.hit ? ' ✓' : '');
+  vwScore.textContent = (isFinite(info.score) ? two(info.score) : 'mimo rozsah') +
+    ', práh ' + two(thr) + ', ' + two(info.ms / 1000) + ' s' + (info.hit ? ', poznáno' : '');
 }
 
 export function openVoicePanel(open) {
@@ -333,13 +297,14 @@ export function openVoicePanel(open) {
   applyWakeUI();
 }
 
-/* Show the multiplier next to the number: "70" means nothing on its own, but
-   "70 · 1.36x" says plainly that the threshold has been loosened by a third. */
+/* The number, and in its tooltip what it does to the threshold (70 = times 1.36). */
 function updateSensLabel() {
   if (!vwSensVal || !VW) return;
   var s = VW.sensitivity();
   var f = s <= 50 ? 0.80 + 0.004 * s : 1 + 0.018 * (s - 50);
-  vwSensVal.textContent = s + ' · ' + f.toFixed(2) + '×';
+  vwSensVal.textContent = String(s);
+  vwSensVal.title = 'Práh krát ' + two(f);
+  vwSens.style.setProperty('--v', s + '%');
 }
 
 /* Dead time after the button press. A mouse click or a screen tap is a sharp
@@ -368,7 +333,7 @@ function recordSample() {
     } else {
       var n = VW.count();
       vwRecNote.textContent = n < VW.minSamples
-        ? 'uloženo · ještě ' + (VW.minSamples - n)
+        ? 'uloženo, ještě ' + (VW.minSamples - n)
         : 'uloženo (' + n + ')';
     }
     renderVwList();
@@ -386,7 +351,7 @@ function recordSample() {
 /* The wake button's label describes whichever engine is live, so wake.js asks
    this module to repaint its own line rather than reaching for the element. */
 export function refreshVoiceStateLabel() {
-  if (vwState) vwState.textContent = voiceStateLabel();
+  if (vwOpenBtn) vwOpenBtn.title = 'Hlasový podpis: ' + voiceStateLabel();
 }
 
 /* ---- console surface --------------------------------------------------- */
@@ -437,6 +402,8 @@ export function initVoiceWake() {
     } catch (e) { /* private mode */ }
   }
 
+  initMonitor(function () { superviseWake(); applyWakeUI(); });
+  $('vwTry').addEventListener('click', function () { openVoicePanel(false); openMonitor(true); });
   if (vwOpenBtn) vwOpenBtn.addEventListener('click', function () { openVoicePanel(true); });
   if (vwCloseBtn) vwCloseBtn.addEventListener('click', function () { openVoicePanel(false); });
   if (vwPanel) {
@@ -447,11 +414,8 @@ export function initVoiceWake() {
   if (vwRecBtn) vwRecBtn.addEventListener('click', recordSample);
   if (vwClearBtn) {
     vwClearBtn.addEventListener('click', function () {
-      if (!VW) return;
-      VW.clearSamples();
-      setWakeMode('asr');            // nothing left to match against
-      renderVwList();
-      applyWakeUI();
+      if (!VW || !VW.count()) return;
+      dropSamples('Vzorky smazány', function () { VW.clearSamples(); setWakeMode('asr'); });   // nothing left to match against
     });
   }
   if (vwSens) {
@@ -469,8 +433,9 @@ export function initVoiceWake() {
      handler (ui/theme.js), so with this sheet open on top of Settings the inner
      one closes first — whatever order the two registered in. */
   window.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape' && vwPanel && !vwPanel.hidden) {
-      openVoicePanel(false);
+    var test = $('wmPanel');
+    if (ev.key === 'Escape' && ((vwPanel && !vwPanel.hidden) || (test && !test.hidden))) {
+      if (vwPanel && !vwPanel.hidden) openVoicePanel(false); else openMonitor(false);
       ev.stopImmediatePropagation();
       ev.preventDefault();
     }

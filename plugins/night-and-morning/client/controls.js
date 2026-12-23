@@ -47,30 +47,29 @@ function hhmmPlus(hhmm, delta) {
 }
 
 var NIGHT_ROWS = [
-  { key: 'enabled', type: 'switch', name: 'Noční běh', meta: 'po usnutí · kalendář 48 h + rutina' },
+  { key: 'enabled', type: 'switch', name: 'Noční běh', meta: 'po usnutí, kalendář a rutina' },
   { key: 'sleep_delay_min', type: 'step', name: 'Zpoždění po usnutí', meta: 'klid bez dotyku a hlasu',
     show: function (v) { return v + ' min'; }, step: function (v, d) { return Math.max(15, Math.min(180, v + d * 15)); } },
   { key: 'fallback_on', type: 'switch', name: 'Záložní běh', meta: 'když spánek nepřijde nebo běh selže' },
-  { key: 'morning_end', type: 'step', name: 'Konec rána bez interakce', meta: 'ranní obrazovka zhasne',
+  { key: 'morning_end', type: 'step', name: 'Konec rána', meta: 'ranní obrazovka zhasne',
     show: function (v) { return v; }, step: function (v, d) { return hhmmPlus(v, d * 30); } },
-  { key: 'screen_idle_min', type: 'step', name: 'Uspání obrazovky', meta: 'mimo ráno, bez dotyku · poslední vteřiny stmívá',
+  { key: 'screen_idle_min', type: 'step', name: 'Uspání obrazovky', meta: 'mimo ráno, bez dotyku',
     show: function (v) { return v + ' min'; }, step: function (v, d) { return Math.max(1, Math.min(15, v + d)); } },
-  { key: 'lid_check', type: 'switch', name: 'Kontrola víka', meta: 'zavřené víko = brief nepřehrát, jen uložit' }
+  { key: 'lid_check', type: 'switch', name: 'Kontrola víka', meta: 'zavřené víko brief nepřehraje' }
 ];
 
 function nightRow(row) {
   var s = nightSettings();
   var v = s[row.key];
-  // "Záložní běh 04:00": the name carries the hour that is set.
-  var name = row.key === 'fallback_on' ? row.name + ' ' + s.fallback : row.name;
+  var meta = row.key === 'fallback_on' ? 've ' + String(s.fallback).replace(/^0/, '') + ', ' + row.meta : row.meta;
   if (row.type === 'switch') {
     return ui.setting({
-      title: name, meta: row.meta, state: v ? 'zapnuto' : 'vypnuto', tone: v ? 'on' : null,
+      title: row.name, meta: meta,
       control: ui.switch({ on: !!v, label: 'Přepnout ' + row.name, onChange: function (on) { setNight(row.key, on); } })
     });
   }
   return ui.setting({
-    title: name, meta: row.meta,
+    title: row.name, meta: meta,
     control: ui.stepper({ text: row.show(v), onStep: function (d) { setNight(row.key, row.step(v, d)); } })
   });
 }
@@ -84,8 +83,6 @@ function dayWord(isoOrDate) {
   return ago === 0 ? 'dnes' : ago === 1 ? 'včera' : d.getDate() + '. ' + (d.getMonth() + 1) + '.';
 }
 
-function lightsPort() { return '8080'; }   // lightsd's own port on the host; pages reach it at /lights/
-
 function hm(iso) {
   if (!iso) return '—';
   var d = new Date(iso);
@@ -94,27 +91,27 @@ function hm(iso) {
 
 function stateRows() {
   var n = night.state;
-  if (!n) return [['STAV', 'server nehlásí noc', 'warn']];
+  if (!n) return [['Stav', 'server noc nehlásí', 'warn']];
   var sc = n.screen || {}, sl = n.sleep || {}, run = n.run || {}, last = run.last, ls = n.lightsd || {};
   var sleepText = sl.state === 'asleep' ? 'potvrzen ' + hm(sl.since)
     : sl.state === 'winding_down' ? 'usíná do ' + hm(sl.until)
-    : 'vzhůru' + (sl.reason === 'sunrise' ? ' · svítání' : '');
+    : 'vzhůru' + (sl.reason === 'sunrise' ? ', svítá' : '');
   // "dnes 00:11 · ok · 41 s"
   var secs = last && last.started_at && last.finished_at ? Math.round((new Date(last.finished_at) - new Date(last.started_at)) / 1000) : null;
   var lastText = last
-    ? dayWord(last.started_at || last.logical_date) + ' ' + hm(last.started_at) + ' · ' +
-      (last.status === 'done' ? 'ok' : last.status === 'failed' ? 'selhal' : 'běží') + (secs != null && last.status !== 'running' ? ' · ' + secs + ' s' : '')
+    ? dayWord(last.started_at || last.logical_date) + ' ' + hm(last.started_at) + ', ' +
+      (last.status === 'done' ? 'v pořádku' : last.status === 'failed' ? 'selhal' : 'běží') + (secs != null && last.status !== 'running' ? ', ' + secs + ' s' : '')
     : 'zatím žádný';
-  // "off · probudí svítání" when the screen is off and the sunrise will wake it.
-  var scWord = sc.state === 'off' && ls.wake_at ? 'off · probudí svítání'
-    : (sc.state && sc.state !== 'unknown' ? sc.state : 'neznámý') + (sc.reason ? ' · ' + sc.reason : '');
+  // "zhasnutá, vzbudí ji svítání" when the screen is off and the sunrise will wake it.
+  var scWord = sc.state === 'off' && ls.wake_at ? 'zhasnutá, vzbudí ji svítání'
+    : ({ on: 'svítí', dim: 'ztlumená', off: 'zhasnutá' }[sc.state] || (sc.state && sc.state !== 'unknown' ? sc.state : 'neznámá'));
   return [
-    ['SCREEN', scWord + (sc.backend === 'none' ? ' · neřízeno' : ''), sc.backend === 'none' ? 'warn' : null],
-    ['LID', { open: 'otevřené', closed: 'zavřené', unknown: 'neznámé' }[sc.lid] || '—', sc.lid === 'closed' ? 'warn' : sc.lid === 'open' ? 'ok' : null],
-    ['SLEEP', sleepText],
-    ['LAST RUN', lastText, last ? (last.status === 'done' ? 'ok' : last.status === 'failed' ? 'bad' : null) : null],
-    ['NEXT RUN', run.running ? 'běží pro ' + run.running : 'po usnutí' + (nightSettings().fallback_on ? ' · záloha ' + ((run.next && run.next.fallback) || '04:00') : '')],
-    ['SVÍTÁNÍ', ls.wake_at ? ls.wake_at + ' · lightsd :' + lightsPort() : 'lightsd ' + (ls.mode === 'down' ? 'nedostupné' : '—'), ls.mode === 'down' ? 'warn' : null]
+    ['Obrazovka', scWord + (sc.backend === 'none' ? ', neřídím ji' : ''), sc.backend === 'none' ? 'warn' : null],
+    ['Víko', { open: 'otevřené', closed: 'zavřené', unknown: 'neznámé' }[sc.lid] || '—', sc.lid === 'closed' ? 'warn' : sc.lid === 'open' ? 'ok' : null],
+    ['Spánek', sleepText],
+    ['Poslední běh', lastText, last ? (last.status === 'done' ? 'ok' : last.status === 'failed' ? 'bad' : null) : null],
+    ['Příští běh', run.running ? 'běží pro ' + run.running : 'po usnutí' + (nightSettings().fallback_on ? ', záloha ' + ((run.next && run.next.fallback) || '04:00') : '')],
+    ['Svítání', ls.wake_at ? ls.wake_at : ls.mode === 'down' ? 'světla neodpovídají' : 'nenastavené', ls.mode === 'down' ? 'warn' : null]
   ];
 }
 
@@ -146,7 +143,8 @@ function renderChecklistInto(m) {
   var c = checklist();
   var rows = c.items.map(function (i) { return { key: i.key, label: i.label }; })
     .concat(c.once.map(function (o) { return { key: o.key, label: o.label, once: true, note: o.note }; }));
-  m.count.textContent = itemsWord(c.items.length) + (c.once.length ? ' · ' + c.once.length + ' jen zítra' : '');
+  m.count.textContent = itemsWord(c.items.length) + (c.once.length ? ', ' + c.once.length + ' jen zítra' : '');
+  if (!m.rows) return;          // Nastavení's row shows the count only
   renderRows(m.rows, rows, {
     onRename: function (key, label) {
       patchChecklist(function (x) {
@@ -194,33 +192,57 @@ function renderAll(kind) {
   });
 }
 
-/** Mount one of the three into `host` (a block slot, a layout cell, a settings group). */
-export function mountControl(kind, host) {
+function checklistEditor(m) {
+  m.rows = el('div.checkedit');
+  var add = addRow({
+    onAdd: function (label) {
+      if (checklist().items.length >= MAX_ITEMS) { say('Checklist má už ' + MAX_ITEMS + ' položek.'); return; }
+      patchChecklist(function (x) { x.items.push({ key: newKey(), label: label }); return x; });
+      say(label + ' přidáno do ranního checklistu, od zítřka', null, function () { go('morning'); });
+    }
+  });
+  return [m.rows, el('div', add), ui.text({ kind: 'last', text: 'Změny platí od příštího rána, dnešní seznam upravíš na ranní obrazovce. Kacey položku přidá, když si o ni řekneš.' })];
+}
+
+/** Nastavení's row "Ranní checklist, 6 položek" opens the list in a window. */
+function checklistWindow() {
+  var m = { count: el('span'), sheet: true };
+  var sheet = ui.sheet({
+    title: 'Ranní checklist',
+    mount: function (body) { checklistEditor(m).forEach(function (n) { body.appendChild(n); }); },
+    actions: [{ label: 'Hotovo', kind: 'accent' }],
+    onClose: function () { mounts.checklist = mounts.checklist.filter(function (x) { return x !== m; }); }
+  });
+  m.host = sheet.el;
+  mounts.checklist.push(m);
+  renderOne('checklist', m);
+}
+
+/** Mount one of the three into `host`. `slot`: in Nastavení, where the checklist is a row that opens a window. */
+export function mountControl(kind, host, slot) {
   var m = { host: host };
   if (kind === 'settings') {
-    m.rows = el('div');
-    host.appendChild(ui.section({ class: 'nm-ctrl', title: 'Noc a ráno', children: m.rows }));
+    m.rows = el('div.lines');
+    host.appendChild(el('h2.sideh', 'Noc a ráno'));
+    host.appendChild(m.rows);
   } else if (kind === 'status') {
     m.rows = ui.readout({});
-    host.appendChild(ui.section({ class: 'nm-ctrl', title: 'Stav noci', children: [
-      m.rows,
-      ui.button({ label: 'Spustit noční běh teď', block: true, class: 'ctrl__runnight', onClick: function () { runNow(false); } })
-    ] }));
+    host.appendChild(el('h2.sideh', 'Stav noci'));
+    host.appendChild(m.rows);
+    host.appendChild(el('div.row', ui.button({ label: 'Spustit noční běh teď', class: 'ctrl__runnight', onClick: function () { runNow(false); } })));
   } else if (kind === 'checklist') {
-    m.count = el('span.subhead__meta');
-    m.rows = el('div.checkedit');
-    var add = addRow({
-      onAdd: function (label) {
-        if (checklist().items.length >= MAX_ITEMS) { say('Checklist má už ' + MAX_ITEMS + ' položek.'); return; }
-        patchChecklist(function (x) { x.items.push({ key: newKey(), label: label }); return x; });
-        say(label + ' přidáno do ranního checklistu, od zítřka', null, function () { go('morning'); });
-      }
-    });
-    host.appendChild(ui.section({
-      class: 'nm-ctrl', title: 'Ranní checklist', meta: m.count,
-      action: { label: 'Jak to vypadá ráno', onClick: function () { go('morning'); } },
-      children: [m.rows, el('div', add), ui.text({ kind: 'body', class: 'srow__note--sm', text: 'Změny platí od příštího rána; upravit to jde i přímo na ranní obrazovce. Kacey položku přidá i z konverzace — co má platit jen na jedno ráno, nese štítek „jen zítra“. „Projít návrhy od Kacey“ se přidá samo, když nějaké návrhy jsou.' })]
-    }));
+    m.count = el('span.muted-3');
+    if (slot) {
+      m.rows = null;
+      host.appendChild(el('div.lines', [
+        ui.row({ title: 'Ranní checklist', trailing: m.count, onClick: checklistWindow }),
+        ui.row({ title: 'Jak to vypadá ráno', trailing: 'otevřít', onClick: function () { go('morning'); } })
+      ]));
+    } else {
+      host.appendChild(el('h2.sideh', ['Ranní checklist', m.count,
+        ui.button({ label: 'Jak to vypadá ráno', kind: 'link', onClick: function () { go('morning'); } })]));
+      checklistEditor(m).forEach(function (n) { host.appendChild(n); });
+    }
   }
   mounts[kind].push(m);
   renderOne(kind, m);

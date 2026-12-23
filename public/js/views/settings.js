@@ -27,19 +27,21 @@ import * as bus from '../core/bus.js';
 import * as store from '../core/store.js';
 import { onEnter, currentView } from '../ui/router.js';
 import { say } from '../ui/toast.js';
-import { onTheme, setThemeMode, themeSentence } from '../ui/theme.js';
+import { onTheme, setThemeMode, themeInfo, themeSentence } from '../ui/theme.js';
 import { primeTTS, cancelSpeech, feedTTS, flushTTS } from '../voice/tts.js';
+import { confirmSheet, setViewNote } from '../core/plugins.js';
+import * as ui from '../sdk/ui.js';
 
 /* The calendars Kacey 1 knew; /api/calendar/sources (the calendar plugin)
    adds any other one it holds events from. */
 var CALENDARS = [
-  { key: 'cal_osobni', name: 'Kalendář · osobní', meta: 'čte se z klaus_memory' },
-  { key: 'cal_prace', name: 'Kalendář · práce', meta: 'čte se z klaus_memory' },
-  { key: 'cal_rodina', name: 'Kalendář · rodina', meta: 'čte se z klaus_memory' }
+  { key: 'cal_osobni', name: 'Osobní kalendář', meta: 'čte se z klaus_memory' },
+  { key: 'cal_prace', name: 'Pracovní kalendář', meta: 'čte se z klaus_memory' },
+  { key: 'cal_rodina', name: 'Rodinný kalendář', meta: 'čte se z klaus_memory' }
 ];
 var PLANNED = [
-  { key: 'mail', name: 'Pošta', meta: 'v plánu · souhrny jen ke čtení', planned: true },
-  { key: 'health', name: 'Zdraví — spánek, běhy', meta: 'export z hodinek · v plánu', planned: true }
+  { key: 'mail', name: 'Pošta', meta: 'v plánu, souhrny jen ke čtení', planned: true },
+  { key: 'health', name: 'Zdraví', meta: 'v plánu, export z hodinek', planned: true }
   // Světla v místnosti: the lights plugin's setting `show` (Pluginy → Světla).
   // Hudba — Spotify: the music plugin's setting `showPlayer` (Pluginy → Hudba).
 ];
@@ -48,8 +50,8 @@ var MEMORY = [
   { key: 'people', name: 'Lidé', meta: 'entity a vztahy' },
   { key: 'work', name: 'Práce', meta: 'projekty a rozhodnutí' },
   { key: 'health', name: 'Tělo a zdraví', meta: 'poznámky' },
-  { key: 'journal', name: 'Deník', meta: 'zápisy, souhrny' },
-  { key: 'dreams', name: 'Noční konsolidace', meta: 'v plánu · noční shrnování', planned: true }
+  { key: 'journal', name: 'Deník', meta: 'zápisy a souhrny' },
+  { key: 'dreams', name: 'Noční konsolidace', meta: 'v plánu, noční shrnování', planned: true }
 ];
 
 /* ---- the core settings, as the server has them ------------------------- */
@@ -121,50 +123,54 @@ function sourceRows() {
   var rows = CALENDARS.slice();
   if (calCounts) {
     Object.keys(calCounts).forEach(function (k) {
-      if (!rows.some(function (r) { return r.key === k; })) rows.push({ key: k, name: 'Kalendář · ' + calCounts[k].name, meta: 'čte se z klaus_memory' });
+      if (!rows.some(function (r) { return r.key === k; })) rows.push({ key: k, name: 'Kalendář ' + calCounts[k].name, meta: 'čte se z klaus_memory' });
     });
   }
   return rows.concat(PLANNED);
 }
 
 function metaOf(group, row) {
-  if (group === 'sources' && calCounts && calCounts[row.key]) return row.meta + ' · ' + eventsWord(calCounts[row.key].n);
+  if (group === 'sources' && calCounts && calCounts[row.key]) return eventsWord(calCounts[row.key].n);
   if (group === 'memory' && row.key === 'journal') {
     // The journal plugin's entries (its app section), when it is on.
     var n = ((store.data.journal || {}).entries || []).length;
-    return row.meta + (n ? ' · ' + n : '');
+    return row.meta + (n ? ', ' + n : '');
   }
   return row.meta;
 }
 
 function toggleRow(group, row) {
-  var switches = value(group, {}) || {};
-  var on = switches[row.key] !== false;
-  var planned = function () { say(row.name + ' zatím není hotové — přepínač ožije, až to dorazí.'); };
-
-  var sw = el('button.switch', {
-    type: 'button', 'aria-label': 'Přepnout ' + row.name,
-    'aria-pressed': String(row.planned ? false : on),
-    disabled: row.planned || !core,
-    onclick: function () {
-      if (row.planned) { planned(); return; }
-      var next = Object.assign({}, value(group, {}));
-      next[row.key] = !on;
-      save(group, next);
-    }
-  }, el('span.switch__knob'));
-
-  // A disabled button does not fire click, so the explanation needs its own
-  // target — otherwise tapping a planned row does nothing at all.
-  var wrap = row.planned ? el('span', { onclick: planned, style: 'display:contents' }, sw) : sw;
-
-  return el('div.srow', [
-    el('span.srow__text', [el('b', row.name), el('em', metaOf(group, row))]),
-    el('span.srow__state' + (row.planned ? '.is-planned' : ''),
-      row.planned ? 'zatím není' : (on ? 'používá se' : 'vypnuto')),
-    wrap
-  ]);
+  if (row.planned) {
+    return ui.row({
+      title: row.name, meta: row.meta, trailing: 'zatím ne',
+      onClick: function () { say(row.name + ' zatím není hotové, přepínač přibude, až to dorazí.'); }
+    });
+  }
+  var on = (value(group, {}) || {})[row.key] !== false;
+  return ui.setting({
+    title: row.name, meta: metaOf(group, row),
+    control: ui['switch']({
+      on: on, label: row.name, disabled: !core,
+      onChange: function (v) {
+        var next = Object.assign({}, value(group, {}));
+        next[row.key] = v;
+        save(group, next);
+      }
+    })
+  });
 }
+
+/* The core's tools in plain words; the tool's own name is in the tooltip. */
+var TOOL_WORDS = {
+  memory_search: 'Hledat v paměti', memory_get_facts: 'Číst fakta', memory_entity_candidates: 'Hledat osoby a věci',
+  memory_briefing: 'Číst přehled', memory_remember: 'Zapisovat do paměti', memory_retract_fact: 'Mazat z paměti',
+  memory_open_session: 'Začít sezení', memory_close_session: 'Ukončit sezení', memory_ingest_turn: 'Ukládat rozhovor',
+  journal_day: 'Číst den v deníku', journal_search: 'Hledat v deníku',
+  calendar_day: 'Číst kalendář', calendar_conflicts: 'Hledat kolize', calendar_create: 'Přidat událost',
+  calendar_update: 'Upravit událost', calendar_delete: 'Smazat událost', calendar_sync: 'Synchronizovat kalendář',
+  calendar_sources: 'Číst zdroje kalendáře', app_read: 'Číst aplikaci', layout_read: 'Číst rozložení', layout_edit: 'Upravit rozložení'
+};
+function toolWord(t) { return TOOL_WORDS[t.name] || t.name; }
 
 function toolChips() {
   var tools = (core && core.tools) || [];
@@ -173,13 +179,13 @@ function toolChips() {
   return tools.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (t) {
     var on = denied.indexOf(t.fullName) === -1;
     return el('button.chip.chip--tool', {
-      type: 'button', 'aria-pressed': String(on), title: t.fullName,
+      type: 'button', 'aria-pressed': String(on), title: t.fullName + (on ? ', povoleno' : ', zakázáno'),
       onclick: function () {
         var next = (value('deniedTools', []) || []).filter(function (n) { return n !== t.fullName; });
         if (on) next.push(t.fullName);
-        save('deniedTools', next, t.name + (on ? ' zakázán.' : ' povolen.') + ' Platí od příští relace.');
+        save('deniedTools', next, toolWord(t) + (on ? ': zakázáno' : ': povoleno') + ', platí od příští relace');
       }
-    }, t.name + (on ? '' : ' · zakázáno'));
+    }, toolWord(t));
   });
 }
 
@@ -187,8 +193,7 @@ function refusedNote() {
   var refused = (core && core.refused) || [];
   if (!refused.length) return null;
   return [
-    el('p.denied__lede', ['Trvale zakázané konfigurací serveru', el('span.desk-only', ' — přepínač tu není, protože by nic nedělal'), ':']),
-    el('p.denied__list', refused.join(', '))
+    el('p.muted-3', 'Server trvale zakazuje: ' + refused.join(', ') + '.')
   ];
 }
 
@@ -206,25 +211,6 @@ function painter(hosts) {
   };
 }
 
-/**
- * The three core groups into `host` (the Pluginy page's core row): Zdroje
- * dat, Sekce paměti, Oprávnění nástrojů — kept current while it is shown.
- */
-export function mountCoreSettings(host) {
-  var hosts = { sources: el('div'), memory: el('div'), tools: el('div.chips'), denied: el('div.denied') };
-  fill(host, [
-    el('p.plug__cap2', 'ZDROJE DAT'), hosts.sources,
-    el('p.plug__cap2', 'SEKCE PAMĚTI'), hosts.memory,
-    el('p.plug__cap2', 'NÁSTROJE JÁDRA'),
-    el('p.ctrl__lede', 'Paměť a kalendář (klaus-memory) a nástroje aplikace (kacey-core). Nástroje pluginů se přepínají u každého pluginu.'),
-    hosts.tools, hosts.denied
-  ]);
-  var p = painter(hosts);
-  painters.push(p);
-  p();
-  loadCore();
-}
-
 export function initSettings(restartSession) {
   if (!$('ctrlSources')) return;
 
@@ -240,7 +226,10 @@ export function initSettings(restartSession) {
   onTheme(function (info) {
     Array.prototype.forEach.call(looks, function (b) { b.setAttribute('aria-pressed', String(b.dataset.themeMode === info.mode)); });
     $('themeSay').textContent = themeSentence(info);
+    $('themeFlip').textContent = info.theme === 'day' ? 'Ukázat večer' : 'Ukázat den';
   });
+  $('themeFlip').addEventListener('click', function () { setThemeMode(themeInfo().theme === 'day' ? 'evening' : 'day'); });
+  setViewNote('controller', 'co je připojené a co smí Kacey použít');
 
   $('introPlay').addEventListener('click', function () { if (window.kaceyLoading) window.kaceyLoading.play(); });
 
@@ -253,8 +242,12 @@ export function initSettings(restartSession) {
   });
 
   $('restartSession').addEventListener('click', function () {
-    restartSession();
-    say('Relace restartována — otevírá se nová.');
+    confirmSheet('Otevře se nová konverzace. Paměť, úkoly i kalendář zůstanou.',
+      { title: 'Restartovat relaci', ok: 'Restartovat relaci', cancel: 'Nechat', danger: true }).then(function (yes) {
+      if (!yes) return;
+      restartSession();
+      say('Relace restartována');
+    });
   });
 
   /* Hlasitost Kacey, the wake word, Přepis řeči and the voice select: the voice

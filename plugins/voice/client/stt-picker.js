@@ -41,10 +41,10 @@ function render(s) {
     st = 'off'; text = '—'; title = 'Zjišťuji, jestli přepis řeči běží…'; locked = true;
   } else if (s.offline) {
     st = 'off'; text = 'offline'; locked = true;
-    title = 'Jsi offline — stav přepisu ukážu, až se připojím.';
+    title = 'Jsi offline, stav přepisu ukážu, až se připojím.';
   } else if (s.loading) {
     st = 'busy'; text = 'načítám ' + name(s.choice) + '…'; locked = true;
-    title = 'Načítá se ' + full(s.choice) + ' — trvá to asi minutu. '
+    title = 'Načítá se ' + full(s.choice) + ', trvá to asi minutu. '
       + (SR ? 'Do té doby přepisuje prohlížeč.' : 'Mikrofon zatím počká.');
   } else if (s.unreachable) {
     st = 'off'; text = 'nedostupný'; locked = true;
@@ -61,7 +61,7 @@ function render(s) {
   } else {
     st = 'ok';
     text = s.last ? 'věta za ' + secs(s.last.seconds) : 'připraveno';
-    title = full(s.model) + ' na kaceybody — zvuk nikam neodchází.'
+    title = 'Běží na kaceybody, zvuk nikam neodchází.'
       + (s.last ? ' Poslední věta za ' + secs(s.last.seconds) + '.' : ' Zatím nic nepřepsal.');
   }
   box.dataset.st = st;

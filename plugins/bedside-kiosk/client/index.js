@@ -4,7 +4,8 @@
    group in public/js/views/controller.js.)
 
      chip   bedside-kiosk.lock      the square screen-lock button
-     group  bedside-kiosk.monitor   the second monitor switch (Moonlight)
+     group  bedside-kiosk.monitor   the screen lock and the second monitor
+                                    (Moonlight), in Nastavení and in Pluginy
 
    The lock's state lives on the server (core screen service,
    /api/screen/lock); every change comes back as the core `screen_lock`
@@ -12,14 +13,19 @@
    ========================================================================= */
 
 import { el, fill, say } from '/js/sdk/kit.js';
-import { lockSvg, lockLabels, monitorView } from './monitor.js';
+import { lockSvg, lockLabels, lockView, monitorView } from './monitor.js';
 
 export default function register(k) {
   /* ---- the screen lock (header chip) ---------------------------------- */
   var locked = false;
   var btn = null;
+  var monitor = null;          // GET /api/monitor, or null before the first answer
+  var busy = null;             // 'on' / 'off' while a toggle is in flight
+  var hosts = [];              // Nastavení and the plugin's window may both show it
+  var poll = 0;
 
   function render() {
+    paint();
     if (!btn) return;
     var l = lockLabels(locked);
     btn.setAttribute('aria-pressed', String(locked));
@@ -63,14 +69,12 @@ export default function register(k) {
   });
 
   /* ---- the second monitor (settings group) ----------------------------- */
-  var monitor = null;          // GET /api/monitor, or null before the first answer
-  var busy = null;             // 'on' / 'off' while a toggle is in flight
-  var groupHost = null;
-  var poll = 0;
 
   function paint() {
-    if (!groupHost || !groupHost.isConnected) return;
-    fill(groupHost, monitorView(k.ui, monitor, busy, function (on) { setMonitor(on); }));
+    hosts = hosts.filter(function (h) { return h.isConnected; });
+    hosts.forEach(function (h) {
+      fill(h, [lockView(k.ui, locked, setLock)].concat(monitorView(k.ui, monitor, busy, function (on) { setMonitor(on); })));
+    });
   }
 
   function load() {
@@ -87,7 +91,7 @@ export default function register(k) {
     }).then(function (r) { return r.json(); }).then(function (d) {
       monitor = d;
       if (d.error) say(d.error);
-      else say(on ? 'Druhý monitor zapnutý — obrazovka u postele teď patří počítači.' : 'Druhý monitor vypnutý — zpátky Kacey.');
+      else say(on ? 'Druhý monitor zapnutý, obrazovka u postele teď patří počítači.' : 'Druhý monitor vypnutý, zpátky je Kacey.');
     }).catch(function (e) { say('Druhý monitor nejde přepnout: ' + e.message); })
       .then(function () { busy = null; paint(); });
   }
@@ -97,17 +101,19 @@ export default function register(k) {
   k.settingsGroup({
     id: 'monitor',
     mount: function (host) {
-      groupHost = host;
+      hosts.push(host);
       paint();
       load();
       /* The kiosk is hidden behind Moonlight while it runs, so this is mostly
-         read from another screen: polled while the group shows. */
-      clearInterval(poll);
-      poll = setInterval(function () {
-        if (!groupHost || !groupHost.isConnected) { clearInterval(poll); poll = 0; return; }
-        if (!busy) load();
+         read from another screen: polled while the group can be seen. */
+      if (!poll) poll = setInterval(function () {
+        if (!hosts.length) { clearInterval(poll); poll = 0; return; }
+        if (!busy && hosts.some(function (h) { return h.offsetParent; })) load();
       }, 5000);
     },
-    unmount: function () { groupHost = null; clearInterval(poll); poll = 0; }
+    unmount: function (host) {
+      hosts = hosts.filter(function (h) { return h !== host; });
+      if (!hosts.length) { clearInterval(poll); poll = 0; }
+    }
   });
 }

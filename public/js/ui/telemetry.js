@@ -25,6 +25,10 @@ var tm = {
    places that can disagree. */
 var head = { model: $('topModel'), mcp: $('topMcp'), turns: $('topTurns') };
 
+/* The orb's states as words; the same ones as the header's. */
+var STATE_WORDS = { idle: 'připojeno', listening: 'poslouchám', thinking: 'přemýšlím', speaking: 'mluvím', offline: 'offline', error: 'chyba' };
+var LANG_WORDS = { 'cs-CZ': 'čeština', 'en-US': 'angličtina' };
+
 var telemetry = { turns: 0, toolCalls: 0, lastTool: '—', lastSynthMs: null, mcp: '—' };
 
 function setTm(el, value, flag) {
@@ -41,15 +45,15 @@ function setTm(el, value, flag) {
 /* Subscribed to the orb in app.js, and called directly by the reporters below. */
 export function updateTelemetry() {
   var orb = orbState();
-  setTm(tm.state, orb.toUpperCase(),
+  setTm(tm.state, STATE_WORDS[orb] || orb,
     orb === 'offline' || orb === 'error' ? 'bad' : null);
-  setTm(tm.mcp, telemetry.mcp, telemetry.mcp !== 'none' && telemetry.mcp !== '—' ? 'ok' : 'warn');
+  setTm(tm.mcp, telemetry.mcp === 'none' ? 'nepřipojeno' : telemetry.mcp, telemetry.mcp !== 'none' && telemetry.mcp !== '—' ? 'ok' : 'warn');
   setTm(tm.session, state.sessionId ? state.sessionId.slice(0, 8) : '—');
   setTm(tm.turns, String(telemetry.turns));
   setTm(tm.tool, telemetry.lastTool);
   setTm(tm.toolCount, String(telemetry.toolCalls));
-  setTm(tm.voice, state.voice === 'browser' ? 'BROWSER' : state.voice);
-  setTm(tm.lang, state.lang);
+  setTm(tm.voice, state.voice === 'browser' ? 'prohlížeč' : state.voice);
+  setTm(tm.lang, LANG_WORDS[state.lang] || state.lang);
   setTm(tm.tts, String(state.ttsPending), state.ttsPending > 0 ? 'warn' : null);
   setTm(tm.synth, telemetry.lastSynthMs === null ? '—' : telemetry.lastSynthMs + ' ms');
 
