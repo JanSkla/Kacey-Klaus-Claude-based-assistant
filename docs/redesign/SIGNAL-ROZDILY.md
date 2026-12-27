@@ -1,6 +1,6 @@
 # Signál: co se liší od návrhu, co je potřeba rozhodnout a co ověřit
 
-Stav KC 2.0.18, aplikace v telefonu 1.1, 23. 12. 2026.
+Stav KC 2.0.18, aplikace v telefonu 1.2 (27. 12. 2026).
 
 ## Otázky
 

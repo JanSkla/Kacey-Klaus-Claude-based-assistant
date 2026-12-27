@@ -6,5 +6,7 @@
     <string name="channel_name">Bublina Kacey</string>
     <string name="channel_desc">Plovoucí bublina, přes kterou se Kacey otevře nad jakoukoli aplikací.</string>
     <string name="bubble_text">Klepni na bublinu</string>
+    <string name="downloads_name">Stahování</string>
+    <string name="downloads_desc">Soubory stažené z Kacey: jak daleko jsou a kde je najdeš.</string>
     <string name="relay_label">Kacey: přeposílání oznámení</string>
 </resources>

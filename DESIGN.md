@@ -503,6 +503,7 @@ Rewritten 2026-12-23 after the redesign; the older notes were about markup that 
 One line per feature that changes the UI. Newest first. Format: `YYYY-MM-DD — what changed (tokens / components / screens touched) [design: pending|synced]`.
 `pending` means Claude Design hasn't picked the change up yet; see [§0](#0-design-implementation-loop).
 
+- 2026-12-27 — **Stahování v telefonu** (app 1.2): a download from the page shows Android's own short message (Stahuji…, Staženo, Nestaženo and why) and a quiet notification in the new channel Stahování, with the app's icon and colour; nothing in the page changed. `[design: pending]`
 - 2026-12-23 — **Úvodní animace při každém načtení** (KC 2.0.18): `.loading` covers a reload and the Android bubble too, until the plugins with their styles are in, instead of a bare frame whose menu fills up. The logo is always finished; a film that is late leaves the squares alone on the black. The look is the same. `[design: synced]`
 - 2026-12-23 — **Chat 761–1100px** (KC 2.0.17): `.nextup__sky` is 124px there, so the words no longer lie on it. `[design: synced]`
 - 2026-12-23 — **Signál 7/7 — úklid a kontrola** (KC 2.0.16): styles nothing uses any more are gone (`.fnlist`, `.tagstrip`, `.tag__x`, `.viewbar`, `.sheet__bar`, `.card--pad` and others), §4 and §7 rewritten to what is there, every plugin's `design` is `synced`. All 22 views checked at 390, 768, 1100 and 1440px. `[design: synced]`

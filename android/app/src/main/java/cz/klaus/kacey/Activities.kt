@@ -18,6 +18,7 @@ class KaceyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Bubble.createChannel(this)
+        Downloads.createChannel(this)
     }
 }
 

@@ -29,6 +29,8 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.ByteArrayOutputStream
 
 /**
@@ -40,6 +42,7 @@ import java.io.ByteArrayOutputStream
  *    SpeechRecognition, so dictation uses the server's Whisper
  *    (public/js/voice/server-stt.js), which needs just the microphone;
  *  - a file picker for the composer's paperclip;
+ *  - downloads, saved to the phone's Downloads folder (Downloads.kt);
  *  - window.KaceyNative.takeShare() for a screenshot shared from another app;
  *  - back = the page's own history (its views are #hash routes);
  *  - window.KaceyNative.setTheme(): the page says which look it wears, so the
@@ -94,6 +97,7 @@ abstract class WebHostActivity : Activity() {
         web.addJavascriptInterface(Bridge(), "KaceyNative")
         web.webViewClient = Client()
         web.webChromeClient = Chrome()
+        web.setDownloadListener { url, agent, disposition, _, _ -> download(url, agent, disposition) }
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else web.loadUrl(Prefs.url(this) + "/#main")
@@ -179,6 +183,23 @@ abstract class WebHostActivity : Activity() {
 
     private fun isKacey(uri: Uri?): Boolean = uri != null && TextUtils.equals(uri.host, Prefs.host(this))
 
+    /* ---- downloads --------------------------------------------------------- */
+
+    private fun download(url: String, agent: String?, disposition: String?) {
+        val blob = url.startsWith("blob:")
+        val uri = Uri.parse(url.removePrefix("blob:"))
+        if (!isKacey(uri)) {
+            if (!blob) try { startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: ActivityNotFoundException) { }
+            return
+        }
+        if (blob) { web.evaluateJavascript("($BLOB_JS)(${JSONObject.quote(url)})", null); return }
+        // "inline" is something to look at that the WebView cannot draw: a PDF. It opens when it is here.
+        val open = disposition?.trimStart()?.startsWith("inline", ignoreCase = true) == true
+        web.evaluateJavascript("window.kaceyDownloadName?kaceyDownloadName(${JSONObject.quote(url)}):''") { answer ->
+            Downloads.fetch(this, url, agent, JSONTokener(answer ?: "\"\"").nextValue() as? String, open)
+        }
+    }
+
     private inner class Chrome : WebChromeClient() {
         override fun onPermissionRequest(request: PermissionRequest) {
             runOnUiThread {
@@ -216,6 +237,10 @@ abstract class WebHostActivity : Activity() {
 
         override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
             syncBack()
+        }
+
+        override fun onPageFinished(view: WebView, url: String?) {
+            if (isKacey(Uri.parse(url ?: ""))) view.evaluateJavascript("($NAMES_JS)()", null)
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -283,6 +308,9 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:-6px}
         @JavascriptInterface fun takeShare(): String = ShareStore.take() ?: ""
         @JavascriptInterface fun isBubble(): Boolean = inBubble
 
+        /** BLOB_JS below: a file the page made itself, on its way to Downloads. */
+        @JavascriptInterface fun saveFile(name: String, base64: String) = Downloads.keep(this@WebHostActivity, name, base64)
+
         /** public/js/ui/theme.js: the owner's choice and the place whose sun decides. */
         @JavascriptInterface fun setTheme(mode: String, lat: Double, lon: Double) {
             Prefs.setTheme(this@WebHostActivity, mode, lat, lon)
@@ -293,5 +321,26 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:-6px}
     companion object {
         private const val REQ_MIC = 7
         private const val REQ_FILE = 8
+
+        /* The download listener gets an address but not the link's download="…"
+           name, and a blob: is often let go of right after the click. So the page
+           remembers the names, and keeps such a blob for another ten seconds. */
+        private const val NAMES_JS = """function(){
+  if (window.kaceyDownloadName) return;
+  var names = {}, note = function (a) { if (a && a.download && a.href) names[a.href] = a.download; };
+  window.kaceyDownloadName = function (url) { return names[url] || ''; };
+  document.addEventListener('click', function (ev) { note(ev.target.closest && ev.target.closest('a[download]')); }, true);
+  HTMLAnchorElement.prototype.click = function () { note(this); return HTMLElement.prototype.click.call(this); };
+  var revoke = URL.revokeObjectURL.bind(URL);
+  URL.revokeObjectURL = function (url) { if (names[url]) setTimeout(revoke, 10000, url); else revoke(url); };
+}"""
+        private const val BLOB_JS = """function(url){
+  var give = function (data) { KaceyNative.saveFile(kaceyDownloadName(url), data); };
+  fetch(url).then(function (r) { return r.blob(); }).then(function (b) {
+    var f = new FileReader();
+    f.onload = function () { give(String(f.result).split(',')[1] || ''); };
+    f.readAsDataURL(b);
+  }).catch(function () { give(''); });
+}"""
     }
 }

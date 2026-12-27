@@ -22,6 +22,12 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## Aplikace v telefonu 1.2 — 2026-12-27
+
+- **Stahování v telefonu funguje:** Stáhnout v Úložišti, v Galerii a jinde uloží soubor do složky Stažené
+  a oznámení ho otevře. PDF se otevře samo. Dřív se po klepnutí nestalo nic.
+- Stránka Kacey se nemění, stačí nainstalovat nové APK.
+
 ## KC 2.0.18 — 2026-12-23
 
 - **Úvodní animace při každém načtení:** ukáže se i po znovunačtení stránky a v bublině a zmizí, až jsou
