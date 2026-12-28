@@ -194,7 +194,7 @@ git push; if ($?) { ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-ba
 
 ## KC 2.0.19: everything in the data has its place
 
-**Prepared 2026-12-28, not run yet.** What moves (SKELETON-API.md §4.0 has the rules):
+**Prepared 2026-12-28, step 1 done at 01:35 (pushed, backups checked, branch `kacey-2.0.18`); the switch waits for the owner.** What moves (SKELETON-API.md §4.0 has the rules):
 
 | What | From | To |
 |---|---|---|
@@ -219,6 +219,7 @@ git status --short; git log --oneline a708c79..HEAD      # only the three vits_*
 git branch kacey-2.0.18                                  # the way back
 for d in kacey klaus; do node --no-warnings -e "new (require('node:sqlite').DatabaseSync)('/var/lib/kacey/$d.db',{readOnly:true}).exec(\"VACUUM INTO '/var/lib/kacey/$d.db.bak-before-2.0.19'\")"; done
 cp -a data ~/Kacey/data-before-2.0.19
+mkdir ~/Kacey/data-before-2.0.19/_var && cp -a /var/lib/kacey/{plugins,calendar_data,plugin-versions} ~/Kacey/data-before-2.0.19/_var/
 git fetch origin && git merge-base --is-ancestor HEAD origin/claude/kacey-signal-redesign && echo "can go forward"
 ```
 
