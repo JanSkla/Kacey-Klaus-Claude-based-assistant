@@ -21,7 +21,8 @@ přístup přes síť. Heslo, na mobilu otisk prstu.
 
 ## Část A: přihlášení do Kacey (počítač, mobil, displej u postele)
 
-- **Heslo** nastavené příkazem na kaceybody, uložené jen jako otisk (scrypt). Omezený počet pokusů.
+- **Heslo** nastavené příkazem na kaceybody, uložené jen jako otisk (scrypt). Po chybných pokusech se čeká,
+  nikdy se nic nezamkne natrvalo (viz „Aby ses nezamkl venku“).
 - **Počítač:** heslo, pak si zařízení pamatuje přihlášení. Později Windows Hello (passkey přes https adresu).
 - **Mobil:** poprvé heslo, pak otisk prstu při otevření aplikace. Klíč leží v zabezpečeném úložišti telefonu.
   Bublina a sdílení projdou stejným zámkem. Potřebuje nové APK. Přeposílání oznámení má vlastní klíč zařízení,
@@ -36,7 +37,27 @@ přístup přes síť. Heslo, na mobilu otisk prstu.
   by přes adresu `file://` nejspíš šla otevřít i při zamčené Kacey (nezkoušeno).
 - **Světla a hudba:** jejich služby (8080, 8081) dnes poslouchají i přímo v Tailscale. Půjdou jen přes Kacey.
 
-**Zapomenuté heslo:** nové se nastaví přes SSH. Z přihlášení se tak nejde zamknout navždy.
+### Aby ses nezamkl venku
+
+Platí jako požadavek: žádný počet chybných pokusů nesmí přístup zavřít natrvalo ani smazat data.
+
+| Co se stane | Co udělá Kacey | Jak se dostaneš dovnitř |
+|---|---|---|
+| Spleteš heslo nebo PIN | Prvních 5 pokusů bez čekání, pak pauza 30 s, 1 min, 2 min, nejvýš 5 min. | Počkáš a zkusíš to znovu, kolikrát chceš. |
+| Hádá někdo cizí | Pauza platí jen pro zařízení, ze kterého hádá. | Tvoje přihlášená zařízení fungují dál. |
+| Telefon nepozná otisk | Nabídne heslo. | Heslem. |
+| Zapomeneš PIN displeje | Nic se nemaže. | Displej odemkneš z přihlášeného mobilu nebo heslem. |
+| Zapomeneš heslo | Nic se nemaže. | Přes SSH jedním příkazem nastavíš nové. |
+| Ztratíš telefon | Odhlásíš ho z počítače. | Počítačem a heslem. |
+| Přihlášení se rozbije chybou v kódu | SSH na Kacey nezávisí. | Přes SSH ho vypneš jedním příkazem nebo se vrátíš na předchozí verzi. |
+| Zapomeneš heslo k šifrovaným datům (část B) | Pokusy nejsou omezené. | Záložním klíčem uloženým mimo notebook. **Bez hesla i klíče jsou data pryč.** |
+| Přijdeš o účet, kterým se hlásí Tailscale | Kacey běží dál. | Druhou cestou SSH z domácí sítě (část C2), nebo u notebooku heslem systému. |
+
+Ověřeno 28. 12. 2026: kaceybody nemá v Tailscale nastavené vypršení, sama se tedy neodpojí. Oběma počítačům přihlášení
+vyprší v únoru 2027, pak se jen znovu přihlásí.
+
+**Než se přihlášení zapne**, vyzkouší se na zkušební kopii: 50 chybných pokusů za sebou, nastavení nového hesla,
+vypnutí příkazem, chybějící nebo poškozený soubor s heslem a restart. Příkazy k obnově budou sepsané i mimo Kacey.
 
 ## Část B: šifrování dat
 
@@ -53,7 +74,9 @@ vždy naběhne a dá se k němu připojit.
 
 **Odemčení po restartu počítače:** heslem na dálku přes SSH, později stránkou v mobilu. Do té doby Kacey neběží.
 Automatické odemčení čipem TPM by bylo pohodlnější, ale s vypnutým Secure Bootem by nechránilo proti někomu, kdo
-má notebook v ruce. Klíč k oddílu je potřeba uložit i mimo notebook (správce hesel), jinak jsou data po zapomenutí pryč.
+má notebook v ruce. Oddíl dostane heslo a záložní klíč. Klíč i kopie
+hlavičky oddílu musí ležet mimo notebook (správce hesel). Originály se nesmažou, dokud odemčení záložním klíčem
+neprojde zkouškou.
 
 **Pořadí:** kopie, kontrola, přepnutí, zkouška, a teprve potom smazání nešifrovaných originálů, jen s výslovným
 souhlasem. Zbytky smazaných souborů na disku je potřeba přepsat; jistotu dá až nová instalace s celým diskem.
@@ -63,8 +86,8 @@ souhlasem. Zbytky smazaných souborů na disku je potřeba přepsat; jistotu dá
 ## Část C: drobnosti
 
 1. Práva `700`/`600` na `/var/lib/kacey` a zálohy.
-2. SSH jen přes Tailscale. Napřed ověřit druhou cestu dovnitř: bez ní by chyba odřízla notebook, ke kterému se teď
-   nikdo fyzicky nedostane.
+2. SSH: z domácí sítě vypnout heslo, ale nechat přihlášení klíčem jako druhou cestu dovnitř. Heslo se vypne, až
+   když přihlášení klíčem prokazatelně funguje. Cesta přes Tailscale se nemění.
 3. Dvoufázové ověření na účtu, kterým se přihlašuje Tailscale: kdo ho získá, přidá si vlastní zařízení.
 4. Šifrovaná noční záloha mimo notebook.
 5. U notebooku, až to půjde: heslo do BIOSu, zákaz startu z USB, Secure Boot.
