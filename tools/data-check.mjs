@@ -77,7 +77,7 @@ try {
     check(before.tags === null || isDeepStrictEqual(readTags(tasks), before.tags), `štítky: ${before.tags?.length ?? 'výchozí'}`);
     const now = night.mornings();
     const same = (a, b) => Object.keys({ ...a, ...b }).every((k) => isDeepStrictEqual(a[k] ?? null, b[k] ?? null));
-    const odd = Object.keys(before.history).filter((d) => !now[d] || !same(before.history[d], now[d]));
+    const odd = Object.keys(before.history).filter((d) => !now[d] || !same({ labels: {}, ...before.history[d] }, now[d])   /* the oldest days kept no labels */);
     check(!odd.length, `historie rán: ${Object.keys(before.history).length} dnů${odd.length ? `, jiných ${odd.length} (${odd.slice(0, 4).join(', ')})` : ''}`);
     check(Object.keys(before.night).every((d) => same(before.night[d], night.nightLog(d))), `časy usínání: ${Object.keys(before.night).length} nocí`);
     const chats = db.prepare('SELECT session_id AS id, title, count, started_at, updated_at FROM core_chat ORDER BY updated_at DESC').all();
