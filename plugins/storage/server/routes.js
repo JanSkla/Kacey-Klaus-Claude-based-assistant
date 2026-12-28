@@ -63,13 +63,23 @@ export function mountRoutes(ctx, store) {
   });
 
   /* Always a download, never shown on Kacey's origin: whatever the file is, it
-     is saved under its own name, sandboxed if a browser opens it anyway. */
+     is saved under its own name (Content-Disposition with filename*= for the
+     Czech letters).
+     1.0.7: no `Content-Security-Policy: sandbox` here any more. A phone's
+     browser (Chrome on Android, the installed PWA, Safari) takes a download
+     whose response is sandboxed without `allow-downloads` as a download from a
+     sandboxed frame and blocks it — that was "na mobilu nejde stahovat". The
+     body is still never drawn: attachment + application/octet-stream + nosniff,
+     and `default-src 'none'` should a browser open it anyway. The type is
+     always octet-stream, so no browser swaps or adds an extension by the type
+     the uploading device guessed (a .md saved as .md.txt, a .heic as .jpg). */
   r.get('/api/storage/:id/download', (req, res) => {
     const f = store.get(req.params.id);
     if (!f) { res.status(404).type('text/plain; charset=utf-8').send('Takový soubor v úložišti není — možná je smazaný.'); return; }
-    res.setHeader('Content-Security-Policy', 'sandbox');
+    res.setHeader('Content-Security-Policy', "default-src 'none'");
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.download(path.resolve(store.pathOf(f.id)), f.name, { dotfiles: 'allow', headers: { 'Content-Type': f.type || 'application/octet-stream', 'Cache-Control': 'no-store' } }, (err) => {
+    res.setHeader('X-Download-Options', 'noopen');
+    res.download(path.resolve(store.pathOf(f.id)), f.name, { dotfiles: 'allow', headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } }, (err) => {
       if (err && !res.headersSent) res.status(404).type('text/plain; charset=utf-8').send('Soubor na disku chybí.');
     });
   });

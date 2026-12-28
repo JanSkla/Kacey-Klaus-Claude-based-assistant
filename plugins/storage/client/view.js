@@ -16,7 +16,9 @@
    also has Stáhnout and a two-tap Smazat. The tick boxes pick several:
    Stáhnout and Smazat then work on all of them (a phone deletes this way
    only). Deleting toasts with Vrátit — the server keeps a deleted file for a
-   day.
+   day. On a phone (1.0.7) Stáhnout fetches the file through the page and
+   saves it under its own name, the row counting the percent; an iPhone app
+   from the home screen gets it in the share sheet.
 
    A `storage` frame says a file came or went on the other device; the list
    follows, and a file from the other device toasts.
@@ -102,12 +104,38 @@ export function createStorageView(k, section, sheet) {
 
   function disarm() { armed = null; clearTimeout(armTimer); }
 
-  /* ---- downloading ---------------------------------------------------------------- */
+  /* ---- downloading ----------------------------------------------------------------
+     On a computer a download is the plain link, as it always was.
+     On a phone (1.0.7) the page fetches the file itself and hands it over as a
+     File under its own name: a link the browser follows on its own goes through
+     the installed app's service worker and the browser's download rules, and a
+     phone dropped it. Up to PAGE_MAX the bytes come through the page (the row
+     shows how far); a bigger file goes by the link, which the server now lets
+     through (no sandbox, octet-stream). An iPhone app from the home screen
+     cannot save a download at all: there the file goes to the share sheet
+     (Uložit do Souborů, Uložit obrázek). */
 
-  function downloadMany(list) {
-    if (!list.length) return;
-    if (!isOnline()) { say('Jsi offline, stáhnout půjde, až se připojím.'); return; }
-    // One hidden link after another: a browser takes a quick burst of clicks as one.
+  var PAGE_MAX = 300 * 1024 * 1024;
+  var getting = {};                    // id → { got, total } while the page fetches it
+  var aborts = [];                     // AbortControllers of those fetches
+
+  function viaPage() { return device() === 'phone' && typeof fetch === 'function' && typeof Blob === 'function'; }
+  function isIOS() {
+    var nav = window.navigator || {};
+    return /iP(hone|ad|od)/.test(nav.userAgent || '') || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+  }
+  function homeScreen() {
+    return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  }
+  /* The share sheet: only where a download cannot be saved (iPhone, from the home screen). */
+  function viaShare(files) {
+    var nav = window.navigator;
+    if (!isIOS() || !homeScreen() || !nav.share || !nav.canShare) return false;
+    try { return nav.canShare({ files: files }); } catch (e) { return false; }
+  }
+
+  /* The plain links, one after another: a browser takes a quick burst of clicks as one. */
+  function downloadLinks(list) {
     list.forEach(function (f, i) {
       setTimeout(function () {
         var a = el('a', { href: downloadUrl(f), download: f.name, hidden: true });
@@ -117,6 +145,136 @@ export function createStorageView(k, section, sheet) {
       }, i * 350);
     });
     if (list.length > 1) say('Stahuji ' + souboru(list.length) + '. Prohlížeč se může zeptat, jestli smí stáhnout víc souborů najednou.');
+  }
+
+  function downloadMany(list) {
+    list = (list || []).filter(Boolean);
+    if (!list.length) return;
+    if (!isOnline()) { say('Jsi offline, stáhnout půjde, až se připojím.'); return; }
+    if (!viaPage()) { downloadLinks(list); return; }
+    var big = list.filter(function (f) { return f.bytes > PAGE_MAX; });
+    var small = list.filter(function (f) { return f.bytes <= PAGE_MAX && !getting[f.id]; });
+    if (big.length) {
+      downloadLinks(big);
+      if (isIOS() && homeScreen()) say('Soubory nad ' + size(PAGE_MAX) + ' aplikace z plochy na iPhonu neuloží. Otevři Kacey v Safari a stáhni je tam.');
+    }
+    if (small.length) fetchAll(small);
+  }
+
+  /* What a row says while its file comes down. */
+  function gettingText(f) {
+    var g = getting[f.id];
+    if (!g) return '';
+    var pct = g.total ? Math.min(100, Math.round(g.got / g.total * 100)) : 0;
+    return 'stahuji ' + pct + ' %, ' + size(g.got) + ' z ' + size(g.total);
+  }
+  function rowMeta(f) { return gettingText(f) || [FROM[f.device], when(f.created_at)].filter(Boolean).join(', '); }
+
+  /* Progress without rebuilding the list (like an upload). */
+  function paintGetting(f) {
+    var row = section.querySelector('[data-file="' + f.id + '"]');
+    var txt = row && row.querySelector('.rowbtn__meta');
+    if (txt) txt.textContent = rowMeta(f);
+    if (viewing === f.id) paintViewDownload(f);
+  }
+
+  function paintViewDownload(f) {
+    var a = $('stViewDownload'), g = getting[f.id];
+    a.textContent = g ? 'Stahuji ' + (g.total ? Math.min(100, Math.round(g.got / g.total * 100)) : 0) + ' %' : 'Stáhnout';
+    if (g) a.setAttribute('aria-busy', 'true'); else a.removeAttribute('aria-busy');
+  }
+
+  function fetchFile(f) {
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    if (ctl) aborts.push(ctl);
+    getting[f.id] = { got: 0, total: f.bytes };
+    paintGetting(f);
+    var painted = 0;
+    return fetch(apiPath(k, 'api/storage/' + encodeURIComponent(f.id) + '/download'), { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+      .then(function (r) {
+        if (r.status === 404) { var gone = new Error('gone'); gone.gone = true; throw gone; }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        if (!r.body || !r.body.getReader) return r.blob();
+        var reader = r.body.getReader(), parts = [];
+        var pump = function () {
+          return reader.read().then(function (x) {
+            if (x.done) return new Blob(parts);
+            parts.push(x.value);
+            if (getting[f.id]) getting[f.id].got += x.value.length;
+            var t = Date.now();
+            if (t - painted > 150) { painted = t; paintGetting(f); }
+            return pump();
+          });
+        };
+        return pump();
+      })
+      .then(function (blob) {
+        if (blob.size !== f.bytes && f.bytes) throw new Error('short');
+        return blob;
+      })
+      .finally(function () {
+        delete getting[f.id];
+        aborts = aborts.filter(function (c) { return c !== ctl; });
+        paintGetting(f);
+      });
+  }
+
+  /* The name exactly as stored; octet-stream, so nothing renames it by its type. */
+  function asFile(blob, f, typed) {
+    var type = typed ? (f.type || 'application/octet-stream') : 'application/octet-stream';
+    try { return new File([blob], f.name, { type: type }); } catch (e) { var b = blob.slice(0, blob.size, type); b.name = f.name; return b; }
+  }
+
+  function saveBlob(file) {
+    var url = URL.createObjectURL(file);
+    var a = el('a', { href: url, download: file.name, hidden: true });
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 60000);
+  }
+
+  function shareFiles(files) {
+    return window.navigator.share({ files: files }).catch(function (e) {
+      if (e && e.name === 'AbortError') return;                 // the owner closed the sheet
+      if (e && e.name === 'NotAllowedError') {                  // the tap is too long ago: one more
+        say(files.length === 1 ? '„' + files[0].name + '“ mám připravený.' : souboru(files.length) + ' mám připravené.',
+          { label: 'Uložit', run: function () { shareFiles(files); } });
+        return;
+      }
+      files.forEach(saveBlob);
+    });
+  }
+
+  function fetchAll(list) {
+    var got = [], lost = [], missing = [];
+    var share = null;                    // decided on the first file: the share sheet, or a download each
+    var chain = Promise.resolve();
+    list.forEach(function (f) {
+      chain = chain.then(function () {
+        return fetchFile(f).then(function (blob) {
+          if (share === null) share = viaShare([asFile(blob, f, true)]);
+          var file = asFile(blob, f, share);
+          if (share) got.push(file); else { saveBlob(file); got.push(file); }
+        }, function (err) {
+          if (err && err.name === 'AbortError') return;
+          if (err && err.gone) missing.push(f); else lost.push(f);
+        });
+      });
+    });
+    return chain.then(function () {
+      if (share && got.length) shareFiles(got);
+      if (missing.length) {
+        say(missing.length === 1 ? 'Soubor „' + missing[0].name + '“ už v úložišti není, možná ho někdo smazal.'
+          : souboru(missing.length) + ' už v úložišti není, možná je někdo smazal.');
+        load();
+      } else if (lost.length) {
+        say((lost.length === 1 ? 'Soubor „' + lost[0].name + '“ se nepodařilo stáhnout' : souboru(lost.length) + ' se nepodařilo stáhnout')
+          + (isOnline() ? ', spojení se přerušilo.' : ', jsi offline.'),
+          isOnline() ? { label: 'Zkusit znovu', run: function () { downloadMany(lost); } } : null);
+      } else if (!share && got.length > 1) {
+        say('Stáhla jsem ' + souboru(got.length) + '.');
+      }
+    });
   }
 
   /* ---- deleting --------------------------------------------------------------------- */
@@ -274,14 +432,15 @@ export function createStorageView(k, section, sheet) {
   function fileRow(f) {
     var shows = !!viewOf(f.name);
     var node = ui.row({
-      title: f.name, meta: [FROM[f.device], when(f.created_at)].filter(Boolean).join(', '),
+      title: f.name, meta: rowMeta(f),
       onClick: function () { openView(f.id); },
       leading: ui.check({ on: !!picked[f.id], label: 'Vybrat ' + f.name, onChange: function () { toggle(f.id); } }),
       trailing: [el('span.num', size(f.bytes)),
         shows ? link('Zobrazit', { 'aria-label': 'Zobrazit ' + f.name, onclick: function () { openView(f.id); } }) : null,
-        el('a.linkbtn' + (shows ? '.desk-only' : ''), { href: downloadUrl(f), download: f.name, 'aria-label': 'Stáhnout ' + f.name }, 'Stáhnout')].filter(Boolean)
+        el('a.linkbtn' + (shows ? '.desk-only' : ''), { href: downloadUrl(f), download: f.name, 'data-st-id': f.id, 'aria-label': 'Stáhnout ' + f.name }, 'Stáhnout')].filter(Boolean)
     });
     node.classList.add('st__row');
+    node.setAttribute('data-file', f.id);
     node.classList.toggle('is-new', !!fresh[f.id]);
     return node;
   }
@@ -459,6 +618,8 @@ export function createStorageView(k, section, sheet) {
     $('stViewMeta').textContent = [size(f.bytes), FROM[f.device], when(f.created_at)].filter(Boolean).join(', ');
     $('stViewDownload').href = downloadUrl(f);
     $('stViewDownload').setAttribute('download', f.name);
+    $('stViewDownload').setAttribute('data-st-id', f.id);
+    paintViewDownload(f);
     paintViewDelete();
     if (!full) return;
     if (v) stage(f, v);
@@ -470,7 +631,7 @@ export function createStorageView(k, section, sheet) {
       el('span.galempty__mark.galempty__mark--err', { 'aria-hidden': 'true' }),
       el('h3', title),
       el('p', text),
-      canDownload ? el('a.btn', { href: downloadUrl(f), download: f.name }, 'Stáhnout') : null
+      canDownload ? el('a.btn', { href: downloadUrl(f), download: f.name, 'data-st-id': f.id }, 'Stáhnout') : null
     ]);
   }
 
@@ -660,11 +821,17 @@ export function createStorageView(k, section, sheet) {
   listen(window, 'beforeunload', function (ev) { if (uploading) { ev.preventDefault(); ev.returnValue = ''; } });
 
   // Offline, a download link would only fail in the browser's own bar: say why instead.
+  // On a phone the page takes the file down itself (downloadMany), a computer follows the link.
   var offlineGet = function (ev) {
     var a = ev.target.closest && ev.target.closest('a[download]');
-    if (!a || isOnline()) return;
+    if (!a) return;
+    if (!isOnline()) { ev.preventDefault(); say('Jsi offline, stáhnout půjde, až se připojím.'); return; }
+    if (!viaPage()) return;
+    var f = byId(a.getAttribute('data-st-id'));
+    if (!f) return;
     ev.preventDefault();
-    say('Jsi offline, stáhnout půjde, až se připojím.');
+    if (getting[f.id]) return;          // already on its way
+    downloadMany([f]);
   };
   listen($('stList'), 'click', offlineGet);
   listen($('stView'), 'click', offlineGet);
@@ -683,6 +850,8 @@ export function createStorageView(k, section, sheet) {
 
   function destroy() {
     queue.forEach(function (u) { if (u.xhr) { try { u.xhr.abort(); } catch (e) { /* gone */ } } });
+    aborts.forEach(function (c) { try { c.abort(); } catch (e) { /* gone */ } });
+    aborts = [];
     clearTimeout(armTimer); clearTimeout(viewTimer);
     offs.forEach(function (off) { try { off(); } catch (e) { /* gone */ } });
     offs = [];

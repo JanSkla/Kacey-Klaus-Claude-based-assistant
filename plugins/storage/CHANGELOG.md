@@ -1,5 +1,20 @@
 # storage — changelog
 
+## 1.0.7 — 2026-12-24
+
+- Stahování na telefonu funguje, v prohlížeči i v aplikaci z plochy. Příčina: stažení
+  odcházelo s hlavičkou `Content-Security-Policy: sandbox` a mobilní prohlížeč ho bral
+  jako stažení ze sandboxu bez `allow-downloads`, takže ho zahodil. Teď má stažení
+  `default-src 'none'`, `nosniff` a vždy `application/octet-stream`, takže prohlížeč
+  soubor nepřejmenuje podle typu a přípona zůstane.
+- Na telefonu si stránka soubor (do 300 MB) stáhne sama a uloží ho pod jeho jménem;
+  řádek a tlačítko v náhledu ukazují, kolik procent už je stažené. Chyba (smazaný
+  soubor, přerušené spojení) se ozve česky a nabídne Zkusit znovu. Větší soubor jde
+  přímým odkazem.
+- iPhone v aplikaci z plochy soubor uložit neumí: tam soubor otevřu v nabídce Sdílet
+  (Uložit do Souborů, Uložit obrázek).
+- Počítač stahuje stejně jako dřív.
+
 ## 1.0.6 — 2026-12-23
 
 - Návrh „Signál“ dokončený, plugin je označený jako synced.

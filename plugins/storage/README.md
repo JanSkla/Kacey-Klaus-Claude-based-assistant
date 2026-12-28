@@ -21,8 +21,17 @@ Kacey lists, writes a text or a chat photo as a file, deletes, restores and open
 | `POST /api/storage` | raw body = the file; headers `X-File-Name`, `X-File-Type` (URI-encoded), `X-Device`, `X-Origin`; 413 over 4 GB |
 | `POST /api/storage/delete` | `{ ids, origin }` → `{ ok, files }`, 404 when none |
 | `POST /api/storage/restore` | `{ ids, origin }` → `{ ok, files }`, 404 when none |
-| `GET /api/storage/:id/download` | attachment, `CSP: sandbox`, `nosniff` |
+| `GET /api/storage/:id/download` | attachment (`filename*=UTF-8''…`), always `application/octet-stream`, `CSP: default-src 'none'`, `nosniff`; no `sandbox` (a phone blocks a sandboxed download) |
 | `GET /api/storage/:id/view` | the náhled: only `shared/filekind.js` kinds, inline, ranges; sandboxed except a real PDF |
+
+## Downloading
+- Computer: the plain link (`<a download>`), several picked files one after another.
+- Phone (`device() === 'phone'`): the page fetches `/download` itself (up to 300 MB, the
+  row and the náhled button show the percent) and saves a `File` under the stored name
+  through a blob link; bigger files go by the plain link. An iPhone app from the home
+  screen cannot save downloads, so there the files go to `navigator.share` (when the tap
+  is too old, a toast with Uložit asks for one more). A file gone meanwhile → toast and
+  reload; a broken connection → toast with Zkusit znovu.
 
 Uploads need `requestTimeout = 0` on the listeners (server.js sets it; the route lifts it
 itself should a listener still have one).
