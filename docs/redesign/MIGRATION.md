@@ -191,3 +191,55 @@ git push; if ($?) { ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-ba
 ```
 
 (`git push` in this branch's folder.) The way back is the same as above.
+
+## KC 2.0.19: everything in the data has its place
+
+**Prepared 2026-12-28, not run yet.** What moves (SKELETON-API.md §4.0 has the rules):
+
+| What | From | To |
+|---|---|---|
+| the tasks' lists, the tags | `core_kv` `tasks:checklists`, `tasks:tags` | `p_tasks_checklist`, `_checklist_item`, `_tag` |
+| finished mornings, the nights' times | `core_kv` `…:morning.history`, `…:night.log` | `p_night_and_morning_morning_day`, `_morning_item`, `_night_log` |
+| the conversation list | `core_kv` `chat.sessions` | `core_chat` |
+| Úložiště's files | `<app>/data/storage` | `/var/lib/kacey/plugins/storage/files` |
+| the brief's audio | `<app>/data/brief-audio` | `/var/lib/kacey/plugins/night-and-morning/brief-audio` |
+
+It happens by itself at the first start. Everything is **copied**; the old kv texts and folders stay, unread.
+
+**Tried on kaceybody 2026-12-28** (Node 22, bwrap without network, on copies of the real databases and files;
+`tools/data-check.mjs`): 51 lists with 165 items, 9 tags, 94 mornings, 21 nights, 91 conversations, 1 file and
+35 pieces of audio, all the same as before; first start 7.7 s. KC 2.0.18 then started on the converted database
+and showed the same lists. The changed plugins' tests pass there. The test folder was deleted.
+
+**1. Preparation** (Claude, after the owner says so; Kacey keeps running). `git push` here, then on kaceybody in
+the app's folder. First look for commits Vylepšení made since `a708c79` and take them over:
+
+```
+git status --short; git log --oneline a708c79..HEAD      # only the three vits_*.wav, no commit
+git branch kacey-2.0.18                                  # the way back
+for d in kacey klaus; do node --no-warnings -e "new (require('node:sqlite').DatabaseSync)('/var/lib/kacey/$d.db',{readOnly:true}).exec(\"VACUUM INTO '/var/lib/kacey/$d.db.bak-before-2.0.19'\")"; done
+cp -a data ~/Kacey/data-before-2.0.19
+git fetch origin && git merge-base --is-ancestor HEAD origin/claude/kacey-signal-redesign && echo "can go forward"
+```
+
+**2. Switch** (the owner, from this PC, not close to the night run, about a minute without Kacey):
+
+```
+ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && sudo -v && git switch kacey-signal && git fetch origin && git merge --ff-only origin/claude/kacey-signal-redesign && sudo systemctl restart kacey.service"
+```
+
+**3. Check:** `/api/health` says 2.0.19, the same plugins run as before, no errors in the log; the lists and tags
+in Úkoly, Historie konverzací, a file from Úložiště on the PC and in the phone app (a big one too), the last brief aloud.
+
+**The way back:**
+
+```
+ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && sudo -v && git switch kacey-2.0.18 && sudo systemctl restart kacey.service"
+```
+
+2.0.18 reads the old places, so it does not see lists, tags, conversations and files **changed or added after the
+switch**; they stay in the new tables and folder. The copying runs once: going forward again shows the new places as
+they were left, without what was changed in 2.0.18 meanwhile.
+
+**4. Later, only when the owner says so, after a backup:** drop the old kv texts, `<app>/data/storage`,
+`<app>/data/brief-audio` and Kacey 1's `kacey_*` tables in klaus.db. That ends the way back to 2.0.18 and to Kacey 1.
