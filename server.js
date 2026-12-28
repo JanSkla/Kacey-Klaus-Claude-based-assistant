@@ -44,7 +44,7 @@ import {
   PYTHON_BIN, KLAUS_MEMORY_PYTHONPATH, KLAUS_DB, KLAUS_CALENDARS, KLAUS_ENV_FILE,
   MCP_SERVERS, MEMORY_TOOLS, ALLOWED_TOOLS, CHAT_DISALLOWED_TOOLS, OWNER_PROFILE,
   XTTS_URL, STT_URL, VOICES, DEFAULT_VOICE, TTS_DOTS, NOWPLAYING_URL,
-  LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, STORAGE_DIR, BRIEF_AUDIO_DIR,
+  LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, STORAGE_DIR, BRIEF_AUDIO_DIR, OLD_DATA_DIR,
 } from './config.js';
 
 const log = (...a) => console.log('[kacey]', ...a);
@@ -82,10 +82,10 @@ const skeleton = await createSkeleton({
     LIGHTSD_URL, NOWPLAYING_URL, XTTS_URL, STT_URL,
     // The voice plugin's /api/voices names the default XTTS speaker.
     DEFAULT_VOICE,
-    // The storage plugin keeps serving Kacey 1's folder (KACEY_STORAGE_DIR, else data/storage).
-    STORAGE_DIR,
-    // The night-and-morning plugin keeps Kacey 1's brief audio folder (KACEY_BRIEF_AUDIO_DIR, else data/brief-audio)
-    // and puts the owner's profile into the night's reasoning pass.
+    // Plugins keep their files in <data>/plugins/<id>/; KACEY_STORAGE_DIR and
+    // KACEY_BRIEF_AUDIO_DIR override that, OLD_DATA_DIR is where they were until 2.0.18.
+    STORAGE_DIR, OLD_DATA_DIR,
+    // OWNER_PROFILE goes into the night's reasoning pass.
     BRIEF_AUDIO_DIR, OWNER_PROFILE,
     // Nastavení → Oprávnění nástrojů: the core tools, and the built-ins no switch can open.
     // Candidates load only after self-build's gate approved their files (SKELETON-API §8).

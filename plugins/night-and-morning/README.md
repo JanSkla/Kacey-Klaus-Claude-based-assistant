@@ -59,7 +59,7 @@ does not.
   `DELETE /api/rules/:id`; `POST /api/rules/preview` `{ rule_id | rule, days? }`.
 - `GET /api/morning`; `POST /api/morning/tick` `{ key, done }`; `POST /api/morning/today` `{ items }`;
   `POST /api/morning/start`; `POST /api/morning/idle`.
-- `GET /api/brief/audio/:date/:n` — the pre-rendered WAVs (`config.BRIEF_AUDIO_DIR`, Kacey 1's folder; else `ctx.files`/brief-audio).
+- `GET /api/brief/audio/:date/:n` — the pre-rendered WAVs (`ctx.files`/brief-audio, or `KACEY_BRIEF_AUDIO_DIR`).
 
 ## App section `morning` (SKELETON-API §4.10)
 
@@ -91,8 +91,9 @@ the Kacey 1 names, shapes and answers. Writes broadcast `app_changed { section: 
 
 ## Data
 
-kacey.db `p_night_and_morning_ruleset`, `_rule`, `_dream_run`, `_proposal`; kv `rules.seeded`,
-`night.sleep`, `night.log`, `brief.draft`, `morning.today`, `morning.history`, `morning.checklist`,
+kacey.db `p_night_and_morning_ruleset`, `_rule`, `_dream_run`, `_proposal`, `_morning_day` with
+`_morning_item` (120 days), `_night_log` (21 nights); kv `rules.seeded`, `night.sleep`, `brief.draft`,
+`morning.today`, `morning.checklist`,
 `learning.closed_kinds`. Imported once from klaus.db's `kacey_*` (migrations/002_legacy.js).
 
 ## Surfaces

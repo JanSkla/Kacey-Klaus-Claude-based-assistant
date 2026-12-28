@@ -1,5 +1,10 @@
 # tasks — changelog
 
+## 1.0.7 — 2026-12-28
+
+- Seznamy úkolů a štítky mají vlastní tabulky (`p_tasks_checklist`, `_checklist_item`, `_tag`), dřív ležely
+  jako texty v `core_kv`. Vzhled ani chování se nemění.
+
 ## 1.0.6 — 2026-12-23
 
 - Návrh „Signál“ dokončený, plugin je označený jako synced.

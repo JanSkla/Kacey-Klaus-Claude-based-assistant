@@ -20,6 +20,7 @@
 
 import { randomBytes } from 'node:crypto';
 
+import { createHistory } from './history.js';
 import { RuleSchema, explainIssues, previewRules, normalizeText } from './rules.js';
 
 const newId = (prefix) => prefix + randomBytes(6).toString('hex');
@@ -455,6 +456,8 @@ export function createNightStore({ db, kv, log = () => {}, services = {} }) {
     getRun, recentRuns, canAutoStart, claimRun, finishRun, resetStuckRuns,
     insertProposals, listProposals, getProposal, proposalsForEvents, recentDecisions, markExpired, decideProposal,
     briefDraft, saveBriefDraft, transact,
+    /** The past nights and mornings (server/history.js). */
+    history: createHistory(db),
     hasTasks: () => !!generator(),
   };
 }

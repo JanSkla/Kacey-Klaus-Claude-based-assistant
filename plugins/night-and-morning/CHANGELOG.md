@@ -1,5 +1,10 @@
 # Changelog — night-and-morning
 
+## 1.0.8 — 2026-12-28
+
+- Historie rán a časy usínání mají vlastní tabulky (`_morning_day`, `_morning_item`, `_night_log`).
+- Zvuk briefu leží ve složce pluginu, z `data/brief-audio` se zkopíruje při prvním startu.
+
 ## 1.0.7 — 2026-12-23
 
 - Návrh „Signál“ dokončený, plugin je označený jako synced.

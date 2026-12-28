@@ -6,8 +6,8 @@
  * not framed copies), with a title from the first message. Resuming one is a
  * new socket with ?resume=<id>; its messages come from getSessionMessages().
  *
- * The list lives in kacey.db core_kv 'chat.sessions' (Kacey 1 kept it in
- * klaus.db kacey_kv; core migration 002_legacy_core copied it over once).
+ * The list lives in kacey.db core_chat (until KC 2.0.18 in core_kv
+ * 'chat.sessions'; core migration 003_chats moved it).
  *
  *   GET /api/chat/sessions        newest first, 60, each with the plugins'
  *                                 tags (ctx.history.tags)
@@ -22,30 +22,29 @@ import express from 'express';
 
 import { isTurnStart, NUDGE_START } from './session.js';
 
-const KEY = 'chat.sessions';
 const KEEP = 200;
 
-/** The list over the skeleton's kv ({ kvGet, kvSet }). */
-export function createChats(kv) {
+/** The list over the skeleton's db handle ({ db }, filled by start()). */
+export function createChats(k) {
   const chats = {
+    /** Newest first: [{ id, title, count, started_at, updated_at }]. */
     list() {
-      const all = kv.kvGet(KEY, []);
-      return Array.isArray(all) ? all : [];
+      if (!k.db) return [];
+      return k.db.prepare('SELECT session_id AS id, title, count, started_at, updated_at FROM core_chat ORDER BY updated_at DESC, rowid DESC').all()
+        .map((r) => ({ ...r }));
     },
     /** A turn of a chat with the owner: create the row (title = the first message) or move it up. */
     touch(id, text) {
       if (!id || !text) return;
-      const all = chats.list();
       const now = new Date().toISOString();
-      let row = all.find((c) => c.id === id);
-      if (!row) { row = { id, started_at: now, title: '', count: 0 }; all.push(row); }
-      if (!row.title) row.title = String(text).replace(/\s+/g, ' ').trim().slice(0, 80);
-      row.count += 2;              // the question and its answer
-      row.updated_at = now;
-      all.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
-      kv.kvSet(KEY, all.slice(0, KEEP));
+      const title = String(text).replace(/\s+/g, ' ').trim().slice(0, 80);
+      // +2: the question and its answer
+      k.db.prepare(`INSERT INTO core_chat (session_id, title, count, started_at, updated_at) VALUES (?, ?, 2, ?, ?)
+        ON CONFLICT(session_id) DO UPDATE SET count = count + 2, updated_at = excluded.updated_at,
+          title = CASE WHEN title = '' THEN excluded.title ELSE title END`).run(String(id), title, now, now);
+      k.db.prepare('DELETE FROM core_chat WHERE session_id NOT IN (SELECT session_id FROM core_chat ORDER BY updated_at DESC, rowid DESC LIMIT ?)').run(KEEP);
     },
-    has(id) { return chats.list().some((c) => c.id === id); },
+    has(id) { return !!(k.db && id && k.db.prepare('SELECT 1 FROM core_chat WHERE session_id = ?').get(String(id))); },
   };
   return chats;
 }

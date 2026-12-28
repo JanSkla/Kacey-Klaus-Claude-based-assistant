@@ -339,8 +339,8 @@ export const DREAM_EFFORT = EFFORTS.includes(process.env.KACEY_DREAM_EFFORT) ? p
    the night-and-morning plugin's (server/night.js, server/dream-planner.md). */
 
 /* Where the night run puts the morning brief rendered to audio, one WAV per
-   line (only the last few mornings are kept). */
-export const BRIEF_AUDIO_DIR = process.env.KACEY_BRIEF_AUDIO_DIR || path.join(HERE, 'data', 'brief-audio');
+   line (only the last few mornings are kept). Unset = the plugin's own folder. */
+export const BRIEF_AUDIO_DIR = process.env.KACEY_BRIEF_AUDIO_DIR || null;
 
 /* The photo gallery's folder (KACEY_GALLERY_DIR) and its embedding service
    (KACEY_EMBED_URL / KACEY_EMBED_MODEL) are read by the gallery plugin
@@ -348,8 +348,11 @@ export const BRIEF_AUDIO_DIR = process.env.KACEY_BRIEF_AUDIO_DIR || path.join(HE
 /* The whiteboards' dropped files (KACEY_WHITEBOARD_DIR, else data/whiteboard) are
    read by the whiteboards plugin (plugins/whiteboards, ctx.env). */
 /* Úložiště: the storage plugin (plugins/storage) keeps its files here under their own
-   ids (server.js passes it as config.STORAGE_DIR; names live in p_storage_file). */
-export const STORAGE_DIR = process.env.KACEY_STORAGE_DIR || path.join(HERE, 'data', 'storage');
+   ids (names live in p_storage_file). Unset = the plugin's own folder. */
+export const STORAGE_DIR = process.env.KACEY_STORAGE_DIR || null;
+/* Where files sat until KC 2.0.18. Only read, once: the plugins' migrations copy
+   their files from here into their own folders (<data>/plugins/<id>/). */
+export const OLD_DATA_DIR = path.join(HERE, 'data');
 /* The morning checklist's starting items (MORNING_ITEMS) are the night-and-morning
    plugin's (server/morning.js). */
 

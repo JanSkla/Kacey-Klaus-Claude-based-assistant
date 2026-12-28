@@ -110,15 +110,8 @@ export function createNight({ store, dream, kv, deps = {} }) {
 
   /* ---- the state machine, applied ---------------------------------------- */
 
-  function logNight(date, patch) {
-    const all = kv.get('night.log', {}) || {};
-    all[date] = { ...(all[date] || {}), ...patch };
-    const keys = Object.keys(all).sort();
-    while (keys.length > LOG_DAYS) delete all[keys.shift()];
-    kv.set('night.log', all);
-  }
-
-  function nightLog(date) { return (kv.get('night.log', {}) || {})[date] || {}; }
+  const logNight = (date, patch) => store.history.logNight(date, patch, LOG_DAYS);
+  const nightLog = (date) => store.history.nightLog(date);
 
   function apply(event, now = new Date()) {
     if (!sleep) return sleep;

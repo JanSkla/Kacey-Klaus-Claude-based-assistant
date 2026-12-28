@@ -91,7 +91,6 @@ Persona: [persona.md](persona.md) (Štítky úkolů, Seznam u úkolu).
 
 ## Data
 
-kacey.db `p_tasks_task`, `p_tasks_suppress`; kv `tasks:rev`, `tasks:checklists`,
-`tasks:tags`. Migration `002_legacy.js` imports Kacey 1's `kacey_task`,
+kacey.db `p_tasks_task`, `p_tasks_suppress`, `p_tasks_checklist` with `_checklist_item`, `p_tasks_tag`; kv `tasks:rev`. Migration `002_legacy.js` imports Kacey 1's `kacey_task`,
 `kacey_proposal` (join), `kacey_dream_suppress` and `kacey_kv` (`tasks.rev`,
 `checklists`, `settings.taskTags`) from klaus.db, read-only and idempotently.

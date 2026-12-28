@@ -135,8 +135,8 @@ stack and stops only that plugin.
 ### Data
 
 **kacey.db** is Kacey's (env `KACEY_DB`, default next to klaus.db): `core_*`
-tables (plugins, migrations, kv, layouts, secrets) and each plugin's `p_<id>_*`
-tables. A plugin's SQL is checked lexically and by an SQLite authorizer: it can
+tables (plugins, migrations, kv, layouts, secrets, chats) and each plugin's `p_<id>_*`
+tables. What goes into a table, into kv or into a file: SKELETON-API.md §4.0. A plugin's SQL is checked lexically and by an SQLite authorizer: it can
 name only its own tables. Before the first pending migration of a boot or enable,
 kacey.db is snapshotted (`VACUUM INTO data/backups/`). **klaus.db** is
 klaus_memory's: Kacey 2 opens it read-only — the plugins' first migrations and the
@@ -818,7 +818,7 @@ Kacey change (an `app_changed` frame) redraws an open window.
 
 The storage plugin ([plugins/storage](plugins/storage/README.md); Kacey 1's
 storage.js) moves files between the owner's devices. The bytes
-sit in `STORAGE_DIR` (config.js, `data/storage`, passed as `ctx.config.STORAGE_DIR`) under the file's id, with no
+sit in the plugin's folder (`<data>/plugins/storage/files`, or `KACEY_STORAGE_DIR`) under the file's id, with no
 extension, so nothing there is ever served as what its name says; the name,
 type, size and the device it came from are a `p_storage_file` row. Files never
 expire. An upload is the raw request body (`POST /api/storage`, the name and

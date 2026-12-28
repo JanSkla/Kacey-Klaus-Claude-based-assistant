@@ -63,7 +63,7 @@ try {
     const st = Object.fromEntries(skel.host.list().map((p) => [p.id, p.status]));
     assert.equal(st.tasks, 'running', JSON.stringify(skel.host.get('tasks')?.error));
     const migs = skel.db.db.prepare(`SELECT name FROM core_migration WHERE plugin = 'tasks' ORDER BY name`).all().map((r) => r.name);
-    assert.deepEqual(migs, ['001_init.sql', '002_legacy.js']);
+    assert.deepEqual(migs, ['001_init.sql', '002_legacy.js', '003_lists_tags.sql', '004_lists_tags_from_kv.js']);
     const t = Object.fromEntries(svc().list().map((x) => [x.id, x]));
     assert.deepEqual(Object.keys(t), ['t_flat', 't_old', 'tr_gym', 'tp_abc']);
     assert.equal(t.t_flat.tag, 'byt', 'no tag column: guessed from the text');
@@ -166,7 +166,7 @@ await test('reboot keeps the data, no second import', async () => {
   b = await boot(ws, { http: false });
   try {
     const n = b.skel.db.db.prepare(`SELECT COUNT(*) AS n FROM core_migration WHERE plugin = 'tasks'`).get().n;
-    assert.equal(n, 2);
+    assert.equal(n, 4);
     const ids = b.skel.services.use('tasks.v1').list().map((x) => x.id);
     assert.ok(!ids.includes('t_flat'), 'the deleted task stays deleted');
     assert.ok(ids.includes('tr_gym'));

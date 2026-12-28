@@ -9,9 +9,9 @@
        changed  (what, info) => void — called after every write
                 (what = 'tasks' | 'checklists' | 'tags')
 
-   Tables (migrations/001_init.sql): p_tasks_task, p_tasks_suppress.
-   kv: 'rev' (the tasks revision), 'checklists' ({ taskId: [items] }),
-   'tags' (the owner's tag list; absent = the starting five).
+   Tables (migrations): p_tasks_task, p_tasks_suppress, p_tasks_checklist with
+   p_tasks_checklist_item, p_tasks_tag (server/lists.js).
+   kv: 'rev' (the tasks revision).
 
    The browser saves the whole task list from its own copy, so every write
    bumps a revision and a write from a stale copy is refused (ConflictError,
@@ -24,9 +24,10 @@
 
 import { applyListOp, normalizeTaskLists, progressText } from '../shared/tasklist.js';
 import { due, tasktags } from './corelib.js';
+import { deleteList, readLists, readTags, saveList, saveLists, saveTags } from './lists.js';
 
 const { dueFromGroup, normalizeDue, parseDue, bucketOf, dueLabel } = due;
-const { guessTag, normalizeTags, tagsFrom, tagById } = tasktags;
+const { guessTag, normalizeTags, tagById } = tasktags;
 
 export class ConflictError extends Error {
   constructor(rev) {
@@ -113,11 +114,8 @@ export function createTaskStore({ db, kv, changed = () => {}, startHour = 4, now
   }
   function read() { return rows().map(taskFromRow); }
 
-  function tags() { return tagsFrom({ taskTags: kv.get('tags', null) }); }
-  function checklists() {
-    const v = kv.get('checklists', {});
-    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
-  }
+  function tags() { return readTags(db); }
+  function checklists() { return readLists(db); }
 
   /**
    * Replace the task list (the browser's save, Kacey's tools).
@@ -187,7 +185,7 @@ export function createTaskStore({ db, kv, changed = () => {}, startHour = 4, now
   /** The tasks' own lists, cleaned whoever sends them (shared/tasklist.js). */
   function setChecklists(value, { origin = null } = {}) {
     const next = normalizeTaskLists(value);
-    kv.set('checklists', next);
+    saveLists(db, next);
     changed('checklists', { origin });
     return next;
   }
@@ -195,7 +193,7 @@ export function createTaskStore({ db, kv, changed = () => {}, startHour = 4, now
   /** The owner's tags, cleaned (tasktags.normalizeTags). */
   function setTags(list, { origin = null } = {}) {
     const next = normalizeTags(Array.isArray(list) ? list : []);
-    kv.set('tags', next);
+    saveTags(db, next);
     changed('tags', { origin });
     return next;
   }
@@ -273,9 +271,9 @@ export function createTaskStore({ db, kv, changed = () => {}, startHour = 4, now
           guessTag(t.label + ' ' + (t.reason || ''), tags()),
         );
         if (Array.isArray(t.checklist) && t.checklist.length) {
-          const all = checklists();
-          all[t.task_id] = t.checklist.map((label, i) => ({ id: `c${Date.now()}${i}`, label: String(label), note: '', done: false }));
-          kv.set('checklists', normalizeTaskLists(all));
+          const id = String(t.task_id);
+          const items = normalizeTaskLists({ [id]: t.checklist.map((label, i) => ({ id: `c${Date.now()}${i}`, label: String(label), note: '', done: false })) })[id];
+          if (items) saveList(db, id, items, db.get(`SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM ${db.t('checklist')}`).n);
         }
         bump();
       });
@@ -292,8 +290,7 @@ export function createTaskStore({ db, kv, changed = () => {}, startHour = 4, now
     withdraw(taskId) {
       db.transaction(() => {
         db.run(`DELETE FROM ${T} WHERE task_id = ?`, String(taskId));
-        const all = checklists();
-        if (all[taskId]) { delete all[taskId]; kv.set('checklists', all); }
+        deleteList(db, taskId);
         bump();
       });
       changed('tasks', { origin: 'generator' });

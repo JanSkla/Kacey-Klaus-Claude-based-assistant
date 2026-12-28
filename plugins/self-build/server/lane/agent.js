@@ -29,7 +29,9 @@ similar to yours (plugins/stickies, plugins/journal, plugins/timers are small).
 Hard rules:
 - Server code may import only: relative files of the plugin, express, zod, ws, and node:path, url, crypto,
   events, stream, util, buffer, timers, zlib, assert. No fs, child_process, net, http, vm, worker_threads,
-  process.env, eval, new Function or computed import(). Data lives in ctx.db / ctx.kv; network needs the
+  process.env, eval, new Function or computed import(). Where data goes (SKELETON-API §4.0): records in the
+  plugin's own tables, one column per fact; ctx.kv only for small state, never a list that grows; files in
+  ctx.files with a row per file. Network needs the
   capability "net" and plain fetch.
 - Client code imports only /js/sdk/kit.js, /js/sdk/ui.js and its own client/ and shared/. Compose the UI from
   k.ui (SKELETON-API §5.5) and the tokens of DESIGN.md §2; no literal colours or sizes, no remote scripts.

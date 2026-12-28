@@ -2,7 +2,7 @@
  * Kacey 2 — kacey.db (SKELETON-API.md §4.1, DECISIONS D4).
  *
  * Kacey's own database, separate from klaus_memory's klaus.db. It holds the
- * core tables (core_kv, core_plugin, core_migration, core_layout, core_secret)
+ * core tables (core_kv, core_plugin, core_migration, core_layout, core_secret, core_chat)
  * and every plugin's namespaced tables p_<id>_<name>.
  *
  * klaus.db is opened here only READ-ONLY (openLegacy) — for plugin migrations
@@ -85,6 +85,30 @@ CREATE TABLE IF NOT EXISTS core_secret (
       if (settings && k.kvGet(CORE_SETTINGS_KEY, null) == null) k.kvSet(CORE_SETTINGS_KEY, settings);
       const chats = kv('chat.sessions');
       if (Array.isArray(chats) && chats.length && k.kvGet('chat.sessions', null) == null) k.kvSet('chat.sessions', chats);
+    },
+  },
+  {
+    /* The conversation list is records, so it gets a table (KC 2.0.19). The kv
+       text stays, unread, so that the version before can still be started. */
+    name: '003_chats',
+    sql: `
+CREATE TABLE core_chat (
+  session_id TEXT PRIMARY KEY,             -- the Agent SDK's session
+  title      TEXT NOT NULL DEFAULT '',     -- the first message, 80 characters
+  count      INTEGER NOT NULL DEFAULT 0,   -- messages, both sides
+  started_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX core_chat_updated_idx ON core_chat (updated_at);`,
+    up(k) {
+      const chats = k.kvGet('chat.sessions', null);
+      if (!Array.isArray(chats)) return;
+      const ins = k.db.prepare('INSERT OR IGNORE INTO core_chat (session_id, title, count, started_at, updated_at) VALUES (?, ?, ?, ?, ?)');
+      for (const c of chats) {
+        if (!c || !c.id) continue;
+        const at = String(c.updated_at || c.started_at || nowIso());
+        ins.run(String(c.id), String(c.title || ''), Number(c.count) || 0, String(c.started_at || at), at);
+      }
     },
   },
 ];

@@ -187,6 +187,24 @@ ctx.health(fn)                                    // fn() -> { ok, detail } for 
 ctx.dryRun(sideEffect) -> boolean                 // true when this effect must be simulated (candidates, preview)
 ```
 
+### 4.0 What is stored where
+
+One question decides: what is it?
+
+| What | Where | Example |
+|---|---|---|
+| **Records**: anything there can be more of, or that grows | the plugin's own tables, `p_<id>_<thing>` (singular), one column per fact | a task, a checklist item, a finished morning |
+| **Small state and settings**: one value, replaced whole | `ctx.kv` / `ctx.settings` (`core_kv`), at most 16 384 characters of JSON per key | the volume, today's morning, the brief's draft |
+| **Files**: bytes that are no database value | `ctx.files` = `<data>/plugins/<id>/`, with a row per file (name, type, size) in the plugin's table | a stored file, a photo |
+| **Memory and calendar events** | klaus.db, through klaus_memory only | a fact, an event |
+| **One device's look** | that browser's localStorage | muted, theme |
+
+- `<data>` is `KACEY_DATA_DIR` (default: the folder of kacey.db; `/var/lib/kacey` on kaceybody). The
+  app's own folder holds code only.
+- JSON in a column is for a value nobody searches or edits in parts (a whiteboard's drawing, a run's report).
+- Core tables are `core_*`: `core_plugin`, `core_migration`, `core_layout`, `core_secret`, `core_kv`, `core_chat`.
+- A candidate that puts more than the limit into one `ctx.kv` key gets an error; a running plugin a line in the log.
+
 ### 4.1 Data: `ctx.db` (capability `db`)
 kacey.db (env `KACEY_DB`, default `<dir of KLAUS_DB>/kacey.db`), node:sqlite,
 WAL, busy_timeout 5000.
@@ -214,7 +232,7 @@ written by the skeleton or plugins (klaus_memory owns it).
 
 ### 4.2 `ctx.kv` (capability `kv`)
 `get(key, fallback)`, `set(key, value)` (JSON), `delete(key)`, `keys(prefix?)` —
-stored in `core_kv` under `<id>:<key>`.
+stored in `core_kv` under `<id>:<key>`. For small state only (§4.0).
 
 ### 4.3 `ctx.settings`
 `get(key)`, `all()`, `set(key, value)` (validated against the manifest schema),
@@ -223,9 +241,9 @@ stored in `core_kv` under `<id>:<key>`.
 localStorage `kacey.p.<id>.<key>` (k.settings, §5).
 
 ### 4.4 `ctx.files` (capability `files`)
-`ctx.files.dir` = `data/plugins/<id>/` (created on demand), `ctx.files.path(...rel)`
-(throws on escaping the dir). Plugins may keep their existing absolute data dirs
-via config/env during the port, but must report them in `health()`.
+`ctx.files.dir` = `<data>/plugins/<id>/` (created on demand), `ctx.files.path(...rel)`
+(throws on escaping the dir). The one place a plugin keeps files (§4.0). An env variable may move a
+folder elsewhere (`KACEY_STORAGE_DIR`, `KACEY_BRIEF_AUDIO_DIR`, …); `health()` then says so.
 
 ### 4.5 `ctx.secrets`
 `get(name)` from `core_secret` (set on the plugin's settings group), falling back to
@@ -577,9 +595,8 @@ and the `board` turn getter: the open board is the plugin's `k.turnContext` →
 
 **v2.0 change (plugin storage):** `filekind` is no longer re-exported by the kit —
 `public/js/core/filekind.js` moved to `plugins/storage/shared/filekind.js` (only the
-storage plugin used it). The storage plugin reads its Kacey 1 bytes folder from
-`ctx.config.STORAGE_DIR` (server.js passes config.js `STORAGE_DIR`, env
-`KACEY_STORAGE_DIR`); without it, `ctx.files`.
+storage plugin used it). Its bytes are in `ctx.files` since KC 2.0.19 (before: `<app>/data/storage`),
+unless `KACEY_STORAGE_DIR` names a folder.
 
 **v2.0 additions (plugin web-search):**
 - `k.showChatCard(frame)` — put one of the plugin's own chat cards into the log now

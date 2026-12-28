@@ -119,7 +119,10 @@ export function createStorageView(k, section, sheet) {
   var getting = {};                    // id → { got, total } while the page fetches it
   var aborts = [];                     // AbortControllers of those fetches
 
-  function viaPage() { return device() === 'phone' && typeof fetch === 'function' && typeof Blob === 'function'; }
+  /* The phone app saves a plain link itself, streamed to the disk (android/
+     Downloads.kt); a file made by the page would go through its memory whole. */
+  function appSaves() { var app = window.KaceyNative; return !!(app && app.saveFile); }
+  function viaPage() { return !appSaves() && device() === 'phone' && typeof fetch === 'function' && typeof Blob === 'function'; }
   function isIOS() {
     var nav = window.navigator || {};
     return /iP(hone|ad|od)/.test(nav.userAgent || '') || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);

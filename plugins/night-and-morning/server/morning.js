@@ -123,11 +123,7 @@ export function createMorning({ store, dream, kv, deps = {} }) {
   }
 
   function archive(rec) {
-    const hist = kv.get('morning.history', {}) || {};
-    hist[rec.logical_date] = historyEntry(rec);
-    const keys = Object.keys(hist).sort();
-    while (keys.length > HISTORY_DAYS) delete hist[keys.shift()];
-    kv.set('morning.history', hist);
+    store.history.saveMorning(rec.logical_date, historyEntry(rec), HISTORY_DAYS);
   }
 
   function peakFor(date) {
@@ -365,7 +361,7 @@ export function createMorning({ store, dream, kv, deps = {} }) {
     };
   }
 
-  function morningHistory() { return kv.get('morning.history', {}) || {}; }
+  function morningHistory() { return store.history.mornings(); }
 
   function push() { if (deps.push) deps.push(); }
 

@@ -1,5 +1,9 @@
 # Changelog — self-build
 
+## 1.1.6 — 2026-12-28
+
+- Agent, který staví pluginy, má v pravidlech, kam patří záznamy, drobný stav a soubory (SKELETON-API §4.0).
+
 ## 1.1.5 — 2026-12-23
 
 - Návrh „Signál“ dokončený, plugin je označený jako synced.

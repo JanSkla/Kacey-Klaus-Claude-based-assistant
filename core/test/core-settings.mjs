@@ -106,7 +106,7 @@ let b = await boot(ws, { http: true, config: { coreTools: CORE_TOOLS, refusedToo
 try {
   await test('002_legacy_core: Kacey 1 settings and chats imported once, klaus.db untouched', () => {
     const migs = b.skel.db.db.prepare(`SELECT name FROM core_migration WHERE plugin = 'core' ORDER BY name`).all().map((r) => r.name);
-    assert.deepEqual(migs, ['001_core', '002_legacy_core']);
+    assert.deepEqual(migs, ['001_core', '002_legacy_core', '003_chats']);
     assert.deepEqual(b.skel.settings.all(), {
       sources: { cal_prace: false },
       memory: { dreams: false },

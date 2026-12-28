@@ -9,9 +9,8 @@ Kacey lists, writes a text or a chat photo as a file, deletes, restores and open
 
 ## Data
 - `p_storage_file` (kacey.db): `file_id, name, media_type, bytes, device, deleted_at, created_at`.
-- Bytes: `config.STORAGE_DIR` (server.js passes Kacey 1's `KACEY_STORAGE_DIR`, default
-  `<repo>/data/storage`, so the existing files stay put); without it
-  `data/plugins/storage/files/`. A candidate writes to its own folder and only reads the live one.
+- Bytes: `<data>/plugins/storage/files/`, or the folder `KACEY_STORAGE_DIR` names. Migration
+  `003_files_home.js` copied them there from `<app>/data/storage`. A candidate writes to its own folder and only reads the live one.
 - Migration `002_legacy.js` imports Kacey 1's `kacey_file` rows (incl. those deleted within the day) once.
 
 ## Routes (frozen Kacey 1 paths, also under `/p/storage/`)

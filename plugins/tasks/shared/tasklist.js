@@ -5,7 +5,8 @@
    A task's checklist (Seznam / Spustit on a task) — shared by the browser and
    the server.
 
-   All of them live in kv `checklists` (app section `checklists`) as
+   The server keeps them in p_tasks_checklist / _checklist_item; everybody else
+   sees the app section `checklists`,
      { [task id]: [{ id, label, note, done }] }
    The page ticks and adds in the runner (phone) or a floating window
    (desktop, ui/runwins.js); the night run writes one with a generated task

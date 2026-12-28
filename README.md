@@ -196,7 +196,7 @@ All environment variables, all with working defaults — see `.env.example`.
 | `KACEY_EFFORT`            | `low`                                  | low · medium · high · xhigh · max         |
 | `KACEY_DREAM_EFFORT`      | = `KACEY_EFFORT`                       | The night run's reasoning pass and brief only |
 | `KACEY_STT_URL`           | `http://127.0.0.1:8791`                | Whisper sidecar (`voicelab/stt_server.py`) for browsers without Web Speech recognition |
-| `KACEY_BRIEF_AUDIO_DIR`   | `./data/brief-audio`                   | The morning brief rendered to audio at night, one WAV per line |
+| `KACEY_BRIEF_AUDIO_DIR`   | the plugin's folder                    | The morning brief rendered to audio at night, one WAV per line |
 | `KACEY_NOWPLAYING_URL`    | `http://127.0.0.1:8081`                | nowplayingd (the music visual; host service of the music plugin): ducking goes through its `/api/volume` |
 | `KACEY_DUCK_PERCENT`      | `20`                                   | Music volume while Kacey listens — imported once into the music plugin's setting `duckPercent` |
 | `KACEY_NOTIFY_KEEP_DAYS`  | `30`                                   | How long the phone's relayed notifications are kept — imported once into the notifications plugin's setting |

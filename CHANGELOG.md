@@ -22,6 +22,14 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.19 — 2026-12-28
+
+- **Každá věc má v datech své místo** (SKELETON-API §4.0): záznamy v tabulkách pluginu, drobný stav v `core_kv`,
+  soubory jen v `<data>/plugins/<plugin>/`. Do složky aplikace se už nic neukládá.
+- Seznam konverzací je tabulka `core_chat`; seznamy a štítky Úkolů a historie Noci a rána mají tabulky v pluginech.
+- Kandidát z Vylepšení, který chce do `ctx.kv` uložit víc než 16 tisíc znaků, neprojde; běžícímu pluginu se to zapíše do logu.
+- Tasks 1.0.7, Úložiště 1.0.8, Noc a ráno 1.0.8. Data se převedou sama při prvním startu, stará zůstanou na místě.
+
 ## Aplikace v telefonu 1.2 — 2026-12-27
 
 - **Stahování v telefonu funguje:** Stáhnout v Úložišti, v Galerii a jinde uloží soubor do složky Stažené

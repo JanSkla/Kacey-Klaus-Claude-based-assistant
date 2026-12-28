@@ -64,9 +64,10 @@ export function nightDb(skel) {
   const prefix = coreDb.tablePrefix('night-and-morning');
   const db = coreDb.makePluginDb(k, { prefix, guard: coreDb.makeGuard(prefix, () => [], 'test'), who: 'test' });
   const dir = path.join(PLUGIN, 'migrations');
+  const fresh = !db.get(`SELECT 1 AS x FROM sqlite_master WHERE name = ?`, prefix + 'ruleset');
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) {
     const sql = readFileSync(path.join(dir, f), 'utf8').replace(/\{\{t:([A-Za-z0-9_]+)\}\}/g, (_m, n) => prefix + n);
-    if (!db.get(`SELECT 1 AS x FROM sqlite_master WHERE name = ?`, prefix + 'ruleset')) db.exec(sql);
+    if (fresh) db.exec(sql);
   }
   const map = new Map();
   const kv = {

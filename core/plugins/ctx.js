@@ -21,6 +21,9 @@ import { makeGuard, makePluginDb, tablePrefix } from '../db.js';
 import { makeFrameProxy } from '../frameproxy.js';
 import { checkSetting } from './manifest.js';
 
+/** The most characters of JSON one ctx.kv key is meant to hold. */
+export const KV_MAX = 16 * 1024;
+
 export const CORE_FRAME_TYPES = ['toast', 'event', 'app_changed'];
 
 export class CapabilityError extends Error {
@@ -131,9 +134,21 @@ export function createCtx(host, rec) {
   } else ctx.db = deniedProxy(key, 'db');
 
   const kvPrefix = `${key}:`;
+  /* kv is for small state; records belong in the plugin's tables (SKELETON-API
+     §4.0). A candidate over the limit fails, so it is fixed before the owner
+     sees it; a running plugin only gets a line in the log, once per key. */
+  const kvBig = new Set();
+  const kvFits = (name, value) => {
+    const n = value === undefined ? 0 : JSON.stringify(value)?.length || 0;
+    if (n <= KV_MAX || kvBig.has(name)) return;
+    const say = `ctx.kv '${name}' má ${n} znaků (nejvýš ${KV_MAX}): záznamy patří do tabulky pluginu`;
+    if (candidate) throw new Error(say);
+    kvBig.add(name);
+    host.log(`[${key}] ${say}`);
+  };
   ctx.kv = can('kv') ? {
     get: (name, fallback = null) => k.kvGet(kvPrefix + name, fallback),
-    set: (name, value) => k.kvSet(kvPrefix + name, value),
+    set: (name, value) => { kvFits(name, value); k.kvSet(kvPrefix + name, value); },
     delete: (name) => k.kvDelete(kvPrefix + name),
     keys: (pre = '') => k.kvKeys(kvPrefix + pre).map((r) => r.key.slice(kvPrefix.length)),
   } : deniedProxy(key, 'kv');

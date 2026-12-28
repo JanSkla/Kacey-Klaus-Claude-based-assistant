@@ -56,7 +56,7 @@ try {
   await test('runs; migrations recorded; Kacey 1 rows (incl. the one deleted today) imported; bytes read from STORAGE_DIR', async () => {
     assert.equal(skel.host.get('storage')?.status, 'running', JSON.stringify(skel.host.get('storage')?.error));
     const migs = skel.db.db.prepare(`SELECT name FROM core_migration WHERE plugin = 'storage' ORDER BY name`).all().map((r) => r.name);
-    assert.deepEqual(migs, ['001_init.sql', '002_legacy.js']);
+    assert.deepEqual(migs, ['001_init.sql', '002_legacy.js', '003_files_home.js']);
     assert.deepEqual(svc().list().files.map((f) => f.id), ['fold002', 'fold001']);
     assert.equal(svc().get('fold001').device, 'phone');
     assert.equal(svc().pathOf('fold001'), path.join(OLD, 'fold001'));
@@ -189,6 +189,24 @@ try {
     const s = b.skel.services.use('storage.v1');
     const f = s.write({ name: 'a.txt', data: 'a' });
     assert.ok(existsSync(path.join(ws2.dataDir, 'plugins', 'storage', 'files', f.id)));
+  });
+} finally {
+  await b.close();
+}
+
+/* 1.0.8: the files come home from <app>/data/storage, copied. */
+const oldData = path.join(root, 'app-data');
+mkdirSync(path.join(oldData, 'storage'), { recursive: true });
+cpSync(OLD, path.join(oldData, 'storage'), { recursive: true });
+const ws3 = { ...ws, kaceyDb: path.join(root, 'data3', 'kacey.db'), dataDir: path.join(root, 'data3') };
+b = await boot(ws3, { http: false, config: { OLD_DATA_DIR: oldData } });
+try {
+  await test('003_files_home: every known file copied into the plugin folder, the old folder untouched', () => {
+    const s = b.skel.services.use('storage.v1');
+    assert.equal(s.pathOf('fold001'), path.join(ws3.dataDir, 'plugins', 'storage', 'files', 'fold001'));
+    assert.equal(readFileSync(s.pathOf('fold001'), 'utf8'), '%PDF-1.7 abc');
+    assert.ok(existsSync(path.join(oldData, 'storage', 'fold001')));
+    assert.ok(existsSync(path.join(ws3.dataDir, 'plugins', 'storage', 'files', 'fold003')), 'deleted today: Vrátit still works');
   });
 } finally {
   await b.close();

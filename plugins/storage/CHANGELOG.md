@@ -1,5 +1,10 @@
 # storage — changelog
 
+## 1.0.8 — 2026-12-28
+
+- Soubory leží ve složce pluginu. Z `data/storage` se zkopírují při prvním startu a stará složka zůstane.
+- Aplikace v telefonu ukládá soubory zase přímo, i ty velké. Verze 1.0.7 je nejdřív celé načítala do paměti.
+
 ## 1.0.7 — 2026-12-24
 
 - Stahování na telefonu funguje, v prohlížeči i v aplikaci z plochy. Příčina: stažení
