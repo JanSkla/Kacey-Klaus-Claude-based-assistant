@@ -242,5 +242,9 @@ ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && sud
 switch**; they stay in the new tables and folder. The copying runs once: going forward again shows the new places as
 they were left, without what was changed in 2.0.18 meanwhile.
 
+**Done 2026-12-28 01:36:** the owner ran the switch. 2.0.19 (6eec47c) runs without a restart since, 17 plugins on and
+timers off as before, database check ok, the new tables hold the same counts as in the trial, the files are in the new
+folders. Not tried yet: a big download in the phone app.
+
 **4. Later, only when the owner says so, after a backup:** drop the old kv texts, `<app>/data/storage`,
 `<app>/data/brief-audio` and Kacey 1's `kacey_*` tables in klaus.db. That ends the way back to 2.0.18 and to Kacey 1.
