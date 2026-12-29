@@ -42,6 +42,38 @@ object Watch {
         nm.createNotificationChannel(ch)
     }
 
+    private const val PLACES = "kacey_places"
+
+    /**
+     * An alert of Lokace a přesuny (Tracker.kt): "za 10 minut vyraz", "nakup". Its
+     * own channel and sound; a tap opens the map. False = Android would not show it.
+     */
+    fun ringPlace(ctx: Context, id: String, title: String, text: String): Boolean {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(PLACES) == null) {
+            nm.createNotificationChannel(NotificationChannel(PLACES, "Cesty a místa", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Kdy vyrazit, a co jsi chtěl udělat při odchodu nebo příchodu."
+                enableVibration(true)
+            })
+        }
+        if (!nm.areNotificationsEnabled()) return false
+        val open = PendingIntent.getActivity(
+            ctx, 5, KaceyActivity.at(ctx, KaceyActivity.LOCATION),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = NotificationCompat.Builder(ctx, PLACES)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setColor(ctx.getColor(R.color.icon))
+            .setContentTitle(title)
+            .setContentText(text)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        return try { NotificationManagerCompat.from(ctx).notify(id.hashCode(), n); true } catch (_: SecurityException) { false }
+    }
+
     /** `answer` is the body of a 2xx /api/notify; nothing in it, nothing rings. */
     fun ring(ctx: Context, answer: String?) {
         val alerts = try { JSONObject(answer ?: return).optJSONArray("alerts") } catch (e: Exception) { null } ?: return

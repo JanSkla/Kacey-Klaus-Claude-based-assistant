@@ -42,12 +42,22 @@ class KaceyActivity : WebHostActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // The same address with another #page only moves the page; from the offline screen it loads it.
+        page(intent)?.let { web.loadUrl(Prefs.url(this) + "/#" + it) }
         if (ShareStore.hasPending()) offerShare()
     }
 
     override fun onResume() {
         super.onResume()
         if (ShareStore.hasPending()) offerShare()
+    }
+
+    companion object {
+        const val LOCATION = "location"
+
+        /** Opens Kacey at one of her pages (#location). */
+        fun at(ctx: Context, page: String): Intent =
+            Intent(ctx, KaceyActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(PAGE, page)
     }
 }
 
@@ -117,9 +127,11 @@ class BubbleTileService : TileService() {
     }
 }
 
-/** The bubble does not survive a reboot or an app update; bring it back if it was wanted. */
+/** Neither the bubble nor the location service survives a reboot or an app update; bring back what was wanted. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (ctx.bubbleWanted) Bubble.show(ctx)
+        // Reading the position goes on by itself: both of these moments may start a service.
+        Tracker.boot(ctx)
     }
 }

@@ -9,6 +9,10 @@
     <string name="downloads_name">Stahování</string>
     <string name="downloads_desc">Soubory stažené z Kacey: jak daleko jsou a kde je najdeš.</string>
     <string name="relay_label">Kacey: přeposílání oznámení</string>
+    <string name="location_name">Poloha</string>
+    <string name="location_desc">Trvalé oznámení, dokud Kacey čte polohu. Bez něj to Android nedovolí.</string>
+    <string name="location_title">Kacey sleduje polohu</string>
+    <string name="location_text">Pozná odchody a příchody.</string>
     <string name="lock_title">Otevřít Kacey</string>
     <string name="lock_open">Odemknout</string>
 </resources>

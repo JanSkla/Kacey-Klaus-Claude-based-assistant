@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The launcher screen (Signál, obrazky/android): the bubble as the main panel,
-     the state of four things, each with what fixes it, and the server address.
+     the state of five things, each with what fixes it, and the server address.
      MainActivity fills it. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
@@ -152,6 +152,7 @@
             <include android:id="@+id/rowMic" layout="@layout/status_row" />
             <include android:id="@+id/rowBubbles" layout="@layout/status_row" />
             <include android:id="@+id/rowRelay" layout="@layout/status_row" />
+            <include android:id="@+id/rowLocation" layout="@layout/status_row" />
 
             <TextView
                 style="@style/Heading"
@@ -203,7 +204,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:lineSpacingMultiplier="1.15"
-                android:text="Snímek obrazovky pošleš přes Sdílet a Kacey. Odtaženou bublinu vrátí dlaždice „Kacey bublina“ v rychlém nastavení. Oznámení z vybraných aplikací čte Kacey jen po povolení. Když je server pryč, počkají ve frontě."
+                android:text="Snímek obrazovky pošleš přes Sdílet a Kacey. Odtaženou bublinu vrátí dlaždice „Kacey bublina“ v rychlém nastavení. Oznámení z vybraných aplikací čte Kacey jen po povolení. Polohu čte, jen když ji v Kacey zapneš. Když je server pryč, oboje počká ve frontě."
                 android:textColor="?attr/kInk3"
                 android:textSize="12sp" />
         </LinearLayout>

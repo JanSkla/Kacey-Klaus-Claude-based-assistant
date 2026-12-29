@@ -254,7 +254,7 @@ object Relay {
     }
 
     /** The status code, and the body of a 2xx answer (it carries `alerts`). */
-    private fun post(url: String, json: String, key: String?): Pair<Int, String?> {
+    fun post(url: String, json: String, key: String?): Pair<Int, String?> {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"

@@ -114,8 +114,11 @@ abstract class WebHostActivity : Activity() {
 
         if (AppLock.locked(this)) showCover()
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
-        else web.loadUrl(Prefs.url(this) + "/#main")
+        else web.loadUrl(Prefs.url(this) + "/#" + (page(intent) ?: "main"))
     }
+
+    /** The page a notification asks for. Another app may send this too, so only a plain name counts. */
+    protected fun page(i: Intent?): String? = i?.getStringExtra(PAGE)?.takeIf { it.matches(Regex("[a-z]{1,30}")) }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -136,12 +139,14 @@ abstract class WebHostActivity : Activity() {
         followLook()
         if (AppLock.locked(this)) { showCover(); if (!declined) unlock() } else enter()
         web.evaluateJavascript("window.dispatchEvent(new Event('kacey-resume'))", null)
+        Tracker.check(this)
     }
 
     override fun onPause() {
         super.onPause()
         if (inFront) { inFront = false; AppLock.left() }
         CookieManager.getInstance().flush()          // a sign-in must survive the app being swept away
+        Tracker.check(this)                          // the position may have been switched on or off in the page just now
     }
 
     override fun onStop() {
@@ -385,6 +390,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:-6px}
             AppLock.opened()
             CookieManager.getInstance().flush()
             Relay.flush(this@WebHostActivity)
+            runOnUiThread { Tracker.check(this@WebHostActivity, force = true) }
         }
 
         /** BLOB_JS below: a file the page made itself, on its way to Downloads. */
@@ -398,6 +404,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:-6px}
     }
 
     companion object {
+        const val PAGE = "page"
         private const val REQ_MIC = 7
         private const val REQ_FILE = 8
 

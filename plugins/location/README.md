@@ -127,6 +127,6 @@ event, `shared/words.js` every text that depends on the state (pure, tested).
 `openTransfer({ id?, date?, start?, from_id?, to_id? })`, `mountEventPlace(host, event)` → a function that takes it away (also as its
 `.destroy()`). The event's place is saved as soon as it is chosen, under `event.event_id`.
 
-## Not here yet
+## Elsewhere
 
-The phone's side is in `android/`, the transfer block in `plugins/calendar`.
+The phone's side is in [android/](../../android/README.md) (Location), the transfer block in `plugins/calendar`.

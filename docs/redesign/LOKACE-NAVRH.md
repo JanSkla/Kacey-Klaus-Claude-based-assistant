@@ -59,6 +59,10 @@ nese `alerts`, které telefon zazvoní jako u hlídače zpráv.
 5. **Nasazení na kaceybody:** až po souhlasu majitele. Doporučení: napřed zašifrovat data
    ([ZABEZPECENI-NAVRH.md](ZABEZPECENI-NAVRH.md), část B), teprve potom sledování zapnout.
 
+**Stav 29. 12. 2026 večer:** části 1–4 jsou hotové (KC 2.0.23, aplikace 1.4), nasazení čeká na majitele. Postup je
+v [MIGRATION.md](MIGRATION.md), „Locations and transfers“. Automatická světla a monitor s vinylem zatím nejsou; událost
+`location.changed` je na ně připravená. Skutečný telefon a GPS ještě nikdo nezkusil.
+
 ## Návrh obrazovek
 
 Claude Design „Kacey, lokace a přesuny“: https://claude.ai/artifact/Sh1PviSksQmSehS3tM1R8s (29. 12. 2026).
