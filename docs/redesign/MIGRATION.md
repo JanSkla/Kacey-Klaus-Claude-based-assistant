@@ -359,7 +359,7 @@ music: record, socket, Kacey's corner and "Otevřít Kacey". **Only the notebook
 
 # Locations and transfers (KC 2.0.23, app 1.4)
 
-**Prepared 2026-12-29, not on kaceybody yet.** One line from this PC, after the branch is on GitHub:
+**On since 2026-12-29 22:58** (the owner ran it): KC 2.0.23 runs, the plugin is loaded, everything asks for the sign-in. App 1.4 is not in the phone yet, tracking is off. The line that did it:
 
 ```
 ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && sudo -v && git switch kacey-signal && { git branch kacey-2.0.21 2>/dev/null || true; } && git fetch origin && git merge --ff-only origin/claude/kacey-lokace && sudo install -m 700 tools/backup.sh /usr/local/sbin/kacey-backup && sudo systemctl restart kacey.service"
