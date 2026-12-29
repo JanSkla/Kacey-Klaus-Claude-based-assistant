@@ -49,7 +49,7 @@ Next: the owner tries it out; then their decisions on the voice conversation ([H
 - [x] Data clean-up prepared (2026-12-28, KC 2.0.19): records in tables, files in the plugins' folders, the rules in
   SKELETON-API.md §4.0. Tried on a copy of the real data on kaceybody. Not deployed; steps in [MIGRATION.md](MIGRATION.md).
 - [x] KC 2.0.19 live on kaceybody since 2026-12-28 01:36.
-- [x] Sign-in built (2026-12-29, KC 2.0.20, app 1.3): password, display PIN, fingerprint, devices in Nastavení, `tools/auth.mjs`; tried in the browser and in the Android emulator. Not deployed: the owner approves the screens first, steps in [MIGRATION.md](MIGRATION.md).
+- [x] Sign-in built (2026-12-29, KC 2.0.20, app 1.3): password, display PIN, fingerprint, devices in Nastavení, `tools/auth.mjs`; tried in the browser and in the Android emulator. Live on kaceybody since 2026-12-29 03:01 and app 1.3 in the phone; the sign-in is off until the owner sets the password, steps in [MIGRATION.md](MIGRATION.md).
 - [ ] Security, the rest (`ZABEZPECENI-NAVRH.md`): the kiosk's own user, SSH key and rights, encrypted volume, all with the owner at the notebook.
 
 ## Known gaps so far
