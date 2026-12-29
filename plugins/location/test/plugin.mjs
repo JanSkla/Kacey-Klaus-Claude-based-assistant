@@ -1,7 +1,8 @@
 // The plugin in the real PluginHost, with a moved clock: a phone's day from flat to school and back,
-// the plan and what really happened, reminders, privacy, the evening question, several phones.
+// the plan and what really happened, reminders (tasks), events' places, map tiles, privacy, the evening question, several phones.
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import http from 'node:http';
+import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -14,8 +15,22 @@ const root = path.join(PLUGIN, 'test', '.tmp', `plugin-${process.pid}`);
 const pluginsDir = path.join(root, 'plugins');
 mkdirSync(pluginsDir, { recursive: true });
 for (const part of readdirSync(PLUGIN)) if (part !== 'test') cpSync(path.join(PLUGIN, part), path.join(pluginsDir, 'location', part), { recursive: true });
+// Stand-ins for the plugins this one only uses when they are there, and for the map supplier.
+let tasks = { t1: { id: 't1', label: 'Koupit dárek', done: false }, t2: { id: 't2', label: 'Vrátit knihu', done: false } };
+const fake = (id, provides, emits, code) => {
+  mkdirSync(path.join(pluginsDir, id, 'server'), { recursive: true });
+  writeFileSync(path.join(pluginsDir, id, 'manifest.json'), JSON.stringify({ id, name: id, version: '1.0.0', engines: { kacey: '^2.0.0' }, enabledByDefault: true, provides: [provides], events: { emits, subscribes: [] } }));
+  writeFileSync(path.join(pluginsDir, id, 'server', 'index.js'), `export async function start(ctx) { ctx.services.provide('${provides}', ${code}); }`);
+};
+globalThis.fakes = { task: (id) => tasks[id] || null, events: [
+  { event_id: 'ev_one1', title: 'Seminář', starts_at: '2027-01-14T08:00:00.000Z' }, { event_id: 'ev_two2', title: 'Tajné', sensitivity: 'local_only', starts_at: '2027-01-15T08:00:00.000Z' }] };
+fake('tasks', 'tasks.v1', ['tasks.changed'], '{ get: (id) => globalThis.fakes.task(id) }');
+fake('calendar', 'calendar.v1', ['calendar.changed', 'calendar.synced'], '{ range: () => globalThis.fakes.events }');
+const asked = [];
+const supplier = http.createServer((q, res) => { asked.push(q.url); res.writeHead(200, { 'content-type': 'image/png' }).end(Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])); });
+await new Promise((r) => { supplier.listen(0, '127.0.0.1', r); });
 let now = new Date(2027, 0, 11, 7, 0);
-const b = await boot({ root, pluginsDir, dataDir: path.join(root, 'data'), kaceyDb: path.join(root, 'data', 'kacey.db'), klausDb: path.join(root, 'klaus.db') }, { http: true, config: { now: () => new Date(now) } });
+const b = await boot({ root, pluginsDir, dataDir: path.join(root, 'data'), kaceyDb: path.join(root, 'data', 'kacey.db'), klausDb: path.join(root, 'klaus.db') }, { http: true, config: { now: () => new Date(now), LOCATION_TILE_URL: `http://127.0.0.1:${supplier.address().port}/{z}/{x}/{y}.png` } });
 
 let passed = 0;
 async function test(name, fn) {
@@ -42,14 +57,20 @@ await test('places: a point gets 100 m, the brush 50 m; nonsense is refused', as
   const add = async (key, body) => { const r = await call('POST', `${P}/places`, body); assert.equal(r.ok, true, r.error); ids[key] = r.place.place_id; return r.place; };
   assert.equal((await add('flat', { name: 'Byt', city: 'Praha', is_world: true, shape: 'point', points: [AT.flat] })).radius_m, 100);
   await add('home', { name: 'Doma', city: 'Lázně Bohdaneč', is_world: true, shape: 'point', points: [AT.home] });
-  assert.equal((await add('school', { name: 'Škola', parent_id: ids.flat, shape: 'brush', points: [AT.school, [50.051, 14]] })).radius_m, 50);
-  assert.equal((await call('POST', `${P}/places`, { name: 'X', shape: 'brush', points: [] })).status, 400);
+  assert.equal((await add('school', { name: 'Škola', parent_id: ids.flat, shape: 'brush', points: [[AT.school, [50.051, 14]], [[50.0505, 14.0005]]] })).radius_m, 50);
+  const bad = async (body) => assert.equal((await call('POST', `${P}/places`, { name: 'X', ...body })).status, 400, JSON.stringify(body).slice(0, 80));
+  await bad({ shape: 'brush', points: [] });
+  await bad({ shape: 'brush', points: [AT.school, AT.flat] });          // not a list of strokes
+  await bad({ shape: 'brush', points: [[AT.school], []] });
+  await bad({ shape: 'brush', points: [Array(1500).fill(AT.school), Array(501).fill(AT.school)] });
+  await bad({ shape: 'point', points: [[AT.school]] });
   assert.equal((await call('POST', `${P}/places`, { name: 'X', parent_id: ids.school })).status, 400);
   assert.equal((await call('POST', `${P}/transfers`, { from_id: ids.flat, to_id: ids.flat, planned_start: iso(8), planned_end: iso(9) })).status, 400);
 });
 
 await test('switched off (the default) a position is thrown away', async () => {
-  assert.deepEqual((await phone('flat', [iso(6, 50)])).track, false);
+  const r = await phone('flat', [iso(6, 50)]);
+  assert.deepEqual([r.track, r.next_at], [false, null]);
   const s = await state();
   assert.deepEqual([s.enabled, s.tag, s.last], [false, 'unknown', null]);
   await set(true);
@@ -59,13 +80,15 @@ await test('switched off (the default) a position is thrown away', async () => {
 await test('the planned trip: ten minutes ahead, due, left late, arrived late; the plan stays beside it', async () => {
   await call('POST', `${P}/world`, { place_id: ids.flat });
   const plan = (await call('POST', `${P}/transfers`, { from_id: ids.flat, to_id: ids.school, planned_start: iso(7, 30), planned_end: iso(8, 10) })).transfer;
-  await phone('flat', [iso(6, 55)]);
-  clock(7, 20); tick(); tick();
+  assert.equal((await phone('flat', [iso(6, 55)])).next_at, iso(7, 20));
+  clock(7, 20);                       // no tick: the answer itself has to look at the time
   let r = await phone('flat', [iso(7, 20)]);
+  assert.equal(r.next_at, iso(7, 30));
   assert.deepEqual(r.alerts.map((a) => [a.title, a.text]), [['Byt → Škola', 'Za 10 min vyraz.']]);
   clock(7, 30); tick();
   r = await phone('flat', [iso(7, 30)], { got: [r.alerts[0].id] });
   assert.deepEqual(r.alerts.map((a) => a.text), ['Měl bys vyrazit.']);
+  assert.equal(r.next_at, iso(22));   // nothing more planned: the evening question
   clock(7, 45); await phone('out', [iso(7, 42), iso(7, 44)]);
   assert.equal((await state()).tag, 'on_way');
   assert.equal((await call('DELETE', `${P}/transfers/${plan.transfer_id}`)).status, 400);
@@ -87,6 +110,76 @@ await test('leaving school reminds of the shopping once, and the trip writes its
   assert.equal((await call('GET', `${P}/reminders`)).reminders[0].fired_at !== null, true);
 });
 
+await test('a reminder with a task: named while it is open, silent when done, gone when deleted', async () => {
+  const add = (body) => call('POST', `${P}/reminders`, { place_id: ids.school, moment: 'arrive', ...body });
+  assert.equal((await add({})).status, 400);
+  assert.equal((await add({ task_id: 'nope' })).status, 400);
+  const one = (await add({ task_id: 't1', repeats: true })).reminder;
+  assert.deepEqual([one.task, one.text, one.active], [{ id: 't1', label: 'Koupit dárek', done: false }, '', true]);
+  await add({ task_id: 't2', text: 'na recepci' });
+  const trip = async (d, h) => {
+    clock(h, 0, d); await phone('flat', [iso(h - 1, 50, d), iso(h - 1, 55, d)], { got: (await phone('flat', [])).alerts.map((a) => a.id) });
+    clock(h, 30, d); const r = await phone('school', [iso(h, 20, d), iso(h, 25, d)]);
+    clock(h, 50, d); await phone('flat', [iso(h, 40, d), iso(h, 45, d)], { got: r.alerts.map((a) => a.id) });
+    return r.alerts.filter((a) => a.title === 'Jsi tu: Škola').map((a) => a.text).sort();
+  };
+  tasks.t1.label = 'Koupit dárek mámě';
+  assert.deepEqual(await trip(11, 16), ['Koupit dárek mámě', 'Vrátit knihu: na recepci']);
+  tasks.t1.done = true;
+  assert.deepEqual(await trip(11, 17), []);
+  assert.equal((await call('GET', `${P}/reminders`)).reminders.find((x) => x.task_id === 't1').active, false);
+  tasks.t1.done = false;
+  await call('POST', '/api/plugins/tasks/disable', {});
+  assert.deepEqual(await trip(11, 18), ['Koupit dárek']);                // the name it had when it was set
+  await call('POST', '/api/plugins/tasks/enable', {});
+  delete tasks.t1;
+  assert.deepEqual(await trip(11, 19), []);
+  assert.equal((await call('GET', `${P}/reminders`)).reminders.some((x) => x.task_id === 't1'), false);
+});
+
+await test('an event has a place of its own, kept here; a deleted event or place takes it away', async () => {
+  const put = (id, place_id) => call('PUT', `${P}/event-places/${id}`, { place_id });
+  assert.deepEqual((await put('ev_one1', ids.school)).place, { place_id: ids.school, name: 'Škola' });
+  assert.equal((await put('ev_one1', ids.flat)).place.name, 'Byt');
+  await put('ev_two2', ids.school); await put('ev_gone', ids.school);
+  assert.equal((await put('nonsense', ids.school)).status, 400);
+  assert.equal((await put('ev_one1', 'pl_nope')).status, 400);
+  const get = async (q = '') => (await call('GET', `${P}/event-places${q}`)).places;
+  assert.deepEqual(await get('?ids=ev_one1,ev_none,x'), { ev_one1: { place_id: ids.flat, name: 'Byt' } });
+  assert.deepEqual(await get('?ids='), {});
+  assert.equal(Object.keys(await get()).length, 3);
+  b.skel.bus.emit('calendar.synced', { last: { ok: false } });
+  assert.equal(Object.keys(await get()).length, 3);
+  const evs = globalThis.fakes.events;
+  globalThis.fakes.events = [];
+  b.skel.bus.emit('calendar.synced', { last: { ok: true } });           // an empty calendar proves nothing
+  assert.equal(Object.keys(await get()).length, 3);
+  globalThis.fakes.events = evs;
+  b.skel.bus.emit('calendar.synced', { last: { ok: true } });
+  assert.deepEqual(Object.keys(await get()).sort(), ['ev_one1', 'ev_two2']);
+  b.skel.bus.emit('calendar.changed', { what: 'delete', event_id: 'ev_two2' });
+  assert.equal((await call('DELETE', `${P}/event-places/ev_two2`)).removed, false);
+  const tmp = (await call('POST', `${P}/places`, { name: 'Dočasná' })).place.place_id;
+  await put('ev_two2', tmp);
+  await call('DELETE', `${P}/places/${tmp}`);
+  assert.deepEqual(Object.keys(await get()), ['ev_one1']);
+});
+
+await test('the map comes through Kacey and stays on her disk', async () => {
+  const get = (p) => fetch(`${b.url}${P}/tiles/${p}`);
+  const r = await get('12/2207/1387.png');
+  assert.deepEqual([r.status, r.headers.get('content-type'), r.headers.get('cache-control')], [200, 'image/png', 'private, max-age=604800']);
+  assert.equal((await r.arrayBuffer()).byteLength, 7);
+  await get('12/2207/1387.png');
+  assert.deepEqual(asked, ['/12/2207/1387.png']);
+  for (const bad of ['20/1/1.png', '3/8/1.png', '3/1/1.jpg', '3/x/1.png', '3/1/1']) assert.equal((await get(bad)).status, 404, bad);
+  supplier.closeAllConnections();
+  await new Promise((done) => { supplier.close(done); });
+  const off = await get('12/2208/1387.png');
+  assert.deepEqual([off.status, (await off.json()).error], [502, 'mapa teď není dostupná']);
+  assert.equal((await get('12/2207/1387.png')).status, 200);
+});
+
 await test('coordinates stay inside: not in the events, the service or what Kacey reads; no history is kept', async () => {
   const seen = JSON.stringify(b.frames);
   assert.ok(seen.includes('location.changed'));
@@ -101,7 +194,7 @@ await test('Kacey reads it and plans by name', async () => {
   const text = (r) => (typeof r === 'string' ? r : r.content[0].text);
   const tools = [], ctx = { tools: { define: (d) => tools.push(d) } };
   const { defineTools } = await import(pathToFileURL(path.join(PLUGIN, 'server', 'tools.js')).href);
-  defineTools(ctx, b.skel.services.use('location.v1'), () => +now);
+  defineTools(ctx, b.skel.services.use('location.v1'), () => +now, { events: () => globalThis.fakes.events });
   const use = async (name, args = {}) => text(await tools.find((t) => t.name === name).handler(args));
   const all = await use('app_location');
   assert.match(all, /Teď: Byt od/);
@@ -114,6 +207,14 @@ await test('Kacey reads it and plans by name', async () => {
   assert.match(await use('app_transfer', { action: 'add', to: 'Obchod', start: '2027-01-14T07:30', end: '2027-01-14T08:10' }), /neznám/);
   assert.match(await use('app_location_reminder', { action: 'add', place: 'Škola', moment: 'arrive', text: 'odevzdat' }), /Připomenu při příchodu/);
   assert.match(await use('app_world_location', {}), /Nepovedlo se/);
+  assert.match(await use('app_location_reminder', { action: 'add', place: 'Škola', moment: 'arrive', task_id: 't2' }), /úkol „Vrátit knihu“/);
+  assert.match(await use('app_location'), /příchod Škola: úkol „Vrátit knihu“/);
+  assert.match(await use('app_event_place', { action: 'set', event_id: 'ev_one1', place: 'škola' }), /„Seminář“ .*: Škola\./);
+  assert.match(await use('app_event_place', { action: 'set', event_id: 'ev_made_up', place: 'škola' }), /nevidím/);
+  const list = await use('app_event_place', { action: 'list' });
+  assert.match(list, /ev_one1: Seminář, .*: Škola/);
+  assert.match(list, /ev_two2: \(soukromá\), .*: bez lokace/);
+  assert.match(await use('app_event_place', { action: 'remove', event_id: 'ev_one1' }), /zrušená/);
 });
 
 await test('the evening on the train: asked once, home by midnight withdraws it', async () => {

@@ -58,3 +58,18 @@ nese `alerts`, které telefon zazvoní jako u hlídače zpráv.
 4. **Aplikace v telefonu:** poloha na pozadí, upozornění, nové APK.
 5. **Nasazení na kaceybody:** až po souhlasu majitele. Doporučení: napřed zašifrovat data
    ([ZABEZPECENI-NAVRH.md](ZABEZPECENI-NAVRH.md), část B), teprve potom sledování zapnout.
+
+## Návrh obrazovek
+
+Claude Design „Kacey, lokace a přesuny“: https://claude.ai/artifact/Sh1PviSksQmSehS3tM1R8s (29. 12. 2026).
+
+## Rozhraní mezi pluginy v prohlížeči
+
+Kalendář nezná plugin location jinak než přes klientskou službu `location.v1` (`k.use`), a bez něj funguje jako dřív.
+
+- `transfers(fromIso, toIso)` → Promise pole přesunů (řádek z `GET /p/location/transfers`, s `from_name`, `to_name`, `reached_name`)
+- `eventPlaces(eventIds)` → Promise `{ [eventId]: { place_id, name } }`
+- `state()` → poslední známý `view()` ze serveru (tag, place, world, transfer, proposal, enabled) nebo null
+- `onChange(fn)` → zavolá fn po každé změně, vrací odhlášení
+- `openTransfer({ id?, date?, start?, from_id?, to_id? })` → otevře okno přesunu (nový, plán k úpravě, nebo hotový ke čtení)
+- `mountEventPlace(host, event)` → vykreslí do okna události pole Lokace a připomenutí, vrací `destroy()`

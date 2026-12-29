@@ -2,8 +2,10 @@
    location — server entry. docs/redesign/LOKACE-NAVRH.md is the brief.
 
    - POST /api/location: the phone's positions, with the same key as its
-     notifications; the answer carries `alerts` to ring and nothing about places;
-   - /p/location/*: the state, places, transfers, reminders, phones (the pages);
+     notifications; the answer carries `alerts` to ring, `next_at` (when to ask
+     again although nobody moved) and nothing about places;
+   - /p/location/*: the state, places, transfers, reminders, events' places,
+     phones and the map's tiles (the pages);
    - every 30 s the time alone: "za 10 minut vyraz", "měl bys vyrazit", na cestě ->
      mimo známou lokaci, the evening proposal; at 04:00 an unanswered one = unknown;
    - location.v1 and event location.changed carry names and ids, never coordinates.
@@ -12,8 +14,9 @@
 import express from 'express';
 import { z } from 'zod';
 
-import { EMPTY, onFix, onTime, worldProposal } from '../shared/engine.js';
-import { makeStore } from './store.js';
+import { EMPTY, nextAt, nextClock, onFix, onTime, worldProposal } from '../shared/engine.js';
+import { EVENT_ID, makeStore } from './store.js';
+import { SOURCE, makeTiles } from './tiles.js';
 import { defineTools } from './tools.js';
 
 const ALERT_KEEP_MS = 60 * 60000;   // an alert the phone has not fetched by then is stale
@@ -39,6 +42,27 @@ export async function start(ctx) {
   function alert(id, title, text) {
     store.setAlerts([...freshAlerts().filter((a) => a.id !== id), { id, title, text, at: nowIso() }].slice(-20));
     ctx.frames.broadcast({ type: 'location_alert', id, title, text });
+  }
+
+  /** The task a reminder points at: null = deleted, undefined = the tasks plugin is off. */
+  function taskOf(tid) {
+    if (!ctx.services.has('tasks.v1')) return undefined;
+    try { return ctx.services.use('tasks.v1').get(tid) || null; } catch { return undefined; }
+  }
+  const labelOf = (tid) => {
+    const t = taskOf(tid);
+    if (t === null) throw new Error('takový úkol není');
+    return t ? t.label : null;
+  };
+  /** A finished task needs no reminder, and a deleted one takes its reminder along. */
+  function remind(pid, moment, title) {
+    for (const r of store.fire(pid, moment)) {
+      const t = r.task_id ? taskOf(r.task_id) : undefined;
+      if (t === null) { store.removeReminder(r.reminder_id); continue; }
+      if (t && t.done) continue;
+      const label = t ? t.label : r.task_label;
+      alert(r.reminder_id, title, [...new Set([label, r.text])].filter(Boolean).join(': ') || 'Máš tu úkol.');
+    }
   }
 
   /** What a page or a tool may know: names, not coordinates. */
@@ -72,12 +96,12 @@ export async function start(ctx) {
       if (e.type === 'depart') {
         if (t) store.patch(t.transfer_id, { departed_at: e.at, state: 'under_way', from_id: e.from });
         else store.record({ transfer_id: e.transfer_id, from_id: e.from, departed_at: e.at, state: 'under_way' });
-        for (const r of store.fire(e.from, 'leave')) alert(r.reminder_id, `Odcházíš: ${nameOf(e.from)}`, r.text);
+        remind(e.from, 'leave', `Odcházíš: ${nameOf(e.from)}`);
       } else if (e.type === 'arrive') {
         if (t) store.patch(t.transfer_id, { arrived_at: e.at, reached_id: e.to, state: 'done' });
         else store.record({ reached_id: e.to, arrived_at: e.at, state: 'done' });
         if (t && t.level === 'world' && t.to_id === e.to && !t.world_at) { store.patch(t.transfer_id, { world_at: nowIso() }); setWorld(e.to); }
-        for (const r of store.fire(e.to, 'arrive')) alert(r.reminder_id, `Jsi tu: ${nameOf(e.to)}`, r.text);
+        remind(e.to, 'arrive', `Jsi tu: ${nameOf(e.to)}`);
       } else if (e.type === 'drop') store.removeTransfer(e.transfer_id);
       else if (e.type === 'away') { if (t && !e.keep) store.patch(t.transfer_id, { state: 'done' }); }
       else if (e.type === 'missed') store.patch(e.transfer_id, { state: 'missed' });
@@ -93,7 +117,7 @@ export async function start(ctx) {
     const b = Report.parse(body);
     const primary = store.device(b.device, b.name);
     if (b.got.length) store.setAlerts(store.alerts().filter((a) => !b.got.includes(a.id)));
-    if (!on() || !primary) return { track: false, alerts: [] };
+    if (!on() || !primary) return { track: false, next_at: null, alerts: [] };
     let moved = false;
     const fixes = b.fixes.map((f) => ({ ...f, at: new Date(f.at) }))
       .filter((f) => !Number.isNaN(+f.at) && +f.at <= clock() + 5 * 60000).sort((x, y) => x.at - y.at);
@@ -103,13 +127,24 @@ export async function start(ctx) {
       moved = moved || r.effects.length > 0;
     }
     if (moved) changed('phone');
-    return { track: true, alerts: freshAlerts().map(({ id, title, text }) => ({ id, title, text })) };
+    // The phone lies still between answers: whatever the time alone brings has to be in this one.
+    tick();
+    return { track: true, next_at: next(), alerts: freshAlerts().map(({ id, title, text }) => ({ id, title, text })) };
   }
 
   /** Minutes after midnight the owner goes to sleep: the routine's own value. */
   const sleepMin = () => {
     try { return (ctx.services.has('routine.v1') && Number(ctx.services.use('routine.v1').hours().sleep)) || 1350; } catch { return 1350; }
   };
+
+  const askMin = () => sleepMin() - ctx.settings.get('suggestBeforeSleepMin');
+  function next() {
+    const asked = store.proposal()?.day;
+    return nextAt(clock(), {
+      transfers: store.open(), leadMin: ctx.settings.get('leadMin'),
+      ask: nextClock(clock(), askMin(), (d) => ctx.clock.logicalDay(d) === asked),
+    });
+  }
 
   function tick() {
     if (!on()) return;
@@ -121,7 +156,7 @@ export async function start(ctx) {
     const s = state(), asked = store.proposal(), day = ctx.clock.logicalDay(d);
     // Asked on the train, home by midnight after all: nothing left to ask.
     if (asked && asked.open && s.world_id && s.place_id === s.world_id) { store.setProposal({ ...asked, open: false }); did = true; }
-    const since = d.getHours() * 60 + d.getMinutes() - (sleepMin() - ctx.settings.get('suggestBeforeSleepMin'));
+    const since = d.getHours() * 60 + d.getMinutes() - askMin();
     if (((since % 1440) + 1440) % 1440 < ASK_FOR_MIN && asked?.day !== day) {
       const p = worldProposal(s, now, { places: store.places(), transfers: store.open(), farKm: ctx.settings.get('farKm') });
       if (p) {
@@ -150,6 +185,18 @@ export async function start(ctx) {
     if (store.proposal()?.open) { setWorld(null, { write: true }); changed('time'); }
   });
 
+  /* An event deleted in the calendar takes its place along: at once when it was
+     deleted here, after the next sync when it was deleted elsewhere. */
+  ctx.events.on('calendar.changed', (e) => { if (e?.what === 'delete' && e.event_id) store.removeEventPlace(e.event_id); });
+  ctx.events.on('calendar.synced', (e) => {
+    const kept = store.eventPlaces();
+    if (!e?.last?.ok || !kept.length || !ctx.services.has('calendar.v1')) return;
+    const there = new Set(events('0000', '9999').map((x) => x.event_id));
+    // An empty calendar is more likely one that cannot be read.
+    if (there.size) for (const k of kept) if (!there.has(k.event_id)) store.removeEventPlace(k.event_id);
+  });
+  const events = (from, to) => ctx.services.use('calendar.v1').range(from, to);
+
   const after = (v, origin = 'user') => { changed(origin); return v; };
   const api = {
     view, chooseWorld,
@@ -160,9 +207,18 @@ export async function start(ctx) {
       if (store.transfer(tid)?.state === 'under_way') throw new Error('přesun právě probíhá');
       return after(store.removeTransfer(tid));
     },
-    reminders: () => store.reminders().map((r) => ({ ...r, place_name: nameOf(r.place_id) })),
-    addReminder: (raw) => after(store.addReminder(raw)),
+    /** `task`: { id, label, done } or null (none, or deleted); `active`: it may still ring. */
+    reminders: () => store.reminders().map(({ task_id, task_label, ...r }) => {
+      const t = task_id ? taskOf(task_id) : null;
+      const task = !task_id || t === null ? null : { id: task_id, label: t ? t.label : task_label, done: !!t?.done };
+      return { ...r, task_id, task, place_name: nameOf(r.place_id), active: (r.repeats || !r.fired_at) && (!task_id || (!!task && !task.done)) };
+    }),
+    addReminder: (raw) => { const { reminder_id } = store.addReminder(raw, labelOf); return after(api.reminders().find((r) => r.reminder_id === reminder_id)); },
     removeReminder: (rid) => after(store.removeReminder(rid)),
+    /** (ids?) → { [event_id]: { place_id, name } } */
+    eventPlaces: (ids) => Object.fromEntries(store.eventPlaces(ids).map((r) => [r.event_id, { place_id: r.place_id, name: nameOf(r.place_id) }])),
+    setEventPlace: (eid, pid, { origin } = {}) => { store.setEventPlace(eid, pid); return after({ place_id: pid, name: nameOf(pid) }, origin); },
+    removeEventPlace: (eid, { origin } = {}) => after(store.removeEventPlace(eid), origin),
   };
   ctx.services.provide('location.v1', api);
 
@@ -187,11 +243,29 @@ export async function start(ctx) {
   r.get('/reminders', send(() => ({ reminders: api.reminders() })));
   r.post('/reminders', json, send((q) => ({ reminder: api.addReminder(q.body) })));
   r.delete('/reminders/:id', send((q) => ({ removed: api.removeReminder(q.params.id) })));
+  r.get('/event-places', send((q) => ({ places: api.eventPlaces(q.query.ids == null ? null : String(q.query.ids).split(',').filter((x) => EVENT_ID.test(x))) })));
+  r.put('/event-places/:eventId', json, send((q) => ({ event_id: q.params.eventId, place: api.setEventPlace(q.params.eventId, String(q.body?.place_id || '')) })));
+  r.delete('/event-places/:eventId', send((q) => ({ removed: api.removeEventPlace(q.params.eventId) })));
   r.post('/world', json, send((q) => chooseWorld(q.body || {})));
   r.get('/devices', send(() => ({ devices: store.devices() })));
   r.post('/devices/:id/primary', send((q) => { store.setPrimary(q.params.id); return { devices: store.devices() }; }));
 
-  defineTools(ctx, api, clock);
+  const tiles = makeTiles({ db: ctx.db, dir: () => ctx.files.path('tiles'), source: ctx.config.LOCATION_TILE_URL || SOURCE, now: clock, log: ctx.log });
+  ctx.onStop(() => tiles.close());
+  r.get('/tiles/:z/:x/:file', async (req, res) => {
+    const gone = new AbortController();
+    res.on('close', () => gone.abort());
+    try {
+      const png = /^(\d+)\.png$/.exec(req.params.file);
+      const t = await tiles.get(req.params.z, req.params.x, png ? png[1] : '', { signal: gone.signal });
+      if (!res.destroyed) res.type('png').set('Cache-Control', `private, max-age=${t.maxAge}`).send(t.body);
+    } catch (err) {
+      if (!err.status) ctx.log(`mapa: ${err.message}`);
+      if (!res.destroyed) res.status(err.status === 404 ? 404 : 502).set('Cache-Control', 'no-store').json({ ok: false, error: err.status ? err.message : 'mapa teď není dostupná' });
+    }
+  });
+
+  defineTools(ctx, api, clock, { events: (from, to) => (ctx.services.has('calendar.v1') ? events(from, to) : null) });
   // Switched off: the position goes at once and a trip under way ends unfinished.
   ctx.settings.onChange(() => {
     const s = store.state();

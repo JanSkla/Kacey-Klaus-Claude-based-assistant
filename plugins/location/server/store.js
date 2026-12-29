@@ -1,11 +1,15 @@
-/* location — what is kept: places, transfers, reminders, phones (tables), the state now,
+/* location — what is kept: places, transfers, reminders, events' places, phones (tables), the state now,
    tonight's proposal and the alerts waiting for the phone (kv, each overwritten). */
 
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
+import { MAX_POINTS, MAX_STROKES } from '../shared/geo.js';
+
 export const POINT_M = 100;
 export const BRUSH_M = 50;
+/** A calendar event's id (klaus_memory's); a repeating event has one per occurrence. */
+export const EVENT_ID = /^ev_[A-Za-z0-9_-]{4,64}$/;
 
 const id = (p) => `${p}_${randomUUID().slice(0, 13)}`;
 const isoTime = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'není čas').transform((v) => new Date(v).toISOString());
@@ -17,12 +21,17 @@ const Place = z.object({
   city: z.string().trim().max(60).nullable().default(null),
   parent_id: z.string().nullable().default(null),
   shape: z.enum(['point', 'brush']).nullable().default(null),
-  points: z.array(latLon).max(2000).nullable().default(null),
+  points: z.array(z.union([latLon, z.array(latLon).min(1)])).max(MAX_STROKES, 'moc tahů štětcem').nullable().default(null),
   radius_m: z.number().int().min(20).max(5000).nullable().default(null),
   until: isoTime.nullable().default(null),
 }).superRefine((p, c) => {
-  if (p.shape === 'point' && p.points?.length !== 1) c.addIssue({ code: 'custom', message: 'bod má mít právě jednu polohu' });
-  if (p.shape === 'brush' && !p.points?.length) c.addIssue({ code: 'custom', message: 'štětec nic nenakreslil' });
+  const strokes = (p.points || []).filter((x) => Array.isArray(x[0]));
+  if (p.shape === 'point' && (p.points?.length !== 1 || strokes.length)) c.addIssue({ code: 'custom', message: 'bod má mít právě jednu polohu' });
+  if (p.shape === 'brush') {
+    if (!p.points?.length) c.addIssue({ code: 'custom', message: 'štětec nic nenakreslil' });
+    else if (strokes.length !== p.points.length) c.addIssue({ code: 'custom', message: 'štětec má mít seznam tahů' });
+    else if (strokes.reduce((n, s) => n + s.length, 0) > MAX_POINTS) c.addIssue({ code: 'custom', message: 'nakreslená hranice je moc složitá' });
+  }
 });
 
 const Transfer = z.object({
@@ -36,11 +45,12 @@ const Transfer = z.object({
   .refine((t) => t.from_id !== t.to_id, 'přesun končí tam, kde začíná');
 
 const Reminder = z.object({
-  place_id: z.string(), moment: z.enum(['leave', 'arrive']), text: z.string().trim().min(1).max(200), repeats: z.boolean().default(false),
-});
+  place_id: z.string(), moment: z.enum(['leave', 'arrive']), text: z.string().trim().max(200).default(''), repeats: z.boolean().default(false),
+  task_id: z.string().min(1).max(100).nullable().default(null),
+}).refine((r) => r.text || r.task_id, 'upozornění potřebuje text nebo úkol');
 
 export function makeStore({ db, kv, now }) {
-  const T = { place: db.t('place'), transfer: db.t('transfer'), reminder: db.t('reminder'), device: db.t('device') };
+  const T = { place: db.t('place'), transfer: db.t('transfer'), reminder: db.t('reminder'), device: db.t('device'), event: db.t('event_place') };
   const stamp = () => new Date(now()).toISOString();
   const outPlace = (r) => r && { ...r, is_world: !!r.is_world, points: r.points ? JSON.parse(r.points) : null };
 
@@ -107,10 +117,12 @@ export function makeStore({ db, kv, now }) {
   }
 
   const reminders = () => db.all(`SELECT * FROM ${T.reminder} ORDER BY created_at`).map((r) => ({ ...r, repeats: !!r.repeats }));
-  function addReminder(raw) {
+  /** `labelOf(task_id)`: what the task is called; throws for one that does not exist. */
+  function addReminder(raw, labelOf = () => null) {
     const r = Reminder.parse(raw), rid = id('rm');
     mustPlace(r.place_id);
-    db.run(`INSERT INTO ${T.reminder} (reminder_id, place_id, moment, text, repeats, created_at) VALUES (?,?,?,?,?,?)`, rid, r.place_id, r.moment, r.text, r.repeats ? 1 : 0, stamp());
+    db.run(`INSERT INTO ${T.reminder} (reminder_id, place_id, moment, text, repeats, task_id, task_label, created_at) VALUES (?,?,?,?,?,?,?,?)`,
+      rid, r.place_id, r.moment, r.text, r.repeats ? 1 : 0, r.task_id, r.task_id && labelOf(r.task_id), stamp());
     return reminders().find((x) => x.reminder_id === rid);
   }
   /** The reminders for this moment; a one-time one is used up. */
@@ -120,12 +132,22 @@ export function makeStore({ db, kv, now }) {
     return due;
   }
 
+  const eventPlaces = (ids = null) => db.all(`SELECT event_id, place_id FROM ${T.event}`).filter((r) => !ids || ids.includes(r.event_id));
+  function setEventPlace(eid, pid) {
+    if (!EVENT_ID.test(String(eid))) throw new Error('neplatné event_id');
+    mustPlace(pid);
+    db.run(`INSERT INTO ${T.event} (event_id, place_id, updated_at) VALUES (?,?,?)
+      ON CONFLICT(event_id) DO UPDATE SET place_id = excluded.place_id, updated_at = excluded.updated_at`, eid, pid, stamp());
+  }
+
   return {
     places, place, savePlace,
     removePlace: (pid) => { mustPlace(pid); db.run(`DELETE FROM ${T.place} WHERE place_id = ?`, pid); },
     transfer, open, transfers, plan, patch, record, newId: () => id('tr'),
     removeTransfer: (tid) => db.run(`DELETE FROM ${T.transfer} WHERE transfer_id = ?`, tid).changes > 0,
     reminders, addReminder, fire,
+    eventPlaces, setEventPlace,
+    removeEventPlace: (eid) => db.run(`DELETE FROM ${T.event} WHERE event_id = ?`, eid).changes > 0,
     removeReminder: (rid) => db.run(`DELETE FROM ${T.reminder} WHERE reminder_id = ?`, rid).changes > 0,
     device,
     devices: () => db.all(`SELECT * FROM ${T.device} ORDER BY name`).map((d) => ({ ...d, is_primary: !!d.is_primary })),

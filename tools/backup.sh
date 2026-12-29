@@ -56,6 +56,7 @@ $DATA/klaus.db-wal
 $DATA/klaus.db-shm
 $DATA/*.bak*
 $DATA/backups
+$DATA/plugins/location/tiles
 $OWNER_HOME/.claude/.credentials.json
 $OWNER_HOME/Kacey/data-before-*
 $OWNER_HOME/Kacey/kacey-upgrades

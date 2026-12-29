@@ -4,6 +4,9 @@
    state and what happened. docs/redesign/LOKACE-NAVRH.md says who decided what.
    ========================================================================= */
 
+import { distance, strokesOf, toStrokes } from './geo.js';
+
+export { distance };
 export const MIN = 60000;
 export const MAX_ACCURACY_M = 200;   // a worse position says nothing about a 100 m circle
 export const CONFIRM = 2;            // one stray position neither leaves nor arrives
@@ -16,32 +19,10 @@ export const EMPTY = { tag: 'unknown', place_id: null, since: null, world_id: nu
 const ms = (v) => (v ? Date.parse(v) : NaN);
 const iso = (t) => new Date(t).toISOString();
 
-/** Metres between two [lat, lon]. */
-export function distance(a, b) {
-  const r = Math.PI / 180;
-  const h = Math.sin(((b[0] - a[0]) * r) / 2) ** 2
-    + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(((b[1] - a[1]) * r) / 2) ** 2;
-  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
-
-/** Metres from `p` to the nearest part of a stroke; flat maths are exact enough at this size. */
-function toStroke(p, pts) {
-  let best = Infinity;
-  const kx = Math.cos((p[0] * Math.PI) / 180) * 111320, ky = 110540;
-  const xy = pts.map((q) => [(q[1] - p[1]) * kx, (q[0] - p[0]) * ky]);
-  if (xy.length === 1) return distance(p, pts[0]);
-  for (let i = 1; i < xy.length; i++) {
-    const [ax, ay] = xy[i - 1], dx = xy[i][0] - ax, dy = xy[i][1] - ay, len = dx * dx + dy * dy;
-    const t = len ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len)) : 0;
-    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
-  }
-  return best;
-}
-
 /** How far outside a place's border (negative = inside); Infinity for a place without borders. */
 export function margin(p, place) {
-  if (!place || !place.shape || !place.points || !place.points.length) return Infinity;
-  return toStroke(p, place.points) - place.radius_m;
+  const strokes = strokesOf(place);
+  return strokes.length ? toStrokes(p, strokes) - place.radius_m : Infinity;
 }
 
 /** The place `p` lies in; where two overlap, the one it is deeper in. */
@@ -144,6 +125,32 @@ export function onTime(prev, now, { transfers, leadMin = 10, awayAfterMin = 120 
     }
   }
   return { state: s, effects };
+}
+
+/** The next time after `now` the local clock shows `minute` of the day, on a day `skip` does not refuse. */
+export function nextClock(now, minute, skip = () => false) {
+  const d = new Date(now), m = ((minute % 1440) + 1440) % 1440;
+  d.setHours(0, m, 0, 0);
+  for (let i = 0; i < 3 && (+d <= now || skip(d)); i++) { d.setDate(d.getDate() + 1); d.setHours(0, m, 0, 0); }
+  return +d;
+}
+
+/**
+ * When the time alone may next have something for the phone: the nearest lead or
+ * due time of a plan that can still fire, or `ask`, the evening question. Always
+ * after `now`; null = nothing. Where the owner is does not matter here: a plan
+ * from elsewhere fires too once they get there, and asking in vain costs little.
+ */
+export function nextAt(now, { transfers, leadMin = 10, ask = null }) {
+  const times = ask == null ? [] : [ask];
+  for (const t of transfers) {
+    const start = ms(t.planned_start);
+    if (t.state !== 'planned' || !Number.isFinite(start)) continue;
+    if (leadMin > 0 && !t.lead_at) times.push(start - leadMin * MIN);
+    if (!t.due_at) times.push(start);
+  }
+  const next = Math.min(...times.filter((x) => x > now));
+  return Number.isFinite(next) ? iso(next) : null;
 }
 
 /**

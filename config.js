@@ -316,6 +316,9 @@ export const LOGICAL_DAY_START_HOUR = 4;
    sleep button, the sunrise, and (from lightsd P1) morning_peak_at. */
 export const LIGHTSD_URL = process.env.LIGHTSD_URL || 'http://127.0.0.1:8080';
 
+// The map's tiles ({z}, {x}, {y}); null = OpenStreetMap, set in plugins/location/server/tiles.js.
+export const LOCATION_TILE_URL = process.env.KACEY_LOCATION_TILE_URL || null;
+
 /* The kiosk's X display, for `xset dpms` in core/screen.js. A systemd service
    inherits neither variable, so they are passed explicitly. Under GDM with
    X11 the cookie may live in /run/user/<uid>/gdm/Xauthority instead — set

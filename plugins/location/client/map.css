@@ -1,0 +1,26 @@
+/* location — the map engine's structure only. Every colour is a custom property
+   the page sets; what stands here as a fallback is currentColor or nothing. */
+.lmap { position: relative; isolation: isolate; width: 100%; height: 100%; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: var(--lmap-bg, transparent); cursor: grab; }
+.lmap.is-moving { cursor: grabbing; }
+.lmap[data-mode="point"], .lmap[data-mode="brush"], .lmap[data-mode="erase"] { cursor: crosshair; }
+.lmap-tiles, .lmap-shapes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lmap-tiles { isolation: isolate; filter: var(--lmap-tile-filter, none); }
+.lmap-tiles img { position: absolute; left: 0; top: 0; max-width: none; opacity: 0; }
+.lmap-tiles img.is-in { opacity: 1; }
+.lmap-shapes { overflow: hidden; }
+.lmap-shapes path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+/* A place: .lmap-place(.is-world)(.is-selected) > .lmap-area (circle or path) + .lmap-pin + .lmap-label */
+.lmap-place { --c: var(--lmap-place, currentColor); }
+.lmap-place.is-world { --c: var(--lmap-world, var(--lmap-place, currentColor)); }
+.lmap-place.is-selected { --c: var(--lmap-selected, var(--lmap-place, currentColor)); }
+.lmap-draft { --c: var(--lmap-draft, currentColor); }
+circle.lmap-area { fill: var(--c); fill-opacity: var(--lmap-area-opacity, .25); stroke: var(--c); }
+path.lmap-area { stroke: var(--c); stroke-opacity: var(--lmap-area-opacity, .25); }
+.lmap-pin { fill: var(--c); stroke: var(--lmap-halo, none); stroke-width: 2; }
+.lmap-label { fill: var(--lmap-label, currentColor); stroke: var(--lmap-halo, none); stroke-width: 3; paint-order: stroke; text-anchor: middle; font: inherit; }
+.lmap-line { stroke: var(--lmap-line, currentColor); stroke-width: 3; stroke-dasharray: 2 8; }
+.lmap-accuracy { fill: var(--lmap-me, currentColor); fill-opacity: .15; }
+.lmap-me { fill: var(--lmap-me, currentColor); stroke: var(--lmap-halo, none); stroke-width: 3; }
+.lmap-position.is-old { opacity: .5; }
+.lmap-cursor { fill: none; stroke: var(--lmap-draft, currentColor); stroke-width: 1.5; }

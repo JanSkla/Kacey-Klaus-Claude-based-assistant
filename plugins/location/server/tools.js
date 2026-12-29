@@ -8,7 +8,8 @@ const DAY = 864e5;
 const local = (v) => (v ? new Date(v).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '?');
 const low = (v) => String(v || '').trim().toLocaleLowerCase('cs');
 
-export function defineTools(ctx, api, clock) {
+/** `events(from, to)`: the calendar's events, or null while that plugin is off. */
+export function defineTools(ctx, api, clock, { events = () => null } = {}) {
   const find = (name) => {
     const all = api.places();
     const hit = all.find((p) => low(p.name) === low(name)) || all.find((p) => p.city && low(p.city) === low(name));
@@ -18,6 +19,8 @@ export function defineTools(ctx, api, clock) {
   const say = (fn) => async (args) => {
     try { return fn(args); } catch (err) { return `Nepovedlo se: ${err?.issues ? err.issues.map((i) => i.message).join('; ') : err.message}`; }
   };
+  const titleOf = (e) => (e.sensitivity === 'local_only' ? '(soukromá)' : e.title || '(bez názvu)');
+  const what = (r) => [r.task && `úkol „${r.task.label || r.task_id}“`, r.text].filter(Boolean).join(', ');
   const line = (t) => `${t.transfer_id}: ${t.level === 'world' ? 'světová, ' : ''}${t.from_name || '?'} → ${t.reached_name || t.to_name || '?'}, ${STATES[t.state]}`
     + (t.planned_start ? `, plán ${local(t.planned_start)}–${local(t.planned_end)}` : '')
     + (t.departed_at ? `, odchod ${local(t.departed_at)}` : '') + (t.arrived_at ? `, příchod ${local(t.arrived_at)}` : '');
@@ -33,7 +36,7 @@ export function defineTools(ctx, api, clock) {
         `Světová lokace: ${v.world ? v.world.name : 'neznámá'}${v.proposal ? ` (čeká na potvrzení změny${v.proposal.nearest ? `: ${v.proposal.nearest.name}` : ''})` : ''}`,
         `Známé: ${api.places().map((p) => p.name + (p.is_world ? ' (světová)' : '')).join(', ') || 'žádné'}`,
         `Přesuny:\n${api.transfers(new Date(now - DAY).toISOString(), new Date(now + 7 * DAY).toISOString()).map(line).join('\n') || 'žádné'}`,
-        `Upozornění:\n${api.reminders().filter((r) => r.repeats || !r.fired_at).map((r) => `${r.reminder_id}: ${r.moment === 'leave' ? 'odchod' : 'příchod'} ${r.place_name}: ${r.text}`).join('\n') || 'žádná'}`,
+        `Upozornění:\n${api.reminders().filter((r) => r.active).map((r) => `${r.reminder_id}: ${r.moment === 'leave' ? 'odchod' : 'příchod'} ${r.place_name}: ${what(r)}`).join('\n') || 'žádná'}`,
       ].join('\n');
     }),
   });
@@ -65,17 +68,37 @@ export function defineTools(ctx, api, clock) {
 
   ctx.tools.define({
     name: 'app_location_reminder',
-    description: 'Upozornění, až pán odejde ze známé lokace (leave) nebo do ní přijde (arrive).',
+    description: 'Upozornění, až pán odejde ze známé lokace (leave) nebo do ní přijde (arrive). S task_id připomene úkol, dokud není hotový.',
     schema: {
       action: z.enum(['add', 'remove']), id: z.string().optional(), place: z.string().optional(),
-      moment: z.enum(['leave', 'arrive']).optional(), text: z.string().optional(), repeats: z.boolean().optional().describe('pokaždé, ne jen jednou'),
+      moment: z.enum(['leave', 'arrive']).optional(), text: z.string().optional().describe('u úkolu netřeba'),
+      task_id: z.string().optional().describe('id z app_task_list'), repeats: z.boolean().optional().describe('pokaždé, ne jen jednou'),
     },
     handler: say((a) => {
       if (a.action === 'remove') return api.removeReminder(a.id || '') ? 'Upozornění je smazané.' : 'Takové upozornění není.';
       const p = find(a.place);
-      if (!a.moment || !a.text) throw new Error('chybí okamžik nebo text');
-      const r = api.addReminder({ place_id: p.place_id, moment: a.moment, text: a.text, repeats: a.repeats === true });
-      return `Připomenu při ${r.moment === 'leave' ? 'odchodu' : 'příchodu'} (${p.name}): ${r.text}`;
+      if (!a.moment || !(a.text || a.task_id)) throw new Error('chybí okamžik, nebo text či úkol');
+      const r = api.addReminder({ place_id: p.place_id, moment: a.moment, text: a.text, task_id: a.task_id || null, repeats: a.repeats === true });
+      return `Připomenu při ${r.moment === 'leave' ? 'odchodu' : 'příchodu'} (${p.name}): ${what(r)}`;
+    }),
+  });
+
+  ctx.tools.define({
+    name: 'app_event_place',
+    description: 'Kde se koná událost z kalendáře: přiřadí jí známou lokaci (set), zruší to (remove), nebo vypíše události na 14 dní a jejich lokace (list). Zůstává v Kacey, do kalendáře se nic nezapisuje. U opakované události platí jen pro ten jeden výskyt.',
+    schema: { action: z.enum(['set', 'remove', 'list']), event_id: z.string().optional(), place: z.string().optional().describe('název lokace') },
+    handler: say((a) => {
+      if (a.action === 'list') {
+        const now = clock(), kept = api.eventPlaces(), evs = events(new Date(now - DAY).toISOString(), new Date(now + 14 * DAY).toISOString());
+        if (evs) return evs.map((e) => `${e.event_id}: ${titleOf(e)}, ${local(e.starts_at)}: ${kept[e.event_id]?.name || 'bez lokace'}`).join('\n') || 'Žádné události.';
+        return Object.entries(kept).map(([id, p]) => `${id}: ${p.name}`).join('\n') || 'Žádná událost nemá lokaci.';
+      }
+      if (!a.event_id) throw new Error('chybí event_id');
+      if (a.action === 'remove') return api.removeEventPlace(a.event_id, { origin: 'kacey' }) ? 'Lokace události je zrušená.' : 'Událost lokaci nemá.';
+      const p = find(a.place), all = events('0000', '9999'), ev = all && all.find((e) => e.event_id === a.event_id);
+      if (all && !ev) throw new Error('takovou událost v kalendáři nevidím');
+      api.setEventPlace(a.event_id, p.place_id, { origin: 'kacey' });
+      return `${ev ? `„${titleOf(ev)}“ ${local(ev.starts_at)}` : 'Událost'}: ${p.name}.`;
     }),
   });
 

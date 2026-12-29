@@ -45,7 +45,11 @@ export var ICONS = {
   box: 'M-7,-2 L7,-2 L7,6 L-7,6 Z M-5,-2 L-5,-6 L5,-6 L5,-2 M-2,2 L2,2',
   eye: 'M-8,0 L-4,-4 L4,-4 L8,0 L4,4 L-4,4 Z M-1,-1 L1,-1 L1,1 L-1,1 Z',
   set: 'M-7,-4 L7,-4 M-7,4 L7,4 M-4,-6 L0,-6 L0,-2 L-4,-2 Z M1,2 L5,2 L5,6 L1,6 Z',
-  plug: 'M-5,-3 L5,-3 L5,2 L2,5 L-2,5 L-5,2 Z M-2,-7 L-2,-3 M2,-7 L2,-3 M0,5 L0,8'
+  plug: 'M-5,-3 L5,-3 L5,2 L2,5 L-2,5 L-5,2 Z M-2,-7 L-2,-3 M2,-7 L2,-3 M0,5 L0,8',
+  pin: 'M-5,-7 L5,-7 L5,1 L0,7 L-5,1 Z M-1,-3 L1,-3 L1,-1 L-1,-1 Z',
+  way: 'M-7,-7 L-3,-7 L-3,-3 L-7,-3 Z M3,3 L7,3 L7,7 L3,7 Z M0,-5 L5,-5 L5,0',
+  here: 'M-3,-3 L3,-3 L3,3 L-3,3 Z M0,-8 L0,-5 M0,5 L0,8 M-8,0 L-5,0 M5,0 L8,0',
+  minus: 'M-6,0 L6,0'
 };
 
 /* Names plugins used before the set existed. */

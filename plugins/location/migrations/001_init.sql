@@ -9,7 +9,7 @@ CREATE TABLE {{t:place}} (
   parent_id  TEXT REFERENCES {{t:place}} (place_id) ON DELETE SET NULL,
   -- NULL = no borders yet (a temporary location planned before going there)
   shape      TEXT CHECK (shape IN ('point','brush')),
-  -- JSON [[lat, lon], …]: one point, or the brush's stroke
+  -- JSON: a point [[lat, lon]], a brush its strokes [[[lat, lon], …], …]
   points     TEXT,
   radius_m   INTEGER,
   until      TEXT,
@@ -42,9 +42,27 @@ CREATE TABLE {{t:reminder}} (
   place_id    TEXT NOT NULL REFERENCES {{t:place}} (place_id) ON DELETE CASCADE,
   moment      TEXT NOT NULL CHECK (moment IN ('leave','arrive')),
   text        TEXT NOT NULL,
+  -- a task of tasks.v1 and what it was called then (for when that plugin is off)
+  task_id     TEXT,
+  task_label  TEXT,
   repeats     INTEGER NOT NULL DEFAULT 0 CHECK (repeats IN (0,1)),
   fired_at    TEXT,
   created_at  TEXT NOT NULL
+);
+-- Where a calendar event happens. Kept here only: the calendar is synced out.
+CREATE TABLE {{t:event_place}} (
+  event_id   TEXT PRIMARY KEY,
+  place_id   TEXT NOT NULL REFERENCES {{t:place}} (place_id) ON DELETE CASCADE,
+  updated_at TEXT NOT NULL
+);
+-- The map's tiles kept in ctx.files (tiles/z/x/y.png); expires_at and used_at in ms.
+CREATE TABLE {{t:tile}} (
+  tile       TEXT PRIMARY KEY,
+  bytes      INTEGER NOT NULL,
+  etag       TEXT,
+  modified   TEXT,
+  expires_at INTEGER NOT NULL,
+  used_at    INTEGER NOT NULL
 );
 CREATE TABLE {{t:device}} (
   device_id  TEXT PRIMARY KEY,

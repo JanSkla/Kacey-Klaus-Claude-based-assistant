@@ -1,6 +1,6 @@
 // The rules alone (shared/engine.js): borders, leaving and arriving, plans, two hours, the evening question.
 import assert from 'node:assert/strict';
-import { EMPTY, distance, margin, onFix, onTime, placeAt, worldProposal } from '../shared/engine.js';
+import { EMPTY, distance, margin, nextAt, nextClock, onFix, onTime, placeAt, worldProposal } from '../shared/engine.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -11,7 +11,7 @@ const T0 = Date.parse('2027-01-11T06:00:00Z');
 const at = (min) => new Date(T0 + min * 60000).toISOString();
 // Made-up places: one degree of latitude is 111 km.
 const FLAT = { place_id: 'flat', is_world: true, shape: 'point', points: [[50, 14]], radius_m: 100 };
-const SCHOOL = { place_id: 'school', is_world: false, shape: 'brush', points: [[50.05, 14], [50.052, 14]], radius_m: 50 };
+const SCHOOL = { place_id: 'school', is_world: false, shape: 'brush', points: [[[50.05, 14], [50.052, 14]]], radius_m: 50 };
 const HOME = { place_id: 'home', is_world: true, shape: 'point', points: [[50, 15.4]], radius_m: 100 };
 const places = [FLAT, SCHOOL, HOME];
 const IN = { flat: [50, 14], school: [50.051, 14], home: [50, 15.4], out: [50.02, 14] };
@@ -43,6 +43,36 @@ test('borders: the circle, and the brush along its whole stroke', () => {
   assert.equal(placeAt([50.0513, 14.0006], places).place_id, 'school'); // 43 m beside the middle of the line
   assert.equal(placeAt([50.0513, 14.0009], places), null);            // 64 m
   assert.equal(margin([50, 14], { place_id: 'x', shape: null }), Infinity);
+});
+
+test('borders: a brush of several strokes is each of them, not the gap between', () => {
+  const two = { place_id: 'two', shape: 'brush', radius_m: 50, points: [[[50, 14], [50.002, 14]], [[50, 14.01]]] };
+  assert.ok(margin([50.001, 14.0005], two) < 0);
+  assert.ok(margin([50, 14.0103], two) < 0);             // the dot
+  assert.ok(margin([50, 14.005], two) > 200);            // between them
+});
+
+test('when to ask again: the nearest lead or due time ahead, or the evening', () => {
+  const next = (min, over = {}, o = {}) => nextAt(T0 + min * 60000, { transfers: [{ ...PLAN, ...over }], ...o });
+  assert.equal(next(0), at(50));
+  assert.equal(next(50), at(60));                        // never now, never the past
+  assert.equal(next(0, { lead_at: at(0) }), at(60));
+  assert.equal(next(0, {}, { leadMin: 0 }), at(60));
+  assert.equal(next(0, { lead_at: at(0), due_at: at(0) }), null);
+  assert.equal(next(61), null);
+  assert.equal(next(0, { state: 'under_way' }), null);
+  assert.equal(next(0, {}, { ask: T0 + 30 * 60000 }), at(30));
+  assert.equal(next(55, {}, { ask: T0 + 900 * 60000 }), at(60));
+  assert.equal(nextAt(T0, { transfers: [], ask: T0 }), null);
+});
+
+test('the evening on the clock: today, tomorrow once it is over or asked, and past midnight', () => {
+  const d = (day, h, m = 0) => +new Date(2027, 0, day, h, m);
+  assert.equal(nextClock(d(11, 8), 1320), d(11, 22));
+  assert.equal(nextClock(d(11, 22), 1320), d(12, 22));
+  assert.equal(nextClock(d(11, 8), 1320, (x) => x.getDate() === 11), d(12, 22));
+  assert.equal(nextClock(d(11, 8), 1450), d(12, 0, 10));
+  assert.equal(nextClock(d(11, 8), -10), d(11, 23, 50));
 });
 
 test('leaving takes two positions and counts from the first; arriving the same', () => {
