@@ -1,5 +1,10 @@
 # music — changelog
 
+## 1.0.9 — 2026-12-29
+
+- Vinyl se otevírá přes Kacey na `/hudba/` místo portu 8081: je za přihlášením, jde otevřít i přes https a jeho
+  tlačítka pro Kacey fungují i se zapnutým přihlášením.
+
 ## 1.0.8 — 2026-12-23
 
 - Návrh „Signál“ dokončený, plugin je označený jako synced.

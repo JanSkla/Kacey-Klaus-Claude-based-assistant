@@ -49,13 +49,9 @@ export function voiceCors(req, res, next) {
   next();
 }
 
-/** The port the browser opens the visual on (Kacey 1 hardcoded 8081). */
-export function visualPortOf(url) {
-  try {
-    const u = new URL(String(url));
-    return Number(u.port) || (u.protocol === 'https:' ? 443 : 80);
-  } catch { return 8081; }
-}
+/** What nowplayingd's page asks Kacey for: these stay hers under /hudba/ (ctx.frameProxy `own`). */
+const KACEYS = ['/api/voice', '/api/wake', '/api/presence', '/api/screen'];
+const WAITING = '<!doctype html><meta charset="utf-8"><title>Hudba</title><body style="background:#08080B;color:#9a9aa2;font:16px system-ui;margin:24px">Přehrávač neodpovídá.</body>';
 
 export async function start(ctx) {
   const npUrl = () => ctx.hostServices.url('nowplayingd') || ctx.config.NOWPLAYING_URL || DEFAULT_URL;
@@ -172,7 +168,7 @@ export async function start(ctx) {
 
   r.get('/status', (_req, res) => {
     res.json({ ok: true, show: show(), status: show() ? feed.status : null, connected: feed.connected,
-      ducked: ducker.ducked, port: visualPortOf(npUrl()) });
+      ducked: ducker.ducked });
   });
 
   const forward = (path, check) => async (req, res) => {
@@ -196,9 +192,9 @@ export async function start(ctx) {
   /* The turntable sprite sheet nowplayingd renders per track (status.vinyl.src),
      and anything else of its own the mini player draws: GET only, never above
      its root. */
-  r.use('/np', async (req, res, next) => {
+  const file = (under) => async (req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-    const rel = req.url || '/';
+    const rel = under + (req.url || '/');
     if (rel.includes('..') || rel.includes('\\') || !rel.startsWith('/')) return res.status(400).end();
     try {
       const up = await fetchImpl(`${npUrl()}${rel}`, { signal: AbortSignal.timeout(10000) });
@@ -211,7 +207,23 @@ export async function start(ctx) {
     } catch (e) {
       res.status(502).json({ error: 'nowplayingd neodpovídá.' });
     }
+  };
+  r.use('/np', file(''));
+
+  /* nowplayingd's own page, the visual, at /hudba/ on Kacey's origin: behind her sign-in, reachable on the
+     https address, and the only way the bedside display has to it (tools/kiosk-user.sh closes :8081 there).
+     Its page sets the sprite sheet as image.src = "/vinyl/…", which no shim sees: that path is passed on too. */
+  const visual = ctx.frameProxy({ prefix: '/hudba', target: npUrl, waiting: WAITING, own: KACEYS });
+  r.use('/hudba', (req, res) => {
+    if (req.originalUrl === '/hudba' || req.originalUrl.startsWith('/hudba?')) {
+      res.redirect(302, '/hudba/' + req.originalUrl.slice('/hudba'.length));
+      return;
+    }
+    if (dry() && req.method !== 'GET' && req.method !== 'HEAD') { res.status(204).end(); return; }
+    visual.http(req, res);
   });
+  ctx.ws.upgrade('/hudba/', (req, socket, head) => visual.upgrade(req, socket, head));
+  r.use('/vinyl', file('/vinyl'));
 
   /* The vinyl on the whole screen (the kiosk's takeover): nobody taps a
      record playing, so the page says it is up — every 30 s while it is — and

@@ -22,6 +22,14 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.21 — 2026-12-29
+
+- **Displej u postele se dostane jen na Kacey** (`tools/kiosk-user.sh`): z adresní lišty prohlížeče už nejdou otevřít stránky
+  světel a hudby bez PINu ani cokoli na internetu. Pravidlo platí jen pro uživatele displeje.
+- Vinyl jde přes Kacey na adrese `/hudba/` (Hudba 1.0.9), takže je za přihlášením a na jeho stránce zase fungují
+  další událost, „KC poslouchá“ a hlasová tlačítka.
+- `ctx.frameProxy` má `own`: adresy Kacey, které si stránka cizí aplikace volá sama.
+
 ## KC 2.0.20 — 2026-12-29
 
 - **Přihlášení do Kacey** (`core/auth.js`, návrh v docs/redesign/ZABEZPECENI-NAVRH.md): počítač a telefon heslem, displej

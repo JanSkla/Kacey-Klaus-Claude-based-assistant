@@ -9,7 +9,7 @@ import { cpSync, mkdirSync, readdirSync, rmSync, rmdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { WebSocketServer } from 'ws';
+import WebSocket, { WebSocketServer } from 'ws';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN = path.resolve(HERE, '..');
@@ -23,6 +23,7 @@ const np = { playing: true, volume_percent: 60, progress_ms: 1000, device: 'kace
 const posts = [];
 const fake = http.createServer((req, res) => {
   const send = (code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); };
+  if (req.url === '/') return send(200, '<!doctype html><html><head><title>H</title></head><body>vizuál</body></html>', 'text/html; charset=utf-8');
   if (req.url === '/api/now') return send(200, np);
   if (req.method === 'POST') {
     let b = '';
@@ -78,7 +79,6 @@ try {
     const s = await j(`${url}/p/music/status`);
     assert.equal(s.body.show, false);
     assert.equal(s.body.status, null);
-    assert.equal(s.body.port, fake.address().port);
   });
 
   await test('switched on: the feed reaches pages as music.status, music.changed on the bus', async () => {
@@ -112,6 +112,29 @@ try {
     assert.equal(r.status, 200);
     assert.equal(r.headers.get('content-type'), 'image/png');
     assert.equal(await r.text(), 'PNGDATA');
+  });
+
+  await test('the visual at /hudba/: its page, calls, socket and sprite, all on Kacey\'s origin', async () => {
+    let r = await fetch(`${url}/hudba`, { redirect: 'manual' });
+    assert.equal(r.headers.get('location'), '/hudba/');
+    r = await fetch(`${url}/hudba/`);
+    const html = await r.text();
+    assert.match(html, /<base href="\/hudba\/">/);
+    assert.match(html, /"\/api\/voice"/);
+    assert.match(html, /vizuál/);
+    assert.equal((await j(`${url}/hudba/api/now`)).body.track.title, 'Song');
+    r = await j(`${url}/hudba/api/seek`, { method: 'POST', json: { position_ms: 7 } });
+    assert.deepEqual(posts.at(-1), ['/api/seek', { position_ms: 7 }]);
+    assert.equal(await fetch(`${url}/vinyl/abc.png`).then((x) => x.text()), 'PNGDATA');
+    const front = http.createServer();   // server.js routes upgrades to the skeleton; boot() does not
+    front.on('upgrade', (req, socket, head) => { if (!skel.handleUpgrade(req, socket, head)) socket.destroy(); });
+    await new Promise((ok) => front.listen(0, '127.0.0.1', ok));
+    const first = await new Promise((ok, no) => {
+      const s = new WebSocket(`ws://127.0.0.1:${front.address().port}/hudba/ws`);
+      s.on('message', (m) => { s.terminate(); ok(JSON.parse(m)); });
+      s.on('error', no);
+    }).finally(() => front.close());
+    assert.equal(first.track.title, 'Song');
   });
 
   await test('vinyl hold: frozen /api/screen/vinyl (with CORS) and /p/music/vinyl', async () => {

@@ -506,6 +506,7 @@ Rewritten 2026-12-23 after the redesign; the older notes were about markup that 
 One line per feature that changes the UI. Newest first. Format: `YYYY-MM-DD — what changed (tokens / components / screens touched) [design: pending|synced]`.
 `pending` means Claude Design hasn't picked the change up yet; see [§0](#0-design-implementation-loop).
 
+- 2026-12-29 — **Hudba 1.0.9** (KC 2.0.21): the vinyl `.visualover__frame` loads nowplayingd's page from `/hudba/` on Kacey's own origin; it looks the same. `[design: pending]`
 - 2026-12-29 — **Přihlášení** (KC 2.0.20, app 1.3): the page Přihlášení, the locked display with the PIN pad, the section Přihlášení in Nastavení, the app's cover before the fingerprint. Existing tokens and components; the key pad (`.lock__keys`) is new. `[design: pending]`
 - 2026-12-28 — **Úložiště 1.0.8**: in the phone app (1.2 and newer) a download goes straight through the app, which shows its own "Stahuji…" / "Staženo" and the notification, so the percent of 1.0.7 is seen only in a phone's browser. `[design: pending]`
 - 2026-12-28 — **Úložiště 1.0.7** taken over from kaceybody (made through Vylepšení): on a phone the file's row and the button in the preview show the percent while a file downloads. `[design: pending]`

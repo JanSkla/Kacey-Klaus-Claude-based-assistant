@@ -332,3 +332,27 @@ voice while Spotify plays, the second monitor.
 
 **Check by eye and ear afterwards:** clock and PIN, "KC" and the spoken answer, Spotify together with her voice,
 a light, the second monitor on and off.
+
+# The display reaches Kacey and nothing else (KC 2.0.21)
+
+**Prepared 2026-12-29, not run yet.** The owner found that the address bar shows when the pointer touches the top edge, on
+the locked display too; from there :8080 (lights) and :8081 (music) opened without the PIN. The same script now loads
+an nftables table of its own (`inet kacey_kiosk`, `/usr/local/sbin/kiosk-only-kacey`, run by `kiosk.service` before
+the browser): the user `kacey-kiosk` may connect to 127.0.0.1:8082 and nowhere else. Every closing rule names that user,
+the policy is accept: SSH, Tailscale and the other services are not touched. The vinyl framed :8081 in the kiosk page, so
+it goes through Kacey now (`/hudba/`); the script refuses to run with an older Kacey.
+
+```
+ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && sudo -v && { git branch kacey-2.0.20 2>/dev/null || true; } && git fetch origin && git merge --ff-only origin/claude/kacey-signal-redesign && sudo systemctl restart kacey.service && sudo bash tools/kiosk-user.sh on"
+```
+
+- Restarts Kacey (about a minute) and the display (up to 3 minutes; locked afterwards). Not between 03:30 and the end of the brief.
+- **The way back**, the rule only: `sudo nft delete table inet kacey_kiosk` (until the display starts again); everything:
+  `sudo bash tools/kiosk-user.sh off`, then `git switch kacey-2.0.20` and a restart of Kacey.
+- Not used: Epiphany's `disable-arbitrary-url`. With it the browser refuses the address on its command line and exits
+  (`ephy-main.c`, 49.2). Files that every user of the notebook may read still open by `file://`; Kacey's data are not among them.
+
+**Tried** in the throwaway Ubuntu (nftables 1.1.6): the display's user reaches only 127.0.0.1:8082 (not :22, :8080, :8081,
+another address, IPv6, UDP), the owner and root reach everything; the rule comes back with the display; a rule that does
+not load leaves the display off; `off` takes it away. On the PC the kiosk page with nowplayingd's real page and made-up
+music: record, socket, Kacey's corner and "Otevřít Kacey". **Only the notebook can tell:** the vinyl with real Spotify, "KC".

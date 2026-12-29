@@ -27,7 +27,7 @@ writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({
   id: 'framer', name: 'framer', version: '1.0.0', engines: { kacey: '^2.0.0' }, author: 'Kacey', enabledByDefault: true, routes: ['/framed'],
 }));
 writeFileSync(path.join(dir, 'server', 'index.js'), `export async function start(ctx) {
-  const up = ctx.frameProxy({ prefix: '/framed', target: () => 'http://127.0.0.1:${app.address().port}', waiting: 'cekam' });
+  const up = ctx.frameProxy({ prefix: '/framed', target: () => 'http://127.0.0.1:${app.address().port}', waiting: 'cekam', own: ['/api/voice'] });
   ctx.routes.use('/framed', up.http);
   globalThis.__refused = [];
   for (const o of [{ prefix: '/elsewhere', target: () => '' }, { prefix: '/framedX', target: () => '' }, { prefix: '/framed' }]) {
@@ -47,6 +47,19 @@ try {
   assert.match(html, /<head><base href="\/framed\/"><script>/);
   assert.match(html, /<img src="\/framed\/a\.png">new/);
   assert.equal(page.headers.get('etag'), null);
+
+  // The shim itself: the app's addresses go under the prefix, Kacey's own and other hosts stay.
+  const asked = [];
+  class Sock { constructor(u) { asked.push(u); } }
+  const win = { fetch: (u) => { asked.push(u); }, WebSocket: Sock, EventSource: Sock };
+  const code = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  new Function('window', 'location', 'XMLHttpRequest', 'navigator', code)(win, new URL('http://k:1/framed/'), class { open() {} }, {});
+  for (const u of ['/api/now', 'http://k:1/api/voice/events', 'http://k:1/api/voicemail', 'http://else/api/now']) win.fetch(u);
+  new win.EventSource('http://k:1/api/voice/events');
+  new win.WebSocket('ws://k:1/ws');
+  assert.deepEqual(asked, ['http://k:1/framed/api/now', 'http://k:1/api/voice/events', 'http://k:1/framed/api/voicemail',
+    'http://else/api/now', 'http://k:1/api/voice/events', 'ws://k:1/framed/ws']);
+
   assert.equal((await fetch(`${b.url}/framed/api/health?x=1`).then((r) => r.json())).path, '/api/health?x=1');
   assert.equal((await fetch(`${b.url}/framed/away`, { redirect: 'manual' })).headers.get('location'), '/framed/login');
 

@@ -20,13 +20,16 @@ import http from 'node:http';
 
 import { withoutSession } from './auth.js';
 
-function shim(prefix) {
+/* `own`: addresses the app's page asks Kacey herself for (the music visual: /api/voice/events). They keep
+   their path, everything else on this host goes under the prefix. */
+function shim(prefix, own) {
   return `<base href="${prefix}/"><script>(function(){
-var P=${JSON.stringify(prefix)};
+var P=${JSON.stringify(prefix)},O=${JSON.stringify(own)};
+function ours(p){return O.some(function(o){return p===o||p.indexOf(o+'/')===0;});}
 function fix(u){try{var x=new URL(String(u),location.href);
 if(x.host===location.host){
 if(location.protocol==='https:'&&x.protocol==='ws:')x.protocol='wss:';
-if(x.pathname.indexOf(P+'/')!==0&&x.pathname!==P)x.pathname=P+x.pathname;return x.href;}}catch(e){}return u;}
+if(x.pathname.indexOf(P+'/')!==0&&x.pathname!==P&&!ours(x.pathname))x.pathname=P+x.pathname;return x.href;}}catch(e){}return u;}
 var F=window.fetch;window.fetch=function(i,o){
 if(typeof i==='string'||i instanceof URL)i=fix(i);else if(i&&i.url)i=new Request(fix(i.url),i);return F.call(this,i,o);};
 var W=window.WebSocket;function S(u,p){return p===undefined?new W(fix(u)):new W(fix(u),p);}
@@ -51,10 +54,11 @@ function clean(headers) {
  * @param {() => string} o.target    the app's base URL on loopback, e.g. 'http://127.0.0.1:8080'
  * @param {string} o.waiting         the HTML page shown while the app does not answer
  * @param {() => object} [o.headers]  headers to add for that app
+ * @param {string[]} [o.own]         Kacey's own paths the app's page calls, left as they are (e.g. '/api/voice')
  * @returns {{ http: Function, upgrade: Function }}  Express middleware mounted at the prefix, and the WebSocket upgrade
  */
-export function makeFrameProxy({ prefix, target, waiting, headers: extra = () => ({}) }) {
-  const SHIM = shim(prefix);
+export function makeFrameProxy({ prefix, target, waiting, headers: extra = () => ({}), own = [] }) {
+  const SHIM = shim(prefix, own);
   const where = () => { const u = new URL(target()); return { host: u.hostname, port: Number(u.port) || 80 }; };
 
   function httpProxy(req, res) {

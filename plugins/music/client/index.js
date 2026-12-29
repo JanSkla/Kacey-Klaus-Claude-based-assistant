@@ -25,9 +25,8 @@ export default function register(k) {
   document.head.appendChild(link);
   k.onDispose(function () { if (link.parentNode) link.parentNode.removeChild(link); });
 
-  var port = 8081;
   var settings = { showPlayer: true, duckPercent: 20 };
-  var visualUrl = function () { return location.protocol + '//' + (location.hostname || 'localhost') + ':' + port; };
+  var VISUAL = '/hudba/';   // nowplayingd's page through Kacey (server/index.js)
 
   /* ---- the vinyl on the whole screen ------------------------------------
      The kiosk has no tabs (cage 0.2 crashes on a second window): the visual
@@ -40,7 +39,7 @@ export default function register(k) {
   }
   function openVisual() {
     if (KIOSK && k.takeovers.show('vinyl')) return;
-    window.open(visualUrl(), 'kacey-vinyl');
+    window.open(VISUAL, 'kacey-vinyl');
   }
   k.takeover({
     id: 'vinyl', priority: 10, roles: ['kiosk'],
@@ -49,7 +48,7 @@ export default function register(k) {
       node.appendChild(el('div.visualover#visualOverlay', [frame]));
     },
     enter: function () {
-      frame.src = visualUrl() + '/';
+      frame.src = VISUAL;
       sendHold(true);
       clearInterval(holdTimer);
       holdTimer = setInterval(function () { sendHold(true); }, HOLD_EVERY_MS);
@@ -63,7 +62,7 @@ export default function register(k) {
     unmount: function () { frame = null; }
   });
   function onMessage(ev) {
-    if (ev.origin !== visualUrl() || !ev.data) return;
+    if (ev.origin !== location.origin || !ev.data) return;
     if (ev.data.type === 'kacey-close-visual' || ev.data.type === 'kacey:close-visual' || ev.data === 'kacey:close-visual') {
       k.takeovers.hide('vinyl');
     }
@@ -133,7 +132,6 @@ export default function register(k) {
   /* ---- data ------------------------------------------------------------- */
   k.api.json('status').then(function (b) {
     if (!b || !b.ok) return;
-    if (b.port) port = b.port;
     mini.set({ show: b.show, status: b.status });
   }).catch(function () { mini.set({ status: null }); });
   k.on('music.status', function (f) { mini.set({ show: f.show, status: f.status }); });

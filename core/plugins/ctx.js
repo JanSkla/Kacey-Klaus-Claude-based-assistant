@@ -374,7 +374,7 @@ export function createCtx(host, rec) {
      Kacey's origin — { http, upgrade } for ctx.routes.use(prefix, …) and
      ctx.ws.upgrade(prefix + '/', …). The prefix follows the same rule as
      ws.upgrade: under /p/<id>/ or a declared manifest.routes prefix. */
-  ctx.frameProxy = ({ prefix, target, waiting = '', headers } = {}) => {
+  ctx.frameProxy = ({ prefix, target, waiting = '', headers, own } = {}) => {
     const at = String(prefix || '').replace(/\/+$/, '');
     if (!at.startsWith('/') || typeof target !== 'function') throw new Error('frameProxy: čekám prefix "/…" a funkci target()');
     const under = (pre) => at === pre.replace(/\/+$/, '') || at.startsWith(pre.endsWith('/') ? pre : `${pre}/`);
@@ -384,7 +384,7 @@ export function createCtx(host, rec) {
     if (!under(`/p/${key}/`) && !declared) {
       throw new Error(`frameProxy "${at}" není pod /p/${key}/ ani pod cestou z manifest.routes`);
     }
-    return makeFrameProxy({ prefix: at, target, waiting, headers });
+    return makeFrameProxy({ prefix: at, target, waiting, headers, own });
   };
 
   ctx.appSection = (name, def) => {

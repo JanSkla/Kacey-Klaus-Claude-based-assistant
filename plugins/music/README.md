@@ -27,9 +27,10 @@ Preview / candidates: no feed, and nothing reaches nowplayingd or the screen (`c
 - `music.status` `{ show, status }` — every status from the feed and on a settings change
 
 ## Routes
-- `GET /p/music/status` → `{ ok, show, status, connected, ducked, port }`
+- `GET /p/music/status` → `{ ok, show, status, connected, ducked }`
 - `POST /p/music/player {action}` · `/p/music/volume {percent}` · `/p/music/seek {position_ms}` → nowplayingd's answer
 - `GET /p/music/np/<path>` → nowplayingd's own files (the sprite sheet)
+- `/hudba/` → nowplayingd's page, the visual, on Kacey's origin (`ctx.frameProxy`, its `/ws` too); `GET /vinyl/<file>` → the sprite sheet that page asks for
 - `POST /p/music/vinyl {on}` and the frozen `POST /api/screen/vinyl {on}` (CORS for loopback, kaceybody, tailnet) → 204; hold `vinyl`, 90 s TTL
 
 ## Settings

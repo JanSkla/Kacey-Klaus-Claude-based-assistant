@@ -7,6 +7,12 @@
 #   sudo bash tools/kiosk-user.sh off      the display under the owner again, as before
 #   sudo bash tools/kiosk-user.sh status   what holds and what does not; changes nothing
 #
+# The display's user reaches Kacey on this machine (127.0.0.1:8082) and nothing else: not the lights' and
+# the music's own pages, which know no sign-in, not the internet. Epiphany shows its address bar when the
+# pointer touches the top edge, and has no setting to take it away; its lockdown `disable-arbitrary-url` is
+# no way out, with it the browser refuses the address it is started with and exits. The rule names that one
+# user only, so SSH, Tailscale and everybody else are never touched by it.
+#
 # Only kiosk.service's user changes, by a drop-in. Three things worked because the display and the
 # rest were one user, and are kept here:
 #   sound    the page and spotifyd mix on one card (ALSA dmix): both are in the group `audio`
@@ -24,6 +30,8 @@ DROPIN=/etc/systemd/system/kiosk.service.d/zz-own-user.conf
 SHARE_UNIT=/etc/systemd/system/kiosk-share-screen.service
 SHARE_BIN=/usr/local/sbin/kiosk-share-screen
 SESSION=/usr/local/bin/kiosk-session
+ONLY_BIN=/usr/local/sbin/kiosk-only-kacey
+TABLE=kacey_kiosk
 PORT="${KIOSK_PORT:-8082}"
 
 say() { printf '%s\n' "$*"; }
@@ -71,6 +79,38 @@ no_questions() { [ "$(kiosk_settings get org.gnome.Epiphany ask-for-default)" = 
 # A new user's browser asks whether to be the default one, over the lock screen, and takes the F11 with it.
 set_browser() { kiosk_settings set org.gnome.Epiphany ask-for-default false || true; }
 
+# Every closing rule names the display's user: a packet of nobody's (forwarded, the kernel's own) matches none.
+write_only_kacey() {
+  local id; id="$(id -u "$KIOSK")"
+  cat > "$ONLY_BIN" <<EOF
+#!/usr/sbin/nft -f
+# The bedside display ($KIOSK) reaches Kacey on this machine and nothing else. Written by tools/kiosk-user.sh.
+table inet $TABLE
+delete table inet $TABLE
+table inet $TABLE {
+  chain out {
+    type filter hook output priority 0; policy accept;
+    meta skuid $id ip daddr 127.0.0.1 tcp dport $PORT accept
+    meta skuid $id meta l4proto tcp reject with tcp reset
+    meta skuid $id reject
+  }
+}
+EOF
+  chmod 755 "$ONLY_BIN"
+}
+rules_on() { [[ "$(nft list table inet "$TABLE")" == *"skuid"*"reject"* ]]; }
+reaches() { as_kiosk timeout 4 bash -c 'exec 3<>"/dev/tcp/$1/$2"' _ "$1" "$2"; }
+cannot_reach() { ! reaches "$@"; }
+# The music visual comes through Kacey since 2.0.21; with an older one running, the vinyl would go dark here.
+kacey_is_new() {
+  local v=""
+  for _ in $(seq 60); do   # she may have been restarted a moment ago
+    v="$(curl -s -m 5 "http://127.0.0.1:$PORT/api/health" | sed -n 's/.*"version":"\([0-9.]*\)".*/\1/p')" || true
+    [ -z "$v" ] || break; sleep 1
+  done
+  [ -n "$v" ] && [ "$(printf '%s\n' 2.0.21 "$v" | sort -V | head -1)" = 2.0.21 ]
+}
+
 # kiosk-session presses F11 five seconds after the browser starts; on a busy machine its window comes
 # later and the address bar stays. Wait for the page's own process, which comes after the window.
 session_waits() { grep -q 'pgrep -u "$(id -u)" -x WebKitWebProces' "$SESSION"; }
@@ -112,6 +152,7 @@ After=kiosk.service
 ExecStart=$SHARE_BIN start
 ExecStopPost=$SHARE_BIN stop
 EOF
+  write_only_kacey
   mkdir -p "$(dirname "$DROPIN")"
   cat > "$DROPIN" <<EOF
 # Written by tools/kiosk-user.sh; "off" there takes it away.
@@ -120,6 +161,8 @@ Wants=kiosk-share-screen.service
 
 [Service]
 User=$KIOSK
+# As root, before the browser; when the rule does not load, the display does not start.
+ExecStartPre=+$ONLY_BIN
 EOF
   systemctl daemon-reload
 }
@@ -157,6 +200,12 @@ status() {
   local left; left="$(as_kiosk find /etc /opt /srv /tmp /usr/local /var -user "$OWNER" -type f -size +0 ! -path /tmp/.ses -readable -print 2>/dev/null | head -5 || true)"
   if [ -n "$left" ]; then say "  POZOR  tyhle tvoje soubory displej přečte:"; sed 's/^/         /' <<<"$left"; fi
   [ "$user" = "$KIOSK" ] || return 0
+  say "Kam displej smí:"
+  check "na Kacey ano" reaches 127.0.0.1 "$PORT"
+  check "na stránku světel ne" cannot_reach 127.0.0.1 8080
+  check "na stránku hudby ne" cannot_reach 127.0.0.1 8081
+  check "na SSH ne" cannot_reach 127.0.0.1 22
+  check "nikam jinam taky ne" rules_on
   say "Provoz:"
   check "displej běží" systemctl -q is-active kiosk.service
   check "stránka Kacey je otevřená" page_open "$kuid"
@@ -171,7 +220,8 @@ off() {
   systemctl stop kiosk.service || true
   rm -f "$DROPIN" "$SHARE_UNIT"
   [ ! -x "$SHARE_BIN" ] || "$SHARE_BIN" stop || true
-  rm -f "$SHARE_BIN"
+  rm -f "$SHARE_BIN" "$ONLY_BIN"
+  nft delete table inet "$TABLE" 2>/dev/null || true
   systemctl daemon-reload
   systemctl start kiosk.service
   if wait_for_page "$OWNER_UID"; then say "Displej běží zase pod uživatelem $OWNER."; else die "displej se do 4 minut neozval: journalctl -u kiosk -n 40"; fi
@@ -179,6 +229,8 @@ off() {
 
 on() {
   systemctl cat kiosk.service >/dev/null 2>&1 || die "kiosk.service tu není"
+  command -v nft >/dev/null || die "chybí nft, displej by nešlo omezit. Nic jsem nezměnil."
+  kacey_is_new || die "Kacey neběží, nebo je starší než 2.0.21 a na displeji by přestal hrát vinyl. Nic jsem nezměnil."
   local again=0; [ "$(systemctl show kiosk.service -p User --value)" != "$KIOSK" ] || again=1
   # The voice is started again below; with a graphics driver changed under it, it would not come up.
   if [ $again = 0 ] && command -v nvidia-smi >/dev/null; then nvidia-smi >/dev/null 2>&1 || die "ovladač grafiky neodpovídá, hlas by se znovu nerozjel. Nic jsem nezměnil."; fi

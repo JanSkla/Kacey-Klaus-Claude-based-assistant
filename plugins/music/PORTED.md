@@ -15,7 +15,7 @@
 | Controller "Hudba — Spotify" (`kacey_kv settings.sources.music`) | setting `showPlayer` (imported once), settings group `music` |
 
 ## Decisions
-- The status feed is read once by the server instead of in every browser: pages behind https / without :8081 still see what plays. The full-screen visual itself stays nowplayingd's own page on its port (proxying a whole ws page is out of scope); the port comes from `/p/music/status`.
+- The status feed is read once by the server instead of in every browser: pages behind https / without :8081 still see what plays. The full-screen visual is nowplayingd's own page, since 1.0.9 through Kacey at `/hudba/` (before that on its port).
 - `voice.speaking` is emitted on the skeleton bus by server.js — `// SHIM until voice cutover`.
 - `config.NOWPLAYING_URL` stays in config.js: it feeds `hostServices.nowplayingd`.
 - `appstate.js` default `sources.music` left in place (inert, as lights did); the migration reads it.
