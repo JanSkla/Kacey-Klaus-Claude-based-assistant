@@ -50,7 +50,7 @@ Next: the owner tries it out; then their decisions on the voice conversation ([H
   SKELETON-API.md §4.0. Tried on a copy of the real data on kaceybody. Not deployed; steps in [MIGRATION.md](MIGRATION.md).
 - [x] KC 2.0.19 live on kaceybody since 2026-12-28 01:36.
 - [x] Sign-in built (2026-12-29, KC 2.0.20, app 1.3): password, display PIN, fingerprint, devices in Nastavení, `tools/auth.mjs`; tried in the browser and in the Android emulator. Live on kaceybody since 2026-12-29 03:01 and app 1.3 in the phone; the sign-in is on since 03:04 (checked from outside: everything but /login and /api/health answers 401), steps in [MIGRATION.md](MIGRATION.md).
-- [ ] Security, the rest (`ZABEZPECENI-NAVRH.md`): the kiosk's own user, SSH key and rights, encrypted volume, all with the owner at the notebook.
+- [ ] Security, the rest (`ZABEZPECENI-NAVRH.md`): the kiosk's own user (prepared: `tools/kiosk-user.sh`, MIGRATION.md last part), SSH key, encrypted volume, all with the owner at the notebook.
 
 ## Known gaps so far
 - Parity check (PARITY.md): 143 items — 78 ok, 1 fixed, 28 ok-untested, 28 needs-device, 5 changed, 3 dropped (owner decision), 0 missing. The frame proxy's two copies are now one core helper (`ctx.frameProxy`); the five changed items (app-state document, app_read prefix, protocol frame routing, deployment/versioning, layout-driven home) are by design. 28 ok-untested items have no automated test, mostly client UI (shell, router, theme, toast, orb, store) and core device code (screen.js, presence, device routes, TTS).

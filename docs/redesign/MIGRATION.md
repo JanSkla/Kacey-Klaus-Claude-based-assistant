@@ -295,3 +295,30 @@ ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && nod
 
 **6. At the notebook, afterwards:** the kiosk under its own user without access to the data (its browser runs as the
 owner of the data today), the second way in (SSH key over the home network), the file rights, then the encrypted volume.
+
+# The display under its own user
+
+**Prepared 2026-12-29, not run on kaceybody; the owner runs it, standing at the notebook.** `tools/kiosk-user.sh`
+gives `kiosk.service` the user `kacey-kiosk` (no password, no shell, no sudo) by a drop-in, copies the browser's
+profile (wake-word samples, microphone permission) and closes `/var/lib/kacey` to others (700). The three things that
+worked only because everything was one user are described at the top of the script: sound (`audio`), Moonlight's
+socket (`kiosk-share-screen.service`), the decoder (`render`).
+
+```
+ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && sudo -v && git fetch origin && git merge --ff-only origin/claude/kacey-signal-redesign && sudo bash tools/kiosk-user.sh on"
+```
+
+- Not between 03:30 and the end of the brief: it restarts Kacey and the owner's services (voice, speech recognition,
+  lights, music). The display comes up locked.
+- When the page does not open within 100 s, the script goes back by itself. By hand: the same with
+  `sudo bash tools/kiosk-user.sh off`; without the file in the checkout:
+  `git show kacey-signal:tools/kiosk-user.sh | sudo bash -s off`. The user, the groups and the 700 stay, they do no harm.
+- `sudo bash tools/kiosk-user.sh status` says what holds; exit code 1 when something does not.
+
+**Tried** in a throwaway copy of Ubuntu 26.04 under WSL (an overlay in RAM, its own systemd, stand-ins for Kacey, the
+browser and spotifyd): on, a killed display, off, a display that does not come up, and the checks failing when the
+rights are opened again. **Only the notebook can tell:** the picture (cage, Epiphany), the microphone and "KC", Kacey's
+voice while Spotify plays, the second monitor.
+
+**Check by eye and ear afterwards:** clock and PIN, "KC" and the spoken answer, Spotify together with her voice,
+a light, the second monitor on and off.
