@@ -356,3 +356,18 @@ ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && sud
 another address, IPv6, UDP), the owner and root reach everything; the rule comes back with the display; a rule that does
 not load leaves the display off; `off` takes it away. On the PC the kiosk page with nowplayingd's real page and made-up
 music: record, socket, Kacey's corner and "Otevřít Kacey". **Only the notebook can tell:** the vinyl with real Spotify, "KC".
+
+# Locations and transfers (KC 2.0.23, app 1.4)
+
+**Prepared 2026-12-29, not on kaceybody yet.** One line from this PC, after the branch is on GitHub:
+
+```
+ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && sudo -v && git switch kacey-signal && { git branch kacey-2.0.21 2>/dev/null || true; } && git fetch origin && git merge --ff-only origin/claude/kacey-lokace && sudo install -m 700 tools/backup.sh /usr/local/sbin/kacey-backup && sudo systemctl restart kacey.service"
+```
+
+- Not between 03:30 and the end of the brief. Kacey is away for about a minute; the display comes up locked.
+- The migration only adds tables `p_location_*`; Kacey copies kacey.db before it by itself (`/var/lib/kacey/backups`).
+- `tools/backup.sh` goes along because the kept map tiles stay out of the backups.
+- **The way back:** `git switch kacey-2.0.21` and a restart. The new tables stay and do no harm.
+- Tracking is **off** until the owner switches it on: Lokace, „Zapnout sledování“, then the phone app 1.4 asks for the position.
+- kaceybody reaches tile.openstreetmap.org for the map; without it the page works, only without the picture under it.
