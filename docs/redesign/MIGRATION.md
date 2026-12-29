@@ -298,7 +298,15 @@ owner of the data today), the second way in (SSH key over the home network), the
 
 # The display under its own user
 
-**Prepared 2026-12-29, not run on kaceybody; the owner runs it, standing at the notebook.** `tools/kiosk-user.sh`
+**On since 2026-12-29 11:47** (the owner ran it): display, page, sound rights and the second monitor's socket are in
+place, Kacey's data closed to it. The first run left two things to put right, both fixed in the script, which has to be
+run once more (`on` again only sets the display up anew, Kacey and the voice keep running):
+the new user's browser asked "Set as Default Browser?" over the lock screen (its setting had not come along), and F11
+came before the slow window, so the address bar stayed. The script also took `kiosk-session`'s own `curl` for the page
+and checked too early (two false errors), and the panel stayed dark because Kacey had put it to sleep at 09:51 and lights
+it only at a touch.
+
+`tools/kiosk-user.sh`
 gives `kiosk.service` the user `kacey-kiosk` (no password, no shell, no sudo) by a drop-in, copies the browser's
 profile (wake-word samples, microphone permission) and closes `/var/lib/kacey` to others (700). The three things that
 worked only because everything was one user are described at the top of the script: sound (`audio`), Moonlight's
@@ -310,7 +318,7 @@ ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && sud
 
 - Not between 03:30 and the end of the brief: it restarts Kacey and the owner's services (voice, speech recognition,
   lights, music). The display comes up locked.
-- When the page does not open within 100 s, the script goes back by itself. By hand: the same with
+- When the page does not open within 4 minutes, the script goes back by itself. By hand: the same with
   `sudo bash tools/kiosk-user.sh off`; without the file in the checkout:
   `git show kacey-signal:tools/kiosk-user.sh | sudo bash -s off`. The user, the groups and the 700 stay, they do no harm.
 - `sudo bash tools/kiosk-user.sh status` says what holds; exit code 1 when something does not.
