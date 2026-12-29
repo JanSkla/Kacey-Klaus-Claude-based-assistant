@@ -1,7 +1,7 @@
 # Zabezpečení Kacey: návrh
 
 Stav 29. 12. 2026: přihlášení (část A) je postavené v KC 2.0.20 a aplikaci 1.3, od 3:04
-zapnuté na kaceybody. Kiosk běží od 29. 12. 2026 pod vlastním uživatelem (`tools/kiosk-user.sh`), zbývá spustit opravu jeho nastavení.
+zapnuté na kaceybody. Kiosk běží od 29. 12. 2026 pod vlastním uživatelem (`tools/kiosk-user.sh`). Zbývá vyzkoušet zvuk, „KC“ a druhý monitor.
 Chybí části B a C. Postup: [MIGRATION.md](MIGRATION.md), poslední části.
 
 **Zadání:** kdo se fyzicky dostane k notebooku, nesmí se dostat k datům ani ovládat Kacey. Stejně chráněný má být

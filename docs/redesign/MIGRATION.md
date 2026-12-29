@@ -299,12 +299,14 @@ owner of the data today), the second way in (SSH key over the home network), the
 # The display under its own user
 
 **On since 2026-12-29 11:47** (the owner ran it): display, page, sound rights and the second monitor's socket are in
-place, Kacey's data closed to it. The first run left two things to put right, both fixed in the script, which has to be
-run once more (`on` again only sets the display up anew, Kacey and the voice keep running):
+place, Kacey's data closed to it. The first run left two things to put right; the fixed script ran at 12:12 (`on` again
+only sets the display up anew, Kacey and the voice keep running):
 the new user's browser asked "Set as Default Browser?" over the lock screen (its setting had not come along), and F11
 came before the slow window, so the address bar stayed. The script also took `kiosk-session`'s own `curl` for the page
 and checked too early (two false errors), and the panel stayed dark because Kacey had put it to sleep at 09:51 and lights
-it only at a touch.
+it only at a touch. After 12:12 a picture of the display (`grim`) shows the clock, no question, and fullscreen on, but
+the address bar still over the page about a minute later; Escape does not hide it. Supposed, not confirmed: it goes at
+the first pointer move.
 
 `tools/kiosk-user.sh`
 gives `kiosk.service` the user `kacey-kiosk` (no password, no shell, no sudo) by a drop-in, copies the browser's
