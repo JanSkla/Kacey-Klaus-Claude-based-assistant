@@ -41,7 +41,7 @@ need() { installed || die "záloha ještě není nastavená: sudo bash tools/bac
 # What goes in, when it is there. Code that git or a package brings back is left out below.
 sources() {
   local p
-  for p in "$DATA" "$OWNER_HOME/.claude" "$OWNER_HOME/Kacey" "$OWNER_HOME/kaceyBody_tools" "$OWNER_HOME/.config" \
+  for p in "$DATA" "$OWNER_HOME/.claude" "$OWNER_HOME/Kacey" "$OWNER_HOME/kaceyBody_tools" "$OWNER_HOME/xtts-setup" "$OWNER_HOME/.config" \
     "$OWNER_HOME"/*.json /etc/kacey.env /etc/systemd/system /usr/local/bin /usr/local/sbin /var/lib/kacey-kiosk/.local/share/epiphany; do
     [ ! -e "$p" ] || printf '%s\n' "$p"
   done
@@ -55,10 +55,13 @@ $DATA/klaus.db
 $DATA/klaus.db-wal
 $DATA/klaus.db-shm
 $DATA/*.bak*
+$DATA/backups
 $OWNER_HOME/.claude/.credentials.json
 $OWNER_HOME/Kacey/data-before-*
+$OWNER_HOME/Kacey/kacey-upgrades
 node_modules
 .venv
+.venv-*
 venv
 __pycache__
 .cache

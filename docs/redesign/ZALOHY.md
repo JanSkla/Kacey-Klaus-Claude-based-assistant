@@ -6,9 +6,10 @@ Rozhodnutí z 29. 12. 2026: zatím místně na disku kaceybody, šifrovaně. USB
 
 | | |
 |---|---|
-| **Co** | `/var/lib/kacey` (databáze, soubory pluginů, přihlášení), `~/.claude` (chaty, bez přihlašovacích údajů), `~/Kacey`, `~/kaceyBody_tools`, `~/.config`, `~/*.json`, `/etc/kacey.env`, služby v `/etc/systemd/system`, `/usr/local/bin` a `sbin`, profil prohlížeče displeje |
-| **Co ne** | `node_modules`, prostředí Pythonu, mezipaměti, starší ruční kopie (`*.bak*`, `data-before-*`) |
+| **Co** | `/var/lib/kacey` (databáze, soubory pluginů, přihlášení), `~/.claude` (chaty, bez přihlašovacích údajů), `~/Kacey`, `~/kaceyBody_tools`, `~/xtts-setup`, `~/.config`, `~/*.json`, `/etc/kacey.env`, služby v `/etc/systemd/system`, `/usr/local/bin` a `sbin`, profil prohlížeče displeje |
+| **Co ne** | `node_modules`, prostředí Pythonu, mezipaměti, starší kopie na disku (`*.bak*`, `data-before-*`, `/var/lib/kacey/backups`), náhledy z Vylepšení (`kacey-upgrades`), modely hlasu |
 | **Databáze** | kopii dělá SQLite pod uživatelem, kterému patří, a hned ji zkontroluje. Kacey při tom běží |
+| **Kolik** | z 2,9 GB zbyde asi 270 MB (změřeno na kaceybody 29. 12. 2026), volných je tam 57 GB |
 | **Jak dlouho** | 7 dní, 4 týdny, 6 měsíců |
 | **Klíče** | heslo majitele (není nikde uložené) a náhodný klíč pro noční běh, `/etc/kacey-backup/key`, čte ho jen root |
 | **Když se nepovede** | Kacey to ukáže v oznámeních („Záloha se nepovedla“); podrobně `journalctl -u kacey-backup` |
