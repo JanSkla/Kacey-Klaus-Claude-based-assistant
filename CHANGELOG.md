@@ -22,6 +22,15 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.23 — 2026-12-29
+
+- **Obrazovka Lokace** (location 0.3.0, menu Doma a venku): mapa, přidání místa bodem nebo štětcem, kde bydlíš, připomenutí při
+  odchodu a příchodu i s úkolem, telefony, zapnutí sledování. Večerní otázka „Kde dnes spíš?“ a značka stavu v hlavičce.
+- **Přesuny v kalendáři** (Kalendář 1.1.0): blok od plánu po skutečný průběh, „Přidat přesun“, lokace u události, „Kde budu“.
+  Nic z toho nejde do Googlu ani TimeTree.
+- Mapu z OpenStreetMap stahuje Kacey, prohlížeč s ním nemluví. Jiný dodavatel: `KACEY_LOCATION_TILE_URL`. Stažená mapa není v zálohách.
+- Potřebuje aplikaci 1.4 v telefonu.
+
 ## KC 2.0.22 — 2026-12-29
 
 - **Lokace a přesuny**, serverová část (nový plugin `location`, zadání v docs/redesign/LOKACE-NAVRH.md): světová a aktuální

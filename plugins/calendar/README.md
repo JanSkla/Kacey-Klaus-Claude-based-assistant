@@ -43,7 +43,20 @@ or null) and a parsed `source_meta`.
 
 Enhances `routine.v1` (the month carries the routine's cemented days; without
 the plugin the lane has no routine) and `tasks.v1` (the lane's tasks, client
-side).
+side). Enhances `location.v1`, client side only (below).
+
+## Transfers and places (`location.v1` of the page)
+
+`client/transfers.js` is pure: `dayShapes(rows, { date, now, tracked })` says what each transfer
+is on one day (state, parts, words; minutes from the date's midnight, a day is 04:00 to 04:00),
+`place(shape, lane)` where its parts lie in pixels, `covers(shapes, block)` whether the routine's
+„Cesta“ gives way, `worldChanges(rows, now)` what "Kde budu" lists. `calendar.js` draws it (`.lway`).
+
+Used of the service: `transfers`, `eventPlaces`, `state`, `onChange`, `openTransfer({ id } | { date })`,
+`mountEventPlace` (its answer is called, or its `destroy()`, when the window closes). A call that fails
+is asked again with the next repaint (every minute); until then the calendar is as without the plugin.
+With tracking off (`state().enabled === false`) a plan never turns late or missed. A trip under way
+more than an hour past its limit (two hours, or its plan) is drawn as one that never arrived.
 
 ## Client service `calendar.v1`
 

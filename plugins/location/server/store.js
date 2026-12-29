@@ -142,7 +142,14 @@ export function makeStore({ db, kv, now }) {
 
   return {
     places, place, savePlace,
-    removePlace: (pid) => { mustPlace(pid); db.run(`DELETE FROM ${T.place} WHERE place_id = ?`, pid); },
+    /** Its reminders and events' places go with it, and so do plans to get there: they would lead nowhere. What happened stays. */
+    removePlace(pid) {
+      mustPlace(pid);
+      db.transaction(() => {
+        db.run(`DELETE FROM ${T.transfer} WHERE to_id = ? AND state = 'planned'`, pid);
+        db.run(`DELETE FROM ${T.place} WHERE place_id = ?`, pid);
+      });
+    },
     transfer, open, transfers, plan, patch, record, newId: () => id('tr'),
     removeTransfer: (tid) => db.run(`DELETE FROM ${T.transfer} WHERE transfer_id = ?`, tid).changes > 0,
     reminders, addReminder, fire,

@@ -165,6 +165,28 @@ await test('an event has a place of its own, kept here; a deleted event or place
   assert.deepEqual(Object.keys(await get()), ['ev_one1']);
 });
 
+await test('one transfer by id; a deleted place takes the plans to it along, not what happened', async () => {
+  const tmp = (await call('POST', `${P}/places`, { name: 'Knihovna' })).place.place_id;
+  const add = async (from_id, to_id) => (await call('POST', `${P}/transfers`, { from_id, to_id, planned_start: iso(9, 0, 20), planned_end: iso(9, 30, 20) })).transfer.transfer_id;
+  const there = await add(ids.flat, tmp), back = await add(tmp, ids.flat);
+  assert.deepEqual([(await call('GET', `${P}/transfers/${there}`)).transfer].map((t) => [t.from_name, t.to_name, t.state]), [['Byt', 'Knihovna', 'planned']]);
+  await call('DELETE', `${P}/places/${tmp}`);
+  assert.equal((await call('GET', `${P}/transfers/${there}`)).status, 400);
+  const t = (await call('GET', `${P}/transfers/${back}`)).transfer;
+  assert.deepEqual([t.from_id, t.to_name], [null, 'Byt']);
+  await call('DELETE', `${P}/transfers/${back}`);
+});
+
+await test('an open page hears of the switch, a new phone and each report, without a position', async () => {
+  const since = (fn) => { const n = b.frames.length; return fn().then(() => b.frames.slice(n)); };
+  const has = (frames, name) => frames.some((f) => f.type === name || (f.type === 'event' && f.name === name));
+  assert.ok(has(await since(() => set(false)), 'location.changed'));
+  assert.ok(has(await since(() => set(true)), 'location.changed'));
+  const seen = (await since(() => phone('flat', []))).filter((f) => f.type === 'location_seen');
+  assert.deepEqual(seen.map((f) => Object.keys(f).sort()), [['at', 'type']]);
+  await phone('flat', [new Date(+now - 1000).toISOString()]);
+});
+
 await test('the map comes through Kacey and stays on her disk', async () => {
   const get = (p) => fetch(`${b.url}${P}/tiles/${p}`);
   const r = await get('12/2207/1387.png');

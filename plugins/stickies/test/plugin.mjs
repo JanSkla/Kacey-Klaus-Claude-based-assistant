@@ -109,6 +109,7 @@ try {
     assert.ok(!(await call({ action: 'edit', which: 'mléko', text: 'Koupit mléko a chleba' })).isError);
     assert.ok(svc().list().some((n) => n.text === 'Koupit mléko a chleba'));
     assert.match(textOf(await call({ action: 'remove', which: 'chleba' })), /Vrátit/);
+    await new Promise((r) => setTimeout(r, 5));   // a batch is told by its time: not the same millisecond as the note above
     const asked = await call({ action: 'clear' });
     assert.match(textOf(asked), /Nic jsem nesmazala/);
     assert.match(textOf(asked), /„Smazat všech 5 lístečků\?“/);

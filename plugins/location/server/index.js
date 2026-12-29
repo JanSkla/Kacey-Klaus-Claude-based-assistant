@@ -8,7 +8,8 @@
      phones and the map's tiles (the pages);
    - every 30 s the time alone: "za 10 minut vyraz", "měl bys vyrazit", na cestě ->
      mimo známou lokaci, the evening proposal; at 04:00 an unanswered one = unknown;
-   - location.v1 and event location.changed carry names and ids, never coordinates.
+   - location.v1, event location.changed and frame location_seen (the phone has
+     reported, an open map reads the state again) never carry coordinates.
    ========================================================================= */
 
 import express from 'express';
@@ -115,7 +116,8 @@ export async function start(ctx) {
 
   function report(body) {
     const b = Report.parse(body);
-    const primary = store.device(b.device, b.name);
+    const known = store.devices().length, primary = store.device(b.device, b.name);
+    if (store.devices().length !== known) changed('phone');
     if (b.got.length) store.setAlerts(store.alerts().filter((a) => !b.got.includes(a.id)));
     if (!on() || !primary) return { track: false, next_at: null, alerts: [] };
     let moved = false;
@@ -129,6 +131,7 @@ export async function start(ctx) {
     if (moved) changed('phone');
     // The phone lies still between answers: whatever the time alone brings has to be in this one.
     tick();
+    ctx.frames.broadcast({ type: 'location_seen', at: nowIso() });
     return { track: true, next_at: next(), alerts: freshAlerts().map(({ id, title, text }) => ({ id, title, text })) };
   }
 
@@ -197,11 +200,12 @@ export async function start(ctx) {
   });
   const events = (from, to) => ctx.services.use('calendar.v1').range(from, to);
 
+  const named = (t) => ({ ...t, from_name: nameOf(t.from_id), to_name: nameOf(t.to_id), reached_name: nameOf(t.reached_id) });
   const after = (v, origin = 'user') => { changed(origin); return v; };
   const api = {
     view, chooseWorld,
     places: () => store.places().map(({ points, ...p }) => p),
-    transfers: (from, to) => store.transfers(from, to).map((t) => ({ ...t, from_name: nameOf(t.from_id), to_name: nameOf(t.to_id), reached_name: nameOf(t.reached_id) })),
+    transfers: (from, to) => store.transfers(from, to).map(named),
     plan: (raw, opts) => after(store.plan(raw, opts), opts?.origin),
     cancel: (tid) => {
       if (store.transfer(tid)?.state === 'under_way') throw new Error('přesun právě probíhá');
@@ -237,6 +241,11 @@ export async function start(ctx) {
     if (Number.isNaN(Date.parse(q.query.from)) || Number.isNaN(Date.parse(q.query.to))) throw new Error('chybí from a to');
     return { transfers: api.transfers(new Date(q.query.from).toISOString(), new Date(q.query.to).toISOString()) };
   }));
+  r.get('/transfers/:id', send((q) => {
+    const t = store.transfer(q.params.id);
+    if (!t) throw new Error('přesun neexistuje');
+    return { transfer: named(t) };
+  }));
   r.post('/transfers', json, send((q) => ({ transfer: api.plan(q.body) })));
   r.patch('/transfers/:id', json, send((q) => ({ transfer: api.plan(q.body, { transfer_id: q.params.id }) })));
   r.delete('/transfers/:id', send((q) => ({ removed: api.cancel(q.params.id) })));
@@ -248,7 +257,7 @@ export async function start(ctx) {
   r.delete('/event-places/:eventId', send((q) => ({ removed: api.removeEventPlace(q.params.eventId) })));
   r.post('/world', json, send((q) => chooseWorld(q.body || {})));
   r.get('/devices', send(() => ({ devices: store.devices() })));
-  r.post('/devices/:id/primary', send((q) => { store.setPrimary(q.params.id); return { devices: store.devices() }; }));
+  r.post('/devices/:id/primary', send((q) => { store.setPrimary(q.params.id); return after({ devices: store.devices() }); }));
 
   const tiles = makeTiles({ db: ctx.db, dir: () => ctx.files.path('tiles'), source: ctx.config.LOCATION_TILE_URL || SOURCE, now: clock, log: ctx.log });
   ctx.onStop(() => tiles.close());
@@ -267,11 +276,13 @@ export async function start(ctx) {
 
   defineTools(ctx, api, clock, { events: (from, to) => (ctx.services.has('calendar.v1') ? events(from, to) : null) });
   // Switched off: the position goes at once and a trip under way ends unfinished.
-  ctx.settings.onChange(() => {
+  ctx.settings.onChange((name) => {
+    if (name !== 'enabled') return;
     const s = store.state();
-    if (on() || !s || (!s.last && s.tag === 'unknown')) return;
-    if (s.transfer_id && store.transfer(s.transfer_id)) store.patch(s.transfer_id, { state: 'done' });
-    store.setState({ ...EMPTY, world_id: s.world_id });
+    if (!on() && s && (s.last || s.tag !== 'unknown')) {
+      if (s.transfer_id && store.transfer(s.transfer_id)) store.patch(s.transfer_id, { state: 'done' });
+      store.setState({ ...EMPTY, world_id: s.world_id });
+    }
     changed('user');
   });
   ctx.health(() => ({ ok: true, detail: on() ? `stav: ${view().tag}` : 'sledování je vypnuté' }));

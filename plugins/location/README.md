@@ -37,12 +37,17 @@ A place: `{ place_id, name, is_world, city, parent_id, shape, points, radius_m, 
 200 strokes and 2000 positions together), `null` no borders.
 
 `GET state` · `GET|POST places`, `PATCH|DELETE places/:id` · `GET transfers?from&to`, `POST transfers`,
-`PATCH|DELETE transfers/:id` (a planned one) · `GET|POST reminders { place_id, moment, text?, task_id?, repeats? }`, `DELETE reminders/:id` ·
+`GET transfers/:id`, `PATCH|DELETE transfers/:id` (`PATCH` a planned one) · `GET|POST reminders { place_id, moment, text?, task_id?, repeats? }`, `DELETE reminders/:id` ·
 `GET event-places?ids=a,b` (without `ids` all) → `{ places: { [event_id]: { place_id, name } } }`,
 `PUT event-places/:eventId { place_id }`, `DELETE event-places/:eventId` · `GET tiles/:z/:x/:y.png` (404 no such tile, 502 no map now) ·
 `POST world { place_id | null, temporary? { name, until? } }` · `GET devices`, `POST devices/:id/primary`
 
-Frame `location_alert { id, title, text }`, event `location.changed { tag, place, world, proposal, origin }`.
+Deleting a place takes its reminders, its event places and the plans that lead to it; what already happened stays, places under it
+stay on their own.
+
+Frames: `location_alert { id, title, text }`, and `location_seen { at }` after every report of a phone (nothing about where).
+Event `location.changed { tag, place, world, proposal, origin }`: after a change of the state, a place, a transfer, a reminder or an
+event place, when a new phone appears, another becomes the primary one, or tracking is switched.
 
 ## Service `location.v1`
 
@@ -73,11 +78,12 @@ ours names Kacey but no contact, on the owner's wish.
 ## The map: `client/map.js`, `client/map.css`
 
 ```js
-const map = createMap(host, { center, zoom, tileUrl, label, onView, onTileError });
+const map = createMap(host, { center, zoom, tileUrl, label, labels, onView, onTileError });
 ```
 
 `host` needs a height. `onView({ center, zoom, bounds })` comes at most once a frame, `onTileError(true | false)` when tiles stop and
 start coming. The page draws the buttons, and `ATTRIBUTION` as a link to `ATTRIBUTION_URL`, always visible on the map.
+`labels: false` leaves the names to the page; a tap on its element with `data-place="<place_id>"` inside `map.el` still reports that place.
 
 | method | |
 |---|---|
@@ -85,16 +91,42 @@ start coming. The page draws the buttons, and `ATTRIBUTION` as a link to `ATTRIB
 | `fit(what, padding)` | bounds, or a list of positions and places; padding a number or `{ top, right, bottom, left }`; waits while the host is hidden |
 | `project([lat, lon])` → `{ x, y }`, `unproject({ x, y })` → `[lat, lon]`, `metresPerPixel()` | pixels of the map |
 | `setPlaces(list)`, `setSelected(id \| null)`, `onPlace(cb(id \| null))` | the server's places; null = tapped beside all |
-| `setPosition({ lat, lon, accuracy, at } \| null)` | older than 15 minutes gets `.is-old` |
+| `setPosition({ lat, lon, accuracy, old? } \| null)` | `old: true` gets `.is-old`; the page decides |
 | `setLine(from, to)`, `setLine(null)` | positions or places |
-| `setMode('pan' \| 'point' \| 'brush' \| 'erase')` | one finger moves / draws, two always move and zoom |
+| `setMode('pan' \| 'point' \| 'brush' \| 'erase')` | one finger moves / draws, two always move and zoom; with a mouse Shift or the middle button moves in every mode |
 | `setDraft({ shape, points, radius_m } \| null)`, `draft()`, `onDraft(cb(draft \| null))` | called after each finished stroke, move or erasing, simplified and ready to be saved; not after `setDraft` |
+| `retry()` | asks at once for the tiles that failed (every 15 s it does so by itself) |
 | `resize()`, `destroy()`, `el` | the size is watched by itself |
 
 Drawing in the other shape's mode replaces the draft. Keys when focused: arrows, `+`, `−`, Enter puts the point in the middle.
 Colours are custom properties: `--lmap-bg`, `--lmap-tile-filter`, `--lmap-place`, `--lmap-world`, `--lmap-selected`, `--lmap-draft`,
 `--lmap-area-opacity`, `--lmap-label`, `--lmap-halo`, `--lmap-line`, `--lmap-me`. The maths are in `shared/geo.js`.
 
+## The page
+
+`client/index.js` registers the view Lokace (nav group `home`), the header tag and the browser service. `data.js` holds what the
+server said, `view.js` the map, plate and lists, `placeform.js` one place, `windows.js` the windows, `eventplace.js` the field in an
+event, `shared/words.js` every text that depends on the state (pure, tested).
+
+- **Refresh.** `location.changed` and `location_seen` load the data again. An open form, its draft and the map's view are left alone:
+  the map is fitted only until a hand touches it.
+- **Stale.** A phone lying still reports every 30 minutes, by an alarm Android may delay. Silence over 45 minutes (`STALE_MS`) makes
+  the plate and the tag dashed and says when the phone was last heard.
+- **A place being edited** survives leaving the page. Zrušit asks when something changed, closing the tab too.
+- **The evening question** opens itself once per question on each device (`asked` in the local settings), only on a visible page, not
+  while somebody is typing or another window is open, never on the kiosk or in the bubble. Later it waits on the plate.
+- **`location_alert`** is a toast, with two short notes when the page is visible and not muted. In the Android app the page stays
+  silent, the app rings.
+- **„Při odchodu připomenout“** in a transfer is the plan's `note` and a one-time leave reminder at `from`. They are matched by their text
+  when the plan is changed or deleted.
+- **The tag** is hidden while tracking is off, on the page itself, on the kiosk and in the bubble.
+
+### Browser service `location.v1`
+
+`transfers(fromIso, toIso)`, `eventPlaces(ids)`, `state()` (the server's view without the position, or null), `onChange(fn)` → off,
+`openTransfer({ id?, date?, start?, from_id?, to_id? })`, `mountEventPlace(host, event)` → a function that takes it away (also as its
+`.destroy()`). The event's place is saved as soon as it is chosen, under `event.event_id`.
+
 ## Not here yet
 
-The screens (map page, the transfer block in the calendar, the evening question) and the phone's side.
+The phone's side is in `android/`, the transfer block in `plugins/calendar`.

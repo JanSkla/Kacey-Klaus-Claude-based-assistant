@@ -21,10 +21,10 @@ export const BRUSH_M = 50;
 const TAP_PX = 6;           // a finger that moved less than this tapped
 const HIT_PX = 22;          // how near a pin or the point counts as on it
 const ERASER_PX = 14;
+const HALO_PX = 24;         // the ring round the owner, however exact the position is
 const DOUBLE_MS = 300;
 const SETTLE_MS = 150;      // zoom levels passed on the way are not fetched
 const RETRY_MS = 15000;
-const OLD_MS = 15 * 60000;
 const MODES = ['pan', 'point', 'brush', 'erase'];
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -38,7 +38,7 @@ const svg = (tag, attrs = {}, cls = '') => {
 };
 const copy = (d) => d && { ...d, points: JSON.parse(JSON.stringify(d.points || [])) };
 
-export function createMap(host, { center = [50, 15], zoom = 12, tileUrl = '/p/location/tiles/{z}/{x}/{y}.png', label = 'Mapa', onView = null, onTileError = null } = {}) {
+export function createMap(host, { center = [50, 15], zoom = 12, tileUrl = '/p/location/tiles/{z}/{x}/{y}.png', label = 'Mapa', labels = true, onView = null, onTileError = null } = {}) {
   const root = document.createElement('div');
   root.className = 'lmap';
   root.tabIndex = 0;
@@ -198,6 +198,13 @@ export function createMap(host, { center = [50, 15], zoom = 12, tileUrl = '/p/lo
       const d = strokes.map((st) => (st.length === 1 ? [st[0], st[0]] : st).map((p, i) => { const q = at(p); return `${i ? 'L' : 'M'}${q.x} ${q.y}`; }).join('')).join('');
       return svg('path', { d, 'stroke-width': 2 * radius(s.radius_m || BRUSH_M, strokes[0][0][0]) }, 'lmap-area');
     };
+    // The drawn line in the middle of the paint, and the pin of a point: both square-ended.
+    const core = (s) => {
+      if (s.shape === 'point') return pin(at(anchor(s)), 8);
+      const d = strokesOf(s).map((st) => (st.length === 1 ? [st[0], st[0]] : st).map((p, i) => { const q = at(p); return `${i ? 'L' : 'M'}${q.x} ${q.y}`; }).join('')).join('');
+      return svg('path', { d }, 'lmap-core');
+    };
+    const pin = (q, size, cls = 'lmap-pin') => svg('rect', { x: q.x - size / 2, y: q.y - size / 2, width: size, height: size }, cls);
     const out = [];
     if (line) {
       const [a, b] = line.map(at);
@@ -207,23 +214,24 @@ export function createMap(host, { center = [50, 15], zoom = 12, tileUrl = '/p/lo
       const shape = area(p);
       if (!shape) continue;
       const g = svg('g', { 'data-id': p.place_id }, `lmap-place${p.is_world ? ' is-world' : ''}${p.place_id === selected ? ' is-selected' : ''}`);
-      const q = at(anchor(p)), text = svg('text', { x: q.x, y: Number(q.y) - 12 }, 'lmap-label');
-      text.textContent = p.name || '';
-      g.append(shape, svg('circle', { cx: q.x, cy: q.y, r: 6 }, 'lmap-pin'), text);
+      g.append(shape, core(p));
+      if (labels) {
+        const q = at(anchor(p)), text = svg('text', { x: q.x, y: Number(q.y) - 12 }, 'lmap-label');
+        text.textContent = p.name || '';
+        g.append(text);
+      }
       out.push(g);
     }
     const shape = draft && area(draft);
     if (shape) {
       const g = svg('g', {}, 'lmap-draft');
-      g.append(shape);
-      if (draft.shape === 'point') { const q = at(draft.points[0]); g.append(svg('circle', { cx: q.x, cy: q.y, r: 8 }, 'lmap-pin')); }
+      g.append(shape, draft.shape === 'point' ? pin(at(draft.points[0]), 14) : core(draft));
       out.push(g);
     }
     if (position) {
-      const q = at([position.lat, position.lon]), old = position.at && Date.now() - Date.parse(position.at) > OLD_MS;
-      const g = svg('g', {}, `lmap-position${old ? ' is-old' : ''}`);
-      if (position.accuracy > 0) g.append(svg('circle', { cx: q.x, cy: q.y, r: radius(position.accuracy, position.lat) }, 'lmap-accuracy'));
-      g.append(svg('circle', { cx: q.x, cy: q.y, r: 7 }, 'lmap-me'));
+      const q = at([position.lat, position.lon]);
+      const g = svg('g', {}, `lmap-position${position.old ? ' is-old' : ''}`);
+      g.append(svg('circle', { cx: q.x, cy: q.y, r: Math.max(HALO_PX, radius(position.accuracy || 0, position.lat)) }, 'lmap-accuracy'), pin(q, 18, 'lmap-me'));
       out.push(g);
     }
     world.replaceChildren(...out);
@@ -315,8 +323,9 @@ export function createMap(host, { center = [50, 15], zoom = 12, tileUrl = '/p/lo
     fingers.set(e.pointerId, at);
     try { root.setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ }
     if (fingers.size === 1) {
-      // The middle button moves the map in every mode.
-      gesture = mode === 'pan' || e.button === 1 ? { kind: 'pan', from: at, last: at, moved: false, tap: mode === 'pan' && e.button === 0 }
+      // Shift and the middle button move the map in every mode. A page's own label on the map says which place it is.
+      gesture = mode === 'pan' || e.button === 1 || e.shiftKey
+        ? { kind: 'pan', from: at, last: at, moved: false, tap: mode === 'pan' && e.button === 0, place: e.target.closest?.('[data-place]')?.dataset.place }
         : { kind: 'draw', draw: drawStart(at) };
       moveCursor(gesture.kind === 'draw' ? at : null);
     } else if (fingers.size === 2) {
@@ -352,7 +361,7 @@ export function createMap(host, { center = [50, 15], zoom = 12, tileUrl = '/p/lo
     if (!fingers.delete(e.pointerId)) return;
     const broken = e.type !== 'pointerup', g = gesture;
     if (g?.kind === 'draw') { drawEnd(g.draw, broken); gesture = null; }
-    else if (g?.kind === 'pan' && !fingers.size) { gesture = null; if (!broken && !g.moved && g.tap) tap(g.from, e.timeStamp); }
+    else if (g?.kind === 'pan' && !fingers.size) { gesture = null; if (!broken && !g.moved && g.tap) tap(g.from, e.timeStamp, g.place); }
     // The finger left after a pinch goes on moving the map; it never starts to draw.
     else if (g?.kind === 'pinch' && fingers.size === 1) {
       const last = [...fingers.values()][0];
@@ -361,14 +370,14 @@ export function createMap(host, { center = [50, 15], zoom = 12, tileUrl = '/p/lo
     if (!fingers.size) { gesture = null; root.classList.remove('is-moving'); if (e.pointerType !== 'mouse') moveCursor(null); }
   }
 
-  function tap(at, when) {
+  function tap(at, when, id) {
     if (tapped && when - tapped.when < DOUBLE_MS && Math.hypot(at.x - tapped.x, at.y - tapped.y) < 30) {
       tapped = null;
       zoomAt(at, Math.floor(z + 1.01));
       return;
     }
     tapped = { ...at, when };
-    onPlaceCb && onPlaceCb(placeUnder(at)?.place_id || null);
+    onPlaceCb && onPlaceCb(id || placeUnder(at)?.place_id || null);
   }
 
   function wheel(e) {
@@ -439,6 +448,11 @@ export function createMap(host, { center = [50, 15], zoom = 12, tileUrl = '/p/lo
     draft: () => copy(draft),
     onDraft(cb) { onDraftCb = cb; },
     onPlace(cb) { onPlaceCb = cb; },
+    /** Ask at once for the tiles that failed, instead of within RETRY_MS. */
+    retry() {
+      for (const [k, t] of tiles) if (t.state === 'bad') dropTile(k, t);
+      schedule();
+    },
     resize,
     destroy() {
       if (dead) return;

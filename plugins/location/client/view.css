@@ -1,0 +1,127 @@
+/* =======================================================================
+   location plugin — the page Lokace, its windows, the tag in the header.
+   Tokens only, and the two data colours of DESIGN.md §2: blue = na cestě and
+   the position, purple = mimo.
+   ======================================================================= */
+@import url("./map.css");
+
+.locview, .locchip { --loc-way: #78a9ff; --loc-mimo: #a56eff; }
+
+/* ---- the tag in the header ------------------------------------------------ */
+.locchip { display: flex; align-items: center; gap: 8px; height: 30px; margin: 0 4px; padding: 0 10px; font: inherit; font-size: 12px; white-space: nowrap; color: var(--ink); background: none; border: 1px solid var(--line2); cursor: pointer; }
+.locchip:hover { background: var(--l2); }
+.locchip > span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.locchip > i { flex: none; width: 9px; height: 9px; background: var(--ink); }
+.locchip[data-tone="way"] > i { background: var(--loc-way); }
+.locchip[data-tone="mimo"] > i { background: var(--loc-mimo); }
+.locchip[data-tone="unknown"] > i { background: none; border: 1.6px dashed var(--ink); }
+
+/* ---- the map -------------------------------------------------------------- */
+.locmain { position: relative; min-width: 0; }
+.locmap {
+  position: relative; flex: 1; min-height: 0; overflow: hidden;
+  --lmap-bg: var(--l2);
+  /* The supplier's map is light: turned over and dimmed until it is only a ground for what lies on it. */
+  --lmap-tile-filter: invert(1) hue-rotate(180deg) grayscale(.7) brightness(.5) contrast(.95);
+  --lmap-place: var(--ink); --lmap-draft: var(--ink); --lmap-halo: var(--bg);
+  --lmap-area-opacity: .2; --lmap-line: var(--loc-way); --lmap-me: var(--loc-way);
+}
+:root[data-theme="evening"] .locmap { --lmap-tile-filter: invert(1) grayscale(1) sepia(.35) brightness(.5) contrast(.95); }
+.locmap .lmap:focus-visible { outline-offset: -2px; }
+.loclabels { position: absolute; inset: 0; }
+.loclabel { position: absolute; left: 0; top: 0; padding: 0 9px; background: var(--bg); border: 1.6px solid var(--ink); color: var(--ink); font-size: 12px; font-weight: 600; line-height: 23px; white-space: nowrap; cursor: pointer; }
+.loclabel.is-world { background: var(--ink); color: var(--bg); }
+.locview.is-editing .loclabel { cursor: inherit; }
+
+.locctl { position: absolute; right: 14px; top: 14px; z-index: 2; }
+.locctl > button { display: grid; place-items: center; width: 36px; height: 36px; margin-top: -1px; padding: 0; background: var(--bg); border: 1px solid var(--line2); color: var(--ink); cursor: pointer; }
+.locctl > button:last-child { margin-top: 8px; }
+.locctl > button:hover:not(:disabled) { background: var(--l3); }
+.locctl > button:disabled { color: var(--line2); cursor: default; }
+.locedges { position: absolute; right: 14px; bottom: 34px; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.locedge { display: flex; align-items: center; gap: 8px; max-width: 220px; min-height: 32px; padding: 0 10px; background: var(--ink); border: 0; color: var(--bg); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.locedge > span { flex: none; display: block; }
+.locedge .ic { display: block; }
+.locosm { position: absolute; right: 0; bottom: 0; z-index: 2; padding: 2px 7px; background: var(--bg); font-size: 11px; color: var(--ink3); text-decoration: none; }
+.locosm:hover { color: var(--ink); }
+
+/* ---- the state plate -------------------------------------------------------- */
+.locstate { position: absolute; left: 14px; top: 14px; z-index: 2; width: min(340px, calc(100% - 80px)); }
+.locplate { display: flex; align-items: flex-start; gap: 12px; padding: 10px 14px 12px; background: var(--bg); border: 2px solid var(--ink); }
+.locplate.is-loud { background: var(--acc); color: var(--on-acc); }
+.locplate > i { flex: none; width: 14px; height: 14px; margin-top: 6px; border: 2px solid var(--ink); }
+.locplate[data-tone="way"] > i { background: var(--loc-way); }
+.locplate[data-tone="ink"] > i { background: var(--ink); }
+.locplate[data-tone="mimo"] > i { background: var(--loc-mimo); }
+.locplate > div { min-width: 0; }
+.locplate__big { display: block; font-family: var(--pix); font-size: 28px; font-weight: 600; line-height: 28px; text-transform: uppercase; overflow-wrap: anywhere; }
+.locplate__sub { display: block; margin-top: 3px; font-size: 12px; line-height: 17px; }
+.locnote { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 8px; padding: 10px 12px; background: var(--bg); border: 1.4px dashed var(--ink); }
+.locnote > span { flex: 1 1 170px; font-size: 12px; line-height: 17px; }
+
+/* ---- the lists -------------------------------------------------------------- */
+.loclists { display: flex; flex-direction: column; }
+.locgroup > .sideh { gap: 8px; margin-top: 14px; }
+.locgroup > .sideh > i { flex: none; width: 8px; height: 8px; background: var(--ink); }
+.locgroup > .sideh > i.is-loose { background: none; border: 1.6px solid var(--line2); }
+.locgroup > .lines { margin-left: 3px; border-left: 2px solid var(--line2); }
+.locgroup > .lines > .rowbtn { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; min-height: 44px; padding: 6px 0 6px 14px; }
+.locgroup .rowbtn__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.locgroup .rowbtn__meta { flex: none; font-size: 11px; }
+.locempty { margin-top: 14px; padding: 14px; border: 1.4px dashed var(--line2); }
+.locempty > h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.loclists .srow { flex-wrap: nowrap; min-height: 44px; }
+.loclists .srow__state { min-width: 0; }
+.locadd .rowbtn__title { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.locadd .ic { flex: none; }
+
+/* ---- forms: the place beside the map, and the windows ------------------------- */
+.locform { display: flex; flex-direction: column; gap: 12px; }
+.locform > *, .locform__part > * { margin: 0 !important; }
+.locform__head { display: flex; align-items: center; min-height: 36px; }
+.locform__head > h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.locform__part { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.locform__part > .field { align-self: stretch; }
+.locform .field > .select, .locform .field > .input { width: 100%; }
+.locform .slider { flex: none; }
+.locform .seg { display: flex; align-self: stretch; }
+.locform .seg__opt { flex: 1; }
+.loctick { flex-wrap: nowrap; border-top: 1px solid var(--line); }
+.loctick > .srow__text { cursor: pointer; }
+.loctick > .check { margin-right: 4px; }
+.loctick:has(> .check:disabled) { color: var(--ink3); }
+.locfacts .listrow__end { font-size: 13px; font-weight: 600; color: var(--ink); }
+.loctext { margin: 0 0 6px; line-height: 19px; }
+.locfoot { margin-top: 12px; }
+.locpick { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.locpick > input { appearance: none; flex: none; width: 20px; height: 20px; margin: 0; border: 1.6px solid var(--ink2); cursor: pointer; }
+.locpick > input:checked { border-color: var(--ink); background: var(--ink); box-shadow: inset 0 0 0 4px var(--bg); }
+.locpick__name { flex: 1; min-width: 0; font-weight: 500; }
+.locpick > .muted-3 { font-size: 11px; }
+.locpick + .fieldrow { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.locevent > .field { margin-top: 8px; }
+.locevent .select { width: 100%; }
+.locevent > .muted-3 { margin: 8px 0 0; }
+
+@media (max-width: 760px) {
+  .locchip { height: 30px; margin: 0 2px; padding: 0 8px; gap: 6px; font-size: 11px; position: relative; }
+  .locchip::after { content: ""; position: absolute; inset: -8px 0; }
+  .locchip > span { max-width: 92px; }
+
+  /* The plate, the map and the dock stay; the lists scroll between them. */
+  .view.locview > .col.locmain { flex: none; overflow: visible; }
+  .locstate { position: static; width: auto; padding: 0 14px 10px; }
+  .locmap { flex: none; height: clamp(200px, 39vh, 330px); }
+  .locview.is-editing .locstate { display: none; }
+  .locview.is-editing .locmap { height: clamp(200px, 35.5vh, 300px); }
+  .locctl { top: 10px; }
+  .locctl > button { width: 44px; height: 44px; }
+  .locedge { min-height: 44px; }
+  .locview > .locside { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-bottom: 0; }
+  .locview > .locside > .pagedock { margin: auto -14px 0; padding: 8px 14px; border-top: 1px solid var(--line); }
+  .locview:not(.is-editing) > .locside { scroll-padding-bottom: 68px; }   /* what gets the focus is not under the dock */
+  .locside > .pagedock .btn { min-height: 44px; }
+  .loclists, .locside > .locform { padding-bottom: 14px; }
+  .locside > .locform { padding-top: 8px; }
+  .locform__head, .locform__head > .btn { min-height: 44px; }
+}

@@ -1,5 +1,14 @@
 # location — changelog
 
+## 0.3.0 — 2026-12-29
+
+- Stránka Lokace: mapa, stav, známé lokace, kde bydlím, připomenutí a telefony. Na webu vedle sebe, v telefonu pod sebou.
+- Lokace se přidává a upravuje přímo na mapě, bodem nebo štětcem. Rozdělaná úprava se neztratí.
+- Okna: „Kde dnes spíš?“, přesun (nový, plán, hotový s porovnáním plánu a skutečnosti), připomenutí.
+- Značka stavu v záhlaví, upozornění i na otevřené stránce. V aplikaci v telefonu stránka nezvoní, zvoní aplikace.
+- Služba `location.v1` v prohlížeči pro kalendář, včetně pole Lokace v okně události.
+- Server: `GET transfers/:id`, zpráva `location_seen` po každém ohlášení telefonu, se smazanou lokací zmizí i plány, které k ní vedou.
+
 ## 0.2.0 — 2026-12-29
 
 - Odpověď telefonu nese `next_at`, kdy se má ozvat znovu, i když leží; časová pravidla se vyhodnotí ještě před odpovědí.

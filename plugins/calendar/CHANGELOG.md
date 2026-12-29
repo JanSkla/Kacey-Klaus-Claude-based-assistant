@@ -1,5 +1,14 @@
 # calendar — changelog
 
+## 1.1.0 — 2026-12-29
+
+- Přesuny z pluginu Lokace v rozvrhu: naplánovaný, měl bys vyrazit, vyrazil, dorazil dřív nebo
+  později, bez plánu, neproběhl, skončil jinde, bez cíle a změna světové lokace. Blok rutiny
+  „Cesta“ se vedle přesunu, který zabírá aspoň půlku jeho času, nekreslí.
+- Tlačítko „Přidat přesun“, místo události na jejím bloku a v jejím okně, v bočním sloupci „Kde budu“.
+- Naplánovaný přesun je i v blocích Dnes a Další v kalendáři a v panelu Další na řadě.
+- Bez pluginu Lokace, nebo když neodpovídá, vypadá kalendář jako dřív.
+
 ## 1.0.7 — 2026-12-23
 
 - Návrh „Signál“ dokončený, plugin je označený jako synced.

@@ -37,6 +37,10 @@
    same alter() Kacey's app_routine_alter calls (plugins/routine) — except
    amending a cemented day, which only Kacey can do.
 
+   Transfers (Byt → Škola) and events' places come from the location plugin's
+   client service (location.v1); what a transfer looks like is transfers.js.
+   Without that plugin, or when it fails, the lane is as if there were none.
+
    Titles come from the model and from external calendars, so every one of them
    reaches the DOM through textContent.
    ========================================================================= */
@@ -45,6 +49,7 @@ import {
   $, el, fill, ui, hhmm as fmtMin, store, go, say, routineCats, routineDay as routineDayLib, due,
   openSheet, closeSheet, psheet, submit, clock
 } from '/js/sdk/kit.js';
+import { LINE, covers, dayShapes, dayStart, hm, lasting, place, worldChanges } from './transfers.js';
 
 var CATS = routineCats.CATS, CATEGORY_KEYS = routineCats.CATEGORY_KEYS, KINDS = routineCats.KINDS;
 var effectiveDay = routineDayLib.effectiveDay, isActive = routineDayLib.isActive, activeBlocks = routineDayLib.activeBlocks;
@@ -117,6 +122,9 @@ function sourceOf(e) {
    so a colour does not change meaning when a calendar is added. */
 var SOURCE_COLOURS = ['var(--ink)', '#8E6CF0', '#1D9E92', '#D99A1C', '#E0609C', '#3F9E58'];
 var sourceOrder = [];
+
+/* A transfer's route, and "mimo známou lokaci": data colours like the sources'. */
+var WAY = '#78a9ff', MIMO = '#a56eff';
 
 function colourFor(source) {
   if (source === TASKS) return 'var(--ink)';
@@ -314,6 +322,131 @@ function taskMark(x, cls, attrs, bare) {
     title: (x.p.time ? x.p.time + ' ' : '') + t.label + (late ? ', po termínu' : '') + '. Klepnutím ' + (t.done ? 'vrátíš.' : 'odškrtneš.'),
     onclick: function () { tickTask(t); }
   }, attrs), [el('i.ltask__box', { 'aria-hidden': 'true' }), bare ? null : el('span', t.label)]);
+}
+
+/* ---- transfers and places (the location plugin) ---------------------------- */
+
+var loc = null;            // its client service, while the plugin is on
+var locOff = null;         // takes the onChange subscription back
+var locAsk = 0;            // which answers still count: another change makes the older ones late
+var trips = {};            // the transfers by date, as last read
+var tripsAsked = {};       // dates that are up to date or on their way
+var coming = [];           // from today on: today's trips for the blocks, planned changes of the world location
+var comingFor = null;      // the day `coming` was read for
+var eventPlace = {};       // event_id -> { place_id, name } or null (has none)
+var placesAsked = {};
+var COMING_DAYS = 60;
+
+/** The service came, went, or was replaced (a plugin switched on or off). */
+function attachLocation() {
+  var next = (K && K.use('location.v1')) || null;
+  if (next === loc) return;
+  if (locOff) { try { locOff(); } catch (err) { /* its plugin is gone */ } }
+  loc = next; locOff = null;
+  locAsk++;
+  trips = {}; tripsAsked = {}; coming = []; comingFor = null; eventPlace = {}; placesAsked = {};
+  if (!loc) return;
+  try { locOff = loc.onChange(locationChanged) || null; } catch (err) { console.warn('[calendar] location.v1 onChange', err); }
+}
+
+/* Something about places changed: ask again, and keep drawing what is here until it answers. */
+function locationChanged() {
+  if (!K || !K.alive()) return;
+  locAsk++;
+  tripsAsked = {}; placesAsked = {}; comingFor = null;
+  repaintLocation();
+}
+
+function repaintLocation() {
+  if (!payload) return;
+  renderLane();
+  renderWhere();
+  renderBlocks();
+  K.events.emit('calendar:painted');
+}
+
+/** One question to the service. It may be missing a method, throw or fail: then there is nothing to draw. */
+function askLocation(name, args, done, failed) {
+  var ask = locAsk;
+  Promise.resolve().then(function () { return loc[name].apply(loc, args); }).then(function (out) {
+    if (ask === locAsk && loc) done(out);
+  }).catch(function (err) {
+    if (ask !== locAsk) return;
+    console.warn('[calendar] location.v1 ' + name, err);
+    failed();                      // asked again with the next repaint (every minute)
+  });
+}
+
+/** Read what the shown days (and today, for the blocks) still miss. */
+function loadLocation(dates) {
+  if (!loc || !payload) return;
+  var today = payload.today;
+  if (comingFor !== today) {
+    comingFor = today;
+    askLocation('transfers', [dayStart(today), dayStart(addDays(today, COMING_DAYS))], function (rows) {
+      coming = rows || [];
+      renderWhere(); renderBlocks();
+      K.events.emit('calendar:painted');
+    }, function () { comingFor = null; });
+  }
+  var miss = dates.filter(function (d) { return !tripsAsked[d]; });
+  if (miss.length) {
+    miss.forEach(function (d) { tripsAsked[d] = true; });
+    askLocation('transfers', [dayStart(miss[0]), dayStart(addDays(miss[miss.length - 1], 1))], function (rows) {
+      miss.forEach(function (d) { trips[d] = rows || []; });
+      renderLane();
+    }, function () { miss.forEach(function (d) { delete tripsAsked[d]; }); });
+  }
+  var ids = [];
+  dates.forEach(function (d) { eventsOn(d).forEach(function (e) { if (!placesAsked[e.event_id]) { placesAsked[e.event_id] = true; ids.push(e.event_id); } }); });
+  if (ids.length) {
+    askLocation('eventPlaces', [ids], function (map) {
+      ids.forEach(function (id) { eventPlace[id] = (map && map[id]) || null; });
+      renderLane();
+    }, function () { ids.forEach(function (id) { delete placesAsked[id]; }); });
+  }
+}
+
+function locationState() {
+  try { return (loc && loc.state()) || null; } catch (err) { return null; }
+}
+
+/** The transfers of one date as blocks (transfers.js). */
+function tripsOn(date, rows) {
+  if (!loc) return [];
+  var st = locationState();
+  return dayShapes(rows || trips[date], { date: date, now: Date.now(), tracked: !st || st.enabled !== false });
+}
+
+function placeOf(e) { return (loc && eventPlace[e.event_id] && eventPlace[e.event_id].name) || ''; }
+
+function openTransfer(opts) {
+  hideCard();
+  try { loc.openTransfer(opts); } catch (err) { say('Přesun teď nejde otevřít.'); }
+}
+
+/** "Kde budu" in the side column: where the owner lives and is now, and where they move next. */
+function renderWhere() {
+  var box = $('calWhere');
+  if (!box) return;
+  var st = locationState(), next = loc ? worldChanges(coming, Date.now()).slice(0, 3) : [];
+  box.hidden = !(st && (st.enabled || st.world)) && !next.length;
+  if (box.hidden) { fill($('calWhereLines'), []); return; }
+  var pin = function (name) { return [ui.icon('pin', 12), name]; };
+  var home = st && st.world ? st.world.name : '';
+  fill($('calWhereLines'), [
+    ui.row({ title: 'Bydlím', trailing: home ? pin(home) : 'neznámá' }),
+    st ? ui.row({ title: 'Teď', trailing: stateTag(st) }) : null,
+    next.length && home ? ui.row({ title: next[0].until, trailing: pin(home) }) : null
+  ].concat(next.map(function (c) {
+    return ui.row({ title: c.from, trailing: pin(c.name), onClick: function () { openTransfer({ id: c.id }); } });
+  })));
+}
+
+function stateTag(st) {
+  var tag = !st.enabled ? 'off' : st.tag === 'place' && st.place ? 'place' : st.tag === 'on_way' || st.tag === 'away' ? st.tag : 'unknown';
+  var word = { off: 'sledování vypnuto', place: st.place && st.place.name, on_way: 'na cestě', away: 'mimo známou lokaci', unknown: 'poloha neznámá' }[tag];
+  return el('span.wheretag', [el('i', { 'data-tag': tag, style: tag === 'on_way' ? 'background:' + WAY : tag === 'away' ? 'background:' + MIMO : null, 'aria-hidden': 'true' }), word]);
 }
 
 /* ---- loading ------------------------------------------------------------ */
@@ -747,6 +880,13 @@ function laneBounds(dates) {
     });
   });
   start = Math.max(0, start); end = Math.min(1440, Math.max(end, start + 120));
+  // A trip after midnight is still this day's (it ends at 04:00), so only a trip draws the lane past 24:00.
+  dates.forEach(function (date) {
+    tripsOn(date).forEach(function (t) {
+      start = Math.min(start, Math.floor(t.s / 60) * 60);
+      end = Math.max(end, Math.ceil(t.e / 60) * 60);
+    });
+  });
   var wrap = $('laneWrap');
   var room = wrap && wrap.clientHeight ? wrap.clientHeight - 26 : 640;
   var ppm = Math.min(56 / 60, Math.max(26 / 60, room / (end - start)));
@@ -772,7 +912,7 @@ function laneFrame(b) {
   var nodes = [];
   for (var h = Math.ceil(b.start / 120) * 2; h < b.end / 60; h++) {
     if (h % 2) continue;
-    nodes.push(el('div.tick', { style: 'top:' + b.top(h * 60) + 'px' }, b.top(h * 60) < 8 && h * 60 !== b.start ? null : el('span', h + ':00')));
+    nodes.push(el('div.tick', { style: 'top:' + b.top(h * 60) + 'px' }, b.top(h * 60) < 8 && h * 60 !== b.start ? null : el('span', (h % 24) + ':00')));
   }
   if (routine.wake > b.start) {
     nodes.push(el('div.sleepband', { style: 'top:0;height:' + b.top(routine.wake) + 'px' }, el('span', 'spánek do ' + clock9(routine.wake))));
@@ -801,17 +941,20 @@ function columns(items) {
 function laneDay(date, b, multi) {
   var today = payload.today, isToday = date === today, nowMin = nowMinutes();
   var least = Math.ceil(18 / b.ppm);           // nothing is drawn lower than one line of text
-  var day = routineDay(date), next = isToday ? nextUp() : null;
+  var day = routineDay(date), next = isToday ? nextUp() : null, routes = tripsOn(date);
   var item = function (s, e, more) { return Object.assign({ s: s, e: e, ve: Math.max(e, s + least) }, more); };
 
-  var blocks = columns(day.blocks.filter(function (r) { return CATS[r.cat] && r.e > b.start && r.s < b.end; })
+  // The routine's „Cesta“ is the same trip once a transfer says when it really was.
+  var blocks = columns(day.blocks.filter(function (r) { return CATS[r.cat] && r.e > b.start && r.s < b.end && !(r.cat === 'commute' && covers(routes, r)); })
     .map(function (r) { return item(r.s, r.e, { r: r, gone: !!GONE[r.state] }); }));
   var events = columns(eventsOn(date).filter(function (e) { return !e.all_day; })
-    .map(function (e) { return item(minutesOf(e.starts_at), endOf(e), { ev: e }); }));
+    .map(function (e) { return item(minutesOf(e.starts_at), endOf(e), { ev: e }); })
+    .concat(routes.filter(function (t) { return t.kind !== 'mark'; }).map(function (t) { return Object.assign(item(t.s, t.e, { way: t }), { ve: Math.max(t.e, t.s + Math.floor(LINE / b.ppm)) }); })));
   // An event on a block leaves it its first line; one that would cover that line steps aside.
   events.forEach(function (i) {
     blocks.forEach(function (x) {
-      if (!(x.s < i.ve && i.s < x.ve)) return;
+      // A trip starts where a short block ends: only the time they really share counts.
+      if (!(x.s < i.ve && i.s < (i.way ? x.e : x.ve))) return;
       i.over = true;
       if (b.top(i.s) - b.top(x.s) < 22) { i.aside = true; x.under = true; }
     });
@@ -825,17 +968,27 @@ function laneDay(date, b, multi) {
     return { top: top, node: taskMark(x, multi ? '.ltask--bare' : '', { style: 'top:' + top + 'px' }, multi) };
   });
 
+  // A mark is one moment: it takes no width from what goes on, and its words step aside from a first line.
+  var moments = routes.filter(function (t) { return t.kind === 'mark'; }).map(function (t) {
+    var y = b.top(t.s);
+    var busy = blocks.concat(events).some(function (i) { return Math.abs(b.top(i.s) - y) < 22; });
+    return wayBlock(t, b, 'left:0;right:0', { right: busy });
+  });
+
   function draw(i) {
     var top = b.top(i.s), h = Math.max(18, b.height(i.s, i.e) - 2);
     var beside = marks.some(function (m) { return m.top < top + h && top < m.top + 20; });
     var L = !i.over ? '0px' : multi ? '10px' : !i.aside ? '12px' : beside ? '24%' : '34%';
-    var R = beside && !multi && i.ev ? '46%' : '0px';
+    var R = beside && !multi && !i.r ? '46%' : '0px';
     var room = '(100% - ' + L + ' - ' + R + ')';
+    var across = 'left:calc(' + L + ' + ' + room + ' * ' + i.col + ' / ' + i.of + ');width:calc(' + room + ' / ' + i.of + (i.of > 1 ? ' - 2px' : '') + ')';
+    if (i.way) return wayBlock(i.way, b, across, { multi: multi, over: i.over, mark: beside && multi });
     var past = isToday ? i.e <= nowMin : date < today, on = isToday && i.s <= nowMin && !past;
-    var hot = !!(next && next.event && next.event === i.ev);
+    // At most one block in the main colour: a trip under way takes it.
+    var hot = !!(next && next.event && next.event === i.ev) && !routes.some(function (t) { return t.kind === 'go'; });
     var small = h < 30, tiny = h < 16;
     var spec, attrs = { type: 'button',
-      style: 'top:' + top + 'px;height:' + h + 'px;left:calc(' + L + ' + ' + room + ' * ' + i.col + ' / ' + i.of + ');width:calc(' + room + ' / ' + i.of + (i.of > 1 ? ' - 2px' : '') + ')' };
+      style: 'top:' + top + 'px;height:' + h + 'px;' + across };
     var name, meta, where = null, kind = null;
     if (i.ev) {
       var e = i.ev;
@@ -843,7 +996,10 @@ function laneDay(date, b, multi) {
       attrs.style += ';--slot:' + colourFor(sourceOf(e));
       name = (e.title || '(bez názvu)') + (unsure(e) ? ' ?' : '');
       meta = hot ? inWords(i.s - nowMin) : on ? 'zbývá ' + lasting(i.e - nowMin) : spanText(i.s, i.e);
-      attrs.title = [name, spanText(i.s, i.e), unsure(e) ? unsureWhy(e) : '', sourceOf(e)].filter(Boolean).join(', ');
+      var at = placeOf(e);
+      if (h >= 44) where = at || null;
+      else if (at) meta += ', ' + at;
+      attrs.title = [name, spanText(i.s, i.e), at, unsure(e) ? unsureWhy(e) : '', sourceOf(e)].filter(Boolean).join(', ');
       attrs.onclick = function () { openEvent(e); };
     } else {
       var r = i.r, cat = CATS[r.cat], key = blockKey(day, r);
@@ -866,13 +1022,38 @@ function laneDay(date, b, multi) {
     ]);
   }
 
-  return blocks.map(draw).concat(events.map(draw), marks.map(function (m) { return m.node; }));
+  return blocks.map(draw).concat(events.map(draw), moments, marks.map(function (m) { return m.node; }));
+}
+
+/** A transfer: the route on the left (a thin line with a stop at each end), its parts under the words. */
+function wayBlock(t, b, across, o) {
+  var p = place(t, b), px = function (x) { return 'top:' + x.top + 'px;height:' + x.h + 'px'; };
+  var narrow = span >= 5, color = t.tone === 'mimo' ? MIMO : WAY;
+  var attrs = { type: 'button', 'data-way': t.id, title: t.tip, 'aria-label': (t.kind === 'mark' ? '' : 'Přesun ') + t.tip,
+    style: 'top:' + p.top + 'px;height:' + p.h + 'px;' + across + ';--way:' + color, onclick: function () { openTransfer({ id: t.id }); } };
+  if (t.kind === 'mark') return el('button.lway.lway--mark' + (o.right ? '.is-right' : ''), attrs, el('span', t.name));
+  return el('button.lway.is-' + t.kind + (t.tone === 'off' || (t.past && t.kind !== 'lost') ? '.is-off' : '') + (t.past ? '.is-past' : '') + (o.over ? '.is-over' : '') + (o.multi ? '.is-multi' : '') + (p.over ? '.is-front' : '') + (p.tight ? '.is-tight' : '') + (o.mark ? '.has-mark' : ''), attrs, [
+    p.parts.map(function (x) { return el('i.lway__part.is-' + x.role + (x.open ? '.is-open' : '') + (x.tail ? '.is-tail' : ''), { style: px(x), 'aria-hidden': 'true' }); }),
+    el('i.lway__rail' + (p.rail.start ? '.has-start' : '') + (p.rail.end ? '.has-end' : '') + (p.parts[0].open ? '.is-open' : ''), { style: px(p.rail), 'aria-hidden': 'true' }),
+    p.line === null ? null : el('i.lway__line', { style: 'top:' + p.line + 'px', 'aria-hidden': 'true' }),
+    el('span.lway__text' + (p.text.one ? '.is-one' : '') + (p.text.middle ? '.is-middle' : ''), { style: px(p.text) + (p.text.middle ? ';line-height:' + p.text.h + 'px' : '') }, [
+      el('b' + (t.strike ? '.is-gone' : ''), t.name),
+      narrow || (o.multi && p.text.one) ? null : el('span.lway__meta', p.meta),
+      p.sub && !narrow ? el('span.lway__sub', p.sub) : null
+    ]),
+    p.note && !narrow ? el('span.lway__plan', { style: 'top:' + p.note.top + 'px' }, p.note.text) : null,
+    p.ask !== null && !narrow ? el('b.lway__ask', { style: 'top:' + p.ask + 'px' }, t.sub) : null
+  ]);
 }
 
 function renderLane() {
   var host = $('dayLane');
   if (!host || !payload || !selected) return;
   var dates = rangeDays(), multi = span > 1, today = payload.today;
+  loadLocation(dates);
+  $('calAddWay').hidden = !loc;
+  // A repaint (every minute, and after each change of place) must not take the keyboard's place away.
+  var held = host.contains(document.activeElement) ? document.activeElement.getAttribute('data-way') : null;
 
   // Above the hours: the days' names, what lasts all day, tasks with no time.
   var grid = 'grid-template-columns:repeat(' + span + ',minmax(0,1fr))';
@@ -901,9 +1082,10 @@ function renderLane() {
     return el('div.lanecol', laneDay(date, b, multi));
   }))]);
   if (dates.indexOf(today) !== -1 && nowMin >= b.start && nowMin <= b.end) {
-    nodes.push(el('div.nowline', { style: 'top:' + b.top(nowMin) + 'px' }, el('span', clock9(nowMin))));
+    nodes.push(el('div.nowline', { style: 'top:' + b.top(nowMin) + 'px' }, el('span', hm(nowMin))));
   }
   fill(host, nodes);
+  if (held) host.querySelectorAll('[data-way]').forEach(function (n) { if (n.getAttribute('data-way') === held) n.focus({ preventScroll: true }); });
 
   var last = dates[dates.length - 1], sameMonth = last.slice(0, 7) === selected.slice(0, 7);
   $('dayLabel').textContent = !multi ? due.dayWords(selected)
@@ -953,7 +1135,12 @@ function openEvent(e) {
     writeEvent(e.event_id, 'delete');
   }, 'danger');
 
-  openWindow({ title: 'Událost', mount: function (body) {
+  // Its place and the reminders there: the location plugin draws them.
+  var spot = loc && loc.mountEventPlace ? el('div.cal__place') : null, placed = null;
+  openWindow({ title: 'Událost', onClose: function () {
+    try { if (placed && placed.destroy) placed.destroy(); else if (typeof placed === 'function') placed(); } catch (err) { console.warn('[calendar] location.v1 mountEventPlace', err); }
+    placed = null;
+  }, mount: function (body) {
     fill(body, [
       el('p.muted-3', sentence([due.dayWords(date), hours, unsure(e) ? unsureWhy(e) : '']) + ' Zdroj: ' + sourceOf(e) + '.'),
       /* An invitation says where it is answered: in Google, not here. */
@@ -962,6 +1149,7 @@ function openEvent(e) {
         : 'Pozvánka čeká na tvou odpověď. Přijmi ji v Google Kalendáři, otazník po synchronizaci zmizí.') : null,
       e.tentative && e.tentative_note ? el('p.muted', e.tentative_note) : null,
       name,
+      spot,
       el('div.row', [
         button('Uložit název', save, 'accent'),
         /* Settling an unsure event (or making one unsure) is Kacey's own flag, so
@@ -973,6 +1161,7 @@ function openEvent(e) {
       ]),
       el('p.muted-3', 'Vytvářet a přesouvat události jde v konverzaci, Kacey nejdřív zkontroluje rutinu a ostatní kalendáře.')
     ]);
+    if (spot) try { placed = loc.mountEventPlace(spot, e); } catch (err) { console.warn('[calendar] location.v1 mountEventPlace', err); spot.remove(); }
   } });
 }
 
@@ -1390,11 +1579,6 @@ function inWords(mins) {
   return 'za ' + (mins < 60 ? plural(mins, 'minutu', 'minuty', 'minut') : lasting(mins));
 }
 
-/** "40 min", "2 h 10 min". */
-function lasting(mins) {
-  return mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h' + (mins % 60 ? ' ' + (mins % 60) + ' min' : '');
-}
-
 /** "9:00" — the lines and the panel write the hour without its zero. */
 function clock9(m) { return fmtMin(m).replace(/^0/, ''); }
 
@@ -1416,8 +1600,16 @@ function dayLines(date) {
     var cat = CATS[r.cat];
     if (!cat) return;
     var gone = !!GONE[r.state];
-    lines.push({ s: r.s, e: r.e, title: (r.src === 'added' ? '+ ' : '') + (r.note || cat.label), color: cat.color, off: gone,
+    lines.push({ s: r.s, e: r.e, title: (r.src === 'added' ? '+ ' : '') + (r.note || cat.label), color: cat.color, off: gone, commute: r.cat === 'commute',
       tip: ['rutina', KINDS[r.kind] ? KINDS[r.kind].label : '', whereOf(r), gone ? 'zrušeno jen pro tento den' : ''].filter(Boolean).join(' · ') });
+  });
+  // Trips only for today, the one day these lines are drawn for; the routine's own „Cesta“ gives way like in the lane.
+  var routes = payload && date === payload.today ? tripsOn(date, coming) : [];
+  lines = lines.filter(function (l) { return !(l.commute && covers(routes, l)); });
+  routes.forEach(function (t) {
+    if (t.kind === 'mark' || t.kind === 'missed') return;
+    lines.push({ way: t.id, s: t.s, e: t.kind === 'go' || t.kind === 'due' ? Math.max(t.e, nowMinutes() + 1) : t.e, title: t.name, color: t.tone === 'mimo' ? MIMO : WAY, tip: 'přesun',
+      till: t.kind === 'go' ? 'na cestě' : t.kind === 'due' ? t.meta : null });
   });
   return lines.sort(function (a, b) { return a.s - b.s || a.e - b.e; });
 }
@@ -1454,7 +1646,7 @@ function renderAgendaInto(host, o) {
 
   // Lit is what the panel above names; with no event left, whatever is on now.
   var nowMin = nowMinutes(), next = nextUp();
-  var hot = lines.filter(function (l) { return next && next.event ? l.event === next.event : !l.all && !l.off && l.s <= nowMin && l.e > nowMin; })[0];
+  var hot = lines.filter(function (l) { return next && (next.event || next.way) ? l.event === next.event && l.way === next.way : !l.all && !l.off && l.s <= nowMin && l.e > nowMin; })[0];
 
   fill(host, lines.map(function (l) {
     if (l.task) {
@@ -1465,12 +1657,12 @@ function renderAgendaInto(host, o) {
       }), l.note ? el('p.muted-3.agenda__note', l.note) : null]);
     }
     var past = !l.all && l.e <= nowMin, on = !l.all && l.s <= nowMin && !past;
-    var till = l.off ? 'zrušeno' : l.all ? 'celý den' : on ? 'zbývá ' + lasting(l.e - nowMin)
+    var till = l.till ? l.till : l.off ? 'zrušeno' : l.all ? 'celý den' : on ? 'zbývá ' + lasting(l.e - nowMin)
       : l === hot ? inWords(l.s - nowMin) : 'do ' + clock9(l.e);
     return ui.row({
       now: l === hot, past: past || l.off, class: l.unsure ? 'is-tentative' : '', tip: l.tip, color: past || l.off ? 'var(--ink3)' : l.color,
       time: l.all ? null : clock9(l.s), title: [l.mark, l.title],
-      meta: [el('span.desk-only', till), el('span.phone-only', l.off || l.all ? till : clock9(l.s) + ' až ' + clock9(l.e))],
+      meta: [el('span.desk-only', till), el('span.phone-only', l.off || l.all || l.till ? till : clock9(l.s) + ' až ' + clock9(l.e))],
       onClick: function () { selected = today; go('calendar'); }
     });
   }));
@@ -1504,8 +1696,8 @@ function paintNext(entry) {
   var n = nextUp();
   entry.ask.hidden = !n;
   keepNext(entry.lines, n
-    ? { title: n.title, meta: [inWords(n.at - nowMinutes()), n.event ? [unsureWord(n.event).replace(' · ', ''), sourceOf(n.event)].filter(Boolean).join(', ') : 'úkol'].join(', '),
-      trailing: clock9(n.at), onClick: function () { go(n.event ? 'calendar' : 'tasks'); } }
+    ? { title: n.title, meta: [inWords(n.at - nowMinutes()), n.event ? [unsureWord(n.event).replace(' · ', ''), sourceOf(n.event)].filter(Boolean).join(', ') : n.way ? 'přesun' : 'úkol'].join(', '),
+      trailing: clock9(n.at), onClick: function () { go(n.event || n.way ? 'calendar' : 'tasks'); } }
     : { title: 'Dnes už nic', meta: payload ? 'kalendář je na dnešek prázdný' : noPayloadText(), onClick: function () { go('calendar'); } });
 }
 
@@ -1518,6 +1710,7 @@ function keepNext(host, row) {
 }
 
 function renderBlocks() {
+  loadLocation([]);
   renderTodayAgenda();
   nextHosts.forEach(paintNext);
 }
@@ -1535,6 +1728,9 @@ function upcoming() {
     .concat(timedTasksOn(payload.today)
       .filter(function (x) { return !x.t.done && x.p.minutes >= nowMin; })
       .map(function (x) { return { at: x.p.minutes, title: x.t.label, meta: x.p.time + ' · úkol', task: x.t }; }))
+    // So is a planned trip: it is when to leave.
+    .concat(tripsOn(payload.today, coming).filter(function (t) { return t.kind === 'plan' && !t.cutTop && t.s >= nowMin; })
+      .map(function (t) { return { at: t.s, title: t.name, meta: hm(t.s) + ' · přesun', way: t.id }; }))
     .sort(function (a, b) { return a.at - b.at; });
 }
 
@@ -1605,6 +1801,7 @@ function render() {
     renderWeek();
     renderSources();
     renderLane();
+    renderWhere();
   }
   renderBlocks();
   // The shell's rail ("next up") and anyone else who summarises the calendar repaint now.
@@ -1625,6 +1822,7 @@ export function disposeCalendar() {
   clearInterval(syncPoll); syncPoll = null;
   todayHosts = []; nextHosts = [];
   K = null;
+  attachLocation();            // no plugin, no service: the subscription goes back
 }
 
 /** The plugin's k, once, before any block mounts: data and page-wide listeners. */
@@ -1639,7 +1837,8 @@ export function startCalendar(k) {
   // cemented routine day changed: net/protocol.js says so on the bus.
   k.events.on('calendar:refresh', function () { refreshCalendar(); });
   // Tasks and the routine in the day come from other plugins: repaint when one goes or comes.
-  k.events.on('plugins:changed', function () { if (k.alive() && payload) render(); });
+  k.events.on('plugins:changed', function () { if (!k.alive()) return; attachLocation(); if (payload) render(); });
+  attachLocation();
   listen(window, 'online', onConnectivity);
   listen(window, 'offline', onConnectivity);
   listen(window, 'mouseup', function () { dragAnchor = null; });
@@ -1648,7 +1847,7 @@ export function startCalendar(k) {
 
   refreshCalendar();
   // The "now" line and the "x min left" labels go stale on their own.
-  var tick = setInterval(function () { if (payload) { if ($('dayLane')) renderLane(); renderBlocks(); } }, 60000);
+  var tick = setInterval(function () { if (payload) { if ($('dayLane')) { renderLane(); renderWhere(); } renderBlocks(); } }, 60000);
   disposers.push(function () { clearInterval(tick); });
 
   /* `today` arrives with the month, so a page open across 04:00 would keep
@@ -1670,7 +1869,7 @@ export function startCalendar(k) {
   k.events.on('clock', function (c) {
     if (c.day || !payload) return;
     if (Date.now() - fetchedAt > STALE_MS) refreshCalendar();
-    else { if ($('dayLane')) renderLane(); renderBlocks(); }
+    else { if ($('dayLane')) { renderLane(); renderWhere(); } renderBlocks(); }
   });
 }
 
@@ -1708,6 +1907,7 @@ export function initCalendarView() {
   /* The routine on the shown date: add for the day, sick days, back to default. */
   $('routineAdd').addEventListener('click', function () { openAdd(selected); });
   $('routineReset').addEventListener('click', resetRoutine);
+  $('calAddWay').addEventListener('click', function () { openTransfer({ date: selected }); });
   $('routineSick').addEventListener('click', openSick);
 
   fill($('routineLegend'), Object.keys(CATS).map(function (k) {

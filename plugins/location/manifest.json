@@ -1,11 +1,11 @@
 {
   "id": "location",
   "name": "Lokace a přesuny",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Kde majitel je: světová lokace (kde přespává) a aktuální (byt, škola, práce…), přesuny mezi nimi od plánu po skutečný průběh, upozornění při odchodu a příchodu. Polohu posílá telefon na /api/location. Nic z toho neodchází do Googlu ani TimeTree a historie polohy se nedrží. Mapu stahuje Kacey z OpenStreetMap, prohlížeč s ním nemluví.",
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
-  "icon": "cursor",
+  "icon": "pin",
   "enabledByDefault": true,
   "core": false,
 
@@ -16,7 +16,7 @@
 
   "tools": ["app_location", "app_transfer", "app_location_reminder", "app_world_location", "app_event_place"],
   "builtinTools": [],
-  "frames": ["location_alert"],
+  "frames": ["location_alert", "location_seen"],
   "clientFrames": [],
   "events": { "emits": ["location.changed"], "subscribes": ["clock.tick", "clock.day", "calendar.changed", "calendar.synced"] },
   "jobs": [],
@@ -29,10 +29,18 @@
     "suggestBeforeSleepMin": { "type": "integer", "default": 30, "min": 0, "max": 240, "label": "Návrh světové lokace před spaním (minut)", "description": "Čas spánku je ten z rutiny." },
     "farKm": { "type": "integer", "default": 30, "min": 1, "max": 1000, "label": "Daleko od světové lokace (km)", "description": "Od téhle vzdálenosti Kacey večer navrhne změnu, i když žádná jiná světová lokace není blíž." }
   },
-  "surfaces": { "views": [], "blocks": [], "headerChips": [], "chatCards": [], "overlays": [], "takeovers": [], "settingsGroups": [] },
+  "surfaces": {
+    "views": [{ "id": "location", "title": "Lokace", "label": "lokace", "className": "view--wide view--fit", "nav": { "order": 63, "icon": "pin", "group": "home" } }],
+    "blocks": [],
+    "headerChips": [{ "id": "state", "order": 35 }],
+    "chatCards": [],
+    "overlays": [],
+    "takeovers": [],
+    "settingsGroups": []
+  },
   "persona": "persona.md",
   "hostServices": [],
   "sideEffects": ["notify"],
   "devices": ["phone", "desktop", "kiosk", "bubble"],
-  "design": "pending"
+  "design": "synced"
 }

@@ -46,7 +46,7 @@ import {
   PYTHON_BIN, KLAUS_MEMORY_PYTHONPATH, KLAUS_DB, KLAUS_CALENDARS, KLAUS_ENV_FILE,
   MCP_SERVERS, MEMORY_TOOLS, ALLOWED_TOOLS, CHAT_DISALLOWED_TOOLS, OWNER_PROFILE,
   XTTS_URL, STT_URL, VOICES, DEFAULT_VOICE, TTS_DOTS, NOWPLAYING_URL,
-  LOGICAL_DAY_START_HOUR, LIGHTSD_URL, PREVIEW, STORAGE_DIR, BRIEF_AUDIO_DIR, OLD_DATA_DIR,
+  LOGICAL_DAY_START_HOUR, LIGHTSD_URL, LOCATION_TILE_URL, PREVIEW, STORAGE_DIR, BRIEF_AUDIO_DIR, OLD_DATA_DIR,
 } from './config.js';
 
 const log = (...a) => console.log('[kacey]', ...a);
@@ -103,6 +103,8 @@ const skeleton = await createSkeleton({
     // The calendar plugin runs klaus_memory's Python for writes and the sync.
     PYTHON_BIN, KLAUS_MEMORY_PYTHONPATH, KLAUS_CALENDARS, KLAUS_ENV_FILE,
     LIGHTSD_URL, NOWPLAYING_URL, XTTS_URL, STT_URL,
+    // The location plugin's map; null = OpenStreetMap.
+    LOCATION_TILE_URL,
     // The voice plugin's /api/voices names the default XTTS speaker.
     DEFAULT_VOICE,
     // Plugins keep their files in <data>/plugins/<id>/; KACEY_STORAGE_DIR and

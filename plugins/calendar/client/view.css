@@ -45,6 +45,8 @@
 .cal__bar > .iconbtn:first-child { margin-left: -10px; }
 .cal__title { margin: 0 8px 0 4px; font-size: 15px; font-weight: 600; white-space: nowrap; }
 .cal__bar > .seg { margin-left: auto; align-self: center; }
+.cal__addway { margin-left: auto; }
+.cal__addway:not([hidden]) + .seg { margin-left: 2px; }
 .cal__bar--routine { gap: 8px; padding: 8px 0 10px; }
 .cal__bar--routine > .btn { min-height: 30px; padding: 0 14px; }
 .cal__state { margin-right: auto; font-size: 12px; color: var(--ink3); }
@@ -112,6 +114,65 @@
 .lblock.is-small:not(:has(> .lblock__meta)) .lblock__name { white-space: nowrap; text-overflow: ellipsis; }
 .lblock.has-mark { padding-right: 26px; }
 
+/* A transfer: an outlined place in the day with its route on the left, a thin line
+   and a stop at each end (an event has a full strip there). Its parts: the plan,
+   the delay growing to now, the trip under way, the real trip, the rest of a plan. */
+.lway { position: absolute; z-index: 1; padding: 0; overflow: hidden; background: none; border: 0; color: var(--ink); font: inherit; font-size: 13px; line-height: 16px; text-align: left; cursor: pointer; }
+.lway.is-over { background: var(--bg); box-shadow: 0 0 0 2px var(--bg); }
+/* Too low for the words to step out of the now line's way. */
+.lway.is-front { z-index: 4; background: var(--bg); }
+.lway:focus-visible { outline-offset: -2px; z-index: 4; }
+.lway__part { position: absolute; left: 0; right: 0; }
+.lway__part.is-plan { background: var(--bg); border: 1.4px solid var(--line2); }
+.lway__part.is-wait { border: 2px dashed var(--ink); }
+.lway__part.is-rest { background: var(--bg); border: 1.4px dashed var(--line2); }
+.lway__part.is-rest.is-tail { border-top: 0; }
+.lway__part.is-real { background: var(--l2); }
+.lway__part.is-real.is-open { background: linear-gradient(var(--l2) 40%, transparent); }
+.lway__part.is-live { background: var(--acc); border-top: 4px solid var(--ink); }
+.lway.is-tight .lway__part.is-live { border-top-width: 2px; }
+.lway:hover .lway__part:is(.is-plan, .is-real:not(.is-open)) { background: var(--l3); }
+.lway__rail { position: absolute; left: 9px; width: 2px; background: var(--way); }
+.lway__rail::before, .lway__rail::after { content: none; box-sizing: border-box; position: absolute; left: -4px; width: 10px; height: 10px; background: var(--bg); border: 2px solid var(--way); }
+.lway__rail.has-start::before { content: ""; top: 0; }
+.lway__rail.has-end::after { content: ""; bottom: 0; }
+.lway__line { position: absolute; left: 0; right: 0; border-top: 1.6px dashed var(--ink); }
+.lway__text { position: absolute; left: 24px; right: 8px; display: flex; flex-wrap: wrap; align-items: baseline; align-content: flex-start; gap: 0 10px; padding-top: 5px; overflow: hidden; }
+/* One line: the time that does not fit beside the name wraps out of sight as a whole
+   (where the block stands says it too). In the middle, the line is as high as the block. */
+.lway__text.is-one { row-gap: 40px; }
+.lway__text.is-middle { padding-top: 0; }
+.lway__text b { flex: 0 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Among several days: as many lines as fit. */
+.lway.is-multi .lway__text:not(.is-one) b { white-space: normal; overflow-wrap: break-word; hyphens: auto; }
+.lway__text b.is-gone { text-decoration: line-through; }
+.lway__meta { flex: 0 0 auto; max-width: 100%; margin-left: auto; font-size: 11px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lway__sub { flex: 1 0 100%; font-size: 11px; line-height: 15px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lway__plan { position: absolute; right: 8px; font-size: 11px; line-height: 15px; color: var(--ink3); }
+.lway__line ~ .lway__plan { color: var(--ink); }
+.lway__ask { position: absolute; left: 24px; right: 8px; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lway.is-go { --way: var(--ink) !important; }
+.lway.is-go :is(.lway__meta, .lway__sub) { color: var(--on-acc); }
+.lway.is-off { --way: var(--line2) !important; }
+.lway.is-past { color: var(--ink3); }
+.lway.is-past .lway__plan { color: var(--ink3); }
+.lway.has-mark :is(.lway__text, .lway__plan, .lway__ask) { right: 26px; }
+/* Only a moment: the world location changed without a trip, or the first known place again. */
+.lway--mark { z-index: 2; border-top: 2px solid var(--way); }
+.lway--mark span { display: block; width: fit-content; max-width: 100%; padding: 0 9px; line-height: 18px; background: var(--way); color: var(--bg); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.lway--mark.is-right span { margin-left: auto; }
+
+/* The state's square in "Kde budu": a known place, on the way, away, not known, not watched. */
+.wheretag { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; color: var(--ink); }
+.wheretag i { flex: none; width: 8px; height: 8px; }
+.wheretag i[data-tag="place"] { background: var(--ink); }
+.wheretag i[data-tag="unknown"] { border: 1.6px dashed var(--ink); }
+.wheretag i[data-tag="off"] { border: 1.6px solid var(--line2); }
+
+/* An event's place and reminders in its window: the location plugin fills it. */
+.cal__place { margin: 8px 0 12px; }
+
 /* A task: a small box and its name. */
 .ltask { display: flex; align-items: center; gap: 6px; height: 20px; padding: 0 6px; background: var(--bg); border: 1px solid var(--line2); color: var(--ink); font: inherit; font-size: 11px; font-weight: 500; line-height: 14px; white-space: nowrap; overflow: hidden; cursor: pointer; }
 .ltask span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -167,6 +228,11 @@
   .cal__bar { display: contents; }
   .cal__bar > .seg { margin: 0; }
   .cal__bar .seg__opt { padding: 0 17px; }
+  .cal__addway { order: 1; min-height: 32px; margin-left: auto; padding: 0 12px; }
+  /* Three things in one row: the range gives way. */
+  .cal__addway:not([hidden]) + .seg { margin-left: 0; }
+  .cal__addway:not([hidden]) + .seg .seg__opt { padding: 0 12px; }
+  .cal__bar:has(> .cal__addway:not([hidden])) + .cal__bar--routine > .btn { margin-left: 0; padding: 0 12px; }
   .cal__bar--routine > .btn { order: 1; min-height: 32px; margin-left: auto; background: none; border-color: var(--ink); color: var(--ink); }
   .cal__state, .cal__state + .link { order: 2; margin: 6px 0 0; }
   .cal__state { flex: 1; }
@@ -178,6 +244,9 @@
   .lblock { font-size: 13px; }
   .lanecols--narrow .lblock { padding: 4px 2px 0 7px; font-size: 11px; line-height: 13px; }
   .lanecols--narrow .lblock.is-small { padding-top: 0; }
+  .lanecols--narrow .lway { font-size: 11px; line-height: 13px; }
+  .lanecols--narrow .lway__rail { left: 5px; }
+  .lanecols--narrow .lway__text { left: 15px; right: 2px; }
 
   /* The month and the sources as windows. */
   :is(.cal__month, #calSourcesSheet).is-psheet-open > :not(.psheet__head) { margin-left: 14px; margin-right: 14px; }
