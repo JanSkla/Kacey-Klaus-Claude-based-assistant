@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#08080B" />
+<title>Kacey</title>
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" href="/icons/icon-192.png" />
+<script src="/js/theme-boot.js"></script>
+<link rel="preload" href="/fonts/Handjet.ttf" as="font" type="font/ttf" crossorigin />
+<link rel="stylesheet" href="/css/login.css" />
+</head>
+<body>
+
+<!-- The password: a computer, a phone, and the display when the PIN is forgotten. -->
+<main class="gate" id="signin" hidden>
+  <svg class="gate__logo" role="img" aria-label="Kacey"><use href="/icons/logo.svg#logo"/></svg>
+  <form class="gate__form" id="form">
+    <h1>Přihlášení</h1>
+    <label class="gate__field"><span>Heslo</span>
+      <input id="password" type="password" name="password" autocomplete="current-password" maxlength="200" required />
+    </label>
+    <p class="gate__say" id="say" role="alert"></p>
+    <button type="submit" class="gate__go" id="go">Přihlásit</button>
+    <button type="button" class="gate__link" id="toPin" hidden>Zpátky na PIN</button>
+  </form>
+</main>
+
+<main class="gate" id="broken" hidden>
+  <svg class="gate__logo" role="img" aria-label="Kacey"><use href="/icons/logo.svg#logo"/></svg>
+  <div class="gate__form">
+    <h1>Kacey je zamčená</h1>
+    <p>Soubor s heslem nejde přečíst. Data jsou v pořádku, jen se teď nikdo nepřihlásí. Nové heslo nastavíš přes SSH na kaceybody, ve složce Kacey:</p>
+    <p><code>node tools/auth.mjs password</code></p>
+  </div>
+</main>
+
+<!-- The locked display by the bed: the time, and a tap brings the PIN. -->
+<main class="lock" id="lock" hidden>
+  <button type="button" class="lock__face" id="face" aria-label="Zamčeno. Klepnutím zadáš PIN.">
+    <span class="lock__time" id="time">00:00</span>
+    <span class="lock__date" id="date"></span>
+    <span class="lock__word" id="word">Zamčeno</span>
+  </button>
+  <section class="lock__pin" id="pin" aria-label="PIN" hidden>
+    <p class="lock__dots" id="dots" aria-live="polite"></p>
+    <p class="gate__say" id="pinSay" role="alert"></p>
+    <div class="lock__keys" id="keys"></div>
+    <button type="button" class="gate__link" id="toPassword">Použít heslo</button>
+  </section>
+</main>
+
+<script type="module" src="/js/login.js"></script>
+</body>
+</html>

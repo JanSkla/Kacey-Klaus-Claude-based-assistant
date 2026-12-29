@@ -38,6 +38,8 @@ import { createPresence, INTERACTION_KINDS } from './core/presence.js';
 import { createVoiceBridge } from './core/voicebridge.js';
 import * as screen from './core/screen.js';
 import { deviceRouter, makeNextUp } from './core/routes/device.js';
+import { createAuth } from './core/auth.js';
+import { authFile, createAuthStore } from './core/auth-store.js';
 
 import {
   VERSION, PORT, HOST, MODEL, EFFORT, PUBLIC_DIR,
@@ -60,6 +62,27 @@ const composePersonaFor = makePersonaComposer(persona);
 const CORE_ALLOWED_TOOLS = [...ALLOWED_TOOLS, ...CORE_TOOL_NAMES];
 
 const app = express();
+app.disable('x-powered-by');
+
+/* ---------------------------------------------------------------------------
+ * The sign-in (core/auth.js), before every route below. Without a password
+ * (tools/auth.mjs password) nothing is asked. That one had been set is kept in
+ * kacey.db too, so a lost auth.json closes Kacey instead of opening her.
+ * ------------------------------------------------------------------------- */
+
+const AUTH_MARK = 'auth:set';
+const authStore = createAuthStore(authFile({ KLAUS_DB }), {
+  wasSet: () => { try { return !PREVIEW && skeleton.db.kvGet(AUTH_MARK, false) === true; } catch { return false; } },
+});
+const auth = createAuth({
+  store: authStore,
+  pages: { login: path.join(PUBLIC_DIR, 'login.html') },
+  preview: { on: PREVIEW, key: process.env.KACEY_PREVIEW_KEY || '' },
+  wake: () => screen.wake('pointer'),
+  log,
+});
+app.use(auth.gate);
+app.use(auth.router());
 
 /* ---------------------------------------------------------------------------
  * The skeleton (core/skeleton.js). Its routes are mounted now; `platform` is
@@ -216,6 +239,7 @@ const wss = new WebSocketServer({ noServer: true });
 function onUpgrade(req, socket, head) {
   let pathname = '';
   try { pathname = new URL(req.url, 'http://localhost').pathname; } catch { /* malformed */ }
+  if (!auth.gateUpgrade(req, socket)) return;
   try { if (skeleton.handleUpgrade(req, socket, head)) return; } catch (err) { log(`upgrade ${pathname} failed: ${err?.message || err}`); }
   if (pathname !== '/ws') { socket.destroy(); return; }
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
@@ -225,6 +249,8 @@ if (loopback) loopback.on('upgrade', onUpgrade);
 
 /** One frame to every open page. */
 function broadcast(frame) {
+  /* The morning starts and the display by the bed is locked: a chime, and not a word of the brief. */
+  if (frame?.type === 'morning') auth.chime();
   const text = JSON.stringify(frame);
   for (const client of wss.clients) {
     if (client.readyState === 1) client.send(text);
@@ -395,6 +421,20 @@ try {
   log(`WARNING: plugin skeleton failed to start (${err?.stack || err}) — running without plugins`);
 }
 
+/* A password is set: remember it beside the data (see AUTH_MARK), and say what the gate does. */
+function noteAuth() {
+  const st = auth.state();
+  if (st !== 'on' || PREVIEW) return st;
+  try { if (skeleton.db.kvGet(AUTH_MARK, false) !== true) skeleton.db.kvSet(AUTH_MARK, true); } catch { /* no database: the file alone decides */ }
+  return st;
+}
+setInterval(noteAuth, 60_000).unref();
+log({
+  on: 'sign-in: on',
+  off: 'sign-in: OFF — whoever reaches this address gets in (node tools/auth.mjs password)',
+  broken: `WARNING: sign-in: ${authStore.file} cannot be read, nobody gets in (node tools/auth.mjs password)`,
+}[noteAuth()]);
+
 if (loopback) {
   loopback.on('error', (err) => log(`loopback listener failed (${err.message}) — the kiosk needs http://localhost:${PORT}`));
   loopback.listen(PORT, '127.0.0.1', () => log(`also listening on http://127.0.0.1:${PORT} (the kiosk, local tools)`));
@@ -429,6 +469,7 @@ server.listen(PORT, HOST, () => {
    process, an agent run, the lightsd listener) and kacey.db closes in
    skeleton.stop(). */
 function shutdown(code = 0) {
+  auth.stop();
   screen.stopScreen();
   for (const ws of wss.clients) ws.close();
   loopback?.close();

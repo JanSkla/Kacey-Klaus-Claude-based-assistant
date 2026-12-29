@@ -9,4 +9,6 @@
     <string name="downloads_name">Stahování</string>
     <string name="downloads_desc">Soubory stažené z Kacey: jak daleko jsou a kde je najdeš.</string>
     <string name="relay_label">Kacey: přeposílání oznámení</string>
+    <string name="lock_title">Otevřít Kacey</string>
+    <string name="lock_open">Odemknout</string>
 </resources>

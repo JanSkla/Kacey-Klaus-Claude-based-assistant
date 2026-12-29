@@ -207,7 +207,7 @@ object Relay {
             }
             val body = JSONObject().put("device", Build.MODEL).put("items", items).put("removed", removed)
 
-            val (code, answer) = try { post(Prefs.url(ctx) + "/api/notify", body.toString()) } catch (e: Exception) {
+            val (code, answer) = try { post(Prefs.url(ctx) + "/api/notify", body.toString(), Prefs.relayKey(ctx)) } catch (e: Exception) {
                 Log.i(TAG, "kaceybody unreachable (${e.message}); ${batch.size}+ waiting")
                 Prefs.noteRelay(ctx, ok = false, error = "nedostupná")
                 retryLater(ctx)
@@ -217,6 +217,13 @@ object Relay {
                Worth waiting for — the copies are kept until it has the route. */
             if (code in 500..599 || code == 404) {
                 Prefs.noteRelay(ctx, ok = false, error = if (code == 404) "server bez /api/notify" else "chyba serveru $code")
+                retryLater(ctx)
+                return
+            }
+            /* Kacey asks for a sign-in and this phone has none (yet, or any more):
+               the copies wait until the owner signs in here. */
+            if (code == 401 || code == 403) {
+                Prefs.noteRelay(ctx, ok = false, error = "přihlas se v Kacey")
                 retryLater(ctx)
                 return
             }
@@ -247,7 +254,7 @@ object Relay {
     }
 
     /** The status code, and the body of a 2xx answer (it carries `alerts`). */
-    private fun post(url: String, json: String): Pair<Int, String?> {
+    private fun post(url: String, json: String, key: String?): Pair<Int, String?> {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"
@@ -255,6 +262,8 @@ object Relay {
             c.readTimeout = 15_000
             c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            key?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+            c.instanceFollowRedirects = false                 // the key goes to Kacey and nowhere else
             c.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
             val code = c.responseCode
             val body = if (code in 200..299) try { c.inputStream.bufferedReader().use { it.readText() } } catch (e: Exception) { null } else null

@@ -12,10 +12,14 @@ import android.graphics.Canvas
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.text.TextUtils
 import android.util.Base64
 import android.view.ContextThemeWrapper
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
@@ -24,14 +28,17 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import java.io.ByteArrayOutputStream
 import org.json.JSONObject
 import org.json.JSONTokener
-import java.io.ByteArrayOutputStream
 
 /**
  * Kacey's page in a WebView — the same page the desktop and the kiosk run,
@@ -45,6 +52,7 @@ import java.io.ByteArrayOutputStream
  *  - downloads, saved to the phone's Downloads folder (Downloads.kt);
  *  - window.KaceyNative.takeShare() for a screenshot shared from another app;
  *  - back = the page's own history (its views are #hash routes);
+ *  - the fingerprint before anything shows, once somebody signed in (AppLock.kt);
  *  - window.KaceyNative.setTheme(): the page says which look it wears, so the
  *    system bars, the offline page and the launcher screen wear it too (Look.kt).
  *
@@ -59,6 +67,10 @@ abstract class WebHostActivity : Activity() {
     private var micRequest: PermissionRequest? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var backCallback: OnBackInvokedCallback? = null
+    private var cover: View? = null
+    private var asking: CancellationSignal? = null
+    private var declined = false
+    private var inFront = false
 
     /** Whether this window is the bubble — the page may want to know. */
     protected abstract val inBubble: Boolean
@@ -99,6 +111,7 @@ abstract class WebHostActivity : Activity() {
         web.webChromeClient = Chrome()
         web.setDownloadListener { url, agent, disposition, _, _ -> download(url, agent, disposition) }
 
+        if (AppLock.locked(this)) showCover()
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else web.loadUrl(Prefs.url(this) + "/#main")
     }
@@ -109,6 +122,7 @@ abstract class WebHostActivity : Activity() {
     }
 
     override fun onDestroy() {
+        asking?.cancel()
         web.destroy()
         super.onDestroy()
     }
@@ -119,7 +133,62 @@ abstract class WebHostActivity : Activity() {
     override fun onResume() {
         super.onResume()
         followLook()
+        if (AppLock.locked(this)) { showCover(); if (!declined) unlock() } else enter()
         web.evaluateJavascript("window.dispatchEvent(new Event('kacey-resume'))", null)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (inFront) { inFront = false; AppLock.left() }
+        CookieManager.getInstance().flush()          // a sign-in must survive the app being swept away
+    }
+
+    override fun onStop() {
+        super.onStop()
+        declined = false                             // the next opening asks by itself again
+    }
+
+    /* ---- the fingerprint (AppLock.kt) --------------------------------------- */
+
+    private fun enter() {
+        cover?.let { root.removeView(it) }
+        cover = null
+        web.visibility = View.VISIBLE
+        if (!inFront) { inFront = true; AppLock.entered() }
+    }
+
+    private fun unlock() {
+        if (asking != null) return
+        val signal = CancellationSignal().also { asking = it }
+        AppLock.ask(this, signal) { ok ->
+            asking = null
+            if (isDestroyed) return@ask
+            if (ok) enter() else declined = true
+        }
+    }
+
+    /** Nothing of the page behind it, not even in the list of recent apps. */
+    private fun showCover() {
+        web.visibility = View.INVISIBLE
+        if (cover != null) return
+        val dp = { n: Int -> (n * resources.displayMetrics.density).toInt() }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Look.color(this@WebHostActivity, evening, R.attr.kBg))
+            isClickable = true
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+        }
+        box.addView(ImageView(this).apply { setImageResource(R.drawable.logo); contentDescription = getString(R.string.app_name) }, LinearLayout.LayoutParams(dp(135), dp(30)))
+        box.addView(Button(this).apply {
+            text = getString(R.string.lock_open)
+            isAllCaps = false
+            setBackgroundResource(R.drawable.btn_main)
+            setTextColor(Look.color(this@WebHostActivity, evening, R.attr.kAcc))
+            setOnClickListener { declined = false; unlock() }
+        }, LinearLayout.LayoutParams(dp(220), dp(48)).apply { topMargin = dp(40) })
+        root.addView(box, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        cover = box
     }
 
     /* Behind the page and under the system bars: the page's own black, so
@@ -307,6 +376,14 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:-6px}
     private inner class Bridge {
         @JavascriptInterface fun takeShare(): String = ShareStore.take() ?: ""
         @JavascriptInterface fun isBubble(): Boolean = inBubble
+
+        /** public/js/login.js, after the password was right: this phone's key for passing notifications on. */
+        @JavascriptInterface fun setRelayKey(key: String) {
+            Prefs.setRelayKey(this@WebHostActivity, key)
+            AppLock.opened()
+            CookieManager.getInstance().flush()
+            Relay.flush(this@WebHostActivity)
+        }
 
         /** BLOB_JS below: a file the page made itself, on its way to Downloads. */
         @JavascriptInterface fun saveFile(name: String, base64: String) = Downloads.keep(this@WebHostActivity, name, base64)

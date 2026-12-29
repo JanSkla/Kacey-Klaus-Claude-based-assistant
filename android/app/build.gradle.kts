@@ -14,8 +14,8 @@ android {
         // 30: the Bubbles API as it is today (conversation shortcuts, bubble preference).
         minSdk = 30
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     buildTypes {

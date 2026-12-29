@@ -26,11 +26,24 @@ object Prefs {
         if (!s.contains("://")) s = "https://$s"
         val u = Uri.parse(s)
         if ((u.scheme != "https" && u.scheme != "http") || u.host.isNullOrEmpty()) return null
+        // The key belongs to the Kacey that gave it; another address never gets to see it.
+        if (u.host != host(ctx)) setRelayKey(ctx, null)
         prefs(ctx).edit().putString("url", s).apply()
         return s
     }
 
     fun host(ctx: Context): String? = Uri.parse(url(ctx)).host
+
+    /**
+     * What the relay shows to POST /api/notify (core/auth.js). It can do nothing
+     * else there, so it works while the app is locked. Null until somebody signs
+     * in on this phone, or when Kacey has no password.
+     */
+    fun relayKey(ctx: Context): String? = prefs(ctx).getString("relay_key", null)
+
+    fun setRelayKey(ctx: Context, key: String?) {
+        prefs(ctx).edit().putString("relay_key", key?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{20,100}")) }).apply()
+    }
 
     /** The notification relay's last attempt, for the launcher's status row. */
     fun noteRelay(ctx: Context, ok: Boolean, error: String?) {

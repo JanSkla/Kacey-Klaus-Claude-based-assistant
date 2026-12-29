@@ -31,6 +31,7 @@ import { onTheme, setThemeMode, themeInfo, themeSentence } from '../ui/theme.js'
 import { primeTTS, cancelSpeech, feedTTS, flushTTS } from '../voice/tts.js';
 import { confirmSheet, setViewNote } from '../core/plugins.js';
 import * as ui from '../sdk/ui.js';
+import { mountSecurity } from './security.js';
 
 /* The calendars Kacey 1 knew; /api/calendar/sources (the calendar plugin)
    adds any other one it holds events from. */
@@ -258,6 +259,7 @@ export function initSettings(restartSession) {
      Noc a ráno, Stav noci and Ranní checklist: the night-and-morning plugin's
      blocks in their slots. */
 
+  onEnter('controller', mountSecurity($('ctrlSecurity')));
   onEnter('controller', loadCore);
   /* Another device (or a second tab) changed them: the server's core event. */
   bus.on('settings.changed', function (p) {

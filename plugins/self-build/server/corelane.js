@@ -39,6 +39,7 @@
  *   agent            optional stand-in coding agent for tests ({ prompt, dir, report }) — no preview then
  */
 
+import { randomBytes } from 'node:crypto';
 import { query, createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, symlinkSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
@@ -131,6 +132,9 @@ export function createCoreLane(deps = {}) {
   let testAgent = typeof deps.agent === 'function' ? deps.agent : null;
 
   const PREVIEW_STATE = path.join(cfg.upgradeDir, '.preview');
+  /* The preview runs on a copy of the owner's data without a sign-in of its own: it answers only
+     to the running Kacey, which adds this key on the way (/preview, core/auth.js). */
+  const previewKey = randomBytes(24).toString('hex');
 
   let job = null;              // the one job, or null
   let run = null;              // { token, abort } of the agent run in flight
@@ -772,7 +776,7 @@ ${output.slice(-6000)}`;
       cwd: dir, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
       env: {
         ...process.env,
-        PORT: String(cfg.previewPort), KACEY_PREVIEW: '1', KLAUS_DB: db, KACEY_DB: kdb,
+        PORT: String(cfg.previewPort), HOST: '127.0.0.1', KACEY_PREVIEW: '1', KACEY_PREVIEW_KEY: previewKey, KLAUS_DB: db, KACEY_DB: kdb,
         KACEY_DATA_DIR: path.join(PREVIEW_STATE, `${job.id}-data`),
         KLAUS_CALENDARS: path.join(PREVIEW_STATE, 'no-calendars.json'),
         KLAUS_ENV_FILE: path.join(PREVIEW_STATE, 'no.env'),
@@ -845,6 +849,7 @@ ${output.slice(-6000)}`;
     request, cancel, start, refine, restorePrev, viewRev, approve, discard, switchNow,
     init, stop,
     previewUrl: () => `http://127.0.0.1:${cfg.previewPort}`,
+    previewHeaders: () => ({ 'x-kacey-preview': previewKey }),
     _test: { setAgent(fn) { testAgent = fn; }, restartPlan, git },
   };
 }

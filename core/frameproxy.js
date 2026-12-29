@@ -18,6 +18,8 @@
 
 import http from 'node:http';
 
+import { withoutSession } from './auth.js';
+
 function shim(prefix) {
   return `<base href="${prefix}/"><script>(function(){
 var P=${JSON.stringify(prefix)};
@@ -35,20 +37,29 @@ if(navigator.serviceWorker)navigator.serviceWorker.register=function(){return Pr
 })();</script>`;
 }
 
+/* Kacey's own session never leaves for another app (core/auth.js). */
+function clean(headers) {
+  const h = { ...headers };
+  if (h.cookie) { h.cookie = withoutSession(h.cookie); if (!h.cookie) delete h.cookie; }
+  delete h.authorization;
+  return h;
+}
+
 /**
  * @param {object} o
  * @param {string} o.prefix          e.g. '/lights' (no trailing slash)
  * @param {() => string} o.target    the app's base URL on loopback, e.g. 'http://127.0.0.1:8080'
  * @param {string} o.waiting         the HTML page shown while the app does not answer
+ * @param {() => object} [o.headers]  headers to add for that app
  * @returns {{ http: Function, upgrade: Function }}  Express middleware mounted at the prefix, and the WebSocket upgrade
  */
-export function makeFrameProxy({ prefix, target, waiting }) {
+export function makeFrameProxy({ prefix, target, waiting, headers: extra = () => ({}) }) {
   const SHIM = shim(prefix);
   const where = () => { const u = new URL(target()); return { host: u.hostname, port: Number(u.port) || 80 }; };
 
   function httpProxy(req, res) {
     const { host, port } = where();
-    const headers = { ...req.headers, host: `${host}:${port}`, 'accept-encoding': 'identity' };
+    const headers = { ...clean(req.headers), ...extra(), host: `${host}:${port}`, 'accept-encoding': 'identity' };
     delete headers['if-none-match'];
     delete headers['if-modified-since'];
     const out = http.request({ host, port, method: req.method, path: req.url || '/', headers }, (pr) => {
@@ -92,7 +103,7 @@ export function makeFrameProxy({ prefix, target, waiting }) {
     const pathPart = (req.url || '').slice(prefix.length) || '/';
     const out = http.request({
       host, port, method: 'GET', path: pathPart,
-      headers: { ...req.headers, host: `${host}:${port}` },
+      headers: { ...clean(req.headers), ...extra(), host: `${host}:${port}` },
     });
     out.on('upgrade', (pres, psock, phead) => {
       let lines = 'HTTP/1.1 101 Switching Protocols\r\n';

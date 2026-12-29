@@ -1,0 +1,71 @@
+/* The sign-in and the locked display (login.html). On its own, because nothing
+   else is served before somebody signs in: the tokens are those of styles.css. */
+
+@font-face { font-family: "Instrument Sans"; src: url("/fonts/InstrumentSans.ttf") format("truetype"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Handjet"; src: url("/fonts/Handjet.ttf") format("truetype"); font-weight: 100 900; font-display: block; }
+
+:root {
+  color-scheme: dark;
+  --bg: #08080B; --l2: #15151A; --l3: #2A2A32; --line2: #5C5C66;
+  --ink: #FFFFFF; --ink2: #9A9AA6; --acc: #1414FF; --err: #FF5A4F;
+  --sans: "Instrument Sans", system-ui, sans-serif;
+  --pix: "Handjet", "Instrument Sans", system-ui, sans-serif;
+}
+:root[data-theme="evening"] {
+  --bg: #0B0A09; --l2: #161615; --l3: #2C2B29; --line2: #63605A;
+  --ink: #F4ECDD; --ink2: #A5A198; --acc: #B34A12; --err: #FF4242;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; border-radius: 0; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+.gate { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px; padding: 24px; }
+.gate__logo { width: 135px; height: 30px; overflow: visible; }
+.gate__form { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 14px; }
+.gate__form h1 { margin: 0; font-size: 20px; line-height: 24px; font-weight: 600; }
+.gate__form p { margin: 0; color: var(--ink2); }
+.gate__form code { color: var(--ink); user-select: all; }
+.gate__field { display: flex; flex-direction: column; gap: 6px; }
+.gate__field span { font-size: 12px; color: var(--ink2); }
+.gate__field input { min-height: 46px; width: 100%; padding: 0 12px; font-size: 16px; background: var(--l2); border: 1px solid var(--line2); }
+.gate__say { min-height: 20px; color: var(--err) !important; }
+.gate__go { min-height: 46px; padding: 0 22px; font-weight: 600; background: var(--ink); color: var(--acc); border: 1px solid var(--ink); }
+.gate__go:hover:not(:disabled) { filter: brightness(.88); }
+.gate__go:disabled { opacity: .45; cursor: default; }
+.gate__link { min-height: 44px; padding: 0 12px; align-self: center; background: none; border: 0; color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; }
+
+.lock { height: 100%; display: flex; align-items: center; justify-content: center; gap: 8vw; padding: 24px; user-select: none; }
+.lock__face { display: flex; flex-direction: column; align-items: center; padding: 0; background: none; border: 0; }
+.lock:not(.is-open) .lock__face { width: 100%; height: 100%; justify-content: center; }
+.lock__time { font: 500 clamp(110px, 24vw, 320px)/.82 var(--pix); font-variant-numeric: tabular-nums; }
+.lock__date { margin-top: 18px; font-size: 20px; color: var(--ink2); }
+.lock__word { margin-top: 28px; padding: 4px 12px; background: var(--acc); font-size: 14px; }
+.lock.is-open .lock__time { font-size: clamp(90px, 16vw, 200px); }
+.lock.is-ringing .lock__word { animation: ring 1s steps(2, jump-none) infinite; }
+@keyframes ring { 50% { background: var(--ink); color: var(--acc); } }
+
+.lock__pin { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.lock__dots { display: flex; justify-content: center; gap: 8px; min-height: 14px; margin: 0; }
+.lock__dots i { width: 12px; height: 12px; background: var(--ink); }
+.lock__dots i.is-empty { background: var(--l3); }
+.lock__pin .gate__say { margin: 0; text-align: center; }
+.lock__keys { display: grid; grid-template-columns: repeat(3, 84px); gap: 8px; }
+.lock__keys button { height: 68px; background: var(--l2); border: 1px solid var(--l3); font: 500 34px/1 var(--pix); }
+.lock__keys button:hover { background: var(--l3); }
+.lock__keys button:active { background: var(--ink); color: var(--bg); }
+.lock__keys button.is-word { font: 500 14px/1 var(--sans); }
+.lock__keys button.is-go { background: var(--ink); color: var(--acc); border-color: var(--ink); font-weight: 600; }
+.lock__keys button:disabled { opacity: .45; cursor: default; }
+
+@media (max-width: 760px), (max-aspect-ratio: 1) {
+  .lock { flex-direction: column; gap: 28px; }
+  .lock.is-open .lock__time { font-size: 90px; }
+  .lock.is-open .lock__date { margin-top: 8px; font-size: 16px; }
+  .lock.is-open .lock__word { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .lock.is-ringing .lock__word { animation: none; } }

@@ -37,8 +37,19 @@ export function makeSocketTransport(onServer, onConn, query) {
     ws.onclose = function () {
       ws = null;
       if (dead) return;
+      signedOut();
       retry();
     };
+  }
+
+  /* A refused socket does not say why: ask, and go to the sign-in when that is it. */
+  function signedOut() {
+    fetch('/api/auth/state', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+      if (!s || dead || s.state === 'off' || s.signedIn) return;
+      dead = true;
+      clearTimeout(timer);
+      location.replace('/login?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+    }).catch(function () { /* offline, not signed out */ });
   }
 
   function retry() {

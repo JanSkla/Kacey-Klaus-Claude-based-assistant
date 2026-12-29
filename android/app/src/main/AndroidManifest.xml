@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- The fingerprint before Kacey opens (AppLock.kt). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <!-- The notification relay names each app ("Instagram", not
          com.instagram.android). Android 11+ hides other apps' labels unless
@@ -25,6 +27,8 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Kacey"
         android:enableOnBackInvokedCallback="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/no_backup"
         android:supportsRtl="false">
 
         <!-- The launcher screen: where the server is, and the switches. -->

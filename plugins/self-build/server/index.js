@@ -255,7 +255,7 @@ export async function start(ctx) {
   /* The branch's preview, framed in the comparison at /preview/ on this origin,
      not on its port (core/frameproxy.js says why). A preview process never
      serves one of its own (cfg.enabled is false there). */
-  const preview = ctx.frameProxy({ prefix: '/preview', target: lane.previewUrl, waiting: WAITING });
+  const preview = ctx.frameProxy({ prefix: '/preview', target: lane.previewUrl, waiting: WAITING, headers: lane.previewHeaders });
   r.use('/preview', (req, res) => (cfg.enabled ? preview.http(req, res) : res.status(404).end()));
 
   /* ---- service, history, health ------------------------------------------- */
