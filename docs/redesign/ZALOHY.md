@@ -2,6 +2,9 @@
 
 Rozhodnutí z 29. 12. 2026: zatím místně na disku kaceybody, šifrovaně. USB disk se přidá, až ho majitel připojí.
 
+**Zapnuté na kaceybody od 29. 12. 2026 17:27.** První záloha: 250 MB, zabírá 92 MB; zkouška obnovy prošla (`kacey.db` 32 tabulek a
+26 501 záznamů, `klaus.db` 64 a 26 263, 37 souborů pluginů). První noční běh 30. 12. v 5:30 ještě neproběhl.
+
 `tools/backup.sh` zálohuje programem [restic](https://restic.net) každý den v 5:30 do `/var/backups/kacey/restic`.
 
 | | |

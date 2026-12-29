@@ -92,7 +92,7 @@ souhlasem. Zbytky smazaných souborů na disku je potřeba přepsat; jistotu dá
 2. SSH: z domácí sítě vypnout heslo, ale nechat přihlášení klíčem jako druhou cestu dovnitř. Heslo se vypne, až
    když přihlášení klíčem prokazatelně funguje. Cesta přes Tailscale se nemění.
 3. Dvoufázové ověření na účtu, kterým se přihlašuje Tailscale: kdo ho získá, přidá si vlastní zařízení.
-4. Šifrovaná noční záloha mimo notebook. Připraveno 29. 12. 2026 (`tools/backup.sh`, [ZALOHY.md](ZALOHY.md)), zatím na stejném disku, USB disk později.
+4. Šifrovaná noční záloha mimo notebook. Běží od 29. 12. 2026 (`tools/backup.sh`, [ZALOHY.md](ZALOHY.md)), zatím na stejném disku, USB disk později.
 5. U notebooku, až to půjde: heslo do BIOSu, zákaz startu z USB, Secure Boot.
 
 ## Pořadí prací
