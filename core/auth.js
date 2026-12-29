@@ -6,7 +6,7 @@
  *   - a device's cookie (signed in with the password; a browser or the phone),
  *   - the bedside display's cookie (PIN or password; kept in memory only, so a
  *     restart locks the display),
- *   - the phone's relay key — for POST /api/notify and nothing else,
+ *   - the phone's relay key — for POST /api/notify and POST /api/location, nothing else,
  *   - the local key from auth.json (tools on this machine, run by the owner).
  * Without a password set nothing is asked (state 'off', core/auth-store.js).
  *
@@ -28,7 +28,7 @@ const WAITS = [30, 60, 120, 300];                 // seconds; the last one stays
 const FORGET_MS = 3600_000;                       // an hour without a try starts over
 const WAITER_MS = 12_000;                         // a locked display asks every 3 s
 const SEEN_EVERY_MS = 3600_000;
-const RELAY_PATHS = new Set(['/api/notify']);
+const RELAY_PATHS = new Set(['/api/notify', '/api/location']);
 
 /* What a page needs to draw the sign-in screen, and nothing that says anything about the owner. */
 const OPEN_GET = new Set(['/login', '/api/health', '/manifest.webmanifest', '/sw.js', '/css/login.css', '/js/login.js', '/js/theme-boot.js', '/js/core/sun.js', '/api/auth/state', '/api/auth/wait']);

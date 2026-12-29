@@ -39,7 +39,7 @@ app.use(auth.router());
 app.get('/api/health', (_q, r) => r.json({ ok: true }));
 app.get('/api/app', (_q, r) => r.json({ secret: 1 }));
 app.post('/api/app', (_q, r) => r.json({ ok: true }));
-app.post('/api/notify', (_q, r) => r.json({ ok: true, alerts: [] }));
+app.post(['/api/notify', '/api/location'], (_q, r) => r.json({ ok: true, alerts: [] }));
 app.get('/api/stream', (_q, r) => { r.setHeader('Content-Type', 'text/event-stream'); r.flushHeaders(); r.write('data: 1\n\n'); });
 app.get('/', (_q, r) => r.send('KACEY'));
 const server = http.createServer(app);
@@ -179,6 +179,8 @@ try {
     const p = await signIn({}, { kind: 'phone', name: 'Telefon' });
     const bearer = { authorization: `Bearer ${p.body.relay}` };
     assert.equal((await call('/api/notify', { method: 'POST', body: {}, headers: bearer })).status, 200);
+    assert.equal((await call('/api/location', { method: 'POST', body: {}, headers: bearer })).status, 200);
+    assert.equal((await call('/p/location/state', { headers: bearer })).status, 403);
     assert.equal((await call('/api/app', { headers: bearer })).status, 403);
     assert.equal((await call('/api/notify', { method: 'POST', body: {}, headers: { authorization: 'Bearer nic' } })).status, 401);
     const list = await (await call('/api/auth/devices', { cookie: p.cookie })).json();

@@ -1,0 +1,38 @@
+{
+  "id": "location",
+  "name": "Lokace a přesuny",
+  "version": "0.1.0",
+  "description": "Kde majitel je: světová lokace (kde přespává) a aktuální (byt, škola, práce…), přesuny mezi nimi od plánu po skutečný průběh, upozornění při odchodu a příchodu. Polohu posílá telefon na /api/location. Nic z toho neodchází do Googlu ani TimeTree a historie polohy se nedrží.",
+  "engines": { "kacey": "^2.0.0" },
+  "author": "Kacey",
+  "icon": "cursor",
+  "enabledByDefault": true,
+  "core": false,
+
+  "capabilities": ["db", "kv", "schedule"],
+  "provides": ["location.v1"],
+  "requires": [],
+  "enhances": ["routine.v1"],
+
+  "tools": ["app_location", "app_transfer", "app_location_reminder", "app_world_location"],
+  "builtinTools": [],
+  "frames": ["location_alert"],
+  "clientFrames": [],
+  "events": { "emits": ["location.changed"], "subscribes": ["clock.tick", "clock.day"] },
+  "jobs": [],
+  "routes": ["/api/location"],
+  "appSections": [],
+  "settings": {
+    "enabled": { "type": "boolean", "default": false, "label": "Sledovat polohu", "description": "Bez toho Kacey polohu z telefonu zahazuje." },
+    "leadMin": { "type": "integer", "default": 10, "min": 0, "max": 120, "label": "Upozornit před odchodem (minut)" },
+    "awayAfterMin": { "type": "integer", "default": 120, "min": 10, "max": 1440, "label": "Mimo známou lokaci po (minut)", "description": "Po jak dlouhé cestě bez plánu se „na cestě“ změní na „mimo známou lokaci“." },
+    "suggestBeforeSleepMin": { "type": "integer", "default": 30, "min": 0, "max": 240, "label": "Návrh světové lokace před spaním (minut)", "description": "Čas spánku je ten z rutiny." },
+    "farKm": { "type": "integer", "default": 30, "min": 1, "max": 1000, "label": "Daleko od světové lokace (km)", "description": "Od téhle vzdálenosti Kacey večer navrhne změnu, i když žádná jiná světová lokace není blíž." }
+  },
+  "surfaces": { "views": [], "blocks": [], "headerChips": [], "chatCards": [], "overlays": [], "takeovers": [], "settingsGroups": [] },
+  "persona": "persona.md",
+  "hostServices": [],
+  "sideEffects": ["notify"],
+  "devices": ["phone", "desktop", "kiosk", "bubble"],
+  "design": "pending"
+}

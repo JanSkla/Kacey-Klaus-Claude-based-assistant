@@ -208,6 +208,7 @@ Dnešní úkoly, Nastavení's Hlas rows (voice) and night rows (night-and-mornin
 | `storage` | Úložiště, files between the phone and the PC |
 | `timers` | kitchen timers |
 | `notifications` | the Android phone's relayed notifications (`/api/notify`) |
+| `location` | where the owner is, transfers, reminders on leaving and arriving; positions from the phone (`/api/location`); `location.v1` |
 | `web-search` | WebSearch / WebFetch in the chat and the sources card |
 | `lights` | lightsd: the room light, sleep signals, the sunrise; `lights.v1` |
 | `music` | nowplayingd: the mini player, the vinyl, ducking; `music.v1` |
@@ -598,7 +599,7 @@ password (none ever set, or switched off) it lets everything through, as before 
 | --- | ----- | --- |
 | a computer, the phone app | cookie `kacey_s` (HttpOnly, a year), got for the password | everything |
 | the bedside display | the same cookie, for the PIN or the password; only from the machine itself, in memory | everything but the list of devices, the password and the PIN |
-| the phone's notification relay | `Authorization: Bearer`, a key given to the app at the sign-in | `POST /api/notify` |
+| the phone's notification relay | `Authorization: Bearer`, a key given to the app at the sign-in | `POST /api/notify`, `POST /api/location` |
 | a tool on the machine | `x-kacey-local` from `auth.json`, over loopback | everything |
 
 - **`auth.json`** (mode 600) holds scrypt hashes of the password and the PIN and SHA-256 hashes of the devices' tokens.

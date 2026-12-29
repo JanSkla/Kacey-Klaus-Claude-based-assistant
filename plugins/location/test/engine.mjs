@@ -1,0 +1,125 @@
+// The rules alone (shared/engine.js): borders, leaving and arriving, plans, two hours, the evening question.
+import assert from 'node:assert/strict';
+import { EMPTY, distance, margin, onFix, onTime, placeAt, worldProposal } from '../shared/engine.js';
+
+let passed = 0;
+function test(name, fn) {
+  try { fn(); passed++; } catch (err) { process.exitCode = 1; console.error(`FAIL ${name}\n  ${err.stack}`); }
+}
+
+const T0 = Date.parse('2027-01-11T06:00:00Z');
+const at = (min) => new Date(T0 + min * 60000).toISOString();
+// Made-up places: one degree of latitude is 111 km.
+const FLAT = { place_id: 'flat', is_world: true, shape: 'point', points: [[50, 14]], radius_m: 100 };
+const SCHOOL = { place_id: 'school', is_world: false, shape: 'brush', points: [[50.05, 14], [50.052, 14]], radius_m: 50 };
+const HOME = { place_id: 'home', is_world: true, shape: 'point', points: [[50, 15.4]], radius_m: 100 };
+const places = [FLAT, SCHOOL, HOME];
+const IN = { flat: [50, 14], school: [50.051, 14], home: [50, 15.4], out: [50.02, 14] };
+
+function run(steps, { transfers = [], state = EMPTY } = {}) {
+  const log = [], list = transfers.map((t) => ({ ...t }));
+  let n = 0;
+  for (const [min, where, accuracy = 10] of steps) {
+    const p = Array.isArray(where) ? where : IN[where];
+    const r = onFix(state, { lat: p[0], lon: p[1], accuracy, at: at(min) }, { places, transfers: list, newId: () => `t${++n}` });
+    state = r.state;
+    for (const e of r.effects) {
+      log.push(e);
+      if (e.type === 'depart') {
+        const t = list.find((x) => x.transfer_id === e.transfer_id);
+        if (t) Object.assign(t, { state: 'under_way', departed_at: e.at });
+        else list.push({ transfer_id: e.transfer_id, origin: 'auto', state: 'under_way', from_id: e.from, departed_at: e.at });
+      }
+    }
+  }
+  return { state, log, list, types: log.map((e) => e.type).join(' ') };
+}
+const PLAN = { transfer_id: 'p1', level: 'day', origin: 'user', from_id: 'flat', to_id: 'school', planned_start: at(60), planned_end: at(90), state: 'planned' };
+
+test('borders: the circle, and the brush along its whole stroke', () => {
+  assert.ok(Math.abs(distance([50, 14], [51, 14]) - 111195) < 100);
+  assert.equal(placeAt([50.0008, 14], places).place_id, 'flat');      // 89 m
+  assert.equal(placeAt([50.001, 14], places), null);                  // 111 m
+  assert.equal(placeAt([50.0513, 14.0006], places).place_id, 'school'); // 43 m beside the middle of the line
+  assert.equal(placeAt([50.0513, 14.0009], places), null);            // 64 m
+  assert.equal(margin([50, 14], { place_id: 'x', shape: null }), Infinity);
+});
+
+test('leaving takes two positions and counts from the first; arriving the same', () => {
+  const r = run([[0, 'flat'], [5, 'out'], [7, 'out'], [30, 'school'], [32, 'school']]);
+  assert.equal(r.types, 'located depart arrive');
+  assert.equal(r.log[1].at, at(5));
+  assert.equal(r.log[2].at, at(30));
+  assert.deepEqual([r.state.tag, r.state.place_id, r.state.transfer_id], ['place', 'school', null]);
+});
+
+test('one stray position, a vague one and an old one change nothing', () => {
+  assert.equal(run([[0, 'flat'], [5, 'out'], [7, 'flat'], [9, 'out'], [11, 'flat']]).types, 'located');
+  assert.equal(run([[0, 'flat'], [5, 'out', 900], [7, 'out', 900]]).types, 'located');
+  assert.equal(run([[10, 'flat'], [5, 'out'], [6, 'out']]).types, 'located');
+  assert.equal(run([[0, 'flat'], [5, [50.0012, 14], 60], [7, [50.0012, 14], 60]]).types, 'located'); // 33 m outside, ±60 m
+});
+
+test('straight from one place into another', () => {
+  assert.equal(run([[0, 'flat'], [40, 'school'], [42, 'school']]).types, 'located depart arrive');
+});
+
+test('out and back in under ten minutes is no trip; longer is', () => {
+  assert.equal(run([[0, 'flat'], [5, 'out'], [6, 'out'], [9, 'flat'], [10, 'flat']]).types, 'located depart drop');
+  assert.equal(run([[0, 'flat'], [5, 'out'], [6, 'out'], [40, 'flat'], [41, 'flat']]).types, 'located depart arrive');
+});
+
+test('leaving near the plan starts the plan; far from it does not', () => {
+  assert.equal(run([[0, 'flat'], [70, 'out'], [71, 'out']], { transfers: [PLAN] }).state.transfer_id, 'p1');
+  assert.equal(run([[0, 'flat'], [20, 'out'], [21, 'out']], { transfers: [PLAN] }).state.transfer_id, 'p1');
+  assert.equal(run([[-120, 'flat'], [-100, 'out'], [-99, 'out']], { transfers: [PLAN] }).state.transfer_id, 't1');
+});
+
+test('the time: ten minutes ahead, then due, then missed; each once, and only where the plan starts', () => {
+  const here = { ...EMPTY, tag: 'place', place_id: 'flat' };
+  const types = (min, over = {}, s = here) => onTime(s, T0 + min * 60000, { transfers: [{ ...PLAN, ...over }] }).effects.map((e) => e.type).join(' ');
+  assert.equal(types(49), '');
+  assert.equal(types(50), 'lead');
+  assert.equal(types(55, { lead_at: at(50) }), '');
+  assert.equal(types(60, { lead_at: at(50) }), 'due');
+  assert.equal(types(61, { due_at: at(60) }), '');
+  assert.equal(types(60, {}, { ...here, place_id: 'school' }), '');
+  assert.equal(types(151), 'missed');
+});
+
+test('na cestě turns into mimo after two hours, stopping or not; a plan holds it until its end', () => {
+  const walk = run([[0, 'flat'], [5, 'out'], [7, 'out'], [60, 'out']]);
+  const later = (s, min, transfers) => onTime(s, T0 + min * 60000, { transfers });
+  assert.equal(later(walk.state, 124, walk.list).state.tag, 'on_way');
+  const over = later(walk.state, 125, walk.list);
+  assert.deepEqual([over.state.tag, over.state.transfer_id, over.effects[0].keep], ['away', null, false]);
+
+  const long = { ...PLAN, planned_start: at(5), planned_end: at(300) };
+  const trip = run([[0, 'flat'], [5, 'out'], [7, 'out']], { transfers: [long] });
+  assert.equal(later(trip.state, 299, trip.list).state.tag, 'on_way');
+  const late = later(trip.state, 300, trip.list);
+  assert.deepEqual([late.state.tag, late.state.transfer_id], ['away', 'p1']);
+  // arriving late still closes the planned trip
+  const end = run([[320, 'school'], [321, 'school']], { state: late.state, transfers: trip.list });
+  assert.deepEqual([end.log[0].type, end.log[0].transfer_id, end.state.tag], ['arrive', 'p1', 'place']);
+});
+
+test('the world location: a planned change comes at its end', () => {
+  const w = { ...PLAN, level: 'world', to_id: 'home' };
+  assert.equal(onTime(EMPTY, T0 + 89 * 60000, { transfers: [w] }).state.world_id, null);
+  assert.equal(onTime(EMPTY, T0 + 90 * 60000, { transfers: [w] }).state.world_id, 'home');
+});
+
+test('the evening question: nearer to another world location, or far from everything', () => {
+  const s = (where, world_id = 'flat', min = 0) => ({ ...EMPTY, world_id, last: { lat: where[0], lon: where[1], at: at(min) } });
+  const ask = (st, o = {}) => worldProposal(st, T0, { places, transfers: [], farKm: 30, ...o });
+  assert.equal(ask(s(IN.flat)), null);
+  assert.equal(ask(s(IN.school)), null);
+  assert.deepEqual(ask(s([50, 15.3])), { nearest_id: 'home' });
+  assert.deepEqual(ask(s([50.7, 13.5])), { nearest_id: null });           // the mountains: still nearer to the flat
+  assert.equal(ask(s([50.7, 13.5], 'flat', -200)), null);                  // the phone has been silent too long
+  assert.equal(ask(s([50, 15.3]), { transfers: [{ ...PLAN, level: 'world' }] }), null);
+  assert.deepEqual(ask(s([50, 14.1], null)), { nearest_id: 'flat' });
+});
+
+console.log(`location engine: ${passed} passed${process.exitCode ? ', SOME FAILED' : ''}`);

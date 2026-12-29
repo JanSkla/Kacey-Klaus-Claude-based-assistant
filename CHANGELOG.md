@@ -22,6 +22,13 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.22 — 2026-12-29
+
+- **Lokace a přesuny**, serverová část (nový plugin `location`, zadání v docs/redesign/LOKACE-NAVRH.md): světová a aktuální
+  lokace, „na cestě“ a „mimo známou lokaci“, přesuny s plánem i skutečným průběhem, upozornění při odchodu a příchodu.
+  Sledování je vypnuté; obrazovky a appka v telefonu teprve přijdou.
+- Klíč telefonu smí kromě oznámení poslat i polohu (`POST /api/location`), nic dalšího.
+
 ## KC 2.0.21 — 2026-12-29
 
 - **Displej u postele se dostane jen na Kacey** (`tools/kiosk-user.sh`): z adresní lišty prohlížeče už nejdou otevřít stránky

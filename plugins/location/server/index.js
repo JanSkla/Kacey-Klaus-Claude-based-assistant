@@ -1,0 +1,204 @@
+/* =========================================================================
+   location — server entry. docs/redesign/LOKACE-NAVRH.md is the brief.
+
+   - POST /api/location: the phone's positions, with the same key as its
+     notifications; the answer carries `alerts` to ring and nothing about places;
+   - /p/location/*: the state, places, transfers, reminders, phones (the pages);
+   - every 30 s the time alone: "za 10 minut vyraz", "měl bys vyrazit", na cestě ->
+     mimo známou lokaci, the evening proposal; at 04:00 an unanswered one = unknown;
+   - location.v1 and event location.changed carry names and ids, never coordinates.
+   ========================================================================= */
+
+import express from 'express';
+import { z } from 'zod';
+
+import { EMPTY, onFix, onTime, worldProposal } from '../shared/engine.js';
+import { makeStore } from './store.js';
+import { defineTools } from './tools.js';
+
+const ALERT_KEEP_MS = 60 * 60000;   // an alert the phone has not fetched by then is stale
+const ASK_FOR_MIN = 180;            // the evening question is asked within this long
+const Report = z.object({
+  device: z.string().min(1).max(80),
+  name: z.string().max(80).default('Telefon'),
+  fixes: z.array(z.object({
+    lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180), accuracy: z.number().min(0), at: z.union([z.string(), z.number()]),
+  })).max(500).default([]),
+  got: z.array(z.string()).max(100).default([]),   // alerts already rung
+});
+
+export async function start(ctx) {
+  const clock = () => +ctx.clock.now();
+  const nowIso = () => new Date(clock()).toISOString();
+  const store = makeStore({ db: ctx.db, kv: ctx.kv, now: clock });
+  const on = () => ctx.settings.get('enabled') === true;
+  const nameOf = (pid) => (pid && store.place(pid)?.name) || null;
+  const state = () => ({ ...EMPTY, ...store.state() });
+
+  const freshAlerts = () => store.alerts().filter((a) => clock() - Date.parse(a.at) < ALERT_KEEP_MS);
+  function alert(id, title, text) {
+    store.setAlerts([...freshAlerts().filter((a) => a.id !== id), { id, title, text, at: nowIso() }].slice(-20));
+    ctx.frames.broadcast({ type: 'location_alert', id, title, text });
+  }
+
+  /** What a page or a tool may know: names, not coordinates. */
+  function view() {
+    const s = state(), p = store.proposal();
+    const ref = (pid) => (pid && nameOf(pid) ? { place_id: pid, name: nameOf(pid) } : null);
+    return {
+      enabled: on(), tag: s.tag, since: s.since, place: ref(s.place_id), world: ref(s.world_id),
+      transfer: s.transfer_id ? store.transfer(s.transfer_id) : null, seen_at: s.last?.at || null,
+      proposal: p && p.open ? { at: p.at, nearest: ref(p.nearest_id) } : null,
+    };
+  }
+  const changed = (origin) => {
+    const v = view();
+    ctx.events.emit('location.changed', { tag: v.tag, place: v.place, world: v.world, proposal: v.proposal, origin });
+  };
+
+  /** `write`: nothing planned it, so the change gets its own record for the calendar. */
+  function setWorld(pid, { write = false } = {}) {
+    const was = state().world_id;
+    store.setState({ ...state(), world_id: pid });
+    if (write && was !== pid) store.record({ level: 'world', from_id: was && store.place(was) ? was : null, reached_id: pid, arrived_at: nowIso(), world_at: nowIso(), state: 'done' });
+    const p = store.proposal();
+    if (p && p.open) store.setProposal({ ...p, open: false });
+  }
+
+  function apply(effects) {
+    for (const e of effects) {
+      const t = e.transfer_id ? store.transfer(e.transfer_id) : null;
+      const way = t && `${nameOf(t.from_id) ? `${nameOf(t.from_id)} → ` : ''}${nameOf(t.to_id) || '?'}`;
+      if (e.type === 'depart') {
+        if (t) store.patch(t.transfer_id, { departed_at: e.at, state: 'under_way', from_id: e.from });
+        else store.record({ transfer_id: e.transfer_id, from_id: e.from, departed_at: e.at, state: 'under_way' });
+        for (const r of store.fire(e.from, 'leave')) alert(r.reminder_id, `Odcházíš: ${nameOf(e.from)}`, r.text);
+      } else if (e.type === 'arrive') {
+        if (t) store.patch(t.transfer_id, { arrived_at: e.at, reached_id: e.to, state: 'done' });
+        else store.record({ reached_id: e.to, arrived_at: e.at, state: 'done' });
+        if (t && t.level === 'world' && t.to_id === e.to && !t.world_at) { store.patch(t.transfer_id, { world_at: nowIso() }); setWorld(e.to); }
+        for (const r of store.fire(e.to, 'arrive')) alert(r.reminder_id, `Jsi tu: ${nameOf(e.to)}`, r.text);
+      } else if (e.type === 'drop') store.removeTransfer(e.transfer_id);
+      else if (e.type === 'away') { if (t && !e.keep) store.patch(t.transfer_id, { state: 'done' }); }
+      else if (e.type === 'missed') store.patch(e.transfer_id, { state: 'missed' });
+      else if (e.type === 'world') { store.patch(e.transfer_id, { world_at: nowIso() }); setWorld(e.to); }
+      else if (e.type === 'lead') {
+        store.patch(e.transfer_id, { lead_at: nowIso() });
+        alert(`${e.transfer_id}:lead`, way, `Za ${Math.max(1, Math.round((Date.parse(t.planned_start) - clock()) / 60000))} min vyraz.`);
+      } else if (e.type === 'due') { store.patch(e.transfer_id, { due_at: nowIso() }); alert(`${e.transfer_id}:due`, way, 'Měl bys vyrazit.'); }
+    }
+  }
+
+  function report(body) {
+    const b = Report.parse(body);
+    const primary = store.device(b.device, b.name);
+    if (b.got.length) store.setAlerts(store.alerts().filter((a) => !b.got.includes(a.id)));
+    if (!on() || !primary) return { track: false, alerts: [] };
+    let moved = false;
+    const fixes = b.fixes.map((f) => ({ ...f, at: new Date(f.at) }))
+      .filter((f) => !Number.isNaN(+f.at) && +f.at <= clock() + 5 * 60000).sort((x, y) => x.at - y.at);
+    for (const f of fixes) {
+      const r = onFix(state(), { ...f, at: f.at.toISOString() }, { places: store.places(), transfers: store.open(), newId: store.newId });
+      ctx.db.transaction(() => { store.setState(r.state); apply(r.effects); });
+      moved = moved || r.effects.length > 0;
+    }
+    if (moved) changed('phone');
+    return { track: true, alerts: freshAlerts().map(({ id, title, text }) => ({ id, title, text })) };
+  }
+
+  /** Minutes after midnight the owner goes to sleep: the routine's own value. */
+  const sleepMin = () => {
+    try { return (ctx.services.has('routine.v1') && Number(ctx.services.use('routine.v1').hours().sleep)) || 1350; } catch { return 1350; }
+  };
+
+  function tick() {
+    if (!on()) return;
+    const now = clock(), d = new Date(now);
+    const r = onTime(state(), now, { transfers: store.open(), leadMin: ctx.settings.get('leadMin'), awayAfterMin: ctx.settings.get('awayAfterMin') });
+    let did = r.effects.length > 0;
+    if (did) ctx.db.transaction(() => { store.setState(r.state); apply(r.effects); });
+
+    const s = state(), asked = store.proposal(), day = ctx.clock.logicalDay(d);
+    // Asked on the train, home by midnight after all: nothing left to ask.
+    if (asked && asked.open && s.world_id && s.place_id === s.world_id) { store.setProposal({ ...asked, open: false }); did = true; }
+    const since = d.getHours() * 60 + d.getMinutes() - (sleepMin() - ctx.settings.get('suggestBeforeSleepMin'));
+    if (((since % 1440) + 1440) % 1440 < ASK_FOR_MIN && asked?.day !== day) {
+      const p = worldProposal(s, now, { places: store.places(), transfers: store.open(), farKm: ctx.settings.get('farKm') });
+      if (p) {
+        store.setProposal({ day, at: nowIso(), open: true, ...p });
+        alert(`world:${day}`, 'Kde dnes spíš?', p.nearest_id ? `Vypadá to na: ${nameOf(p.nearest_id)}. Potvrď změnu světové lokace.` : 'Jsi daleko od své světové lokace. Potvrď změnu.');
+        did = true;
+      }
+    }
+    if (did) changed('time');
+  }
+
+  /** place_id, or null = unknown, or temporary { name, until? } around where the phone is now. */
+  function chooseWorld({ place_id = null, temporary = null } = {}) {
+    let pid = place_id;
+    if (temporary) {
+      const last = on() && store.state()?.last;
+      pid = store.savePlace({ name: temporary.name, until: temporary.until ?? null, is_world: true, ...(last ? { shape: 'point', points: [[last.lat, last.lon]] } : {}) }).place_id;
+    } else if (pid && !store.place(pid)?.is_world) throw new Error('to není světová lokace');
+    setWorld(pid, { write: true });
+    changed('user');
+    return view();
+  }
+
+  ctx.events.on('clock.tick', tick);
+  ctx.events.on('clock.day', () => {
+    if (store.proposal()?.open) { setWorld(null, { write: true }); changed('time'); }
+  });
+
+  const after = (v, origin = 'user') => { changed(origin); return v; };
+  const api = {
+    view, chooseWorld,
+    places: () => store.places().map(({ points, ...p }) => p),
+    transfers: (from, to) => store.transfers(from, to).map((t) => ({ ...t, from_name: nameOf(t.from_id), to_name: nameOf(t.to_id), reached_name: nameOf(t.reached_id) })),
+    plan: (raw, opts) => after(store.plan(raw, opts), opts?.origin),
+    cancel: (tid) => {
+      if (store.transfer(tid)?.state === 'under_way') throw new Error('přesun právě probíhá');
+      return after(store.removeTransfer(tid));
+    },
+    reminders: () => store.reminders().map((r) => ({ ...r, place_name: nameOf(r.place_id) })),
+    addReminder: (raw) => after(store.addReminder(raw)),
+    removeReminder: (rid) => after(store.removeReminder(rid)),
+  };
+  ctx.services.provide('location.v1', api);
+
+  const r = ctx.routes, json = express.json({ limit: '256kb' });
+  const send = (fn) => (req, res) => {
+    try { res.json({ ok: true, ...fn(req) }); }
+    catch (err) { res.status(400).json({ ok: false, error: err?.issues ? err.issues.map((i) => i.message).slice(0, 3).join('; ') : err.message }); }
+  };
+  r.post('/api/location', json, send((q) => report(q.body)));
+  r.get('/state', send(() => ({ ...view(), last: on() ? store.state()?.last || null : null })));
+  r.get('/places', send(() => ({ places: store.places() })));
+  r.post('/places', json, send((q) => ({ place: after(store.savePlace(q.body)) })));
+  r.patch('/places/:id', json, send((q) => ({ place: after(store.savePlace(q.body, q.params.id)) })));
+  r.delete('/places/:id', send((q) => { store.removePlace(q.params.id); return after({}); }));
+  r.get('/transfers', send((q) => {
+    if (Number.isNaN(Date.parse(q.query.from)) || Number.isNaN(Date.parse(q.query.to))) throw new Error('chybí from a to');
+    return { transfers: api.transfers(new Date(q.query.from).toISOString(), new Date(q.query.to).toISOString()) };
+  }));
+  r.post('/transfers', json, send((q) => ({ transfer: api.plan(q.body) })));
+  r.patch('/transfers/:id', json, send((q) => ({ transfer: api.plan(q.body, { transfer_id: q.params.id }) })));
+  r.delete('/transfers/:id', send((q) => ({ removed: api.cancel(q.params.id) })));
+  r.get('/reminders', send(() => ({ reminders: api.reminders() })));
+  r.post('/reminders', json, send((q) => ({ reminder: api.addReminder(q.body) })));
+  r.delete('/reminders/:id', send((q) => ({ removed: api.removeReminder(q.params.id) })));
+  r.post('/world', json, send((q) => chooseWorld(q.body || {})));
+  r.get('/devices', send(() => ({ devices: store.devices() })));
+  r.post('/devices/:id/primary', send((q) => { store.setPrimary(q.params.id); return { devices: store.devices() }; }));
+
+  defineTools(ctx, api, clock);
+  // Switched off: the position goes at once and a trip under way ends unfinished.
+  ctx.settings.onChange(() => {
+    const s = store.state();
+    if (on() || !s || (!s.last && s.tag === 'unknown')) return;
+    if (s.transfer_id && store.transfer(s.transfer_id)) store.patch(s.transfer_id, { state: 'done' });
+    store.setState({ ...EMPTY, world_id: s.world_id });
+    changed('user');
+  });
+  ctx.health(() => ({ ok: true, detail: on() ? `stav: ${view().tag}` : 'sledování je vypnuté' }));
+}
