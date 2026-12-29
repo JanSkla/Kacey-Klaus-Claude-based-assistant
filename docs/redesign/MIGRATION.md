@@ -252,8 +252,8 @@ folders. Not tried yet: a big download in the phone app.
 ## KC 2.0.20: the sign-in (app 1.3)
 
 **Built 2026-12-29; the owner approved the screens. Steps 0 and 1 done at 02:59 (pushed, backups, branch
-`kacey-2.0.19`), the switch by the owner at 03:01, app 1.3 in the phone at about the same time; the password is not
-set yet.** Nothing changes on kaceybody until a
+`kacey-2.0.19`), the switch by the owner at 03:01, app 1.3 in the phone at about the same time; the password and
+the PIN set by the owner by 03:04, the phone signed in at 03:04:36 with its relay key.** Nothing changes on kaceybody until a
 password is set: the switch and turning the sign-in on are two separate steps. No migration, no new package.
 
 **0. Look first** (reading only): commits Vylepšení made since `6eec47c`, and who on the host calls Kacey without a
