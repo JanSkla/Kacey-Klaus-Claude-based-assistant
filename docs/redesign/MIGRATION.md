@@ -335,7 +335,7 @@ a light, the second monitor on and off.
 
 # The display reaches Kacey and nothing else (KC 2.0.21)
 
-**Prepared 2026-12-29, not run yet.** The owner found that the address bar shows when the pointer touches the top edge, on
+**On since 2026-12-29 13:35** (the owner ran it): the rule loaded before the browser, the display holds one connection, to Kacey; the other services run. The owner's check (vinyl with Spotify, "KC", light, second monitor) is open. The owner found that the address bar shows when the pointer touches the top edge, on
 the locked display too; from there :8080 (lights) and :8081 (music) opened without the PIN. The same script now loads
 an nftables table of its own (`inet kacey_kiosk`, `/usr/local/sbin/kiosk-only-kacey`, run by `kiosk.service` before
 the browser): the user `kacey-kiosk` may connect to 127.0.0.1:8082 and nowhere else. Every closing rule names that user,
