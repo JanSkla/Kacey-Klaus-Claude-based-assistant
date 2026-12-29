@@ -74,6 +74,17 @@ background. The bubble itself stays, and the page reloads when you open it.
 If that gets annoying, set Kacey to "Unrestricted" in Settings → Apps → Kacey
 → Battery.
 
+## Signing in and the fingerprint
+
+When Kacey has a password (README of the repo, "Signing in"), the first opening asks for it. From then on the
+app asks for a fingerprint, or the phone's own PIN, each time it is opened after more than a minute away. This
+holds for the full window and the bubble (`AppLock.kt`). A phone without a screen lock does not ask.
+
+At the sign-in the app also gets a key that can only pass notifications on, so they keep coming while the app
+is locked. If the row **Čtení oznámení** says **přihlas se v Kacey**, open Kacey and sign in; nothing waiting is lost.
+A lost phone is signed out in Nastavení → Přihlášení on another device. Uninstalling the app or clearing its data
+signs it out too. The app's data is left out of Android's cloud backup.
+
 ## Sending a screenshot
 
 Take a screenshot, tap **Share**, pick **Kacey**. The bubble opens with the

@@ -1,6 +1,7 @@
 # Zabezpečení Kacey: návrh
 
-Stav 28. 12. 2026, KC 2.0.19. Nic z návrhu ještě není postavené.
+Stav 29. 12. 2026: přihlášení (část A) je postavené v KC 2.0.20 a aplikaci 1.3, zatím nenasazené. Chybí vlastní
+uživatel pro kiosk, části B a C. Postup nasazení: [MIGRATION.md](MIGRATION.md), poslední část.
 
 **Zadání:** kdo se fyzicky dostane k notebooku, nesmí se dostat k datům ani ovládat Kacey. Stejně chráněný má být
 přístup přes síť. Heslo, na mobilu otisk prstu.
@@ -24,7 +25,8 @@ přístup přes síť. Heslo, na mobilu otisk prstu.
 - **Heslo** nastavené příkazem na kaceybody, uložené jen jako otisk (scrypt). Po chybných pokusech se čeká,
   nikdy se nic nezamkne natrvalo (viz „Aby ses nezamkl venku“).
 - **Počítač:** heslo, pak si zařízení pamatuje přihlášení. Později Windows Hello (passkey přes https adresu).
-- **Mobil:** poprvé heslo, pak otisk prstu při otevření aplikace. Klíč leží v zabezpečeném úložišti telefonu.
+- **Mobil:** poprvé heslo, pak otisk prstu při otevření aplikace. Přihlášení leží v soukromém
+  úložišti aplikace a zámek hlídá obrazovku; ztracený telefon se odhlašuje na dálku.
   Bublina a sdílení projdou stejným zámkem. Potřebuje nové APK. Přeposílání oznámení má vlastní klíč zařízení,
   který umí jen oznámení odeslat, takže funguje i při zamčené aplikaci.
 - **Displej u postele:** zámek s PINem. Zamčený ukazuje jen hodiny. Neposlouchá „KC“, nečte brief, neukazuje oznámení

@@ -17,10 +17,10 @@
 <!-- The password: a computer, a phone, and the display when the PIN is forgotten. -->
 <main class="gate" id="signin" hidden>
   <svg class="gate__logo" role="img" aria-label="Kacey"><use href="/icons/logo.svg#logo"/></svg>
-  <form class="gate__form" id="form">
+  <form class="gate__form" id="form" novalidate>
     <h1>Přihlášení</h1>
     <label class="gate__field"><span>Heslo</span>
-      <input id="password" type="password" name="password" autocomplete="current-password" maxlength="200" required />
+      <input id="password" type="password" name="password" autocomplete="current-password" maxlength="200" />
     </label>
     <p class="gate__say" id="say" role="alert"></p>
     <button type="submit" class="gate__go" id="go">Přihlásit</button>

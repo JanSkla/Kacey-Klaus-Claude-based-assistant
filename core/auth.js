@@ -31,7 +31,7 @@ const SEEN_EVERY_MS = 3600_000;
 const RELAY_PATHS = new Set(['/api/notify']);
 
 /* What a page needs to draw the sign-in screen, and nothing that says anything about the owner. */
-const OPEN_GET = new Set(['/login', '/api/health', '/manifest.webmanifest', '/sw.js', '/css/login.css', '/js/login.js', '/js/theme-boot.js', '/api/auth/state', '/api/auth/wait']);
+const OPEN_GET = new Set(['/login', '/api/health', '/manifest.webmanifest', '/sw.js', '/css/login.css', '/js/login.js', '/js/theme-boot.js', '/js/core/sun.js', '/api/auth/state', '/api/auth/wait']);
 const OPEN_POST = new Set(['/api/auth/login', '/api/auth/pin', '/api/auth/touch']);
 const OPEN_FILES = /^\/(fonts|icons)\/[\w-]+(\.[\w-]+)+$/;
 

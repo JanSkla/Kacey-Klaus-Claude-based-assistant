@@ -248,3 +248,42 @@ folders. Not tried yet: a big download in the phone app.
 
 **4. Later, only when the owner says so, after a backup:** drop the old kv texts, `<app>/data/storage`,
 `<app>/data/brief-audio` and Kacey 1's `kacey_*` tables in klaus.db. That ends the way back to 2.0.18 and to Kacey 1.
+
+## KC 2.0.20: the sign-in (app 1.3)
+
+**Built 2026-12-29, not deployed; the owner approves the new screens first.** Nothing changes on kaceybody until a
+password is set: the switch and turning the sign-in on are two separate steps. No migration, no new package.
+
+**0. Look first** (reading only): commits Vylepšení made since `6eec47c`, and who on the host calls Kacey without a
+browser (`/usr/local/bin/kiosk-session`, nowplayingd, units and timers). Such a caller gets 401 once the sign-in is
+on; give it `x-kacey-local` or let it be.
+
+**1. Preparation** (Claude, with the owner's yes): push, then on kaceybody `git branch kacey-2.0.19`, copies of both
+databases (`VACUUM INTO … .bak-before-2.0.20`), check that the branch can go forward.
+
+**2. Switch** (the owner): the same command as for 2.0.19. Check: `/api/health` says 2.0.20, everything works without
+a password as before.
+
+**3. The app 1.3 in the phone** (USB, the owner's yes). It has to come before the password: app 1.2 throws away
+notifications that Kacey refuses with 401.
+
+**4. Turn it on** (the owner types; nobody else sees the password):
+
+```
+ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && node --no-warnings tools/auth.mjs password && node --no-warnings tools/auth.mjs pin"
+```
+
+**5. Check on every device:** sign in on the PC and in the phone, fingerprint after a minute away, a notification
+arrives, the display is locked and opens with the PIN and from the phone, "KC", lights, music, the preview in
+Vylepšení. Unplug the charger for 30 s: the display locks.
+
+**If anybody is locked out** (always works, SSH does not depend on Kacey):
+
+```
+ssh -t kaceybody@kaceybody "cd ~/Kacey/Kacey-Klaus-Claude-based-assistant && node --no-warnings tools/auth.mjs off"
+```
+
+**The way back:** `git switch kacey-2.0.19` and a restart. 2.0.19 does not know `auth.json`, so it asks for nothing.
+
+**6. At the notebook, afterwards:** the kiosk under its own user without access to the data (its browser runs as the
+owner of the data today), the second way in (SSH key over the home network), the file rights, then the encrypted volume.

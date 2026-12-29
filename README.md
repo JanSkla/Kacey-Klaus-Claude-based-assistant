@@ -202,6 +202,7 @@ All environment variables, all with working defaults — see `.env.example`.
 | `KACEY_NOTIFY_KEEP_DAYS`  | `30`                                   | How long the phone's relayed notifications are kept — imported once into the notifications plugin's setting |
 | `KACEY_PERSONA_PATH`      | `./persona/core.md`                    | Missing file → built-in default + warning; without `{{PLUGINS}}` the plugins' fragments are appended |
 | `KACEY_DB`                | `<dir of KLAUS_DB>/kacey.db`           | Kacey's own database (core tables + every plugin's) |
+| `KACEY_AUTH_FILE`         | `<dir of KACEY_DB>/auth.json`          | The password, the PIN and the signed-in devices (hashes only); see Signing in below |
 | `KACEY_DATA_DIR`          | the folder of `KACEY_DB`               | `plugins/<id>/` (each plugin's files) and `backups/` (kacey.db snapshots) |
 | `KACEY_PLUGINS_DIR`       | `./plugins`                            | Where the plugins are discovered          |
 | `PYTHON_BIN`              | `python`                               | Launches the MCP server                   |
@@ -225,6 +226,21 @@ All environment variables, all with working defaults — see `.env.example`.
 | `KACEY_UPGRADE_EFFORT`    | `high`                                 | Its effort                                |
 | `KACEY_RESTART_CMD`       | *(empty)*                              | How "Přepnout teď" and Pluginy → "Restartovat Kacey" restart Kacey. Empty: exit and let systemd start the new code when the unit has `Restart=always`/`on-failure`, else say to restart by hand |
 | `KACEY_UNIT`              | `kacey`                                | The systemd unit whose `Restart=` that reads |
+
+### Signing in
+
+Off until a password exists. On kaceybody, over SSH, in the app's folder, as the user Kacey runs as (no sudo):
+
+```bash
+node tools/auth.mjs password   # sets a password and turns the sign-in on; forgotten: the same again
+node tools/auth.mjs pin        # the bedside display's PIN, 6 to 12 digits
+node tools/auth.mjs status     # on or off, the signed-in devices
+node tools/auth.mjs signout    # signs every device out
+node tools/auth.mjs off        # no sign-in at all; `on` turns it back with the same password
+```
+
+It takes effect within 10 seconds, without a restart. Wrong tries only make the one who tries wait, 5 minutes at most.
+Devices, the display's lock and the password are in Nastavení → Přihlášení. How it works: ARCHITECTURE.md, "The sign-in".
 
 ### Improving the app from the chat
 

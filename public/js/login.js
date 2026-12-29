@@ -8,6 +8,8 @@
    it, and whether the morning would start now — then it plays a chime.
    ========================================================================= */
 
+import { PLACE, themeAt } from './core/sun.js';
+
 var $ = function (id) { return document.getElementById(id); };
 
 /* Where to go afterwards: a path of this site and nothing else. */
@@ -54,6 +56,17 @@ function show(id) {
   ['signin', 'broken', 'lock'].forEach(function (x) { $(x).hidden = x !== id; });
 }
 
+/* The look by the sun, as everywhere (ui/theme.js). The place of the weather is
+   not told before the sign-in, so it is the default one: minutes of difference. */
+function paintLook() {
+  if (/[?&]theme=(day|evening)\b/.test(location.search)) return;
+  var mode = null;
+  try { mode = localStorage.getItem('kacey.theme'); } catch (e) { /* private mode */ }
+  document.documentElement.setAttribute('data-theme', themeAt(Date.now(), mode || 'auto', PLACE).theme);
+}
+paintLook();
+setInterval(paintLook, 60000);
+
 /* ---- the password ---------------------------------------------------------- */
 
 function deviceName() {
@@ -67,6 +80,7 @@ function deviceName() {
 $('form').addEventListener('submit', function (ev) {
   ev.preventDefault();
   if (waitUntil > Date.now()) return;
+  if (!$('password').value) { $('say').textContent = 'Zadej heslo.'; $('password').focus(); return; }
   $('go').disabled = true;
   $('say').textContent = '';
   post('/api/auth/login', { password: $('password').value, name: deviceName(), kind: native && native.setRelayKey ? 'phone' : 'browser', kiosk: kiosk && state && state.local === true })

@@ -1,5 +1,9 @@
 # Changelog — self-build
 
+## 1.1.7 — 2026-12-29
+
+- Náhled celé aplikace má vlastní klíč a jde otevřít jen přes Kacey, takže funguje i se zapnutým přihlášením a mimo ni ne.
+
 ## 1.1.6 — 2026-12-28
 
 - Agent, který staví pluginy, má v pravidlech, kam patří záznamy, drobný stav a soubory (SKELETON-API §4.0).

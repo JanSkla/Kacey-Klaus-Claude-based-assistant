@@ -22,6 +22,16 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.20 — 2026-12-29
+
+- **Přihlášení do Kacey** (`core/auth.js`, návrh v docs/redesign/ZABEZPECENI-NAVRH.md): počítač a telefon heslem, displej
+  u postele PINem. Kontroluje se všechno, i WebSocket, adresy pluginů a požadavky ze stejného počítače.
+  Dokud heslo nenastavíš, je vypnuté a nic se nemění.
+- Zamčený displej ukazuje jen hodiny. Zamkne se po startu, bez nabíječky, bez domácí sítě a z jiného zařízení.
+- Chybné pokusy jen zdržují (nejvýš 5 minut), nikdy nezamknou natrvalo. Zapomenuté heslo: `node tools/auth.mjs password` přes SSH.
+- Nastavení → Přihlášení: přihlášená zařízení, odhlášení na dálku, změna hesla a PINu, Zamknout všechno.
+- Aplikace 1.3: otisk prstu při otevření, vlastní klíč pro přeposílání oznámení, žádná záloha dat aplikace do cloudu.
+
 ## KC 2.0.19 — 2026-12-28
 
 - **Každá věc má v datech své místo** (SKELETON-API §4.0): záznamy v tabulkách pluginu, drobný stav v `core_kv`,

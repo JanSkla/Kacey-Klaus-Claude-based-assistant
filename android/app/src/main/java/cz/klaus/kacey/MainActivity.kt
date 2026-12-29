@@ -74,6 +74,12 @@ class MainActivity : Activity() {
         followSun()
     }
 
+    /* The bubble folded away over this screen: it was never paused, but what it shows may be old. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) refresh()
+    }
+
     override fun onPause() {
         super.onPause()
         url.removeCallbacks(sunMoved)

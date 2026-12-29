@@ -38,6 +38,7 @@ plugin, its plugin is named.
 - [Who owns which state](#who-owns-which-state)
 - [The two import cycles](#the-two-import-cycles)
 - [Backend](#backend)
+  - [The sign-in](#the-sign-in)
   - [The calendar day model](#the-calendar-day-model)
   - [The routine on concrete dates](#the-routine-on-concrete-dates)
   - [The night routine (D.R.E.A.M.)](#the-night-routine-dream)
@@ -94,6 +95,7 @@ imported or accepted while Kacey runs; only a skeleton change needs the
 | `plugins/ctx.js`        | The per-plugin `ctx`: everything a plugin may touch, gated by its manifest's declarations and capabilities |
 | `plugins/llm.js`        | What the enabled plugins give a chat session: MCP servers, allow-list, built-ins, persona fragments, turn hooks |
 | `session.js`            | `KaceySession`: one WebSocket = one continuous SDK `query()`; recycled at the next turn boundary when the plugin set changes |
+| `auth.js` `auth-store.js` | The sign-in in front of every route and WebSocket, and `<data>/auth.json` it lives in (below) |
 | `core-tools.js`         | The always-on MCP server `kacey-core`: `app_read`, `layout_read`, `layout_edit` |
 | `persona.js`            | `persona/core.md` + the enabled plugins' fragments at `{{PLUGINS}}` |
 | `settings.js`           | The core settings (calendar sources, memory sections, core tool switches) |
@@ -587,6 +589,30 @@ Two things about `KaceySession` that the frame protocol does not show:
 The frame contract, the configuration table and the tool allow-list rationale are
 in [README.md](README.md) — they are reference material, not structure.
 
+### The sign-in
+
+`core/auth.js` stands before the skeleton, so plugins neither see it nor can go round it. Without a
+password (none ever set, or switched off) it lets everything through, as before KC 2.0.20.
+
+| Who | Shows | May |
+| --- | ----- | --- |
+| a computer, the phone app | cookie `kacey_s` (HttpOnly, a year), got for the password | everything |
+| the bedside display | the same cookie, for the PIN or the password; only from the machine itself, in memory | everything but the list of devices, the password and the PIN |
+| the phone's notification relay | `Authorization: Bearer`, a key given to the app at the sign-in | `POST /api/notify` |
+| a tool on the machine | `x-kacey-local` from `auth.json`, over loopback | everything |
+
+- **`auth.json`** (mode 600) holds scrypt hashes of the password and the PIN and SHA-256 hashes of the devices' tokens.
+  It is a file and not a table so that `tools/auth.mjs` works when the database does not. A file that cannot be read,
+  or is gone although a password had been set, closes Kacey (the page says which command helps), it never opens her.
+- **Wrong tries** wait: five free, then 30 s, 1, 2 and at most 5 minutes, for the address that tries. Signed-in devices
+  do not notice. `node tools/auth.mjs status | password | pin | off | on | signout` over SSH always works.
+- **The display locks itself** at a start, 30 s after the charger is gone, 5 minutes without a network, at once on
+  another network, and from Nastavení. Locked, it has no session: no "KC", no brief, no notifications. The morning
+  only rings a chime (`auth.chime`).
+- A write or a WebSocket from another site's page is refused by its `Origin`.
+
+Tests: `core/test/auth.mjs`.
+
 ### The calendar day model
 
 `GET /api/calendar` does more than read rows, and the rules are not guessable
@@ -1008,7 +1034,10 @@ back. They are listed here because no single file can enforce them.
     (`data/plugins/<id>/`), its DOM; another plugin only through services and
     events. The host refuses undeclared registrations; keep the manifest the truth.
 11. **klaus.db is klaus_memory's.** Kacey 2 never writes it; the import reads it.
-12. **Plugins change without a restart.** Anything that registers through `ctx` is
+12. **Nothing is served past the gate.** `auth.gate` is the first middleware and
+    `auth.gateUpgrade` the first line of the upgrade handler. A new open path (the
+    sign-in page's own files) is added in `core/auth.js` by name, never by a pattern.
+13. **Plugins change without a restart.** Anything that registers through `ctx` is
     released on stop; anything a plugin owns outside `ctx` (a socket, a child
     process) goes in `ctx.onStop`.
 

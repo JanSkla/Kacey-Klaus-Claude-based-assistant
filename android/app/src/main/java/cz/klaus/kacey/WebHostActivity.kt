@@ -9,6 +9,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -183,6 +184,7 @@ abstract class WebHostActivity : Activity() {
         box.addView(Button(this).apply {
             text = getString(R.string.lock_open)
             isAllCaps = false
+            typeface = Typeface.create(typeface, 600, false)
             setBackgroundResource(R.drawable.btn_main)
             setTextColor(Look.color(this@WebHostActivity, evening, R.attr.kAcc))
             setOnClickListener { declined = false; unlock() }
