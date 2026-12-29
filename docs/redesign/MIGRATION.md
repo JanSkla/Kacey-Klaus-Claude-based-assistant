@@ -251,7 +251,8 @@ folders. Not tried yet: a big download in the phone app.
 
 ## KC 2.0.20: the sign-in (app 1.3)
 
-**Built 2026-12-29, not deployed; the owner approves the new screens first.** Nothing changes on kaceybody until a
+**Built 2026-12-29; the owner approved the screens. Steps 0 and 1 done at 02:59 (pushed, backups, branch
+`kacey-2.0.19`); the switch waits for the owner.** Nothing changes on kaceybody until a
 password is set: the switch and turning the sign-in on are two separate steps. No migration, no new package.
 
 **0. Look first** (reading only): commits Vylepšení made since `6eec47c`, and who on the host calls Kacey without a
@@ -260,6 +261,12 @@ on; give it `x-kacey-local` or let it be.
 
 **1. Preparation** (Claude, with the owner's yes): push, then on kaceybody `git branch kacey-2.0.19`, copies of both
 databases (`VACUUM INTO … .bak-before-2.0.20`), check that the branch can go forward.
+
+Found 2026-12-29: no commit made there since 6eec47c. The only outside caller is nowplayingd's own page (:8081, the
+vinyl): next event, "KC poslouchá" and its voice buttons there stop once the sign-in is on, because the page sends no
+cookie. The notebook was powered off and on at 01:55; everything runs. Tried on Node 22 in bwrap on copies of the
+real databases: 18 plugins, 31 tables whole, 24,548 notifications, the gate shut after a password, 50 wrong tries end
+in a wait of 30 s, `off` opens it again; `core/test/auth.mjs` 21 of 21. The test folder was deleted.
 
 **2. Switch** (the owner): the same command as for 2.0.19. Check: `/api/health` says 2.0.20, everything works without
 a password as before.
