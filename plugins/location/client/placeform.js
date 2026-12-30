@@ -15,8 +15,11 @@ import { tick } from './windows.js';
 const R = { min: 50, max: 500, step: 10 };
 const endOf = (date) => new Date(`${date}T23:59`).toISOString();
 
-/** { el, dirty(), update(), destroy() }. onDone({ place } | { deleted } | {}) when it is over. */
-export function createPlaceForm({ k, data, map, place = null, onDone }) {
+/**
+ * { el, dirty(), update(), destroy() }. onDone({ place } | { deleted } | {}) when it is over.
+ * `at`: a new place starts as a point where the phone is ({ lat, lon }).
+ */
+export function createPlaceForm({ k, data, map, place = null, at = null, onDone }) {
   const worlds = () => data.places.filter((p) => p.is_world && !(place && p.place_id === place.place_id));
   const first = !place && !worlds().length;          // the first place is where one sleeps
   const now = data.state && data.state.world;
@@ -25,8 +28,9 @@ export function createPlaceForm({ k, data, map, place = null, onDone }) {
   const drafts = { point: null, brush: null };
   const radius = { point: POINT_M, brush: BRUSH_M };
   if (place && place.shape) { drafts[place.shape] = { shape: place.shape, points: place.points, radius_m: place.radius_m }; radius[place.shape] = place.radius_m; }
+  else if (!place && at) drafts.point = { shape: 'point', points: [[at.lat, at.lon]], radius_m: radius.point };
 
-  const name = ui.field({ label: 'Název', placeholder: 'Třeba Knihovna', maxlength: 60, value: place ? place.name : '' });
+  const name = ui.field({ label: 'Název', placeholder: at ? 'Třeba Práce' : 'Třeba Knihovna', maxlength: 60, value: place ? place.name : '' });
   const kinds = ui.field({ label: 'Hranice', control: ui.seg({ value: shape, options: [{ value: 'point', label: 'Bod' }, { value: 'brush', label: 'Štětec' }], onChange: (v) => { shape = v; paint(); } }) });
   const size = ui.field({ label: 'Poloměr', control: ui.slider({ ...R, value: radius.point, format: (v) => `${v} m`, onInput: resize, onChange: resize }) });
   const tools = ui.seg({ value: tool, label: 'Kreslení', options: [{ value: 'brush', label: 'Kreslit' }, { value: 'erase', label: 'Mazat' }], onChange: (v) => { tool = v; paint(); } });

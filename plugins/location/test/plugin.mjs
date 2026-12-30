@@ -239,6 +239,56 @@ await test('Kacey reads it and plans by name', async () => {
   assert.match(await use('app_event_place', { action: 'remove', event_id: 'ev_one1' }), /zrušená/);
 });
 
+await test('"zapiš moji lokaci jako práci": made where the phone is, and the owner is there at once', async () => {
+  const text = (r) => (typeof r === 'string' ? r : r.content[0].text);
+  const tools = [], ctx = { tools: { define: (d) => tools.push(d) } };
+  const { defineTools } = await import(pathToFileURL(path.join(PLUGIN, 'server', 'tools.js')).href);
+  defineTools(ctx, b.skel.services.use('location.v1'), () => +now, { events: () => globalThis.fakes.events });
+  const use = async (name, args = {}) => text(await tools.find((t) => t.name === name).handler(args));
+  const places = async () => (await call('GET', `${P}/places`)).places;
+
+  clock(20, 0); await phone('out', [iso(19, 55), iso(19, 58)]);
+  assert.equal((await state()).tag, 'on_way');
+  const made = await use('app_place', { action: 'here', place: 'Práce' });
+  assert.match(made, /Založila jsem lokaci „Práce“ \(100 m/);
+  assert.ok(!/50[.,]\d|14[.,]0/.test(made));
+  const work = (await places()).find((p) => p.name === 'Práce');
+  assert.deepEqual([work.is_world, work.parent_id, work.shape, work.points, work.radius_m], [false, ids.flat, 'point', [AT.out], 100]);
+  const s = await state();
+  assert.deepEqual([s.tag, s.place.name], ['place', 'Práce']);
+  const trip = (await day()).at(-1);
+  assert.deepEqual([trip.from_name, trip.reached_name, trip.departed_at, trip.arrived_at, trip.state], ['Byt', 'Práce', iso(19, 55), iso(20, 0), 'done']);
+  assert.match(await use('app_location'), /Teď: Práce/);
+  assert.match(await use('app_place', { action: 'here', place: 'práce' }), /Už tě vidím v lokaci Práce/);
+  assert.match(await use('app_place', { action: 'add', place: 'PRÁCE' }), /Nepovedlo se: lokace „Práce“ už existuje/);
+  assert.match(await use('app_place', { action: 'here', place: 'Škola' }), /má hranice jinde/);
+  assert.equal((await places()).find((p) => p.name === 'Škola').shape, 'brush');
+
+  // by name only, then renamed and deleted; a name stays unique
+  assert.match(await use('app_place', { action: 'add', place: 'Posilovna' }), /založená, zatím bez hranic/);
+  assert.equal((await places()).find((p) => p.name === 'Posilovna').shape, null);
+  assert.match(await use('app_place', { action: 'rename', place: 'posilovna', new_name: 'Fitness' }), /Přejmenováno: Posilovna → Fitness/);
+  assert.match(await use('app_place', { action: 'rename', place: 'Fitness', new_name: 'práce' }), /už existuje/);
+  assert.match(await use('app_place', { action: 'remove', place: 'Fitness' }), /„Fitness“ je smazaná\./);
+  assert.match(await use('app_place', { action: 'remove', place: 'Fitness' }), /neznám/);
+
+  // an old position is not written as a place
+  clock(20, 50);
+  const old = await call('POST', `${P}/places/here`, { name: 'Jinde' });
+  assert.deepEqual([old.status, /minut stará/.test(old.error)], [400, true]);
+  assert.equal((await places()).some((p) => p.name === 'Jinde'), false);
+
+  // a place drawn on the screen around where the phone is: there at once, and deleted again
+  const gym = [50.03, 14.05];
+  clock(20, 56); await call('POST', '/api/location', { device: 'phone-1', fixes: [iso(20, 52), iso(20, 54)].map((at) => ({ lat: gym[0], lon: gym[1], accuracy: 10, at })) });
+  assert.equal((await state()).tag, 'on_way');
+  const fit = (await call('POST', `${P}/places`, { name: 'Fitko', parent_id: ids.flat, shape: 'point', points: [gym] })).place;
+  assert.equal((await state()).place.name, 'Fitko');
+  assert.equal((await day()).at(-1).reached_name, 'Fitko');
+  assert.equal((await call('DELETE', `${P}/places/${fit.place_id}`)).removed.name, 'Fitko');
+  assert.equal((await state()).place, null);
+});
+
 await test('the evening on the train: asked once, home by midnight withdraws it', async () => {
   clock(21, 0); await phone('train', [iso(20, 0), iso(20, 59)]);
   tick(); assert.equal((await state()).proposal, null);

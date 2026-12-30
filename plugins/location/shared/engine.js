@@ -95,6 +95,27 @@ export function onFix(prev, fix, { places, transfers, newId }) {
 }
 
 /**
+ * The owner says (or has just drawn) that they are in `pid` now, at `at` (ms or ISO).
+ * Effects as onFix: from another known place `depart` and `arrive` at once, on the way
+ * or away `arrive` (ending the trip under way), from nowhere known `located`.
+ * Already there: nothing.
+ */
+export function settleAt(prev, pid, at, { places, newId }) {
+  const s = { ...EMPTY, ...prev }, when = iso(typeof at === 'number' ? at : ms(at));
+  if (s.tag === 'place' && s.place_id === pid) return { state: prev, effects: [] };
+  const effects = [];
+  const cur = s.tag === 'place' ? places.find((x) => x.place_id === s.place_id) || null : null;
+  if (cur) {
+    s.transfer_id = newId();
+    effects.push({ type: 'depart', transfer_id: s.transfer_id, planned: false, from: cur.place_id, at: when });
+  }
+  if (cur || s.tag === 'on_way' || s.tag === 'away') effects.push({ type: 'arrive', transfer_id: s.transfer_id, to: pid, at: when });
+  else effects.push({ type: 'located', to: pid, at: when });
+  Object.assign(s, { tag: 'place', place_id: pid, since: when, transfer_id: null, out: null, in: null });
+  return { state: s, effects };
+}
+
+/**
  * The time alone. Effects: `lead` / `due` { transfer_id }, `missed` { transfer_id },
  * `world` { transfer_id, to } (a planned change of the world location is due), `away` { transfer_id, keep }.
  */

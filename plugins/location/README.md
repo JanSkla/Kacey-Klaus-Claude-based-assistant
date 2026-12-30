@@ -42,6 +42,13 @@ A place: `{ place_id, name, is_world, city, parent_id, shape, points, radius_m, 
 `PUT event-places/:eventId { place_id }`, `DELETE event-places/:eventId` · `GET tiles/:z/:x/:y.png` (404 no such tile, 502 no map now) ·
 `POST world { place_id | null, temporary? { name, until? } }` · `GET devices`, `POST devices/:id/primary`
 
+`POST places/here { name, move?, is_world? }` = "I am here now": the place by its name (case aside) is made as a point around the
+phone's last position (100 m, more when the position was vaguer), or one without borders gets them here; one with borders elsewhere
+is moved only with `move: true`. The owner is then in it at once (a trip under way ends there; from another place it is a trip).
+It needs tracking on and a position younger than `STALE_MS`, and answers `{ place, made, moved, settled }`.
+A place saved by `POST`/`PATCH places` whose borders hold the phone's fresh position takes the owner in at once too, unless they
+already are in another known place. `DELETE places/:id` answers `{ removed: { name, reminders, plans } }`.
+
 Deleting a place takes its reminders, its event places and the plans that lead to it; what already happened stays, places under it
 stay on their own.
 
@@ -51,7 +58,8 @@ event place, when a new phone appears, another becomes the primary one, or track
 
 ## Service `location.v1`
 
-`view()`, `places()`, `transfers(from, to)`, `plan(raw, { origin, transfer_id })`, `cancel(id)`, `reminders()`,
+`view()`, `places()`, `placeHere(name, { move, world, origin })`, `addPlace({ name, world })`, `renamePlace(id, name)`,
+`removePlace(id)` (names are unique, case aside), `transfers(from, to)`, `plan(raw, { origin, transfer_id })`, `cancel(id)`, `reminders()`,
 `addReminder(raw)`, `removeReminder(id)`, `chooseWorld({ place_id | temporary })`, `eventPlaces(ids?)`,
 `setEventPlace(event_id, place_id, { origin })`, `removeEventPlace(event_id, { origin })`.
 
@@ -65,7 +73,10 @@ successful sync (`calendar.synced`).
 
 ## Tools
 
-`app_location`, `app_transfer`, `app_location_reminder`, `app_world_location`, `app_event_place`.
+`app_location`, `app_transfer`, `app_location_reminder`, `app_world_location`, `app_event_place`, `app_place`
+(`here` = "zapiš moji lokaci jako práci", `add` a name without borders, `rename`, `remove`).
+
+`shared/engine.js` `settleAt(state, place_id, at, { places, newId })` is the pure rule behind "here".
 
 ## Map tiles
 
@@ -112,6 +123,8 @@ event, `shared/words.js` every text that depends on the state (pure, tested).
   the map is fitted only until a hand touches it.
 - **Stale.** A phone lying still reports every 30 minutes, by an alarm Android may delay. Silence over 45 minutes (`STALE_MS`) makes
   the plate and the tag dashed and says when the phone was last heard.
+- **Somewhere new.** Mimo známou lokaci (or with no place yet) and a fresh position, the plate offers „Uložit jako lokaci“: the form
+  of a new place with its point already where the phone is. A place is renamed and deleted in its form (tap it in the list or on the map).
 - **A place being edited** survives leaving the page. Zrušit asks when something changed, closing the tab too.
 - **The evening question** opens itself once per question on each device (`asked` in the local settings), only on a visible page, not
   while somebody is typing or another window is open, never on the kiosk or in the bubble. Later it waits on the plate.
