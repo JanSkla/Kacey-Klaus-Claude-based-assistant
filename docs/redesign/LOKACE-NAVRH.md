@@ -22,7 +22,7 @@ Větev: `claude/kacey-lokace` (z `claude/kacey-signal-redesign`).
 
 ## Co jsem doplnil sám (majitel může změnit)
 
-- Poloha s přesností horší než 200 m se nepočítá. Odchod platí až po dvou polohách venku za sebou, čas odchodu je ta první.
+- Poloha s přesností horší než 200 m se nepočítá. Odchod platí až po dvou polohách venku za sebou, čas odchodu je ta první. Když už leží v jiné známé lokaci, odchod je poslední poloha v té staré, nejvýš 45 minut před příchodem.
 - Krátká vycházka bez plánu, která skončí tam, kde začala, do 10 minut, se nezapisuje.
 - Návrh změny světové lokace přijde, když je blíž jiná světová lokace, nebo když jsem dál než 30 km od té platné
   (jinak by hory nikdy návrh nedostaly).

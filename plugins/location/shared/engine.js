@@ -11,6 +11,9 @@ export const MIN = 60000;
 export const MAX_ACCURACY_M = 200;   // a worse position says nothing about a 100 m circle
 export const CONFIRM = 2;            // one stray position neither leaves nor arrives
 export const LOOP_MIN = 10;          // out and back within this is not a trip
+// A phone lying still reports every 30 minutes, by an alarm that may come late. Silence longer than this
+// (switched off for the night) says nothing about when the owner left, so a trip is not stretched over it.
+export const GAP_MIN = 45;
 export const EARLY_MIN = 60;         // leaving this much before the plan still is the plan
 export const LATE_MIN = 60;          // and this long after its end; then it did not happen
 
@@ -35,6 +38,14 @@ export function placeAt(p, places) {
   return best;
 }
 
+/**
+ * When the owner left. `out` = { at: the first position outside, n, seen: the last one
+ * inside, only when `at` already was in another place }. Then they left some time
+ * between the two and `at` is the arrival, so it is `seen`, at most GAP_MIN before.
+ * `seen` is never before the arrival in the old place: that took a position too.
+ */
+const leftAt = (out) => (out.seen ? iso(Math.max(ms(out.seen), ms(out.at) - GAP_MIN * MIN)) : out.at);
+
 function planFor(transfers, from, at) {
   return transfers
     .filter((t) => t.state === 'planned' && t.planned_start && (t.from_id === from || !t.from_id)
@@ -54,6 +65,7 @@ export function onFix(prev, fix, { places, transfers, newId }) {
   if (!Number.isFinite(at) || !(fix.accuracy <= MAX_ACCURACY_M) || (s.last && at <= ms(s.last.at))) return { state: prev, effects: [] };
   const effects = [];
   const p = [fix.lat, fix.lon];
+  const before = s.last;   // with nothing outside yet, the last position in the place
   s.last = { lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy, at: iso(at) };
   const here = placeAt(p, places);
   const cur = s.tag === 'place' ? places.find((x) => x.place_id === s.place_id) || null : null;
@@ -72,11 +84,13 @@ export function onFix(prev, fix, { places, transfers, newId }) {
     const other = here && here.place_id !== cur.place_id && margin(p, cur) > 0;
     const outside = other || margin(p, cur) > Math.min(fix.accuracy || 0, 100);
     if (!outside) { s.out = s.in = null; return { state: s, effects }; }
-    s.out = s.out ? { at: s.out.at, n: s.out.n + 1 } : { at: iso(at), n: 1 };
+    s.out = s.out ? { ...s.out, n: s.out.n + 1 } : { at: iso(at), n: 1, ...(other && before ? { seen: before.at } : {}) };
     if (s.out.n >= CONFIRM) {
+      // The plan, `since` and with it the loop and the two hours keep to the first position outside:
+      // a guess of up to GAP_MIN back must not lose a plan or make a trip of a loop.
       const plan = planFor(transfers, cur.place_id, ms(s.out.at));
       s.transfer_id = plan ? plan.transfer_id : newId();
-      effects.push({ type: 'depart', transfer_id: s.transfer_id, planned: !!plan, from: cur.place_id, at: s.out.at });
+      effects.push({ type: 'depart', transfer_id: s.transfer_id, planned: !!plan, from: cur.place_id, at: leftAt(s.out) });
       s.tag = 'on_way'; s.place_id = null; s.since = s.out.at; s.out = null;
     }
   }
@@ -85,7 +99,7 @@ export function onFix(prev, fix, { places, transfers, newId }) {
     s.in = s.in && s.in.place_id === here.place_id ? { ...s.in, n: s.in.n + 1 } : { place_id: here.place_id, at: iso(at), n: 1 };
     if (s.tag !== 'place' && s.in.n >= CONFIRM) {
       const t = transfers.find((x) => x.transfer_id === s.transfer_id);
-      const loop = s.tag === 'on_way' && t && t.origin === 'auto' && t.from_id === here.place_id && ms(s.in.at) - ms(t.departed_at) < LOOP_MIN * MIN;
+      const loop = s.tag === 'on_way' && t && t.origin === 'auto' && t.from_id === here.place_id && ms(s.in.at) - ms(s.since) < LOOP_MIN * MIN;
       effects.push(loop ? { type: 'drop', transfer_id: s.transfer_id, to: here.place_id }
         : { type: 'arrive', transfer_id: s.transfer_id, to: here.place_id, at: s.in.at });
       s.tag = 'place'; s.place_id = here.place_id; s.since = s.in.at; s.transfer_id = null; s.in = null;

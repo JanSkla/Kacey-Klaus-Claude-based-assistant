@@ -18,7 +18,10 @@ Switched **off** by default (`enabled`); until then a position from the phone is
 ## Rules
 
 `shared/engine.js` is pure (no database, no clock): `onFix` (a position), `onTime` (the 30 s tick), `worldProposal`
-(the evening question). Leaving and arriving both take two positions in a row and count from the first one.
+(the evening question). Leaving and arriving both take two positions in a row and count from the first one. When that first position outside already lies in
+another known place (a phone lying still reports every 30 minutes, the places are neighbours), it is the arrival, and the departure is
+the last position in the old place, at most 45 minutes (`GAP_MIN`) before the arrival. Which plan it was, the ten minutes of a loop
+and the time until „mimo“ always count from the first position outside.
 Tags: `place`, `on_way`, `away` (mimo známou lokaci), `unknown` (nothing seen yet).
 
 ## The phone: `POST /api/location`

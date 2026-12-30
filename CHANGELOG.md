@@ -22,6 +22,12 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.0.24 — 2026-12-30
+
+- **Přesun mezi sousedními lokacemi** (location 0.3.1) už nemá v kalendáři nulovou délku. Když telefon ležel a další poloha
+  přišla rovnou z jiné známé lokace, odchod je čas poslední polohy v té staré, nejvýš 45 minut před příchodem.
+  Přesuny zapsané dřív se nemění.
+
 ## KC 2.0.23 — 2026-12-29
 
 - **Obrazovka Lokace** (location 0.3.0, menu Doma a venku): mapa, přidání místa bodem nebo štětcem, kde bydlíš, připomenutí při

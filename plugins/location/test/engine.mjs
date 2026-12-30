@@ -16,12 +16,12 @@ const HOME = { place_id: 'home', is_world: true, shape: 'point', points: [[50, 1
 const places = [FLAT, SCHOOL, HOME];
 const IN = { flat: [50, 14], school: [50.051, 14], home: [50, 15.4], out: [50.02, 14] };
 
-function run(steps, { transfers = [], state = EMPTY } = {}) {
+function run(steps, { transfers = [], state = EMPTY, places: known = places } = {}) {
   const log = [], list = transfers.map((t) => ({ ...t }));
   let n = 0;
   for (const [min, where, accuracy = 10] of steps) {
     const p = Array.isArray(where) ? where : IN[where];
-    const r = onFix(state, { lat: p[0], lon: p[1], accuracy, at: at(min) }, { places, transfers: list, newId: () => `t${++n}` });
+    const r = onFix(state, { lat: p[0], lon: p[1], accuracy, at: at(min) }, { places: known, transfers: list, newId: () => `t${++n}` });
     state = r.state;
     for (const e of r.effects) {
       log.push(e);
@@ -92,6 +92,52 @@ test('one stray position, a vague one and an old one change nothing', () => {
 
 test('straight from one place into another', () => {
   assert.equal(run([[0, 'flat'], [40, 'school'], [42, 'school']]).types, 'located depart arrive');
+});
+
+// Two places side by side: 178 m apart, 100 m and 50 m around.
+const NEXT = [50.0016, 14];
+const beside = (steps, o = {}) => run(steps, { ...o, places: [...places, { place_id: 'next', shape: 'brush', points: [[NEXT, [50.0026, 14]]], radius_m: 50 }] });
+const ends = (r) => r.log.filter((e) => e.type === 'depart' || e.type === 'arrive').map((e) => [e.type, e.at]);
+
+test('a jump into a neighbouring place: left when last seen in the old one', () => {
+  const r = beside([[0, 'flat'], [30, 'flat'], [58, NEXT], [60, NEXT]]);
+  assert.equal(r.types, 'located depart arrive');
+  assert.deepEqual(ends(r), [['depart', at(30)], ['arrive', at(58)]]);
+  assert.deepEqual([r.state.place_id, r.state.since], ['next', at(58)]);
+  // and back again: never before the arrival there
+  assert.deepEqual(ends(beside([[90, 'flat'], [91, 'flat']], { state: r.state })), [['depart', at(60)], ['arrive', at(90)]]);
+  // a stray position there neither leaves nor counts as the last one seen
+  assert.equal(beside([[0, 'flat'], [30, NEXT], [35, 'flat'], [65, NEXT]]).types, 'located');
+  assert.deepEqual(ends(beside([[0, 'flat'], [30, NEXT], [35, 'flat'], [65, NEXT], [66, NEXT]])), [['depart', at(35)], ['arrive', at(65)]]);
+});
+
+test('a jump after a long silence claims 45 minutes at most', () => {
+  assert.deepEqual(ends(beside([[0, 'flat'], [45, NEXT], [46, NEXT]])), [['depart', at(0)], ['arrive', at(45)]]);
+  assert.deepEqual(ends(beside([[0, 'flat'], [480, NEXT], [482, NEXT]])), [['depart', at(435)], ['arrive', at(480)]]);
+});
+
+test('a position outside of everything first: the departure is that one, however long the silence', () => {
+  assert.deepEqual(ends(beside([[0, 'flat'], [30, 'out'], [32, NEXT], [33, NEXT]])), [['depart', at(30)], ['arrive', at(32)]]);
+  assert.deepEqual(ends(beside([[0, 'flat'], [480, 'out'], [482, 'out'], [500, NEXT], [501, NEXT]])), [['depart', at(480)], ['arrive', at(500)]]);
+});
+
+test('a state stored in the middle of a jump by an older version keeps the first position outside', () => {
+  const old = { ...EMPTY, tag: 'place', place_id: 'flat', since: at(0), last: { lat: NEXT[0], lon: NEXT[1], accuracy: 10, at: at(30) },
+    out: { at: at(30), n: 1 }, in: { place_id: 'next', at: at(30), n: 1 } };
+  assert.deepEqual(ends(beside([[32, NEXT]], { state: old })), [['depart', at(30)], ['arrive', at(30)]]);
+});
+
+test('the earlier departure changes neither the plan, nor a loop, nor the two hours', () => {
+  // the plan at 60 reaches from 0: last seen at -20, first outside at 5
+  const plan = beside([[-20, 'flat'], [5, NEXT], [6, NEXT]], { transfers: [PLAN] });
+  assert.deepEqual([plan.log[1].transfer_id, plan.log[1].at], ['p1', at(-20)]);
+  // through the neighbour, outside and home within ten minutes
+  const loop = beside([[0, 'flat'], [30, NEXT], [32, 'out'], [35, 'flat'], [36, 'flat']]);
+  assert.equal(loop.types, 'located depart drop');
+  const walk = beside([[0, 'flat'], [30, NEXT], [32, 'out']]);
+  assert.equal(walk.log[1].at, at(0));
+  assert.equal(onTime(walk.state, T0 + 149 * 60000, { transfers: walk.list }).state.tag, 'on_way');
+  assert.equal(onTime(walk.state, T0 + 150 * 60000, { transfers: walk.list }).state.tag, 'away');
 });
 
 test('out and back in under ten minutes is no trip; longer is', () => {

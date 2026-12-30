@@ -1,5 +1,10 @@
 # location — changelog
 
+## 0.3.1 — 2026-12-30
+
+- Přesun mezi sousedními lokacemi už nemá nulovou délku: když je první poloha venku rovnou v jiné známé lokaci, odchod je čas
+  poslední polohy v té staré, nejvýš 45 minut před příchodem. Jinak se čas odchodu nemění.
+
 ## 0.3.0 — 2026-12-29
 
 - Stránka Lokace: mapa, stav, známé lokace, kde bydlím, připomenutí a telefony. Na webu vedle sebe, v telefonu pod sebou.
