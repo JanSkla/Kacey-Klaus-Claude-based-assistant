@@ -3,6 +3,16 @@
   "name": "Počasí",
   "version": "1.0.3",
   "description": "Předpověď na logický den z Open-Meteo (bez klíče), česky v pár slovech: pro ranní obrazovku, brief a blok Počasí.",
+  "shop": {
+    "line": "Den v pár slovech",
+    "category": "home",
+    "does": [
+      "Předpověď česky, bez tabulek",
+      "Je v ranním přehledu i na ploše",
+      "Zdroj Open-Meteo, bez účtu"
+    ],
+    "order": 12
+  },
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
   "icon": "sun",

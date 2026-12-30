@@ -3,6 +3,16 @@
   "name": "Lístečky",
   "version": "1.0.3",
   "description": "Lístečky na ploše počítače: poznámky, které visí přes všechny stránky, dokud je pán nesmaže. Kacey je píše, přepisuje, maže a vrací.",
+  "shop": {
+    "line": "Poznámky, které zůstanou na očích",
+    "category": "day",
+    "does": [
+      "Visí přes všechny stránky",
+      "Kacey je napíše i přepíše",
+      "Jen na počítači"
+    ],
+    "order": 16
+  },
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
   "icon": "note",

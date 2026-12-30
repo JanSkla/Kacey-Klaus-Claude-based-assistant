@@ -1,5 +1,10 @@
 # calendar — changelog
 
+## 1.1.1 — 2026-12-30
+
+- Kalendář patří k základu Kacey a nejde vypnout.
+- Ukázka a texty pro stránku Pluginy.
+
 ## 1.1.0 — 2026-12-29
 
 - Přesuny z pluginu Lokace v rozvrhu: naplánovaný, měl bys vyrazit, vyrazil, dorazil dřív nebo

@@ -105,6 +105,7 @@ try {
   });
 
   await test('without the calendar plugin the preview is empty, not an error', async () => {
+    b.skel.host.get('calendar').manifest.core = false;   // part of the base: only a test can turn it off
     await b.skel.host.disable('calendar', { cascade: true });
     assert.equal(b.skel.services.has('calendar.v1'), false);
     assert.deepEqual(nightstore.readCalendar(new Date(), new Date(Date.now() + 86400000)), []);

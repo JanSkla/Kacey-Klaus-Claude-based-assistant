@@ -1,13 +1,23 @@
 {
   "id": "calendar",
   "name": "Kalendář",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Kalendář z klaus_memory (Google osobní/práce, TimeTree rodina): měsíc, denní pás s rutinou a úkoly, úprava a mazání událostí, nejisté události, synchronizace a pozvánky bez odpovědi. Poskytuje calendar.v1.",
+  "shop": {
+    "line": "Všechny kalendáře v jednom dni",
+    "category": "day",
+    "does": [
+      "Google i TimeTree vedle sebe",
+      "Měsíc, týden i den s rutinou a úkoly",
+      "Přesuny a místa, které vidíš jen ty"
+    ],
+    "order": 5
+  },
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
   "icon": "calendar",
   "enabledByDefault": true,
-  "core": false,
+  "core": true,
 
   "capabilities": ["db", "kv", "memory.read", "calendar.write", "process.spawn"],
   "provides": ["calendar.v1"],

@@ -51,6 +51,13 @@ var GROUPS = [
   { id: 'kacey', label: 'Kacey' }
 ];
 
+/** The menu heading a page is under (a registry.views entry), or null. */
+export function navGroup(view) {
+  var nav = view && view.meta && view.meta.nav;
+  if (!nav || nav.primary) return null;
+  return (GROUPS.filter(function (g) { return g.id === nav.group; })[0] || GROUPS.filter(function (g) { return g.id === 'more'; })[0]).label;
+}
+
 /* Insert `node` among the children of `host` that carry data-nav-order, by order. */
 function placeByOrder(host, node, order, fallbackBefore) {
   var kids = host.querySelectorAll(':scope > [data-nav-order]');

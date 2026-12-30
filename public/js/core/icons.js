@@ -32,6 +32,7 @@ export var ICONS = {
   tick: 'M-3.6,0 L-1,2.8 L3.8,-3',
   back: 'M2.5,-5 L-2.5,0 L2.5,5',
   fwd: 'M-2.5,-5 L2.5,0 L-2.5,5',
+  up: 'M0,7 L0,-6 M-5,-1 L0,-6 L5,-1',
   plus: 'M-6,0 L6,0 M0,-6 L0,6',
   x: 'M-4.5,-4.5 L4.5,4.5 M4.5,-4.5 L-4.5,4.5',
   arrow: 'M-6,0 L6,0 M1,-5 L6,0 L1,5',
@@ -53,7 +54,7 @@ export var ICONS = {
 };
 
 /* Names plugins used before the set existed. */
-var ALIAS = { calendar: 'cal', check: 'list', image: 'pic', bell: 'eye', tray: 'box', moon2: 'moon', search: 'find', settings: 'set' };
+var ALIAS = { puzzle: 'plug', calendar: 'cal', check: 'list', image: 'pic', bell: 'eye', tray: 'box', moon2: 'moon', search: 'find', settings: 'set' };
 
 var NS = 'http://www.w3.org/2000/svg';
 

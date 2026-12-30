@@ -1,19 +1,30 @@
 /* =========================================================================
-   Pluginy — the Plugins page (Kacey 2, SKELETON-API.md §3, §6, §7).
+   Pluginy — the plugin shop (Kacey 2, SKELETON-API.md §2 "shop", §3, §6, §7).
 
-   One line per plugin in the sections of the menu: its name, a few words, an
-   on/off switch and Podrobnosti. Podrobnosti is a window: the plugin's
-   settings, the tools it gives Kacey (each can be taken away), its data and
-   health, and folded under them everything it declares next to what it
-   actually registered (views, blocks, services, routes, events, frames, jobs,
-   tables with columns and row counts, kv keys, files). Import takes a .kpz,
-   installs it disabled and asks which capabilities it may have; Exportovat
-   downloads one. Odinstalovat is only for plugins that did not ship with Kacey.
+   One grid of squares, a plugin each: its picture, its name and a small square
+   that is full when it is on. There is no second list. The chosen one is on the
+   left (the phone: a page of its own, #plugins/<id>): its film, one line, three
+   things it does, one button, what turns on with it, what it may do. The texts,
+   the film and the picture come with the plugin (manifest "shop", the folder
+   shop/); a plugin without them stands there with its icon.
 
-   Turning a plugin off that others depend on is refused by the server (409);
-   the page then asks whether to turn them off too.
+   "Nastavení a podrobnosti" is a window: the plugin's settings, the tools it
+   gives Kacey (each can be taken away), its data and health, and folded under
+   them everything it declares next to what it actually registered. Exportovat
+   downloads a .kpz; Odinstalovat is only for plugins that did not ship with
+   Kacey.
 
-   The first line is the core, not a plugin: no switch, it opens Nastavení.
+   "Přidat vlastní" takes a .kpz (installed disabled; the page says what it wants
+   and the owner allows it) or a sentence for Kacey, who builds it (the plugin
+   self-build; what she is building has a tile too, client service builds.v1).
+
+   Turning a plugin on turns on what it needs (the server's cascade; the page says
+   so beforehand). Turning one off that others depend on is refused by the server
+   (409); the page then asks whether to turn them off too. The base (manifest
+   "core") has no switch.
+
+   A new installation opens here with "Co má Kacey umět?" (system.firstChoice,
+   POST /api/plugins/choose), once.
 
    The restart notice is global: whenever GET /api/system lists something
    that only applies after a restart, it offers "Restartovat Kacey"
@@ -26,51 +37,43 @@
 
 import { el, fill } from '../core/el.js';
 import * as bus from '../core/bus.js';
-import { registerView, onEnter, currentView, go } from '../ui/router.js';
+import { registerView, onEnter, onLeave, currentView, go } from '../ui/router.js';
+import { onTheme, themeInfo } from '../ui/theme.js';
 import { say } from '../ui/toast.js';
-import { registry, loadPlugins, openModal, confirmSheet, setViewNote } from '../core/plugins.js';
+import { reduceMotion } from '../core/dom.js';
+import { KIOSK, EMBED } from '../core/state.js';
+import { registry, loadPlugins, openModal, confirmSheet, setViewNote, useService } from '../core/plugins.js';
+import { submit, isOnline } from '../net/protocol.js';
+import { isPhone } from '../ui/psheet.js';
+import { navGroup } from '../ui/sidenav.js';
 import * as ui from '../sdk/ui.js';
 
 var MAX_KPZ = 20 * 1024 * 1024;
 
 var root = null;          // the view's section
-var listEl = null;        // the middle column: Kacey, Denní věci, Noc a domov, and what came later
-var sideEl = null;        // the left one: Soubory a zprávy, Kacey sama
-var changesEl = null;     // Změny, beside the list
+var sideEl = null;        // the chosen plugin, or Přidat vlastní
+var gridEl = null, footEl = null, countEl = null, chipsEl = null, findEl = null;
+var firstEl = null;       // "Co má Kacey umět?" over the whole page
 var fileInput = null;
 var plugins = [];
+var building = [];        // new plugins Kacey is building: [{ pluginId, name, stage }]
 var system = null;
+var here = false;         // the page is on screen
 var busy = Object.create(null);     // id -> true while a switch is in flight
 
-/* Where a plugin that ships with Kacey stands on the page, and its few words
-   (the manifest's description is for its window). Any other plugin is under
-   "Další" with the first clause of its description. */
-var SECTIONS = [
-  { id: 'day', title: 'Denní věci' },
-  { id: 'home', title: 'Noc a domov' },
-  { id: 'files', title: 'Soubory a zprávy', side: true },
-  { id: 'self', title: 'Kacey sama', side: true }
+/* What the left side shows: { kind: 'plugin', id } | { kind: 'add' } |
+   { kind: 'review', plugin, review, file, fresh } | { kind: 'done', id }. */
+var pane = { kind: 'plugin', id: null };
+var cat = 'all', query = '', wish = '';
+var picked = null;        // the first choice: { id: true }
+
+var CATS = [
+  { value: 'all', label: 'Vše' }, { value: 'on', label: 'Zapnuté' },
+  { value: 'day', label: 'Denní věci' }, { value: 'home', label: 'Noc a domov' },
+  { value: 'files', label: 'Soubory a zprávy' }, { value: 'self', label: 'Kacey sama' }
 ];
-var KNOWN = {
-  tasks: ['day', 'termíny, štítky, seznamy a focus'],
-  calendar: ['day', 'události a synchronizace'],
-  routine: ['day', 'jak vypadá běžný týden'],
-  journal: ['day', 'zápisy a diktování'],
-  timers: ['day', 'rychlé, vlastní a uložené'],
-  stickies: ['day', 'poznámky na ploše počítače'],
-  'night-and-morning': ['home', 'brief, pravidla, svítání'],
-  weather: ['home', 'předpověď na den'],
-  lights: ['home', 'světla v místnosti'],
-  music: ['home', 'přehrávač a ztlumení'],
-  'bedside-kiosk': ['home', 'zámek a druhý monitor'],
-  gallery: ['files', 'fotky s popisem'],
-  storage: ['files', 'soubory mezi zařízeními'],
-  whiteboards: ['files', 'plochy s Kacey'],
-  notifications: ['files', 'hlídač zpráv'],
-  voice: ['self', 'diktování a slovo KC'],
-  'web-search': ['self', 'hledání a čtení stránek'],
-  'self-build': ['self', 'nové pluginy z chatu']
-};
+/* The first choice suggests these; the plugin that builds plugins is not asked about there. */
+var FIRST = ['tasks', 'voice', 'weather', 'music'], NOT_FIRST = ['self-build'];
 
 /* ---- small helpers ---------------------------------------------------- */
 
@@ -118,13 +121,6 @@ function nameOf(id) {
 
 var SOURCE = { bundled: 'součást Kacey', imported: 'importovaný', built: 'postavila ho Kacey' };
 
-/** A few words for the line: ours, or the first clause of the plugin's own description. */
-function shortWords(p) {
-  if (KNOWN[p.id] && p.source === 'bundled') return KNOWN[p.id][1];
-  var first = String(p.description || '').split(/[:;(]|\.\s|\.$/)[0].trim();
-  return (first.length > 70 ? first.slice(0, 68).replace(/\s+\S*$/, '') + '…' : first) || SOURCE[p.source] || '';
-}
-
 function ids(list) {
   return (list || []).map(function (x) { return x && typeof x === 'object' ? (x.id || x.name || JSON.stringify(x)) : x; });
 }
@@ -169,13 +165,12 @@ function reasonLines(reasons) {
 
 /**
  * The "applies after restart" notice. reasons: [{ plugin, reason }]; an empty
- * list hides it. "Později" hides it until the list changes; the Plugins page
- * keeps the same under Změny.
+ * list hides it. "Později" hides it until the list changes; the page Pluginy
+ * keeps Restartovat Kacey under the grid.
  */
 export function showRestartBanner(reasons) {
   reasons = Array.isArray(reasons) ? reasons.filter(Boolean) : [];
   lastReasons = reasons;
-  paintChanges();
   var b = bannerEl();
   if (b.getAttribute('data-st') === 'busy') return;
   var key = reasonsKey(reasons);
@@ -184,16 +179,6 @@ export function showRestartBanner(reasons) {
   paintBanner('Změny se projeví po restartu', reasonLines(reasons), [
     ui.button({ label: 'Restartovat Kacey', kind: 'accent', onClick: askRestart }),
     ui.button({ label: 'Později', onClick: function () { dismissedKey = key; b.hidden = true; } })
-  ]);
-}
-
-function paintChanges() {
-  if (!changesEl) return;
-  fill(changesEl, [
-    lastReasons.length
-      ? [el('p.muted-3', 'Tohle se projeví po restartu:'), el('div.lines', reasonLines(lastReasons).map(function (l) { return ui.row({ title: l }); }))]
-      : el('p.muted-3', 'Některé změny se projeví po restartu. Teď žádná nečeká.'),
-    el('div.row', ui.button({ label: 'Restartovat Kacey', onClick: askRestart }))
   ]);
 }
 
@@ -245,22 +230,52 @@ async function checkSystem() {
   if (!r.ok) return;
   system = r.data;
   showRestartBanner(r.data.restartRequired || []);
+  return r.data;
 }
 
-/* ---- the list ---------------------------------------------------------- */
+/* ---- the grid ---------------------------------------------------------- */
 
-function paintNote() {
-  var all = plugins.filter(function (p) { return !p.candidate; });
-  setViewNote('plugins', all.filter(function (p) { return p.enabled; }).length + ' z ' + all.length + ' zapnuto');
+function live() { return plugins.filter(function (p) { return !p.candidate; }); }
+function byId(id) { return plugins.filter(function (p) { return p.id === id; })[0] || null; }
+function nameFor(p) { return p.name || p.id; }
+/* The version of a plugin that waits to be tried, next to the one that runs. */
+function waiting(p) { return byId(p.id + '@candidate'); }
+function broken(p) { return !p.candidate && (p.status === 'failed' || !!p.error); }
+function shopOf(p) { return p.shop || { does: [] }; }
+
+/** One line about it: its own, or the first clause of its description. */
+function lineOf(p) {
+  if (shopOf(p).line) return shopOf(p).line;
+  var first = String(p.description || '').split(/[:;(]|\.\s|\.$/)[0].trim();
+  return (first.length > 70 ? first.slice(0, 68).replace(/\s+\S*$/, '') + '…' : first) || SOURCE[p.source] || '';
+}
+
+function inOrder(a, b) {
+  var x = shopOf(a).order, y = shopOf(b).order;
+  if (x == null || y == null) { if (x !== y) return x == null ? 1 : -1; return nameFor(a).localeCompare(nameFor(b), 'cs'); }
+  return x - y || nameFor(a).localeCompare(nameFor(b), 'cs');
+}
+
+/** Everything with a tile: the plugins, and the new ones that wait to be tried. */
+function shown() {
+  return plugins.filter(function (p) { return !p.candidate || !byId(p.candidateOf); }).sort(inOrder);
+}
+
+function plain(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+
+function fits(p) {
+  if (cat === 'on' ? !p.enabled || p.candidate : cat !== 'all' && shopOf(p).category !== cat) return false;
+  var q = plain(query.trim());
+  return !q || plain([nameFor(p), lineOf(p), p.description].concat(shopOf(p).does || []).join(' ')).indexOf(q) !== -1;
 }
 
 async function refresh() {
   var r = await call('GET', '/api/plugins');
   if (!r.ok) {
     fill(sideEl, []);
-    fill(listEl, ui.empty({ text: r.status === 404
+    fill(gridEl, el('div.pgrid__none', ui.error({ text: r.status === 404
       ? 'Tahle verze serveru pluginy ještě nemá.'
-      : String(r.data.error || 'Seznam pluginů se nenačetl.') }));
+      : String(r.data.error || 'Seznam pluginů se nenačetl.'), inline: true, onRetry: refresh })));
     return;
   }
   plugins = Array.isArray(r.data.plugins) ? r.data.plugins : [];
@@ -268,93 +283,250 @@ async function refresh() {
     system = Object.assign({}, system || {}, r.data.system);
     showRestartBanner(r.data.system.restartRequired || []);
   }
-  paintNote();
-  paintList();
+  paint();
 }
 
-function group(title, rows) {
-  return rows.length ? [el('h2.sideh', title), el('div.lines', rows)] : null;
+function paint() {
+  if (!root) return;
+  var mine = live(), on = mine.filter(function (p) { return p.enabled; }).length;
+  setViewNote('plugins', on + ' z ' + mine.length + ' zapnuto');
+  countEl.textContent = on + ' z ' + mine.length;
+  var service = useService('builds.v1');
+  building = service ? service.list().filter(function (b) {
+    return b.isNew && ['queued', 'building', 'checking'].indexOf(b.stage) !== -1 && !byId(b.pluginId + '@candidate');
+  }) : [];
+  paintFirst();
+  paintGrid();
+  paintSide();
 }
 
-function paintList() {
-  if (!listEl) return;
-  // The switch or the button that was pressed keeps the focus over the redraw.
-  var at = document.activeElement, held = at && root.contains(at) && at.closest('[data-id]');
-  var heldId = held && held.getAttribute('data-id'), heldSwitch = at && at.classList.contains('switch');
+/* The day's picture or the evening's. */
+function pic(set) { return set ? set[themeInfo().theme] || set.day : null; }
 
-  var known = function (p) { return !p.candidate && p.source === 'bundled' && KNOWN[p.id]; };
-  var order = Object.keys(KNOWN);
-  var inSection = function (id) {
-    return plugins.filter(function (p) { return known(p) && KNOWN[p.id][0] === id; })
-      .sort(function (a, b) { return order.indexOf(a.id) - order.indexOf(b.id); }).map(row);
-  };
-  var byName = function (a, b) { return String(a.name || a.id).localeCompare(String(b.name || b.id), 'cs'); };
+/** The square: the plugin's picture, or its icon on the main colour. */
+function face(p, size) {
+  var src = pic(shopOf(p).picture);
+  return src ? el('img', { src: src, alt: '', draggable: 'false', decoding: 'async' })
+    : el('span.pmark', { 'aria-hidden': 'true' }, ui.icon(p.icon || 'puzzle', size));
+}
 
-  fill(sideEl, SECTIONS.filter(function (s) { return s.side; }).map(function (s) { return group(s.title, inSection(s.id)); }));
-  fill(listEl, [
-    group('Kacey', [ui.row({
-      title: 'Jádro', meta: 'chat, paměť, kalendář, nastavení. Nejde vypnout',
-      trailing: system && system.version ? 'KC ' + system.version : 'otevřít', onClick: function () { go('controller'); }
-    })]),
-    group('Ke zkoušce', plugins.filter(function (p) { return p.candidate; }).sort(byName).map(row)),
-    SECTIONS.filter(function (s) { return !s.side; }).map(function (s) { return group(s.title, inSection(s.id)); }),
-    group('Další', plugins.filter(function (p) { return !p.candidate && !known(p); }).sort(byName).map(row))
+/** The moving picture. onFail: this browser cannot play it. */
+function makeFilm(p, onFail) {
+  var v = el('video', { src: pic(shopOf(p).film), poster: pic(shopOf(p).picture), preload: 'auto', playsinline: '', disablepictureinpicture: '', tabindex: '-1', 'aria-hidden': 'true' });
+  v.muted = true; v.loop = true;
+  v.addEventListener('error', function () { onFail(v); });
+  return v;
+}
+function playFilm(v) { var r = v.play(); if (r && r.catch) r.catch(function () { /* taken away meanwhile, or not allowed: the picture stays */ }); }
+
+/* A tile that has not changed keeps its node, so nothing flickers on a redraw. */
+var tiles = new Map();
+function tile(p) {
+  var id = p.id, next = !p.candidate && waiting(p), bad = broken(p), on = !!p.enabled && !p.candidate;
+  var bar = bad ? 'Nejede' : p.candidate ? 'Ke zkoušce' : next ? 'Nová verze' : '';
+  var chosen = pane.kind !== 'add' && pane.kind !== 'review' && pane.id === id;
+  var sig = JSON.stringify([nameFor(p), on, bar, busy[id], p.icon, pic(shopOf(p).picture), pic(shopOf(p).film)]);
+  var old = tiles.get(id);
+  if (!old || old.sig !== sig) {
+    var square = el('span.ptile__pic', [face(p, 72), bar ? el('span.ptile__bar' + (bad ? '.is-err' : ''), bar) : null]);
+    var node = el('button.ptile', {
+      type: 'button', 'data-id': id, 'aria-busy': busy[id] ? 'true' : null,
+      'aria-label': nameFor(p) + ', ' + (p.candidate ? 'čeká na zkoušku' : on ? 'zapnuto' : 'vypnuto') + (bar && !p.candidate ? ', ' + bar.toLowerCase() : ''),
+      onclick: function () { open(id); }
+    }, [square, el('span.ptile__foot', [el('i' + (on ? '.is-on' : ''), { 'aria-hidden': 'true' }), el('span', nameFor(p))])]);
+    if (pic(shopOf(p).film)) previewOnHover(node, square, p);
+    old = { sig: sig, node: node };
+    tiles.set(id, old);
+  }
+  old.node.setAttribute('aria-pressed', String(chosen));
+  return old.node;
+}
+
+/* With a mouse the tile itself shows how the plugin works. */
+function previewOnHover(node, square, p) {
+  var film = null, timer = 0;
+  function stop() { clearTimeout(timer); if (film) { film.remove(); film = null; } }
+  node.addEventListener('pointerenter', function (ev) {
+    if (ev.pointerType !== 'mouse' || reduceMotion.matches || film) return;
+    timer = setTimeout(function () {
+      film = makeFilm(p, stop);
+      square.insertBefore(film, square.children[1] || null);
+      playFilm(film);
+    }, 120);
+  });
+  node.addEventListener('pointerleave', stop);
+}
+
+function paintGrid() {
+  // The tile that was pressed keeps the focus over the redraw.
+  var at = document.activeElement, held = at && gridEl.contains(at) ? at.getAttribute('data-id') : null;
+  var list = shown().filter(fits);
+  var filtered = cat !== 'all' || !!query.trim();
+  fill(gridEl, [
+    list.map(tile),
+    filtered ? null : building.map(function (b) {
+      return el('button.ptile', { type: 'button', 'data-id': '+' + b.pluginId, 'aria-label': b.name + ', Kacey ho staví', onclick: function () { go('builds'); } }, [
+        el('span.ptile__pic', el('span.pmark.pmark--build', { 'aria-hidden': 'true' }, ['Staví', el('br'), 'se'])), el('span.ptile__foot', el('span', b.name))
+      ]);
+    }),
+    filtered && !list.length ? el('div.pgrid__none', [
+      el('p', cat === 'on' && !query.trim() ? 'Zapnutý je jen základ.' : 'Takový plugin tu není. Kacey ho může postavit.'),
+      el('div.row', [
+        ui.button({ label: 'Postavit nový', onClick: function () { wish = query.trim() || wish; open('+add'); } }),
+        ui.button({ label: 'Ukázat všechny', onClick: function () { cat = 'all'; query = findEl.value = ''; chipsEl.update({ value: cat }); paintGrid(); } })
+      ])
+    ]) : el('button.ptile', { type: 'button', 'data-id': '+add', 'aria-pressed': String(pane.kind === 'add'), onclick: function () { open('+add'); } }, [
+      el('span.ptile__pic', el('span.pmark.pmark--add', { 'aria-hidden': 'true' }, ui.icon('plus', 48))), el('span.ptile__foot', el('span', 'Přidat vlastní'))
+    ])
   ]);
-
-  if (heldId) {
-    var again = root.querySelector('[data-id="' + CSS.escape(heldId) + '"]');
-    var target = again && (heldSwitch ? again.querySelector('.switch') : again.querySelector('.linkbtn'));
-    if (target) target.focus({ preventScroll: true });
+  fill(footEl, [
+    el('span', 'Základ běží vždy: chat, paměť, kalendář, nastavení'),
+    system && system.version ? el('span', 'KC ' + system.version) : null,
+    el('button.linkbtn', { type: 'button', onclick: askRestart }, 'Restartovat Kacey')
+  ]);
+  if (held) {
+    var again = gridEl.querySelector('[data-id="' + CSS.escape(held) + '"]');
+    if (again && document.activeElement !== again) again.focus({ preventScroll: true });
   }
 }
 
-function linkBtn(label, name, run, danger) {
-  return el('button.linkbtn' + (danger ? '.linkbtn--danger' : ''), { type: 'button', 'aria-label': label + ': ' + name, onclick: run }, label);
+/* Every choice is a place (#plugins/<id>): on the phone a page with a way back. */
+function open(path) { go('plugins', path ? { path: path, sub: true } : {}); }
+
+function enter(params) {
+  var path = (params && params.path) || '';
+  if (path === '+add') pane = { kind: 'add' };
+  else if (path === '+review' || path === '+done') { if (pane.kind !== path.slice(1)) { path = ''; pane = { kind: 'plugin', id: null }; } }
+  else if (path) pane = { kind: 'plugin', id: path };
+  else if (pane.kind !== 'plugin') pane = { kind: 'plugin', id: null };
+  root.setAttribute('data-pane', path ? 'side' : 'grid');
+  if (!here) { here = true; refresh(); checkSystem(); }
+  if (plugins.length) paint();
+  if (path) root.scrollTop = 0;
 }
 
-function row(p) {
-  var name = p.name || p.id;
-  var failed = !p.candidate && p.enabled && p.status === 'failed';
-  var node = ui.row({
-    title: name,
-    meta: failed || p.error ? 'nefunguje: ' + String(p.error || 'nespustil se') : shortWords(p),
-    trailing: p.candidate
-      // A candidate is compared, accepted and rejected on self-build's page.
-      ? [registry.views.has('builds') ? linkBtn('Porovnat', name, function () { go('builds'); }) : null, linkBtn('Podrobnosti', name, function () { openPlugin(p); })]
-      : [
-        ui['switch']({
-          on: !!p.enabled, label: name, disabled: !!p.core, busy: !!busy[p.id],
-          tip: p.core ? 'Součást jádra, nejde vypnout' : null,
-          onChange: function () { toggle(p); }
-        }),
-        linkBtn('Podrobnosti', name, function () { openPlugin(p); })
-      ]
-  });
-  node.setAttribute('data-id', p.id + (p.candidate ? '@candidate' : ''));
-  if (failed || p.error) node.classList.add('is-err');
-  return node;
+/* ---- the chosen plugin -------------------------------------------------- */
+
+/* The film with its pause button. The node is kept while the plugin (and the
+   look) is the same, so turning it on does not start the film again. */
+var film = { key: '', node: null };
+function filmOf(p) {
+  var src = pic(shopOf(p).film), key = p.id + ' ' + (src || pic(shopOf(p).picture) || p.icon);
+  if (film.key === key) return film.node;
+  dropFilm();
+  var box;
+  if (!src) box = el('div.pfilm', face(p, 120));
+  else {
+    var paused = reduceMotion.matches;
+    var v = makeFilm(p, function () { box.replaceChildren(face(p, 120)); box.disabled = true; });
+    box = el('button.pfilm', { type: 'button', onclick: function () { set(!paused); } }, [v, el('span.pfilm__play', { 'aria-hidden': 'true' }, ui.icon('play', 26))]);
+    var set = function (stop) {
+      paused = stop;
+      box.setAttribute('aria-label', (stop ? 'Přehrát ukázku: ' : 'Zastavit ukázku: ') + nameFor(p));
+      box.classList.toggle('is-paused', stop);
+      if (stop) v.pause(); else playFilm(v);
+    };
+    v.addEventListener('canplay', function () { if (!paused && v.paused) playFilm(v); });
+    set(paused);
+  }
+  film = { key: key, node: box };
+  return box;
+}
+function dropFilm() {
+  var v = film.node && film.node.querySelector('video');
+  if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
+  film = { key: '', node: null };
+}
+
+/** The page a plugin opens: its first one in the menu, or its first one. */
+function pageOf(id) {
+  var mine = [];
+  registry.views.forEach(function (v) { if (v.plugin === id && v.id.indexOf('@') === -1) mine.push(v); });
+  return mine.filter(function (v) { return v.meta && v.meta.nav; })[0] || mine[0] || null;
+}
+
+function paintSide() {
+  if (!sideEl) return;
+  var at = document.activeElement, had = at && sideEl.contains(at) && at.getAttribute('data-act');
+  if (pane.kind === 'add') { if (!sideEl.querySelector('.pdrop[data-build="' + canBuild() + '"]')) { dropFilm(); fill(sideEl, addPane()); } setTitle('Přidat vlastní'); return; }
+  if (pane.kind === 'review') { fill(sideEl, reviewPane()); setTitle('Než ho zapneš'); return; }
+  var p = pane.id && (byId(pane.id) || byId(pane.id + '@candidate'));
+  if (!p) {
+    p = shown()[0];
+    if (!p) { fill(sideEl, []); return; }
+    pane = { kind: 'plugin', id: p.id };
+    paintGrid();
+  }
+  if (pane.kind === 'done') { fill(sideEl, donePane(p)); setTitle('Hotovo'); return; }
+  setTitle(nameFor(p));
+  fill(sideEl, pluginPane(p));
+  if (had) {
+    var again = sideEl.querySelector('[data-act="' + had + '"]:not(:disabled)') || sideEl.querySelector('.pside__acts .btn:not(:disabled)');
+    if (again && document.activeElement !== again) again.focus({ preventScroll: true });
+  }
+}
+
+/* On the phone the header says what is open; on the web it stays Pluginy. */
+function setTitle(text) {
+  var h = document.getElementById('viewTitle');
+  if (h && currentView() === 'plugins') h.textContent = root.getAttribute('data-pane') === 'side' && isPhone() ? text : 'Pluginy';
+}
+
+function act(id, props) { return ui.button(Object.assign({ size: 'lg', data: { act: id } }, props)); }
+
+function pluginPane(p) {
+  var name = nameFor(p), on = p.enabled, bad = broken(p), page = pageOf(p.id), next = !p.candidate && waiting(p), wait = !!busy[p.id];
+  var needs = (p.needs || []).map(nameOf), users = (p.usedBy || []).map(nameOf);
+  var toBuilds = function () { go('builds'); };
+  var acts = p.candidate ? [registry.views.has('builds') ? act('try', { label: 'Vyzkoušet', kind: 'accent', onClick: toBuilds }) : null]
+    : [
+      bad ? act('on', { label: 'Zkusit znovu', kind: 'accent', busy: wait, onClick: function () { turnOn(p); } })
+        : !on ? act('on', { label: 'Zapnout', kind: 'accent', busy: wait, onClick: function () { turnOn(p); } }) : null,
+      on && !bad && page ? act('open', { label: 'Otevřít', onClick: function () { go(page.id); } }) : null,
+      on && !p.core ? act('off', { label: 'Vypnout', busy: wait, onClick: function () { setEnabled(p, false); } }) : null
+    ];
+  return [
+    filmOf(p),
+    el('h2.pside__name', name),
+    el('p.pside__line', lineOf(p)),
+    facts(shopOf(p).does),
+    acts.some(Boolean) ? el('div.pside__acts', acts) : null,
+    el('div.pside__notes', [
+      bad ? el('p.plugwin__err', 'Nejede: ' + String(p.error || 'nespustil se')) : null,
+      p.candidate ? el('p', 'Kacey ho postavila. Platí, až když ho přijmeš.') : null,
+      next ? el('p', ['Kacey má novou verzi ' + (next.version || '') + '. ', registry.views.has('builds') ? el('button.linkbtn', { type: 'button', onclick: toBuilds }, 'Porovnat') : null]) : null,
+      !on && !p.candidate && needs.length ? el('p', 'Zapne se s ním i: ' + needs.join(', ')) : null,
+      on && users.length ? el('p', 'Potřebuje ho: ' + users.join(', ')) : null,
+      p.core ? el('p', 'Patří k základu, vypnout nejde.') : null
+    ]),
+    el('p.muted-3', may(p.capabilities) + (p.version ? ' Verze ' + p.version + '.' : '')),
+    el('div', el('button.linkbtn', { type: 'button', 'data-act': 'more', onclick: function () { openPlugin(p); } }, 'Nastavení a podrobnosti'))
+  ];
+}
+
+function facts(list) {
+  return list && list.length ? el('ul.pside__facts', list.map(function (d) { return el('li', d); })) : null;
 }
 
 /* ---- on / off ---------------------------------------------------------- */
 
-async function toggle(p) {
-  if (busy[p.id] || p.core) return;
-  /* An imported plugin runs only with the capabilities the owner ticks; the
-     server needs that list (grant) with the enable request. */
-  var grant;
-  if (!p.enabled && p.source === 'imported') {
-    if ((p.capabilities || []).length) {
-      grant = await askCapabilities(p);
-      if (!grant) { paintList(); return; }
-    } else grant = [];
+/* An imported plugin runs only with what the owner allowed; the server needs
+   that list with the request, so the first time it goes through the review. */
+function turnOn(p) {
+  if (busy[p.id]) return;
+  var want = p.capabilities || [], given = p.granted || [];
+  if (p.source === 'imported' && (!given.length || want.some(function (c) { return given.indexOf(c) === -1; }))) {
+    pane = { kind: 'review', plugin: p, review: {}, file: null, fresh: false };
+    open('+review');
+    return;
   }
-  await setEnabled(p, !p.enabled, false, grant);
+  setEnabled(p, true, true);
 }
 
 async function setEnabled(p, on, cascade, grant) {
-  var name = p.name || p.id;
+  var name = nameFor(p);
   busy[p.id] = true;
-  paintList();
+  paint();
   var body = {};
   if (cascade) body.cascade = true;
   if (on && Array.isArray(grant)) body.capabilities = grant;
@@ -365,71 +537,57 @@ async function setEnabled(p, on, cascade, grant) {
     await refresh();
     var yes = await confirmSheet('Bez něj nemůžou běžet: ' + r.data.dependents.map(nameOf).join(', ') + '. Vypnou se s ním.',
       { title: 'Vypnout ' + name, ok: 'Vypnout i závislé', cancel: 'Nechat', danger: true });
-    if (yes) await setEnabled(p, false, true);
-    return;
-  }
-  if (!r.ok) {
-    say((on ? 'Zapnout ' : 'Vypnout ') + name + ' se nepovedlo: ' + why(r) + '.');
-    await refresh();
-    return;
+    return yes ? setEnabled(p, false, true) : false;
   }
   var affected = (r.data.affected || []).filter(function (id) { return id !== p.id; });
+  if (!r.ok) {
+    say((on ? 'Zapnout ' : 'Vypnout ') + name + ' se nepovedlo: ' + why(r) + '.');
+    if (affected.length) loadPlugins();
+    await refresh();
+    return false;
+  }
   say(name + (on ? ' zapnut' : ' vypnut') + (affected.length ? ', i ' + affected.map(nameOf).join(', ') : ''));
   await refresh();
   loadPlugins();
   checkSystem();
+  return true;
 }
 
-var CAP_WORDS = {
-  db: 'vlastní tabulky', kv: 'vlastní klíče', files: 'vlastní složka se soubory',
-  llm: 'volat jazykový model', 'memory.read': 'číst paměť Kacey', 'memory.write': 'zapisovat do paměti Kacey',
-  'calendar.write': 'zapisovat do kalendáře', 'notifications.read': 'číst oznámení z telefonu',
-  secrets: 'číst klíče z nastavení serveru', 'audio.speak': 'mluvit', 'audio.mic': 'poslouchat mikrofon',
-  'device.screen': 'ovládat obrazovku', schedule: 'plánované úlohy', net: 'přístup na internet',
-  'process.spawn': 'spouštět programy', 'http.public': 'přijímat data zvenku'
+/* What a plugin may do, from its manifest's capabilities (and, for a new one,
+   its side effects): [the verb, a few words more]. */
+var CAPS = {
+  db: ['ukládat si data', 'do svých tabulek'], kv: ['ukládat si data', 'do svých tabulek'], files: ['ukládat soubory', 'do své složky'],
+  llm: ['ptát se jazykového modelu', 'spotřebovává limit'], 'memory.read': ['číst paměť Kacey', 'co o tobě ví'], 'memory.write': ['zapisovat do paměti Kacey', 'co o tobě ví'],
+  'calendar.write': ['měnit tvůj kalendář', 'přidat, upravit i smazat'], 'notifications.read': ['číst oznámení z telefonu', 'i text zpráv'],
+  secrets: ['číst svoje klíče', 'uložené v nastavení serveru'], 'audio.speak': ['mluvit nahlas', 'hlasem Kacey'], 'audio.mic': ['poslouchat mikrofon', ''],
+  'device.screen': ['ovládat displej', 'rozsvítit a zhasnout'], schedule: ['spustit se v určený čas', 'i když u toho nejsi'], net: ['připojit se na internet', 'číst i posílat'],
+  'process.spawn': ['spouštět programy', 'na počítači s Kacey'], 'http.public': ['přijímat data zvenku', ''],
+  'system.restart': ['restartovat Kacey', ''], 'plugins.manage': ['měnit pluginy', '']
+};
+var EFFECTS = {
+  lights: ['ovládat světla', ''], speak: CAPS['audio.speak'], 'calendar.write': CAPS['calendar.write'], notify: ['upozornit tě', 'i na telefonu'],
+  screen: CAPS['device.screen'], llm: CAPS.llm, external: ['posílat něco ven', 'z Kacey do jiné služby']
 };
 
 function capWord(c) {
-  if (CAP_WORDS[c]) return CAP_WORDS[c];
-  if (/^host:/.test(c)) return 'mluvit se službou ' + c.slice(5);
-  return c;
+  return CAPS[c] || (/^host:/.test(c) ? ['mluvit se službou ' + c.slice(5), 'na počítači s Kacey'] : [c, '']);
 }
 
-/**
- * Which capabilities an imported plugin may have: every one it wants has to be
- * ticked before it can run. Resolves to the list, or null when it stays off.
- * `extra`: nodes under them (the import's review).
- */
-function askCapabilities(p, extra) {
-  var caps = p.capabilities || [], ticked = [];
-  return new Promise(function (resolve) {
-    var answered = false, yes = null;
-    var sheet = openModal({
-      title: extra ? 'Import pluginu' : 'Zapnout plugin',
-      mount: function (body) {
-        fill(body, [
-          el('h3.sideh', ['Projdi, co plugin chce', el('span.muted-3', (p.name || p.id) + (p.version ? ' ' + p.version : ''))]),
-          el('p.muted-3', caps.length ? 'Zaškrtni, s čím souhlasíš. Zapnout jde, až souhlasíš se vším.' : 'Nechce žádná zvláštní oprávnění.'),
-          caps.length ? el('div.lines', caps.map(function (c) {
-            return ui.row({ title: capWord(c), leading: ui.check({ on: false, label: capWord(c), onChange: function (on) {
-              ticked = ticked.filter(function (x) { return x !== c; }).concat(on ? [c] : []);
-              yes.disabled = ticked.length < caps.length;
-            } }) });
-          })) : null,
-          (p.sideEffects || []).length ? el('p.muted-3', 'Může mít vedlejší účinky: ' + p.sideEffects.join(', ') + '.') : null,
-          extra || null
-        ]);
-      },
-      actions: [
-        { label: 'Povolit a zapnout', kind: 'accent', run: function (close) { answered = true; close(); resolve(caps.filter(function (c) { return ticked.indexOf(c) >= 0; })); } },
-        { label: 'Nechat vypnutý', run: function (close) { answered = true; close(); resolve(null); } }
-      ],
-      onClose: function () { if (!answered) resolve(null); }
-    });
-    yes = sheet.el.querySelector('.btn--accent');
-    yes.disabled = caps.length > 0;
+/** Every permission once, in plain words. */
+function capList(caps, effects) {
+  var seen = {}, out = [];
+  (caps || []).map(capWord).concat((effects || []).map(function (e) { return EFFECTS[e] || [e, '']; })).forEach(function (w) {
+    if (!seen[w[0]]) { seen[w[0]] = true; out.push(w); }
   });
+  return out;
 }
+
+function may(caps) {
+  var words = capList(caps).map(function (w) { return w[0]; });
+  return words.length ? 'Smí ' + words.join(', ') + '.' : 'Žádné zvláštní oprávnění nechce.';
+}
+
+function upper(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
 /* ---- uninstall --------------------------------------------------------- */
 
@@ -571,7 +729,7 @@ function paintDetails(p, d, client, host, mounted) {
     ui.readout({ rows: [
       ['Data', dataWords(data)],
       ['Zdraví', !h ? 'plugin o něm nic neříká' : (h.ok ? 'v pořádku' : 'nefunguje') + (h.detail ? ', ' + (typeof h.detail === 'string' ? h.detail : JSON.stringify(h.detail)) : ''), h && !h.ok ? 'bad' : null],
-      ['Oprávnění', caps.length ? caps.map(capWord).join(', ') : 'žádná'],
+      ['Oprávnění', caps.length ? capList(caps).map(function (w) { return w[0]; }).join(', ') : 'žádná'],
       ['Na obrazovce', onScreenWords(client)]
     ] }),
     el('details.plugwin__all', [el('summary', 'Všechno, co plugin používá'), all]),
@@ -691,12 +849,64 @@ async function settingsBlock(p, initial, host) {
   ]);
 }
 
-/* ---- import ------------------------------------------------------------- */
+/* ---- Přidat vlastní ------------------------------------------------------ */
+
+function canBuild() { var b = byId('self-build'); return !!(b && b.status === 'running'); }
+
+function addPane() {
+  var builder = byId('self-build'), can = canBuild();
+  var area = el('textarea.input', { rows: 3, maxlength: 2000, placeholder: 'Třeba: hlídej, kdy zalít kytky', oninput: function () { wish = area.value; } });
+  area.value = wish;
+  var back = ui.button({ label: 'Zrušit', size: 'lg', onClick: function () { open(''); } });
+  return [
+    el('div.pdrop', { 'data-build': String(can) }, [
+      ui.icon('up', 44),
+      el('h2', [el('span.desk-only', 'Pusť sem soubor pluginu'), el('span.phone-only', 'Vyber soubor pluginu')]),
+      el('p.muted-3', 'Končí na .kpz. Nic se nespustí, dokud to nepovolíš.'),
+      ui.button({ label: 'Vybrat soubor', kind: 'accent', size: 'lg', onClick: function () { fileInput.click(); } })
+    ]),
+    el('h3.sideh', 'Nebo ho nech postavit Kacey'),
+    can ? el('form.pside__wish', { onsubmit: function (ev) {
+      ev.preventDefault();
+      var text = area.value.trim();
+      if (!text) { area.focus(); return; }
+      if (!isOnline()) { say('Kacey teď není připojená, zkus to za chvíli.'); return; }
+      wish = '';
+      area.value = '';
+      go('main');
+      submit('Postav mi nový plugin: ' + text);
+    } }, [
+      el('label.field', [el('span.field__cap', 'Co má plugin umět'), area]),
+      el('div.row', [ui.button({ label: 'Postavit', size: 'lg', submit: true }), back])
+    ]) : [
+      el('p.muted-3', 'Pluginy staví Vylepšování a to teď neběží.'),
+      el('div.row', [builder ? ui.button({ label: 'Ukázat Vylepšování', size: 'lg', onClick: function () { open('self-build'); } }) : null, back])
+    ]
+  ];
+}
+
+/* A file dropped anywhere on the page. */
+function takeDrops() {
+  var isFile = function (ev) { return ev.dataTransfer && [].indexOf.call(ev.dataTransfer.types || [], 'Files') !== -1; };
+  root.addEventListener('dragover', function (ev) {
+    if (!isFile(ev) || root.hasAttribute('data-first')) return;
+    ev.preventDefault();
+    if (pane.kind !== 'add') open('+add');
+    root.classList.add('is-drop');
+  });
+  root.addEventListener('dragleave', function (ev) { if (!ev.relatedTarget || !root.contains(ev.relatedTarget)) root.classList.remove('is-drop'); });
+  root.addEventListener('drop', function (ev) {
+    root.classList.remove('is-drop');
+    if (!isFile(ev)) return;
+    ev.preventDefault();
+    importFile(ev.dataTransfer.files[0]);
+  });
+}
 
 function importFailed(fileName, text, retry) {
   openModal({
-    title: 'Import pluginu',
-    mount: function (body) { fill(body, [el('h3.sideh', fileName + ' se nepodařilo importovat'), el('p.plugwin__err', String(text))]); },
+    title: 'Přidat plugin',
+    mount: function (body) { fill(body, [el('h3.sideh', fileName + ' nejde přidat'), el('p.plugwin__err', String(text))]); },
     actions: (retry ? [{ label: retry.label, kind: 'danger', run: function (close) { close(); retry.run(); } }] : []).concat([{ label: 'Zavřít', kind: retry ? '' : 'accent' }])
   });
 }
@@ -704,7 +914,7 @@ function importFailed(fileName, text, retry) {
 async function importFile(file, cascade) {
   if (!file) return;
   if (file.size > MAX_KPZ) { importFailed(file.name, 'Balíček je větší než 20 MB.'); return; }
-  say('Importuji ' + file.name);
+  say('Čtu ' + file.name);
   var buf;
   try { buf = await file.arrayBuffer(); } catch (e) { importFailed(file.name, 'Soubor se nepodařilo přečíst.'); return; }
   var r = await call('POST', '/api/plugins/import' + (cascade ? '?cascade=1' : ''), undefined, buf);
@@ -714,25 +924,101 @@ async function importFile(file, cascade) {
     return;
   }
   if (!r.ok) { importFailed(file.name, r.data.error || 'Import se nepovedl (' + r.status + ').'); return; }
-  await refresh();
-  checkSystem();
 
   // Installed, but off: what it wants, and whether to turn it on.
   var got = r.data.plugin && typeof r.data.plugin === 'object' ? r.data.plugin : { id: r.data.plugin };
-  var p = plugins.filter(function (x) { return x.id === got.id && !x.candidate; })[0] || got;
-  var rv = r.data.review || {}, files = rv.files || [];
-  var total = files.reduce(function (s, f) { return s + (Number(f.bytes) || 0); }, 0);
-  var grant = await askCapabilities(Object.assign({}, p, { capabilities: rv.capabilities || p.capabilities, sideEffects: rv.sideEffects || p.sideEffects }), [
-    ui.readout({ rows: [
-      ['Nástroje pro Kacey', listOrDash(ids(rv.tools))],
-      ['Adresy', listOrDash(rv.routes)],
-      ['Soubory', count(files.length, 'soubor', 'soubory', 'souborů') + ', ' + bytes(total)]
-    ] }),
-    files.length ? el('details.plugwin__all', [el('summary', 'Seznam souborů'),
-      ui.readout({ rows: files.map(function (f) { return [f.path, bytes(f.bytes)]; }) })]) : null
+  await refresh();
+  checkSystem();
+  pane = { kind: 'review', plugin: byId(got.id) || got, review: r.data.review || {}, file: file, fresh: !r.data.upgradedFrom };
+  open('+review');
+}
+
+function reviewPane() {
+  var now = pane, p = byId(now.plugin.id) || now.plugin, rv = now.review, files = rv.files || [];
+  var caps = rv.capabilities || p.capabilities || [], words = capList(caps, rv.sideEffects || p.sideEffects), wait = !!busy[p.id];
+  var tools = ids(rv.tools), more = [
+    tools.length ? ['Nástroje pro Kacey', tools.join(', ')] : null,
+    (rv.routes || []).length ? ['Adresy', rv.routes.join(', ')] : null
+  ].concat(files.map(function (f) { return [f.path, bytes(f.bytes)]; })).filter(Boolean);
+  return [
+    el('div.pside__small', filmOf(p)),
+    el('h2.pside__name', nameFor(p)),
+    el('p.pside__line', lineOf(p)),
+    el('h3.sideh', 'Co bude smět'),
+    words.length ? el('ul.pside__may', words.map(function (w) { return el('li', [el('b', upper(w[0])), w[1] ? el('span', w[1]) : null]); }))
+      : el('p.muted-3', 'Žádné zvláštní oprávnění nechce.'),
+    (p.needs || []).length ? el('p.pside__notes', 'Zapne se s ním i: ' + p.needs.map(nameOf).join(', ')) : null,
+    el('p.muted-3', 'Tohle o sobě říká plugin sám. Poběží přímo v Kacey, tak povoluj jen ty, kterým věříš.' +
+      (now.file ? ' Soubor ' + now.file.name + ', ' + bytes(now.file.size) + ', ' + count(files.length, 'soubor', 'soubory', 'souborů') + ' uvnitř.' : '')),
+    more.length ? el('details.plugwin__all', [el('summary', 'Co je uvnitř'), ui.readout({ rows: more })]) : null,
+    el('div.pside__acts', [
+      act('allow', { label: 'Povolit a zapnout', kind: 'accent', busy: wait, onClick: async function () {
+        if (!(await setEnabled(p, true, true, caps))) return;
+        pane = { kind: 'done', id: p.id };
+        open('+done');
+      } }),
+      now.fresh ? act('drop', { label: 'Zahodit', busy: wait, onClick: async function () {
+        var r = await call('DELETE', '/api/plugins/' + pid(p), { deleteData: false });
+        say(r.ok ? nameFor(p) + ' je pryč' : 'Zahodit se nepovedlo: ' + why(r) + '.');
+        await refresh();
+        open('');
+      } }) : act('leave', { label: 'Nechat vypnutý', busy: wait, onClick: function () { open(p.id); } })
+    ])
+  ];
+}
+
+function donePane(p) {
+  var page = pageOf(p.id), group = page && navGroup(page);
+  return [
+    filmOf(p),
+    el('h2.pside__name', nameFor(p)),
+    el('p.pside__line', 'Zapnuto.' + (group ? ' Najdeš ho v menu ve skupině ' + group + '.' : '')),
+    pic(shopOf(p).picture) ? null : el('p.muted-3', 'Ukázku nemá, tak na dlaždici stojí jeho značka.'),
+    el('div.pside__acts', [
+      page ? act('open', { label: 'Otevřít', kind: 'accent', onClick: function () { go(page.id); } }) : null,
+      act('back', { label: page ? 'Zpět na pluginy' : 'Hotovo', kind: page ? '' : 'accent', onClick: function () { open(''); } })
+    ])
+  ];
+}
+
+/* ---- the first choice ------------------------------------------------------ */
+
+function paintFirst() {
+  var want = !!(system && system.firstChoice) && !KIOSK && !EMBED;
+  root.toggleAttribute('data-first', want);
+  if (!want) { if (firstEl.firstChild) fill(firstEl, []); return; }
+  if (firstEl.firstChild) return;
+  var list = live().filter(function (p) { return p.source === 'bundled' && !p.core && NOT_FIRST.indexOf(p.id) === -1; }).sort(inOrder);
+  if (!list.length) return;
+  if (!picked) { picked = {}; FIRST.forEach(function (id) { if (byId(id)) picked[id] = true; }); }
+  var chosen = function () { return list.filter(function (p) { return picked[p.id]; }).map(function (p) { return p.id; }); };
+  var label = function () { var n = chosen().length; return n ? 'Zapnout vybrané (' + n + ')' : 'Pokračovat jen se základem'; };
+  var btn = ui.button({ label: label(), kind: 'accent', size: 'lg', onClick: async function () {
+    btn.update({ busy: true });
+    var on = chosen();
+    var r = await call('POST', '/api/plugins/choose', { on: on, off: list.map(function (p) { return p.id; }).filter(function (id) { return on.indexOf(id) === -1; }) });
+    btn.update({ busy: false });
+    if (!r.ok && r.status !== 409) { say('Nepovedlo se to: ' + why(r) + '.'); return; }
+    var bad = (r.data.failed || []).map(function (f) { return nameOf(f.id); });
+    say(bad.length ? 'Nezapnulo se: ' + bad.join(', ') : 'Hotovo. Zbytek jde kdykoli přidat tady.');
+    system.firstChoice = false;
+    await refresh();
+    loadPlugins();
+    checkSystem();
+  } });
+  fill(firstEl, [
+    el('header', [el('h2', 'Co má Kacey umět?'), el('p.muted-3', 'Chat, paměť, kalendář a nastavení už máš. Zbytek jde kdykoli změnit.')]),
+    el('div.pgrid.pgrid--first', list.map(function (p) {
+      var tick = el('i', { 'aria-hidden': 'true' });
+      var node = el('button.ptile', { type: 'button', 'aria-label': nameFor(p) + ': ' + lineOf(p), 'aria-pressed': String(!!picked[p.id]), onclick: function () {
+        picked[p.id] = !picked[p.id];
+        node.setAttribute('aria-pressed', String(picked[p.id]));
+        btn.update({ label: label() });
+      } }, [el('span.ptile__pic', face(p, 72)), el('span.ptile__foot', [tick, el('span', nameFor(p))])]);
+      return node;
+    })),
+    el('div.pfirst__go', btn)
   ]);
-  if (grant) await setEnabled(p, true, false, grant);
-  else say((p.name || p.id) + ' je nainstalovaný, ale vypnutý');
 }
 
 /* ---- the page ------------------------------------------------------------ */
@@ -751,25 +1037,34 @@ function build() {
     (document.getElementById('views') || document.body).appendChild(root);
   }
   root.classList.remove('view--full');
-  root.classList.add('view--sides', 'view--plugins');
+  root.classList.add('view--plugins');
+  root.setAttribute('data-pane', 'grid');
 
   fileInput = el('input', {
     type: 'file', accept: '.kpz,.zip,application/zip', hidden: true, 'aria-hidden': 'true', tabindex: '-1',
     onchange: function () { var f = fileInput.files && fileInput.files[0]; fileInput.value = ''; importFile(f); }
   });
-  sideEl = el('div.col.sidecol');
-  listEl = el('div.col.page', el('p.muted-3', 'Načítám pluginy…'));
-  changesEl = el('div.plugwin');
+  sideEl = el('section.col.pside', { 'aria-label': 'Vybraný plugin' });
+  gridEl = el('div.pgrid', ui.loading({ text: 'Načítám pluginy…', inline: true, class: 'pgrid__none' }));
+  footEl = el('p.pshop__foot');
+  countEl = el('span.pshop__count.phone-only');
+  findEl = el('input', { type: 'search', placeholder: 'Hledat', 'aria-label': 'Hledat plugin', autocomplete: 'off', enterkeyhint: 'search', oninput: function () { query = findEl.value; paintGrid(); } });
+  chipsEl = ui.chips({ options: CATS, value: cat, kind: 'filter', label: 'Které pluginy', onChange: function (v) {
+    cat = v || 'all';
+    if (!v) chipsEl.update({ value: cat });       // Vše cannot be let go of
+    paintGrid();
+  } });
+  firstEl = el('section.pfirst', { 'aria-label': 'První výběr' });
 
   fill(root, [
-    sideEl, listEl,
-    el('div.col.sidecol', [
-      el('div.pagedock', ui.button({ label: 'Importovat plugin', kind: 'accent', onClick: function () { fileInput.click(); } })),
-      el('section', [el('h2.sideh', 'Změny'), changesEl]),
-      fileInput
-    ])
+    sideEl,
+    el('section.col.pshop', { 'aria-label': 'Pluginy' }, [
+      el('div.pshop__bar', [chipsEl, el('label.search', [ui.icon('find'), findEl, countEl])]),
+      gridEl, footEl
+    ]),
+    firstEl, fileInput
   ]);
-  paintChanges();
+  takeDrops();
 }
 
 /** Build the page, register it as the core view 'plugins', and watch for changes. */
@@ -777,18 +1072,25 @@ export function initPluginsPage() {
   ensureCss();
   build();
   registerView('plugins', { label: 'pluginy', title: 'Pluginy' });
-  onEnter('plugins', function () { refresh(); checkSystem(); });
+  onEnter('plugins', enter);
+  onLeave('plugins', function () { here = false; dropFilm(); });
 
   // Another device (or Kacey) changed the set: follow it while the page is open.
-  var follow = function () { if (currentView() === 'plugins') refresh(); checkSystem(); };
+  var follow = function () { if (here) refresh(); checkSystem(); };
   bus.on('plugin.enabled', follow);
   bus.on('plugin.disabled', follow);
   /* The server emits one { plugin, reason } per request; /api/system has the full list. */
   bus.on('system.restart_required', function () {
     checkSystem();
   });
-  // A plugin's client failed or loaded: its row may say so.
-  bus.on('plugins:changed', function () { if (currentView() === 'plugins') paintList(); });
+  // A plugin's client failed or loaded: it may have a page to open now.
+  bus.on('plugins:changed', function () { if (here) paint(); });
+  // Kacey started or finished building one.
+  bus.on('self-build.builds', function () { if (here) refresh(); });
+  onTheme(function () { if (here) paint(); });
 
-  checkSystem();
+  // A new installation starts by choosing what Kacey can do.
+  checkSystem().then(function (sys) {
+    if (sys && sys.firstChoice && !KIOSK && !EMBED && currentView() === 'main') go('plugins');
+  });
 }

@@ -39,8 +39,6 @@
 .rbanner__body { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px 14px; }
 .rbanner__body .row { margin-top: 8px; }
 .is-embed .rbanner { display: none !important; }
-/* The Pluginy page has the same under Změny; there it shows only while restarting. */
-body[data-view="plugins"] .rbanner:not([data-st]) { display: none; }
 
 /* ---- a plugin's window (Pluginy) -------------------------------------------- */
 
@@ -59,5 +57,114 @@ body[data-view="plugins"] .rbanner:not([data-st]) { display: none; }
 .plugwin__stage { min-height: calc(var(--rows, 2) * 96px); padding: 10px; border: 1px dashed var(--line2); overflow: auto; }
 .plugwin__stage[hidden] { display: none; }
 
-@media (max-width: 760px) { .view--plugins > .page { order: -1; } }
 @media (min-width: 761px) { .rbanner { left: auto; right: 20px; bottom: 20px; width: 420px; max-width: calc(100% - 40px); } }
+
+/* ---- the page Pluginy: the chosen plugin and the grid of squares ------------- */
+
+.view--plugins { position: relative; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); }
+.view--plugins > .col { overflow-y: auto; }
+
+/* A square with a picture and a foot. The edges are shared, 2px. */
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 2px; padding: 2px; }
+.pgrid > * { box-shadow: 0 0 0 2px var(--line2); }
+.ptile { position: relative; display: block; min-width: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ptile[aria-pressed="true"] { z-index: 1; outline: 3px solid var(--ink); outline-offset: -1px; }
+.ptile:hover { background: var(--l2); }
+.ptile:focus-visible { z-index: 2; }
+.ptile[aria-busy="true"] .ptile__pic { opacity: .45; }
+.ptile__pic { position: relative; display: block; aspect-ratio: 1; overflow: hidden; }
+.ptile__pic > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ptile__bar { position: absolute; inset: 0 0 auto; padding: 0 10px; font-size: 12px; font-weight: 600; line-height: 28px; background: var(--acc); color: var(--on-acc); border-bottom: 2px solid var(--ink); }
+.ptile__bar.is-err { background: var(--bg); color: var(--err); border-color: var(--err); }
+.ptile__foot { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 600; border-top: 1px solid var(--line2); }
+.ptile__foot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ptile__foot > i { flex: none; box-sizing: border-box; width: 9px; height: 9px; border: 1.6px solid var(--ink3); }
+.ptile__foot > i.is-on { background: var(--ink); border-color: var(--ink); }
+/* Instead of a picture: its icon, a plus, or that it is being built. */
+.pmark { display: grid; place-items: center; width: 100%; height: 100%; background: var(--acc); color: var(--on-acc); }
+.pmark .ic { stroke-width: 1; }
+.pmark--add { background: none; color: var(--ink); }
+.pmark--build { box-sizing: border-box; width: calc(100% - 20px); height: calc(100% - 20px); margin: 10px; background: none; border: 2px dashed var(--line2); color: var(--ink); font-family: var(--pix); font-size: 34px; line-height: 36px; text-align: center; text-transform: uppercase; align-content: center; display: block; padding-top: calc(50% - 46px); }
+.pgrid__none { grid-column: 1 / -1; padding: 28px; }
+.pgrid__none p { margin: 0 0 12px; font-size: 14px; }
+
+.pshop { gap: 12px; padding: 18px 24px 24px; }
+.pshop > * { flex: none; }
+.pshop__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pshop__bar > .chips { flex: 1 1 auto; }
+.pshop__bar > .search { flex: 0 1 200px; }
+.pshop__count { flex: none; font-size: 12px; color: var(--ink3); }
+.pshop__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; margin: 0; font-size: 12px; color: var(--ink3); }
+
+/* The chosen plugin. */
+.pside { gap: 8px; padding: 18px 20px 24px; }
+.pside > * { flex: none; margin: 0; }
+.pfilm { position: relative; display: block; box-sizing: border-box; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; background: var(--bg); border: 2px solid var(--ink); color: var(--ink); font: inherit; }
+button.pfilm:not(:disabled) { cursor: pointer; }
+.pfilm > :is(img, video) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pfilm__play { position: absolute; left: 0; bottom: 0; display: none; place-items: center; width: 48px; height: 48px; background: var(--ink); color: var(--bg); }
+.pfilm.is-paused .pfilm__play { display: grid; }
+.pside__small { align-self: flex-start; width: 200px; }
+.pside > .pside__name { margin-top: 8px; font-size: 24px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
+.pside__line { font-size: 14px; line-height: 19px; color: var(--ink3); }
+.pside__facts, .pside__may { padding: 0; list-style: none; font-size: 13px; line-height: 18px; }
+.pside__facts li { position: relative; padding: 4px 0 4px 16px; }
+.pside__facts li::before { content: ""; position: absolute; left: 0; top: 10px; width: 6px; height: 6px; background: var(--ink); }
+.pside__may li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pside__may b { font-weight: 600; }
+.pside__may span { color: var(--ink3); }
+.pside__acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0; }
+.pside__notes { display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 17px; }
+.pside__notes:empty { display: none; }
+.pside__notes p { margin: 0; }
+.pside__wish { display: flex; flex-direction: column; gap: 10px; }
+
+.pdrop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box; min-height: 320px; padding: 24px; border: 2px dashed var(--ink); text-align: center; }
+.pdrop h2 { margin: 0; font-size: 20px; line-height: 25px; font-weight: 600; }
+.pdrop p { margin: 0; }
+.is-drop .pdrop { background: var(--acc); }
+
+/* The first choice of a new installation, over the page. */
+.pfirst { display: none; }
+.view--plugins[data-first] > :not(.pfirst) { display: none; }
+.view--plugins[data-first] { grid-template-columns: minmax(0, 1fr); }
+.view--plugins[data-first] > .pfirst { display: flex; flex-direction: column; min-height: 0; }
+.pfirst > header { flex: none; padding: 22px 24px 14px; }
+.pfirst h2 { margin: 0 0 6px; font-size: 24px; line-height: 29px; font-weight: 600; }
+.pfirst header p { margin: 0; }
+.pfirst > .pgrid { flex: 1; min-height: 0; overflow-y: auto; align-content: start; margin: 0 24px; }
+.pfirst__go { flex: none; padding: 12px 24px 16px; border-top: 1px solid var(--line); }
+.pgrid--first > .ptile[aria-pressed] { outline: 0; }
+.pgrid--first > .ptile:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
+.pgrid--first > [aria-pressed="true"] .ptile__foot { background: var(--ink); color: var(--bg); }
+.pgrid--first > [aria-pressed="true"] .ptile__foot > i { background: var(--bg); border-color: var(--bg); }
+
+@media (max-width: 760px) {
+  .view--plugins[data-pane="grid"] > .pside, .view--plugins[data-pane="side"] > .pshop { display: none; }
+  .view--plugins > .col { overflow: visible; flex: 1 0 auto; }
+  .pshop { gap: 10px; padding: 0 0 14px; }
+  .pshop__bar { flex-direction: column-reverse; align-items: stretch; flex-wrap: nowrap; padding: 0 14px; }
+  .pshop__bar > .search { flex: none; min-height: 44px; }
+  .pshop__bar > .chips { flex: none; margin: 0 -14px; padding: 0 14px; }
+  .pshop__foot { padding: 0 14px; }
+  .pgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 2px 0; }
+  .ptile[aria-pressed="true"] { outline: 0; }
+  .ptile__foot { min-height: 40px; }
+  .pgrid--first { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pgrid--first .ptile__foot { gap: 5px; padding: 0 6px; }
+  .pgrid--first .ptile__foot > span { white-space: normal; line-height: 14px; }
+  .view--plugins[data-first] { overflow: hidden; }
+  .view--plugins[data-first] > .pfirst { flex: 1 1 0; }
+  .pfirst > .pgrid { margin: 0; }
+  .pfirst > header, .pfirst__go { padding-left: 14px; padding-right: 14px; }
+  .pfirst__go .btn { width: 100%; }
+
+  .pside { padding: 0 14px; }
+  .pside > .pfilm { width: auto; margin: 0 -14px; border-width: 0 0 2px; }
+  .pside > .pfilm ~ .pside__name { display: none; }          /* the header says it */
+  .pside > .pfilm ~ .pside__line { margin-top: 6px; font-size: 18px; line-height: 23px; font-weight: 600; color: var(--ink); }
+  .pside__facts { font-size: 14px; }
+  .pside > .pside__acts { position: sticky; bottom: 0; z-index: 2; order: 9; flex-wrap: nowrap; margin: auto -14px 0; padding: 10px 14px; background: var(--bg); border-top: 1px solid var(--line); }
+  .pside__acts > .btn { flex: 1; }
+  .pdrop { min-height: 250px; margin-top: 8px; }
+}

@@ -1,6 +1,6 @@
-# Obchod s pluginy — návrh
+# Obchod s pluginy
 
-Návrh: https://claude.ai/artifact/CWMcLz3GMxDNWWQeEB7Uwg (30. 12. 2026, čeká na schválení majitelem, v aplikaci nic z toho není).
+Návrh: https://claude.ai/artifact/CWMcLz3GMxDNWWQeEB7Uwg (30. 12. 2026, schválený a postavený v KC 2.1.0, kromě tlačítka „Natočit ukázku“).
 Filmy a zdroj plátna: [tools/plugin-films](../tools/plugin-films/BRIEF.md).
 
 **Co majitel chtěl:** kromě základu je všechno plugin; vybírání a zapínání co nejjednodušší; pluginy vedle sebe ve čtvercích,

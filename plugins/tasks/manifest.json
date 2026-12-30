@@ -3,6 +3,16 @@
   "name": "Úkoly",
   "version": "1.0.7",
   "description": "Úkoly s termínem a štítkem, seznam u úkolu (běžec na telefonu, plovoucí okna na počítači), focus, dnešní úkoly. Poskytuje tasks.v1 (revize + 409, generované úkoly noci).",
+  "shop": {
+    "line": "Řekneš to a je z toho úkol",
+    "category": "day",
+    "does": [
+      "Úkol s termínem a štítkem, hlasem i rukou",
+      "Seznam u úkolu, třeba na nákup",
+      "Focus: jeden úkol přes celou obrazovku"
+    ],
+    "order": 1
+  },
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
   "icon": "check",

@@ -3,6 +3,16 @@
   "name": "Úložiště",
   "version": "1.0.8",
   "description": "Soubory mezi počítačem a telefonem: nahrát (až 4 GB, streamem), stáhnout, náhled obrázků, videa, zvuku, PDF a textu, smazat s Vrátit (do dne). Kacey vypíše, uloží text nebo fotku z chatu, smaže, vrátí a otevře.",
+  "shop": {
+    "line": "Soubor z počítače rovnou v telefonu",
+    "category": "files",
+    "does": [
+      "Až 4 GB na soubor",
+      "Náhled obrázků, videa a PDF",
+      "Smazané jde den vrátit"
+    ],
+    "order": 14
+  },
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
   "icon": "tray",

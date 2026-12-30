@@ -76,6 +76,7 @@ plugins/<id>/             one folder per plugin (first-party ones are in git)
   migrations/NNN_name.sql | NNN_name.js
   persona.md              the plugin's persona fragment (optional)
   test/*.mjs              plain node tests (node:assert), run by `npm test`
+  shop/day|evening.mp4|png  its film (square, silent, max ~0.6 MB) and tile picture for Pluginy, both looks (optional)
   README.md CHANGELOG.md
 plugins/.candidates/<id>/ self-build candidates (same shape), loaded as `<id>@candidate`
 data/plugins/<id>/        ctx.files root (configurable: KACEY_DATA_DIR, default next to kacey.db)
@@ -84,12 +85,13 @@ public/                   the client shell
   js/sdk/kit.js           THE ONLY skeleton module plugin clients import (re-exports, §5.2)
   js/core/plugins.js      client plugin registry + loader
   js/core/layout.js       layout mesh host
-  js/views/plugins.js     the Plugins page (on/off, inspect, import/export, restart; the core row)
+  js/views/plugins.js     the page Pluginy: the plugin shop (grid, films, on/off, import, inspect, first choice, restart)
   js/views/settings.js    Nastavení (route `controller`): the core settings + this device's voice/hue
 ```
 
 Served statically: `/plugins/<id>/client/*` and `/plugins/<id>/shared/*` (and the
-same under `/plugins/<id>@candidate/...` for candidates). Server code, tests and
+same under `/plugins/<id>@candidate/...` for candidates), and of `shop/` only
+`day|evening.mp4|png|webp`. Server code, tests and
 migrations are never served.
 
 ## 2. Manifest (`plugins/<id>/manifest.json`)
@@ -103,8 +105,14 @@ migrations are never served.
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",                    // "Kacey" = first-party
   "icon": "check",                      // DESIGN.md icon name
+  "shop": {                             // the page Pluginy (optional; without it: description + icon)
+    "line": "Řekneš to a je z toho úkol",       // max 90 characters
+    "category": "day",                  // day | home | files | self: its filter there
+    "does": ["Úkol s termínem a štítkem", "Seznam u úkolu", "Focus"],   // up to 3
+    "order": 1                          // place in the grid; others follow by name
+  },
   "enabledByDefault": true,
-  "core": false,                        // true = cannot be disabled (none today)
+  "core": false,                        // true = part of the base, cannot be disabled (calendar)
 
   "capabilities": ["db", "kv", "files", "llm", "memory.read", "memory.write",
                    "calendar.write", "notifications.read", "secrets", "audio.speak",
@@ -758,9 +766,10 @@ is missing from the catalogue or this table).
 
 ## 6. Core HTTP API (new)
 ```
-GET  /api/plugins                         list: manifest summary + enabled/status/error/source/candidate
+GET  /api/plugins                         list: manifest summary + enabled/status/error/source/candidate, shop { line, category, does, order, film, picture: { day, evening } | null }, needs (what enabling turns on with it), usedBy
 GET  /api/plugins/client                  enabled plugins for the browser loader (incl. candidates in compare mode)
-POST /api/plugins/:id/enable              { cascade? }
+POST /api/plugins/choose                  { on: [...], off: [...] } the first choice of a new installation; once, then 409
+POST /api/plugins/:id/enable              { cascade? } cascade turns on what it needs too
 POST /api/plugins/:id/disable             { cascade? }
 GET  /api/plugins/:id/inspect             interfaces (declared + live) + data structure (tables, columns, row counts, kv keys, settings, files)
 GET  /api/plugins/:id/settings  PUT ...   server-scoped settings
@@ -768,7 +777,7 @@ POST /api/plugins/:id/tools               { denied: [...] }
 GET  /api/plugins/:id/export              .kpz download
 POST /api/plugins/import                  body = .kpz bytes (application/zip) -> installs DISABLED, returns review report
 DELETE /api/plugins/:id                   { deleteData? } uninstall (not for bundled)
-GET  /api/system                          { version, api, restartRequired: [{plugin, reason}] }
+GET  /api/system                          { version, api, restartRequired: [{plugin, reason}], firstChoice }
 POST /api/system/restart                  graceful shutdown then exit(1) (systemd Restart=on-failure) or KACEY_RESTART_CMD
 GET/PUT /api/layouts/:role, POST /api/layouts/:role/reset
 GET  /api/app, PUT /api/app/:section      legacy aggregator (§4.10)
@@ -783,13 +792,15 @@ GET /api/next, /api/voice, /api/voice/events, POST /api/wake, /api/voice/stop
 
 ## 7. `.kpz` package
 A zip (store or deflate) of the plugin folder: `manifest.json` at the root,
-`server/ client/ shared/ migrations/ test/ persona.md README.md CHANGELOG.md`.
+`server/ client/ shared/ shop/ migrations/ test/ persona.md README.md CHANGELOG.md`.
 No `node_modules`, no symlinks, no absolute paths, no `..`. Max 20 MB.
 Import: validate manifest + engines, refuse an id that exists unless it is an
 upgrade from the same author (then keep the old version for rollback), unpack to
 `plugins/<id>/`, install **disabled**, return a review report: capabilities,
 side effects, tools, routes, file list with sizes. Enabling an imported plugin
-requires the owner to tick its capabilities on the Plugins page.
+needs the owner's yes: Pluginy lists what it wants (`capabilities`, `sideEffects`) and
+sends the list with the enable request. The list is what the plugin says about itself;
+its server code runs inside Kacey.
 
 ## 8. Self-build (plugin lane) — as built
 DECISIONS D9, D12–D14. Code: `plugins/self-build/server/pluginlane.js` (jobs, rounds, accept, git),

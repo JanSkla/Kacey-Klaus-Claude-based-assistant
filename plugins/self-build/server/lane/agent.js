@@ -37,6 +37,8 @@ Hard rules:
   k.ui (SKELETON-API §5.5) and the tokens of DESIGN.md §2; no literal colours or sizes, no remote scripts.
   It has to work at 390 px. Every text the owner sees is Czech, in the app's voice.
 - Declare everything you use in manifest.json and ask for the fewest capabilities that do the job.
+- In manifest.json fill "shop" (SKELETON-API §2): one line and up to three things the plugin does, in Czech,
+  a few words each. The page Pluginy shows them. No film or picture: the plugin's icon stands there.
 - Forward-only migrations: never edit or delete one the live version has; add the next number.
 - A change to a live plugin raises its version and leaves everything the owner did not mention as it is.
 - Write at least one test in test/plugin.mjs, in the style of the other plugins' tests. Tests run without the

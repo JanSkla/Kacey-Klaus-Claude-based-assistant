@@ -49,6 +49,7 @@ export default function register(k) {
   k.view({ id: 'builds', className: 'view--wide', mount: builds.mountView, enter: builds.enterView, leave: builds.leaveView, unmount: builds.leaveView });
   k.view({ id: 'compare', className: 'view--wide', mount: builds.mountCompare, enter: builds.enterCompare, leave: builds.leaveCompare, unmount: builds.leaveCompare });
   k.headerChip({ id: 'build', order: 11, mount: builds.mountChip });
+  k.provide('builds.v1', { list: builds.list });            // the page Pluginy: a tile for what is being built
   k.on('builds', builds.receive);
   k.turnContext(builds.turnContext);
 

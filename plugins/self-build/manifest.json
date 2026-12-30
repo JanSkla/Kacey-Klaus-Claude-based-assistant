@@ -1,8 +1,18 @@
 {
   "id": "self-build",
   "name": "Vylepšování aplikace",
-  "version": "1.1.7",
+  "version": "1.1.8",
   "description": "Vylepšení aplikace z chatu: nový plugin nebo změnu napíše programátorský agent jako kandidáta, který běží vedle současné verze, dokud ho nepřijmeš; změny skeletonu jdou přes vlastní větev a náhled.",
+  "shop": {
+    "line": "Řekneš si o plugin a Kacey ho postaví",
+    "category": "self",
+    "does": [
+      "Nový plugin z jedné věty v chatu",
+      "Stará a nová verze vedle sebe",
+      "Platí, až když ji přijmeš"
+    ],
+    "order": 19
+  },
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
   "icon": "code",
@@ -10,7 +20,7 @@
   "core": false,
 
   "capabilities": ["kv", "secrets", "process.spawn", "llm", "net", "schedule", "system.restart", "plugins.manage"],
-  "provides": ["selfbuild.v1"],
+  "provides": ["selfbuild.v1", "builds.v1"],
   "requires": [],
   "enhances": [],
 

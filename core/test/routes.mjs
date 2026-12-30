@@ -17,10 +17,10 @@ test('plugins API, inspect, settings, tools, dispatcher, assets', async () => {
     let r = await j(`${u}/api/plugins`);
     assert.equal(r.status, 200);
     assert.equal(r.body.ok, true);
-    assert.deepEqual(r.body.system, { version: b.skel.config.VERSION, api: '2.0.0', restartRequired: [] });
+    assert.deepEqual(r.body.system, { version: b.skel.config.VERSION, api: '2.0.0', restartRequired: [], firstChoice: true });
     const prov = r.body.plugins.find((p) => p.id === 'provider');
     for (const k of ['id', 'name', 'version', 'description', 'icon', 'author', 'source', 'enabled', 'status', 'error', 'core', 'candidate', 'candidateOf',
-      'requires', 'provides', 'enhances', 'capabilities', 'sideEffects', 'surfaces', 'settings', 'design']) assert.ok(k in prov, k);
+      'requires', 'provides', 'enhances', 'capabilities', 'sideEffects', 'surfaces', 'settings', 'design', 'shop', 'needs', 'usedBy']) assert.ok(k in prov, k);
     assert.equal(prov.status, 'running');
     assert.equal(prov.source, 'bundled');
     assert.equal(r.body.plugins.find((p) => p.id === 'broken').status, 'failed');
@@ -248,7 +248,7 @@ test('layouts and system', async () => {
     assert.equal((await j(`${u}/api/layouts/desktop`)).body.layout, null);
 
     r = await j(`${u}/api/system`);
-    assert.deepEqual(Object.keys(r.body).sort(), ['api', 'ok', 'restartRequired', 'version']);
+    assert.deepEqual(Object.keys(r.body).sort(), ['api', 'firstChoice', 'ok', 'restartRequired', 'version']);
     // restartRequired surfaces
     b.skel.host.addRestartRequired('provider', 'nová verze sidecaru');
     r = await j(`${u}/api/system`);

@@ -95,6 +95,9 @@ export function contentHash(dir, salt = '', parts = ['manifest.json', 'server', 
   return h.digest('hex').slice(0, 12);
 }
 
+/* core_kv: true while a new installation has not chosen its plugins yet. */
+const FIRST_CHOICE = 'plugins.first_choice';
+
 export class PluginHost extends EventEmitter {
   /**
    * opts: { kdb, bus, services, scheduler, clock, config, platform, broadcast,
@@ -187,9 +190,28 @@ export class PluginHost extends EventEmitter {
       else { rec.manifestError = v.errors.join('; '); rec.rawManifest = raw; }
     }
     if (!candidate && existsSync(path.join(dir, INSTALL_MARKER))) { rec.source = 'imported'; rec.importedMarker = true; }
+    rec.shop = this.shopOf(rec);
     rec.hash = contentHash(dir, key);
     rec.rev = contentHash(dir, key, ['manifest.json', 'client', 'shared']); // what an open page must notice
     return rec;
+  }
+
+  /** What the page Pluginy shows: the manifest's words and the film and picture in shop/. */
+  shopOf(rec) {
+    const url = (...names) => {
+      const n = names.find((x) => existsSync(path.join(rec.dir, 'shop', x)));
+      return n ? `/plugins/${encodeURIComponent(rec.key)}/shop/${n}` : null;
+    };
+    const both = (day, evening) => (day || evening ? { day: day || evening, evening: evening || day } : null);
+    const s = rec.manifest?.shop || {};
+    return {
+      line: s.line || '',
+      category: s.category || null,
+      does: [...(s.does || [])],
+      order: s.order ?? null,
+      film: both(url('day.mp4'), url('evening.mp4')),
+      picture: both(url('day.png', 'day.webp'), url('evening.png', 'evening.webp')),
+    };
   }
 
   scanDirs() {
@@ -437,6 +459,18 @@ export class PluginHost extends EventEmitter {
     return (rec.manifest?.requires || []).filter((s) => !this.providersOf(s).length);
   }
 
+  /** Which plugins enabling `rec` turns on with it, the ones they need first. */
+  needsOf(rec, seen = new Set()) {
+    seen.add(rec.key);
+    const out = [];
+    for (const s of this.missingRequires(rec)) {
+      const p = this.providersOf(s, { runningOnly: false })[0];
+      if (!p || seen.has(p.key)) continue;
+      out.push(...this.needsOf(p, seen), p.key);
+    }
+    return out;
+  }
+
   /** Enabled, valid records in start order (providers first). Cycles -> failed. */
   topoOrder(recs) {
     const keys = new Set(recs.map((r) => r.key));
@@ -676,7 +710,11 @@ export class PluginHost extends EventEmitter {
       }
       for (const pk of [...new Set(providers)]) {
         const r = await this._enable(pk, { cascade: true }, _depth + 1);
-        if (!r.ok) return { ...r, affected: [...affected, ...(r.affected || [])] };
+        if (!r.ok) {
+          const done = [...affected, ...(r.affected || [])];
+          if (_depth === 0 && done.length) this.changed('enable');     // the ones before it did start
+          return { ...r, error: `${this.get(pk)?.manifest?.name || pk}: ${r.error}`, affected: done };
+        }
         affected.push(...r.affected);
       }
     }
@@ -713,6 +751,40 @@ export class PluginHost extends EventEmitter {
     affected.push(key);
     if (_depth === 0) this.changed('disable');
     return { ok: true, affected };
+  }
+
+  // -------------------------------------------------------------------------
+  // the first choice of a new installation (page Pluginy)
+  // -------------------------------------------------------------------------
+
+  get firstChoice() { return !!this.kdb && this.kdb.kvGet(FIRST_CHOICE, null) === true; }
+
+  /** Before discover(): is this a new installation, with no plugin on record and nothing from Kacey 1? */
+  noteFirstRun() {
+    if (this.kdb.db.prepare('SELECT 1 FROM core_plugin LIMIT 1').get()) return;
+    if (this.legacy?.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'kacey_kv'").get()) return;
+    this.kdb.kvSet(FIRST_CHOICE, true);
+  }
+
+  /** { on, off }: turn these on (with what they need) and those off. Once: 409 later. */
+  choose(want = {}) { return this.serial(() => this._choose(want)); }
+
+  async _choose({ on = [], off = [] }) {
+    if (!this.firstChoice) return { ok: false, status: 409, error: 'První výběr už proběhl.' };
+    const mine = (id) => { const r = this.get(id); return r && r.manifest && !r.candidate && r.source === 'bundled' ? r : null; };
+    const failed = [];
+    for (const id of off) {
+      const r = mine(id);
+      if (r && r.enabled && !r.manifest.core && !on.includes(id)) await this._disable(id, { cascade: true }, 1);
+    }
+    for (const id of on) {
+      if (!mine(id)) continue;
+      const r = await this._enable(id, { cascade: true }, 1);
+      if (!r.ok) failed.push({ id, error: r.error });
+    }
+    this.kdb.kvSet(FIRST_CHOICE, false);
+    this.changed('choose');
+    return { ok: true, failed };
   }
 
   /** Re-read the folder and restart if running (hot reload). */
@@ -1169,6 +1241,9 @@ export class PluginHost extends EventEmitter {
       status: rec.status,
       error: rec.error || null,
       core: !!m.core,
+      shop: rec.shop,
+      needs: rec.manifest && rec.status !== 'running' ? this.needsOf(rec) : [],
+      usedBy: this.dependentsOf(rec),
       candidate: !!rec.candidate,
       candidateOf: rec.candidate ? rec.id : null,
       requires: m.requires || [],

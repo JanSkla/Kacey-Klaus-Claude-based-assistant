@@ -3,6 +3,16 @@
   "name": "Noc a ráno",
   "version": "1.0.8",
   "description": "Usínání a spánek, noční plánování (D.R.E.A.M.): pravidla → úkoly, návrhy od Kacey, ranní brief s předem namluveným hlasem, ranní obrazovka s checklistem, noční pohled a časová osa noci. Poskytuje night.v1.",
+  "shop": {
+    "line": "Usneš a Kacey připraví ráno",
+    "category": "home",
+    "does": [
+      "V noci naplánuje další den",
+      "Ráno rozsvítí a přečte přehled",
+      "Ukáže, co bylo v noci"
+    ],
+    "order": 3
+  },
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
   "icon": "moon",

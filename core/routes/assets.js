@@ -2,7 +2,9 @@
  * Kacey 2 — static plugin assets (SKELETON-API.md §1).
  *
  * /plugins/<key>/client/* and /plugins/<key>/shared/* for every installed
- * plugin; '<id>@candidate' maps to plugins/.candidates/<id>/. Server code,
+ * plugin, and its film and picture for the page Pluginy: /plugins/<key>/shop/
+ * day|evening.mp4|png|webp, nothing else of that folder (a plugin that was
+ * never enabled may be there); '<id>@candidate' maps to plugins/.candidates/<id>/. Server code,
  * migrations and tests are never served. Cache: revalidate every time (ETag),
  * since plugins hot-reload. /plugins/<key>/~<rev>/client/* is the same file
  * under a per-revision path: a reloaded plugin's nested modules resolve below
@@ -25,8 +27,9 @@ export function assetsMiddleware(skel) {
   };
 
   return (req, res, next) => {
-    const m = /^\/plugins\/([^/]+)\/(?:~[0-9a-f]+\/)?(client|shared)(\/.*)$/.exec(req.path);
+    const m = /^\/plugins\/([^/]+)\/(?:~[0-9a-f]+\/)?(client|shared|shop)(\/.*)$/.exec(req.path);
     if (!m) return next();
+    if (m[2] === 'shop' && !/^\/(day|evening)\.(mp4|png|webp)$/.test(m[3])) return next();
     let key;
     try { key = decodeURIComponent(m[1]); } catch { return next(); }
     const rec = skel.host.get(key);

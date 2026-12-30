@@ -3,6 +3,16 @@
   "name": "Lokace a přesuny",
   "version": "0.3.1",
   "description": "Kde majitel je: světová lokace (kde přespává) a aktuální (byt, škola, práce…), přesuny mezi nimi od plánu po skutečný průběh, upozornění při odchodu a příchodu. Polohu posílá telefon na /api/location. Nic z toho neodchází do Googlu ani TimeTree a historie polohy se nedrží. Mapu stahuje Kacey z OpenStreetMap, prohlížeč s ním nemluví.",
+  "shop": {
+    "line": "Kacey ví, kdy vyrazit a kdy jsi dorazil",
+    "category": "home",
+    "does": [
+      "Známá místa na mapě",
+      "Přesuny v kalendáři, plán i skutečnost",
+      "Připomínka při odchodu nebo příchodu"
+    ],
+    "order": 4
+  },
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
   "icon": "pin",

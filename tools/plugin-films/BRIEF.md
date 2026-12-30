@@ -45,3 +45,4 @@ Report under 200 words: the model you run as, for each film one Czech sentence o
 `node posters.mjs <id…>` redraws the tile pictures without the caption. `notifications` is then cropped to 600×600 and scaled back,
 so its white frame is not taken for the mark of a chosen tile. `canvas/gen.py` writes the design canvas (urls.json = the uploaded
 pictures); `python gen.py local` takes them from out/, `look.py` makes pages to look at in a browser.
+`install.py` copies the finished films, the tile pictures and the texts of `canvas/data.py` into `plugins/<id>/shop/` and the manifests.

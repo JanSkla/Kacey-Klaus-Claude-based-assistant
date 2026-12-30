@@ -3,6 +3,16 @@
   "name": "Deník",
   "version": "1.0.7",
   "description": "Deník: jeden zápis po druhém, psaný nebo průběžně diktovaný („konec“ ukončí), ukládá se sám; rozepsané zápisy, otázka na Kacey k zápisu, knihovna všech zápisů s hledáním, štítky a exportem. Kacey ukládá zápis jen na požádání.",
+  "shop": {
+    "line": "Mluvíš a zápis se píše sám",
+    "category": "day",
+    "does": [
+      "Diktování, které skončí slovem „konec“",
+      "Všechny zápisy s hledáním a štítky",
+      "Otázka na Kacey k tomu, co jsi napsal"
+    ],
+    "order": 13
+  },
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
   "icon": "book",

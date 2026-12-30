@@ -42,6 +42,12 @@ export function pluginsRouter(skel) {
     reply(res, await host.importKpz(buf, { cascade }));
   }));
 
+  /* A new installation: what the owner picked on "Co má Kacey umět?". */
+  r.post('/api/plugins/choose', json, wrap(async (req, res) => {
+    const ids = (x) => (Array.isArray(x) ? x.map(String) : []);
+    reply(res, await host.choose({ on: ids(req.body?.on), off: ids(req.body?.off) }));
+  }));
+
   r.post('/api/plugins/rescan', wrap(async (_req, res) => {
     reply(res, { ok: true, ...(await host.rescan()) });
   }));

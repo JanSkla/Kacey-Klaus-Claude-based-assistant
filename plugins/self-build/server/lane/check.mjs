@@ -41,6 +41,7 @@ const FILE_KINDS = [
   /^(manifest\.json|persona\.md|README\.md|CHANGELOG\.md|PORTED\.md)$/,
   /^(server|shared)\/.+\.(js|mjs|json)$/, /^client\/.+\.(js|json|css|html|svg|png|jpg|webp|woff2)$/,
   /^migrations\/\d+_[\w.-]+\.(sql|js|mjs)$/, /^test\/.+$/,
+  /^shop\/(day|evening)\.(mp4|png|webp)$/,
 ];
 
 const norm = (name) => name.replace(/^node:/, '');

@@ -77,3 +77,11 @@ test('settings values are checked against their type', () => {
   assert.equal(checkSetting({ type: 'enum', options: ['a'] }, 'c').ok, false);
   assert.equal(checkSetting(undefined, 1).ok, false);
 });
+
+test('shop: the words of the page Pluginy', () => {
+  const shop = { line: 'Řekneš to a je z toho úkol', category: 'day', does: ['Jedna', 'Dvě', 'Tři'], order: 1 };
+  assert.deepEqual(validateManifest({ ...base, shop }).manifest.shop, shop);
+  for (const bad of [{ ...shop, line: '' }, { ...shop, category: 'jinde' }, { ...shop, does: ['1', '2', '3', '4'] }, { does: [] }, { ...shop, line: 'x'.repeat(91) }]) {
+    assert.equal(validateManifest({ ...base, shop: bad }).ok, false, JSON.stringify(bad));
+  }
+});

@@ -3,6 +3,16 @@
   "name": "Hlas",
   "version": "1.0.5",
   "description": "Hlasové ovládání: diktování (Whisper/Parakeet na kaceybody nebo prohlížeč), hands-free rozhovor, budicí slovo „KC“ (hlasový podpis i přepis) s testem, skočení do řeči („ticho“, „počkej“), mluvené povely, výběr hlasu a modelu přepisu, Hlasitost Kacey.",
+  "shop": {
+    "line": "Řekneš „KC“ a mluvíte spolu",
+    "category": "self",
+    "does": [
+      "Budicí slovo",
+      "Skočíš jí do řeči",
+      "Diktování všude, kde se píše"
+    ],
+    "order": 2
+  },
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
   "icon": "mic",

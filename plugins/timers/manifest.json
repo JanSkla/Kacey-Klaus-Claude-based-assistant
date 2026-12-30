@@ -3,6 +3,16 @@
   "name": "Časovače",
   "version": "1.0.6",
   "description": "Kuchyňské časovače: rychlé délky, vlastní minuty a sekundy, pojmenované uložené časovače. Běžící časovače žijí jen ve stránce; doběhnutý časovač cinkne a ohlásí se.",
+  "shop": {
+    "line": "Několik odpočtů najednou",
+    "category": "day",
+    "does": [
+      "Rychlé délky jedním klepnutím",
+      "Vlastní časovače se jménem",
+      "Po doběhnutí cinknou a ohlásí se"
+    ],
+    "order": 17
+  },
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
   "icon": "clock",

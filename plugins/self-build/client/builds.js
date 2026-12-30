@@ -61,6 +61,11 @@ export function refresh() {
   k.api.json('builds').then(function (r) { if (r.ok) receive(r); }, function () { /* the next reconnect asks again */ });
 }
 
+/** What is being built, newest state: [{ pluginId, name, isNew, stage }]. */
+export function list() {
+  return builds.map(function (b) { return { pluginId: b.pluginId, name: b.name, isNew: b.isNew, stage: b.stage }; });
+}
+
 export function receive(msg) {
   var before = {};
   builds.forEach(function (b) { before[b.id] = b; });
@@ -70,6 +75,7 @@ export function receive(msg) {
   builds.forEach(function (b) { changed(before[b.id], b); });
   Object.keys(before).forEach(function (id) { if (!byId(id)) closeBrief(id); });
   started = true;
+  k.events.emit('self-build.builds');
   paint();
 }
 

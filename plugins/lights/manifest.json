@@ -3,6 +3,16 @@
   "name": "Světla",
   "version": "1.0.6",
   "description": "Světla v místnosti z lightsd: rámeček jeho stránky (/lights/), čip v hlavičce, blok Světlo, posluchač tlačítka Spát a svítání (služba lights.v1).",
+  "shop": {
+    "line": "Pokoj, který se rozední",
+    "category": "home",
+    "does": [
+      "Světla v místnosti jedním klepnutím",
+      "Tlačítko Spát",
+      "Pomalé svítání před budíkem"
+    ],
+    "order": 8
+  },
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
   "icon": "bulb",

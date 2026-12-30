@@ -22,6 +22,23 @@ UI changes are also logged, in more detail, in [DESIGN.md §8](DESIGN.md#8-chang
 
 ---
 
+## KC 2.1.0 — 2026-12-30
+
+- **Obchod s pluginy.** The page Pluginy is one grid of squares: a picture, a
+  name and a small square that is full when the plugin is on. The chosen one
+  plays a short silent film of what it does (all 19 plugins have one, for the
+  day and the evening look), says three things it does and what it may do.
+- **One button.** Zapnout turns on what the plugin needs too and says so
+  beforehand. Everything the old page had is under „Nastavení a podrobnosti“.
+- **Přidat vlastní**: drop a `.kpz` or write what the plugin should do and Kacey
+  builds it. A file shows what it wants before it is allowed to run.
+- **A new installation** asks once „Co má Kacey umět?“ (`POST
+  /api/plugins/choose`). An existing one is never asked and nothing in it
+  changes.
+- Kalendář belongs to the base now and cannot be turned off (`"core": true`).
+- For plugins: `"shop"` in the manifest and the folder `shop/`
+  (SKELETON-API §1, §2); the list also says `needs` and `usedBy`.
+
 ## KC 2.0.24 — 2026-12-30
 
 - **Přesun mezi sousedními lokacemi** (location 0.3.1) už nemá v kalendáři nulovou délku. Když telefon ležel a další poloha

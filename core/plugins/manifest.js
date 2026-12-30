@@ -23,6 +23,8 @@ export const KNOWN_CAPABILITIES = [
 ];
 export const SIDE_EFFECTS = ['lights', 'speak', 'calendar.write', 'notify', 'screen', 'llm', 'external'];
 export const SURFACE_KINDS = ['views', 'blocks', 'headerChips', 'chatCards', 'overlays', 'takeovers', 'settingsGroups'];
+/* The page Pluginy: which filter a plugin is under (manifest shop.category). */
+export const SHOP_CATEGORIES = ['day', 'home', 'files', 'self'];
 export const DEVICE_ROLES = ['phone', 'desktop', 'kiosk', 'bubble'];
 
 /* Root prefixes a plugin may not claim as legacy routes. */
@@ -88,6 +90,15 @@ const settingDef = z.looseObject({
   max: z.number().optional(),
 });
 
+/* What the page Pluginy says about a plugin. Its film and picture are files:
+   shop/day|evening.mp4 and .png (or .webp), found by the host. */
+const shopDef = z.looseObject({
+  line: z.string().min(1).max(90),
+  category: z.enum(SHOP_CATEGORIES).optional(),
+  does: z.array(z.string().min(1).max(90)).max(3).optional(),
+  order: z.number().optional(),
+});
+
 export const ManifestSchema = z.looseObject({
   id: z.string().regex(ID_RE, 'id musí odpovídat /^[a-z][a-z0-9-]{1,30}$/'),
   name: str.min(1),
@@ -96,6 +107,7 @@ export const ManifestSchema = z.looseObject({
   engines: z.looseObject({ kacey: str.min(1) }),
   author: str.optional(),
   icon: str.optional(),
+  shop: shopDef.optional(),
   enabledByDefault: z.boolean().optional(),
   core: z.boolean().optional(),
   capabilities: strList,

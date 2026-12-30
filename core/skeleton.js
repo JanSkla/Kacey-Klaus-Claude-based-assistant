@@ -123,6 +123,7 @@ export async function createSkeleton({ app = null, broadcast = () => {}, sendTo 
       host.kdb = kdb;
       host.legacy = legacy;
       host.recoverAccept();
+      host.noteFirstRun();
       host.discover();
       await host.startAll();
       scheduler.start();
@@ -280,7 +281,7 @@ export async function createSkeleton({ app = null, broadcast = () => {}, sendTo 
     },
 
     systemInfo() {
-      return { version: cfg.VERSION, api: API_VERSION, restartRequired: skeleton.restartRequired() };
+      return { version: cfg.VERSION, api: API_VERSION, restartRequired: skeleton.restartRequired(), firstChoice: host.firstChoice };
     },
   };
 

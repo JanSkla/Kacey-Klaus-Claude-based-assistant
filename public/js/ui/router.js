@@ -154,7 +154,9 @@ function runHooks(list, arg, what) {
 
 /**
  * Show a view. `params` reach its onEnter hooks; `params.path` is kept in the
- * hash (`#view/<path>`). 'page/<id>' routes to a layout page.
+ * hash (`#view/<path>`). `params.sub`: the path is a page of its own (a plugin
+ * in Pluginy), so the phone's arrow leads back from it to where you were in the
+ * same view. 'page/<id>' routes to a layout page.
  */
 export function go(view, params) {
   view = typeof view === 'string' && view ? view : 'main';
@@ -186,7 +188,7 @@ export function go(view, params) {
 
   /* The phone's back arrow: pages off the tab bar remember where you came from. */
   if (isTab(view)) trail = [];
-  else if (!goingBack && started && current !== view && trail[trail.length - 1] !== hashOf(current, currentParams)) trail.push(hashOf(current, currentParams));
+  else if (!goingBack && started && (current !== view || (params.sub && params.path !== currentParams.path)) && trail[trail.length - 1] !== hashOf(current, currentParams)) trail.push(hashOf(current, currentParams));
 
   var left = current;
   var leftParams = currentParams;

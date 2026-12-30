@@ -3,6 +3,16 @@
   "name": "Internet",
   "version": "1.0.3",
   "description": "Hledání na internetu a čtení stránek (WebSearch, WebFetch). Adresy Kacey nečte nahlas — zdroje ukáže kartou pod odpovědí, i v historii konverzací.",
+  "shop": {
+    "line": "Přečte weby a vrátí jednu odpověď",
+    "category": "self",
+    "does": [
+      "Hledá a čte stránky za tebe",
+      "Zdroje na kartě pod odpovědí",
+      "Adresy nečte nahlas"
+    ],
+    "order": 15
+  },
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
   "icon": "globe",

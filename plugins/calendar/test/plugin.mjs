@@ -217,6 +217,8 @@ try {
   });
 
   await test('disabled: no service, no section, routes fall through; enabled again', async () => {
+    assert.equal((await skel.host.disable('calendar')).status, 400, 'part of the base');
+    skel.host.get('calendar').manifest.core = false;
     await skel.host.disable('calendar');
     assert.equal(skel.services.has('calendar.v1'), false);
     assert.equal(skel.appSections.has('calOn'), false);

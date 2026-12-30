@@ -14,19 +14,20 @@ plugins/<id>/
   migrations/NNN_*.sql | NNN_*.js
   persona.md           the plugin's persona fragment (optional)
   test/*.mjs           plain node tests, run by `npm test` (core/test/run-all.mjs)
+  shop/                day|evening.mp4 and .png: its film and picture on the page Pluginy (tools/plugin-films)
   README.md  CHANGELOG.md
 plugins/.candidates/<id>/   self-build candidates, loaded as <id>@candidate (not in git)
 ```
 
 - The skeleton (`core/skeleton.js`, started by `server.js`) discovers every
   folder here at boot. First-party plugins live in git; imported `.kpz`
-  packages are unpacked here too and start **disabled** until the owner ticks
-  their capabilities on the Pluginy page.
+  packages are unpacked here too and start **disabled** until the owner allows
+  what they want on the page Pluginy.
 - Enabling, disabling, importing, upgrading and accepting a candidate never
   restart the server: plugins hot-load, and open chat sessions pick up the
   new tools at their next turn.
 - Server code, tests and migrations are never served over HTTP; only
-  `client/` and `shared/` are.
+  `client/`, `shared/` and the film and picture in `shop/` are.
 - A plugin's data lives in kacey.db tables `p_<id>_*` and in
   `data/plugins/<id>/` (next to kacey.db), not in this folder.
 

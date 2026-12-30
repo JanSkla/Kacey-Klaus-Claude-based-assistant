@@ -1,5 +1,11 @@
 # Changelog — self-build
 
+## 1.1.8 — 2026-12-30
+
+- Plugin, který se teprve staví, má dlaždici na stránce Pluginy (služba `builds.v1`).
+- Agent vyplňuje texty pro stránku Pluginy (`shop` v manifestu); kontrola pustí film a obrázek ve složce `shop/`.
+- Ukázka a texty pro stránku Pluginy.
+
 ## 1.1.7 — 2026-12-29
 
 - Náhled celé aplikace má vlastní klíč a jde otevřít jen přes Kacey, takže funguje i se zapnutým přihlášením a mimo ni ne.

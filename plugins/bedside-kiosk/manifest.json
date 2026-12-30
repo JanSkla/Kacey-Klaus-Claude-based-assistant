@@ -3,6 +3,16 @@
   "name": "Obrazovka u postele",
   "version": "1.0.4",
   "description": "Obrazovka u postele: zámek obrazovky v hlavičce a druhý monitor (Moonlight přes kiosk, služba monitor.v1).",
+  "shop": {
+    "line": "Hodiny na noc, monitor na den",
+    "category": "home",
+    "does": [
+      "Velké hodiny vedle postele",
+      "Zámek, aby displej v noci nezhasl",
+      "Druhý monitor pro počítač"
+    ],
+    "order": 18
+  },
   "engines": { "kacey": "^2.0.0" },
   "author": "Kacey",
   "icon": "screen",
