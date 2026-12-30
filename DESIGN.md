@@ -11,6 +11,8 @@ screens and changelog sections in the same commit.
 >
 > **Kacey Self-Update (2026-10-15):** built from the design project's `Kacey Self-Update.dc.html` (canvas 1a–1h, 1g phone) and `Kacey Self-Update Prototype.dc.html` (the interactive flow, plus the chat's conversation history). The two `… - ukoly-skupiny` files there are the *example output* of the loop (task groups), not a change to build by hand.
 >
+> **Designed, waiting for the owner:** the plugin shop, a new look of the page Pluginy (square tiles, a film for each plugin). Nothing of it is built. The brief and the canvas: [docs/design-brief-plugin-store.md](docs/design-brief-plugin-store.md).
+>
 > **Waiting to be designed:** the `notifications` page and the Instagram `dms` window. The backend, the API and the Android relay are built; the screens are not. The brief is [docs/design-brief-notifications.md](docs/design-brief-notifications.md), and the two rows marked *planned* in §6.
 >
 > **Waiting for the next Claude Design sync:** the `storage` screen (Úložiště, draft 2026-10-23, with its náhled `.fview` from revize 2 — drawn from the tokens, desktop and phone, no design yet), the two whiteboard screens (`boards`, `board`, KC 1.0.6 — drawn straight from the tokens and approved by the owner as built; Claude Design has not drawn them yet, phone layout included), and the phone (≤760px) layout of the routine on dates. Kacey Phone App still draws the 2026-09 calendar (no block editor, + Blok, sick sheet; a dashed "Upraveno jen pro tento den" card instead of `.routinebar`), so the phone keeps the desktop's controls as a bottom sheet for now — see §7 (Routine on dates).

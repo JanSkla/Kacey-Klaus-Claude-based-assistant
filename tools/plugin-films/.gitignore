@@ -1,0 +1,5 @@
+out/
+tmp/
+canvas/project/
+canvas/look/
+__pycache__/
