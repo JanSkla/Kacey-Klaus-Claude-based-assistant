@@ -1,5 +1,19 @@
 # location — changelog
 
+## 0.4.1 — 2026-12-31
+
+- Spojené verze 0.3.1 a 0.4.0, které vznikly vedle sebe; ukázka a texty pro stránku Pluginy.
+
+## 0.4.0 — 2026-12-30
+
+- Nástroj `app_place`: „zapiš moji lokaci jako práci“ založí lokaci kolem polohy z telefonu a pán je v ní hned (přesun na cestě tam
+  skončí). Lokaci bez hranic dá sem, s hranicí jinde ji přesune jen na potvrzení. Dál založení jen podle názvu, přejmenování, smazání.
+- Názvy lokací se nepletou: dvě stejně pojmenované (bez ohledu na velikost písmen) Kacey nezaloží.
+- Nová lokace uložená na obrazovce kolem místa, kde pán právě je, ho do ní hned zapíše, bez čekání na další polohy.
+- Obrazovka: „Uložit jako lokaci“ na štítku stavu, když je pán mimo známou lokaci; formulář má bod rovnou na místě, kde je.
+- Server: `POST places/here`, `DELETE places/:id` vrací, co s lokací zmizelo. Služba `location.v1`: `placeHere`, `addPlace`,
+  `renamePlace`, `removePlace`.
+
 ## 0.3.1 — 2026-12-30
 
 - Přesun mezi sousedními lokacemi už nemá nulovou délku: když je první poloha venku rovnou v jiné známé lokaci, odchod je čas

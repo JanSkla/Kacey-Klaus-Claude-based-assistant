@@ -37,6 +37,11 @@ assert.deepEqual([old.tone, old.sub, old.notes[0].id], ['none', 'naposledy v 8:2
 assert.equal(plate(base, { places, now: Date.parse(base.seen_at) + STALE_MS }).notes.length, 0);
 assert.deepEqual(say({ proposal: { at: T(8), nearest: null } }, { tilesFailed: true }).notes.map((n) => n.id), ['ask', 'tiles']);
 assert.equal(plate(null, {}).kind, 'loading');
+// somewhere new: one tap saves it, but not from an old position
+assert.deepEqual(say({ tag: 'away', place: null }).notes.map((n) => [n.id, n.button]), [['here', 'Uložit jako lokaci']]);
+assert.deepEqual(say({ tag: 'away', place: null }, { places: [] }).notes.map((n) => n.id), ['here']);
+assert.deepEqual(plate({ ...base, tag: 'away', place: null }, { places, now: Date.parse(base.seen_at) + 2 * 3600e3 }).notes.map((n) => n.id), ['stale']);
+assert.equal(say({}).notes.length, 0);
 
 // the tag in the header
 assert.equal(chip({ ...base, enabled: false }, now), null);

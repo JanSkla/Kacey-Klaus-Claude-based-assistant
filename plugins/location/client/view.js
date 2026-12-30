@@ -115,6 +115,7 @@ export function createView(k, data, windows, section) {
   const act = {
     off: () => data.track(true).catch((e) => toast(e.message)),
     ask: () => windows.openWorld({ ask: true }),
+    here: () => edit(null, { here: true }),
     stale: () => data.load().then(() => { if (isStale(data.state)) toast('Telefon se zatím neozval.'); }),
     // The server leaves a supplier that failed alone for half a minute; the map asks again by itself after it.
     tiles: () => { map.retry(); clearTimeout(tilesTimer); tilesTimer = setTimeout(() => { if (tilesFailed) toast('Mapa zatím neodpovídá. Zkusím to za chvíli znovu.'); }, 1500); },
@@ -190,17 +191,20 @@ export function createView(k, data, windows, section) {
 
   /* ---- the form ----------------------------------------------------------------- */
 
-  function edit(place) {
+  /** `here`: a new place, its point already where the phone is. */
+  function edit(place, { here: atMe = false } = {}) {
     if (form || !data.loaded) return;
+    const last = atMe && data.state && data.state.last;
     form = { place };
     touched = true;
     section.classList.add('is-editing');
-    form.ui = createPlaceForm({ k, data, map, place, onDone: finish });
+    form.ui = createPlaceForm({ k, data, map, place, at: last || null, onDone: finish });
     dock.hidden = lists.hidden = true;
     side.append(form.ui.el);
     side.scrollTop = 0;
     paintMap();
     if (place && place.shape) { const pad = isPhone() ? 40 : 90; map.fit([place], pad); }
+    else if (last) map.setView([last.lat, last.lon], Math.max(16, Math.round(map.view().zoom)));
     form.ui.focus();
   }
   function finish({ place = null, deleted = null }) {

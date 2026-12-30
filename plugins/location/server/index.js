@@ -15,8 +15,9 @@
 import express from 'express';
 import { z } from 'zod';
 
-import { EMPTY, nextAt, nextClock, onFix, onTime, worldProposal } from '../shared/engine.js';
-import { EVENT_ID, makeStore } from './store.js';
+import { EMPTY, margin, nextAt, nextClock, onFix, onTime, settleAt, worldProposal } from '../shared/engine.js';
+import { STALE_MS } from '../shared/words.js';
+import { EVENT_ID, POINT_M, makeStore } from './store.js';
 import { SOURCE, makeTiles } from './tiles.js';
 import { defineTools } from './tools.js';
 
@@ -183,6 +184,91 @@ export async function start(ctx) {
     return view();
   }
 
+  /* ---- known places by name, and "I am here now" -------------------------------- */
+
+  const low = (v) => String(v || '').trim().toLocaleLowerCase('cs');
+  const byName = (name) => store.places().find((p) => low(p.name) === low(name)) || null;
+  const freeName = (name, pid = null) => {
+    const o = byName(name);
+    if (o && o.place_id !== pid) throw new Error(`lokace „${o.name}“ už existuje`);
+  };
+  const bare = (p) => { const { points, ...rest } = p; return rest; };
+  /** A new day place belongs under the world location the owner lives in now. */
+  const parentFor = (world) => {
+    const w = state().world_id;
+    return !world && w && store.place(w)?.is_world ? w : null;
+  };
+  /** The phone's last position, when it can be trusted for "here"; otherwise it says why. */
+  function lastFix() {
+    if (!on()) throw new Error('sledování polohy je vypnuté, takže nevím, kde jsi. Zapni ho na obrazovce Lokace');
+    const l = store.state()?.last;
+    if (!l) throw new Error('telefon mi zatím žádnou polohu neposlal');
+    const age = clock() - Date.parse(l.at);
+    if (age > STALE_MS) throw new Error(`poslední poloha z telefonu je ${Math.round(age / 60000)} minut stará, nechci zapsat špatné místo. Otevři Kacey v telefonu a zkus to znovu`);
+    return l;
+  }
+  const pointAt = (l) => ({ shape: 'point', points: [[l.lat, l.lon]], radius_m: Math.min(500, Math.max(POINT_M, Math.ceil((l.accuracy || 0) / 10) * 10)) });
+
+  /** The owner is in `pid` now: the state follows at once, a trip under way ends there. */
+  function settle(pid) {
+    const r = settleAt(state(), pid, clock(), { places: store.places(), newId: store.newId });
+    if (!r.effects.length) return false;
+    ctx.db.transaction(() => { store.setState(r.state); apply(r.effects); });
+    return true;
+  }
+  /** A place just drawn around where the phone is: no need to wait for two more positions. */
+  function settleIfHere(p) {
+    const s = state(), l = on() && s.last;
+    if (!l || !p || !p.shape || clock() - Date.parse(l.at) > STALE_MS) return;
+    if (s.tag === 'place' && s.place_id && store.place(s.place_id)) return;
+    if (margin([l.lat, l.lon], p) <= 0) settle(p.place_id);
+  }
+  function savePlace(raw, pid = null) {
+    const p = store.savePlace(raw, pid);
+    settleIfHere(p);
+    return after(p);
+  }
+
+  /**
+   * "Zapiš, že tohle je Práce": the place by its name, made around the phone's position when
+   * it does not exist, given borders here when it has none; `move` moves borders that are elsewhere.
+   */
+  function placeHere(name, { move = false, world = false, origin = 'kacey' } = {}) {
+    if (!String(name || '').trim()) throw new Error('chybí název lokace');
+    const l = lastFix();
+    let p = byName(name), made = false, moved = false;
+    if (!p) {
+      p = store.savePlace({ name, is_world: world, parent_id: parentFor(world), ...pointAt(l) });
+      made = true;
+    } else if (margin([l.lat, l.lon], p) > 0) {
+      if (p.shape && !move) throw new Error(`„${p.name}“ už má hranice jinde (${Math.round(margin([l.lat, l.lon], p))} m odsud). Má se přesunout sem? Pak zavolej znovu s move`);
+      p = store.savePlace(pointAt(l), p.place_id);
+      moved = true;
+    }
+    const settled = settle(p.place_id);
+    if (made || moved || settled) changed(origin);
+    return { place: bare(p), made, moved, settled };
+  }
+  function addPlace({ name, world = false }, { origin = 'kacey' } = {}) {
+    freeName(name);
+    return after(bare(store.savePlace({ name, is_world: world, parent_id: parentFor(world) })), origin);
+  }
+  function renamePlace(pid, name, { origin = 'kacey' } = {}) {
+    freeName(name, pid);
+    return after(bare(store.savePlace({ name }, pid)), origin);
+  }
+  /** What went along: the reminders that could still ring and the plans to get there. */
+  function removePlace(pid, { origin = 'user' } = {}) {
+    const p = store.place(pid);
+    if (!p) throw new Error('taková lokace není');
+    const gone = {
+      reminders: api.reminders().filter((r) => r.place_id === pid && r.active).length,
+      plans: store.open().filter((t) => t.state === 'planned' && t.to_id === pid).length,
+    };
+    store.removePlace(pid);
+    return after({ name: p.name, ...gone }, origin);
+  }
+
   ctx.events.on('clock.tick', tick);
   ctx.events.on('clock.day', () => {
     if (store.proposal()?.open) { setWorld(null, { write: true }); changed('time'); }
@@ -203,8 +289,8 @@ export async function start(ctx) {
   const named = (t) => ({ ...t, from_name: nameOf(t.from_id), to_name: nameOf(t.to_id), reached_name: nameOf(t.reached_id) });
   const after = (v, origin = 'user') => { changed(origin); return v; };
   const api = {
-    view, chooseWorld,
-    places: () => store.places().map(({ points, ...p }) => p),
+    view, chooseWorld, placeHere, addPlace, renamePlace, removePlace,
+    places: () => store.places().map(bare),
     transfers: (from, to) => store.transfers(from, to).map(named),
     plan: (raw, opts) => after(store.plan(raw, opts), opts?.origin),
     cancel: (tid) => {
@@ -234,9 +320,10 @@ export async function start(ctx) {
   r.post('/api/location', json, send((q) => report(q.body)));
   r.get('/state', send(() => ({ ...view(), last: on() ? store.state()?.last || null : null })));
   r.get('/places', send(() => ({ places: store.places() })));
-  r.post('/places', json, send((q) => ({ place: after(store.savePlace(q.body)) })));
-  r.patch('/places/:id', json, send((q) => ({ place: after(store.savePlace(q.body, q.params.id)) })));
-  r.delete('/places/:id', send((q) => { store.removePlace(q.params.id); return after({}); }));
+  r.post('/places', json, send((q) => ({ place: savePlace(q.body) })));
+  r.post('/places/here', json, send((q) => placeHere(q.body?.name, { move: q.body?.move === true, world: q.body?.is_world === true, origin: 'user' })));
+  r.patch('/places/:id', json, send((q) => ({ place: savePlace(q.body, q.params.id) })));
+  r.delete('/places/:id', send((q) => ({ removed: removePlace(q.params.id) })));
   r.get('/transfers', send((q) => {
     if (Number.isNaN(Date.parse(q.query.from)) || Number.isNaN(Date.parse(q.query.to))) throw new Error('chybí from a to');
     return { transfers: api.transfers(new Date(q.query.from).toISOString(), new Date(q.query.to).toISOString()) };

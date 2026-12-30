@@ -96,7 +96,7 @@ export const isStale = (st, now = Date.now()) => !!(st && st.enabled && st.seen_
 
 /**
  * The state plate: { kind, tone: way | ink | mimo | none, loud, big, sub, notes }.
- * A note is { id: off | ask | stale | tiles, text, button }.
+ * A note is { id: off | ask | stale | tiles | here, text, button }.
  */
 export function plate(st, { places = [], tilesFailed = false, now = Date.now() } = {}) {
   const notes = [];
@@ -116,7 +116,12 @@ export function plate(st, { places = [], tilesFailed = false, now = Date.now() }
   tiles();
   const last = `naposledy ${at(seen, now)}, ${ago(now - seen)}`;
   const since = st.since ? `od ${when(st.since, now)}` : '';
-  if (!bordered(places).length) return out('nowhere', stale ? 'none' : 'mimo', 'Neznámé místo', stale ? last : 'Polohu mám, ale žádnou lokaci neznám');
+  // Somewhere new and the position is fresh: one tap makes it a known place.
+  const here = () => { if (!stale) notes.push({ id: 'here', text: 'Tohle místo zatím neznám.', button: 'Uložit jako lokaci' }); };
+  if (!bordered(places).length) {
+    here();
+    return out('nowhere', stale ? 'none' : 'mimo', 'Neznámé místo', stale ? last : 'Polohu mám, ale žádnou lokaci neznám');
+  }
   if (st.tag === 'place' && st.place) {
     const home = st.world && homeName(places.find((p) => p.place_id === st.world.place_id) || st.world);
     return out('place', stale ? 'none' : 'ink', st.place.name, stale ? last : [since, home ? `bydlíš teď: ${home}` : ''].filter(Boolean).join(', '));
@@ -128,7 +133,10 @@ export function plate(st, { places = [], tilesFailed = false, now = Date.now() }
     const left = t && t.departed_at ? at(t.departed_at, now) : st.since ? at(st.since, now) : '';
     return out('way', stale ? 'none' : 'way', 'Na cestě', stale ? last : [way, left && `${way ? 'odchod' : 'Odchod'} ${left}`].filter(Boolean).join(', '), !stale);
   }
-  if (st.tag === 'away') return out('away', stale ? 'none' : 'mimo', 'Mimo známou lokaci', stale ? last : [since, t && t.departed_at ? `na cestě od ${when(t.departed_at, now)}` : ''].filter(Boolean).join(', '));
+  if (st.tag === 'away') {
+    here();
+    return out('away', stale ? 'none' : 'mimo', 'Mimo známou lokaci', stale ? last : [since, t && t.departed_at ? `na cestě od ${when(t.departed_at, now)}` : ''].filter(Boolean).join(', '));
+  }
   return out('waiting', 'none', 'Poloha neznámá', stale ? last : 'Čekám na další zprávu z telefonu');
 }
 

@@ -1,6 +1,6 @@
 // The rules alone (shared/engine.js): borders, leaving and arriving, plans, two hours, the evening question.
 import assert from 'node:assert/strict';
-import { EMPTY, distance, margin, nextAt, nextClock, onFix, onTime, placeAt, worldProposal } from '../shared/engine.js';
+import { EMPTY, distance, margin, nextAt, nextClock, onFix, onTime, placeAt, settleAt, worldProposal } from '../shared/engine.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -196,6 +196,22 @@ test('the evening question: nearer to another world location, or far from everyt
   assert.equal(ask(s([50.7, 13.5], 'flat', -200)), null);                  // the phone has been silent too long
   assert.equal(ask(s([50, 15.3]), { transfers: [{ ...PLAN, level: 'world' }] }), null);
   assert.deepEqual(ask(s([50, 14.1], null)), { nearest_id: 'flat' });
+});
+
+test('"I am here": the trip under way ends there, from another place it is a trip, already there nothing', () => {
+  const o = { places, newId: () => 'n1' };
+  const types = (r) => r.effects.map((e) => e.type).join(' ');
+  const way = run([[0, 'flat'], [5, 'out'], [7, 'out']]).state;
+  const a = settleAt(way, 'school', T0 + 10 * 60000, o);
+  assert.equal(types(a), 'arrive');
+  assert.deepEqual([a.effects[0].transfer_id, a.state.tag, a.state.place_id, a.state.since, a.state.transfer_id], ['t1', 'place', 'school', at(10), null]);
+  const b = settleAt({ ...EMPTY, tag: 'place', place_id: 'flat' }, 'school', at(10), o);
+  assert.equal(types(b), 'depart arrive');
+  assert.deepEqual([b.effects[0].from, b.effects[1].transfer_id], ['flat', 'n1']);
+  assert.equal(types(settleAt({ ...EMPTY, tag: 'away' }, 'school', at(10), o)), 'arrive');
+  assert.equal(types(settleAt(EMPTY, 'school', at(10), o)), 'located');
+  assert.equal(types(settleAt({ ...EMPTY, tag: 'place', place_id: 'gone' }, 'school', at(10), o)), 'located');
+  assert.equal(types(settleAt({ ...EMPTY, tag: 'place', place_id: 'school' }, 'school', at(10), o)), '');
 });
 
 console.log(`location engine: ${passed} passed${process.exitCode ? ', SOME FAILED' : ''}`);
